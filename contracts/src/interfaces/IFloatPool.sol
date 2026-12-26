@@ -83,6 +83,10 @@ interface IFloatPool is IERC7984Receiver {
     /// @notice Ciphertext handles of a member's unpaid join (dollar units) and exit (share units). Zero when none.
     /// Only the member can decrypt them.
     function pendingOf(uint256 id, address member) external view returns (bytes32 joinHandle, bytes32 exitHandle);
+    /// @notice Ciphertext handles of a round's join total (dollar units) and exit total (share units). Zero when none.
+    /// Allowed to this contract only and never marked publicly decryptable: check it in Zama's access control list with
+    /// `isAllowedForDecryption(handle)` and `persistAllowed(handle, account)`.
+    function totalsOf(uint256 id) external view returns (bytes32 joinTotalHandle, bytes32 exitTotalHandle);
     /// @notice Breadcrumbs of one member in one round.
     /// @return kinds Bit 0 joined, bit 1 left. Kept after claim and rescue, cleared by a take-back.
     /// @return lastActionBlock Block of the member's latest join, leave or take-back in this round.

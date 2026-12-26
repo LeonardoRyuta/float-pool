@@ -53,7 +53,7 @@ const errorAbi = [
 // ---------------------------------------------------------------- people and addresses
 
 // Made-up addresses with no key anywhere. The deployer is a fresh address so that its nonce is 0.
-const person = (name: string) => getAddress(`0x${keccak256(toHex(`float sim ${name}`)).slice(26)}`);
+export const person = (name: string) => getAddress(`0x${keccak256(toHex(`float sim ${name}`)).slice(26)}`);
 export const [ana, ben, cy, dee, eli, stranger] = ["ana", "ben", "cy", "dee", "eli", "stranger"].map(person) as [Hex, Hex, Hex, Hex, Hex, Hex];
 const wallet = privateKeyToAccount(generatePrivateKey()); // the SDK wants a signer object; it never signs here
 const deployer = wallet.address;
@@ -119,7 +119,7 @@ export class Session {
     s.nextBlock(1);
     const o = s.blocks[0]!.overrides;
     if (opts.kms !== "real") o[KMS] = { code: artifact("YesKMS").deployedBytecode };
-    for (const a of [deployer, ana, ben, cy, dee, eli, stranger]) o[a] = { balance: toHex(parseEther("1")) };
+    for (const a of [deployer, ana, ben, cy, dee, eli, stranger, ...members]) o[a] = { balance: toHex(parseEther("1")) };
     s.deploy("FloatWrapper", [U, "Float Private Dollar", "cU"]);
     s.deploy("FloatWrapper", [VU, "Float Pool Share", "cvU"]);
     s.deploy("FloatPool", [dollars, shares, PARAMS.minMembers, PARAMS.rescueDelay, PARAMS.bufferPpm]);

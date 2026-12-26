@@ -7,7 +7,7 @@ import {
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import {
-  ACL, DOLLAR, KMS, PARAMS, Session, U, VU, ana, ben, cy, dee, dollars, eli, encrypt, gasSeen, kmsAbi, pc, pool, shares, stop,
+  ACL, DOLLAR, KMS, PARAMS, Session, U, VU, ana, ben, cy, dee, dollars, eli, encrypt, gasSeen, kmsAbi, pc, person, pool, shares, stop,
   stranger, type Call,
 } from "./harness.js";
 
@@ -565,6 +565,49 @@ test("who can read what: only the member reads a pending amount, everyone reads 
   await s.run();
   assert.equal(net.supply, 550n * DOLLAR);
   assert.deepEqual(reads.map((r) => r.value), [true, false, false, true, true]);
+});
+
+test("round totals are allowed to the pool only and never public, even when one member is a whole side", async () => {
+  const { s } = await withPayment();
+  s.nextBlock(5);
+  await leaveAll(s, ben); // the only leaver: the exit total is Ben's amount, but not his handle
+  await s.join(ana, 200n * DOLLAR);
+  await s.join(cy, 100n * DOLLAR);
+  const net = await closeRound(s);
+  const [first, second, pending, round] = [s.read(pool, "totalsOf", [1n]), s.read(pool, "totalsOf", [2n]), s.read(pool, "pendingOf", [2n, ben]), s.read(pool, "rounds", [2n])];
+  await s.run();
+  const totals = [...(first.value as [Hex, Hex]), ...(second.value as [Hex, Hex])].filter((h) => BigInt(h) !== 0n);
+  assert.equal(totals.length, 3);
+  assert.equal(s.value(second.value[0]), 300n * DOLLAR);
+  assert.equal(s.value(second.value[1]), PAID);
+  assert.notEqual(second.value[1], pending.value[1]);
+  const isPublic = totals.map((h) => s.read(ACL, "isAllowedForDecryption", [h]));
+  const toPool = totals.map((h) => s.read(ACL, "persistAllowed", [h, pool]));
+  const toOthers = totals.flatMap((h) => [...EVERYONE, stranger, dollars, shares].map((m) => s.read(ACL, "persistAllowed", [h, m])));
+  const nets = [round.value.netSupplyHandle, round.value.netRedeemHandle].map((h: Hex) => s.read(ACL, "isAllowedForDecryption", [h]));
+  await s.run();
+  assert.deepEqual(isPublic.map((r) => r.value), [false, false, false]);
+  assert.deepEqual(toPool.map((r) => r.value), [true, true, true]);
+  assert.ok(toOthers.every((r) => r.value === false));
+  assert.deepEqual(nets.map((r) => r.value), [true, true]);
+  return `asked Zama's access control list; only the net ${usd(net.supply)} is public`;
+});
+
+test("close costs the same gas for 3, 5 and 10 members", async () => {
+  const crowd = Array.from({ length: 10 }, (_, i) => person(`crowd ${i}`));
+  const gas: number[] = [];
+  for (const members of [3, 5, 10]) {
+    const s = await Session.open(crowd.slice(0, members));
+    s.nextBlock(5);
+    for (const m of crowd.slice(0, members)) await s.join(m, 50n * DOLLAR);
+    s.nextBlock(5);
+    const close = s.close();
+    await s.run();
+    assert.equal(s.net(close).supply, BigInt(members) * 50n * DOLLAR);
+    gas.push(close.gas);
+  }
+  assert.ok(Math.max(...gas) - Math.min(...gas) < 1_000, `gas ${gas.join(", ")}`);
+  return gas.map((g, i) => `${[3, 5, 10][i]} members ${g.toLocaleString("en-US")}`).join("; ");
 });
 
 // ---------------------------------------------------------------- cases from the contract review

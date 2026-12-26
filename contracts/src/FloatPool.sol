@@ -91,14 +91,16 @@ contract FloatPool is ZamaMultiChainConfig, IFloatPool {
     ) external override returns (ebool accepted) {
         uint256 id = currentRound;
         Member storage m = _memberOf[id][from];
+        // Zama derives a handle from the operation and its operands in order. The totals add the other way round, or the
+        // first member's total would be the same handle as that member's pending amount, which the member may decrypt.
         if (msg.sender == address(_dollars)) {
             _pendingJoin[id][from] = _addFor(_pendingJoin[id][from], amount, from);
-            _joinTotal[id] = _add(_joinTotal[id], amount);
+            _joinTotal[id] = _add(amount, _joinTotal[id]);
             m.kinds |= KIND_JOINED;
             emit Joined(id, from);
         } else if (msg.sender == address(_shares)) {
             _pendingExit[id][from] = _addFor(_pendingExit[id][from], amount, from);
-            _exitTotal[id] = _add(_exitTotal[id], amount);
+            _exitTotal[id] = _add(amount, _exitTotal[id]);
             m.kinds |= KIND_LEFT;
             emit Left(id, from);
         } else {
@@ -245,6 +247,11 @@ contract FloatPool is ZamaMultiChainConfig, IFloatPool {
     /// @inheritdoc IFloatPool
     function pendingOf(uint256 id, address member) external view override returns (bytes32, bytes32) {
         return (euint64.unwrap(_pendingJoin[id][member]), euint64.unwrap(_pendingExit[id][member]));
+    }
+
+    /// @inheritdoc IFloatPool
+    function totalsOf(uint256 id) external view override returns (bytes32, bytes32) {
+        return (euint64.unwrap(_joinTotal[id]), euint64.unwrap(_exitTotal[id]));
     }
 
     /// @inheritdoc IFloatPool
