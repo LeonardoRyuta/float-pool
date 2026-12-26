@@ -84,12 +84,18 @@ test("every script refuses chain 56 and asks it nothing but its chain id", { tim
   const mainnet = await fakeRpc(56);
   t.after(() => (mainnet.close(), rmSync(keys, { recursive: true, force: true })));
   const settings = { FLOAT_KEYS_DIR: keys, FLOAT_RPC_URL: mainnet.url, FLOAT_RPC_FALLBACKS: mainnet.url, FLOAT_LOCAL_RPC: mainnet.url };
-  for (const [script, args] of SCRIPTS)
-    for (const mode of [[], ["--local"]]) {
-      const { code, text } = await run(script, [...args, ...mode], settings);
-      assert.equal(code, 1, `${script} ${mode} exit code; it said: ${text}`);
-      assert.match(text, /REFUSED: .* is BNB mainnet \(chain 56\)/, `${script} ${mode}`);
-    }
+  const runs = SCRIPTS.flatMap(([script, args]) => [[], ["--local"]].map((mode) => ({ script, args: [...args, ...mode] })));
+  // Four at a time: each is a process of its own, and one after another they take minutes.
+  const next = runs.values();
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (const { script, args } of next) {
+        const { code, text } = await run(script, args, settings);
+        assert.equal(code, 1, `${script} ${args} exit code; it said: ${text}`);
+        assert.match(text, /REFUSED: .* is BNB mainnet \(chain 56\)/, `${script} ${args}`);
+      }
+    }),
+  );
   assert.deepEqual([...new Set(mainnet.asked)], ["eth_chainId"]);
 });
 

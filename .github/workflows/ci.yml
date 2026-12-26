@@ -39,6 +39,8 @@ jobs:
       # After `pnpm test`, which compiles the contracts the core chain tests deploy.
       - run: pnpm --filter @float/core test
       - run: node --import tsx --test keeper/test/keeper.test.ts
+      # Refusals (chain 56, empty deployer), pure helpers, and demo:stage on its own local mock chain.
+      - run: node --import tsx --test scripts/test/*.test.ts
   sim:
     # Reads live chain state over a public RPC, so it never blocks the build.
     runs-on: ubuntu-latest
