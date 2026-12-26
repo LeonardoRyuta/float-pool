@@ -45,7 +45,7 @@ jobs:
         env:
           FLOAT_KEYS_DIR: ${{ runner.temp }}/float-keys
           KEEPER_PAUSED: ${{ vars.KEEPER_PAUSED }}
-        run: pnpm keeper --loop --house --guests --max-seconds 21000
+        run: pnpm keeper --loop --house --pay-visitors --guests --max-seconds 21000
       - uses: actions/cache/save@v4
         if: always()
         with:

@@ -1,6 +1,6 @@
 // One keeper pass (C7). Every pool call is permissionless: the keeper has no right that any other address lacks.
 import { join } from "node:path";
-import { abis, dollarsToShares, exchangeRate, HOUSE_RANGES, readPool, readRound, type Address, type Hex } from "@float/core";
+import { abis, dollarsToShares, exchangeRate, HOUSE_RANGES, readPool, readRound, sharesToDollars, type Address, type Hex } from "@float/core";
 import { setting } from "@float/core/node";
 import { formatEther, maxUint256, parseEther, type Abi } from "viem";
 import * as env from "./env.js";
@@ -9,7 +9,7 @@ import { guestWallets } from "./guestfile.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "./fuel.js";
 import { logger } from "./log.js";
 import {
-  draw, GUEST_BNB_TARGET, GUEST_PRIVATE_TARGET, guestBnb, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, VISITOR_PAY, VISITOR_PAY_DAILY,
+  draw, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_TARGET, guestBnb, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, VISITOR_PAY, VISITOR_PAY_DAILY,
   type HouseWallet, type Spend,
 } from "./rules.js";
 import { readStage } from "./stage.js";
@@ -29,6 +29,7 @@ type State = {
   guestSpend?: Spend;
   topUpSpend?: Spend;
   visitorsPaid?: { day: string; count: number };
+  guestsPaid?: { day: string; count: number };
   firstSeen?: Record<string, number>;
   rateLoggedAt?: number;
 };
@@ -243,7 +244,8 @@ async function healthy(): Promise<{ ok: boolean; detail: string }> {
 async function closeWhenReady(house: boolean): Promise<boolean> {
   const id = await env.currentRound();
   const round = await readRound(env.pc, env.deployment(), id);
-  const minMembers = Number(await env.poolRead<number>("minMembers"));
+  // Never below the pool's own minimum. While we film a round of four, three must not be enough for the keeper.
+  const minMembers = Math.max(Number(await env.poolRead<number>("minMembers")), Number(setting("ROUND_MIN_MEMBERS") || 0));
   const minSeconds = Number(setting("ROUND_MIN_SECONDS") || ROUND_MIN_SECONDS);
   const ageSeconds = await roundAge(id); // also marks round 1 as seen
   const ready = readyToClose({ members: round.members, house: houseAddresses(), minMembers, ageSeconds, minSeconds });
@@ -265,8 +267,11 @@ async function closeWhenReady(house: boolean): Promise<boolean> {
   return true;
 }
 
-/** Step 5: each guest wallet up to 0.002 test BNB and 300 private dollars, within the daily BNB cap. */
-async function topUpGuests(): Promise<void> {
+/**
+ * Step 5: each guest wallet up to 0.002 test BNB and 300 private dollars, within the daily BNB cap. With the house, also a
+ * pool balance to pay from, so that a visitor's first act can be a payment: a sealed demo payment of ours, like the others.
+ */
+async function topUpGuests(house: boolean): Promise<void> {
   const guests = guestWallets();
   if (guests.length === 0) return;
   const d = env.deployment();
@@ -291,11 +296,30 @@ async function topUpGuests(): Promise<void> {
       const zama = await env.whoIs(`guest ${guest.address}`, guest.privateKey).zama();
       const handle = (await env.pc.readContract({ address: d.dollars, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [guest.address] })) as Hex;
       const held = await zama.userDecrypt(handle, d.dollars);
-      if (held >= GUEST_PRIVATE_TARGET) return;
-      await wrapFor(guest.address, GUEST_PRIVATE_TARGET - held);
-      log("guest dollars", { guest: guest.label, dollarUnits: GUEST_PRIVATE_TARGET - held });
+      if (held < GUEST_PRIVATE_TARGET) {
+        await wrapFor(guest.address, GUEST_PRIVATE_TARGET - held);
+        log("guest dollars", { guest: guest.label, dollarUnits: GUEST_PRIVATE_TARGET - held });
+      }
+      if (house) await poolBalanceFor(guest.address, guest.label, await zama.userDecrypt(await env.shareHandle(guest.address), d.shares));
     }, true);
   }
+}
+
+/** Up to GUEST_POOL_TARGET again once a guest has less than GUEST_POOL_LOW in the pool, from the house wallet with more, at most GUEST_POOL_DAILY times a day. */
+async function poolBalanceFor(to: Address, label: string, shareUnits: bigint): Promise<void> {
+  const has = sharesToDollars(shareUnits, await exchangeRate(env.pc, env.deployment().vToken));
+  if (has >= GUEST_POOL_LOW) return;
+  const day = new Date().toISOString().slice(0, 10);
+  const paid = readState().guestsPaid;
+  const count = paid?.day === day ? paid.count : 0;
+  if (count >= GUEST_POOL_DAILY) return log("guest pool balances: the daily limit is reached", { guest: label });
+  const held = await Promise.all(HOUSE.map(async (n) => (await (await env.who(n).act()).balances()).poolBalanceDollarUnits));
+  const i = held[0]! >= held[1]! ? 0 : 1;
+  const amount = GUEST_POOL_TARGET - has;
+  if (held[i]! < amount * 2n) return log("guest pool balance skipped: the house has too little in the pool", { guest: label });
+  writeState({ guestsPaid: { day, count: count + 1 } }); // before sending, like every other limit here
+  const sent = await (await env.who(HOUSE[i]!).act()).pay(to, amount);
+  log("guest pool balance", { guest: label, from: HOUSE[i], tx: sent.hash });
 }
 
 /** The keeper makes dollars private straight into another wallet: faucet, approve, wrap(to). */
@@ -360,7 +384,7 @@ export async function runPass({ house, guests, payVisitors: pay = false }: PassO
     if (canSeat && pay) await step("pay visitors", payVisitors, true);
     if (canSeat) await step("seat", seatHouse);
   }
-  if (guests) await step("guests", topUpGuests, true);
+  if (guests) await step("guests", () => topUpGuests(canSeat), true);
   await step("rate", logRate, true);
   log("pass", { house, ms: Date.now() - started });
   return { failed, errors, ...(stopped && { stopped }) };

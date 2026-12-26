@@ -83,7 +83,7 @@ test.describe("golden path", () => {
     }
     await expect(plain).toContainText("Plain Co. paid");
     await expect(page.getByTestId("net-line")).toContainText("three people put in 300.00 U and took out 80.00");
-    await expect(page.getByTestId("net-line-label")).toContainText(CHOSEN);
+    await expect(page.getByTestId("net-line-label")).toContainText("(amounts we chose, not readable on chain)");
     await readCard(page, plain.getByRole("button", { name: "What the explorer shows" }));
     await expect(card(page)).toContainText("Plain Co.");
     await expect(card(page)).toContainText("Plain Ben");
@@ -141,14 +141,14 @@ test.describe("golden path", () => {
     const g = await golden.at("paid");
     const id = g.rounds.netted;
     const [ana, ben] = [await g.open("ana"), await g.open("ben", true)];
-    await expect(roundPanel(ana, id).getByTestId("round-members")).toContainText("1 of 3 members");
+    await expect(roundPanel(ana, id).getByTestId("round-members")).toContainText("2 of 3 members");
     const pressed = Date.now();
     await nettedRound(g, ana, ben);
     record("Ben leaves to everyone in the netted round is paid out", (Date.now() - pressed) / 1000);
 
     const round = roundPanel(ana, id);
-    await expect(round.getByTestId("member-row")).toHaveCount(3);
-    await expect(round.getByTestId("member-row").getByTestId("sealed-amount")).toHaveCount(3);
+    await expect(round.getByTestId("member-row")).toHaveCount(4);
+    await expect(round.getByTestId("member-row").getByTestId("sealed-amount")).toHaveCount(4);
     await expect(round.locator(".stepper li.done")).toHaveCount(4);
     for (const step of ["Closed", "Working out the difference", "Sent to Venus"]) await expect(round.locator(".stepper")).toContainText(step);
     const lines = round.getByTestId("round-lines").locator("li");
@@ -158,7 +158,7 @@ test.describe("golden path", () => {
     const caption = round.getByTestId("moved-vs-seen");
     await expect(caption).toContainText("300 in, 80 out, both sealed", SLOW);
     await expect(caption).toContainText("Only 220 was ever decrypted.");
-    await expect(caption.getByTestId("disclosed-label")).toContainText(`${CHOSEN}; 2 of 3 read by this browser's own wallets`);
+    await expect(caption.getByTestId("disclosed-label")).toContainText(`${CHOSEN}; 2 of 4 read by this browser's own wallets`);
     await expect(ana.locator("body")).not.toContainText("moved between");
 
     // The keeper sent it; the card is there all the same.
@@ -288,7 +288,7 @@ test.describe("golden path", () => {
     expect(Math.abs(cents(await open.locator(".figure").innerText()) - total)).toBeLessThanOrEqual(0.05);
     // Still shown after the round was paid out: who did what, and what each of them made private.
     const wallets = open.locator(".outside-wallets li");
-    for (const [who, did, made] of [["Ana", "joined", 1000n], ["Cy", "joined", 1000n], ["Ben", "left", 0n]] as const) {
+    for (const [who, did, made] of [["Ana", "joined", 1000n], ["Cy", "joined", 1000n], ["Dee", "joined", 1000n], ["Ben", "left", 0n]] as const) {
       await expect(wallets.filter({ hasText: who })).toContainText(`${did} round ${netted}; made ${made}.00 U private`, SLOW);
       const facts = await readPublicFacts(chain, pool(), g.address(who.toLowerCase() as "ana"));
       expect(facts.madePrivate).toBe(made * 1_000_000n);
@@ -300,8 +300,8 @@ test.describe("golden path", () => {
     await expect(hidden.getByTestId("sealed-amount")).toHaveCount(3);
 
     const worked = ana.getByTestId("outsider-worked-out");
-    await expect(worked).toContainText(`Any member of round ${netted} knows what the other 2 put in or took out together`, SLOW);
-    await expect(worked).toContainText(`Whoever holds 2 of the 3 seats in round ${netted} knows the last member's amount exactly.`);
+    await expect(worked).toContainText(`Any member of round ${netted} knows what the other 3 put in or took out together`, SLOW);
+    await expect(worked).toContainText(`Whoever holds 3 of the 4 seats in round ${netted} knows the last member's amount exactly.`);
     await expect(worked.locator(".about li").filter({ hasText: short(g.address("ben")) })).toContainText("nothing yet");
     await picture(ana, "A6", "outsider", "Ana reads her balance beside what an outsider sees", [ana.getByTestId("bal-pool"), open.locator(".nets"), ana.getByTestId("outsider-hidden"), worked]);
     const table = ana.getByTestId("decrypt-table").locator("tr");
@@ -318,9 +318,14 @@ test.describe("golden path", () => {
     const text = await own.innerText();
     expect(cents(/Now: (\d+\.\d\d) U/.exec(text)![0])).toBeCloseTo(now, 1);
     expect(text).toMatch(/= \d+\.\d{6} shares x Venus's rate \d+\.\d{8}/);
-    const interest = cents(/Interest: \+(\d+\.\d\d) U/.exec(text)![0]);
-    expect(Math.abs(interest - Math.max(0, now - 500))).toBeLessThanOrEqual(0.0101);
-    expect(text).toMatch(/in \d+ days?/);
+    // A cent earned is shown as such; before that the page says what is being waited for, and no figure.
+    const interest = /Interest earned: \+(\d+\.\d\d) U in \d+ days?/.exec(text);
+    if (interest) expect(Math.abs(cents(interest[0]) - (now - 500))).toBeLessThanOrEqual(0.0101);
+    else {
+      expect(now - 500).toBeLessThanOrEqual(0.0101);
+      expect(text).toContain("No interest to show yet.");
+      expect(text).toContain(LOCAL ? "This mock market pays none by itself." : "At today's Venus rate");
+    }
     await picture(fay, "A7", "position", "Fay presses Show my balance", [own]);
     if (LOCAL) {
       const held = await (await as(privateKeyToAccount(keyOf("fay")!))).balances();

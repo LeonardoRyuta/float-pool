@@ -50,8 +50,8 @@ function need(s: Stage | null): Stage {
 }
 
 /**
- * The keeper finishes a round of five on its own. Straight after `demo:stage --fresh`, with `pnpm keeper --loop --no-house`
- * running: Ana pays Ben, then Ben leaves and Ana, Dee and Eli join beside Cy. Nobody here closes, settles or claims; the
+ * The keeper finishes a round of five on its own. Straight after `demo:stage --fresh`, with `ROUND_MIN_MEMBERS=5 pnpm
+ * keeper --loop --no-house` running: Ana pays Ben, then Ben leaves and Ana and Eli join beside Cy and Dee. Nobody here closes, settles or claims; the
  * script waits and then checks on chain who sent each of those transactions.
  */
 async function round1(s: Stage): Promise<void> {
@@ -59,13 +59,13 @@ async function round1(s: Stage): Promise<void> {
   const cast = Object.fromEntries(names.map((n) => [n, env.who(s.keys[n])])) as Record<CastName, env.Who>;
   const round = await env.currentRound();
   const waiting = (await readRound(env.pc, d, round)).members;
-  if (waiting.length !== 1 || !env.sameAddress(waiting[0]!, cast.cy.address))
-    fail(`round ${round} should hold Cy's join and nothing else: run \`pnpm demo:stage --fresh\` first. Nothing sent`);
+  if (waiting.length !== 2 || ![cast.cy, cast.dee].every((w) => waiting.some((m) => env.sameAddress(m, w.address))))
+    fail(`round ${round} should hold the joins of Cy and Dee and nothing else: run \`pnpm demo:stage --fresh\` first. Nothing sent`);
   await (await cast.ana.act()).pay(cast.ben.address, 80n * env.DOLLAR);
   say("ana: paid ben 80.00 (amount sealed on chain)");
 
   // At the same time: with three members in, the keeper may close at its next pass.
-  const joins = { ana: 200n, dee: 50n, eli: 30n } as const;
+  const joins = { ana: 200n, eli: 30n } as const;
   await Promise.all([
     (async () => (await cast.ben.act()).leave("all"))(),
     ...(Object.keys(joins) as (keyof typeof joins)[]).map(async (n) => (await cast[n].act()).join(joins[n] * env.DOLLAR)),
@@ -74,14 +74,14 @@ async function round1(s: Stage): Promise<void> {
   const kinds = await Promise.all(names.map((n) => env.memberKinds(round, cast[n].address)));
   const late = names.filter((_, i) => kinds[i] === 0);
   if (kinds[1] !== 0) disclose(s, round, cast.ben.address, "exits", 80n * env.DOLLAR);
-  for (const n of ["ana", "dee", "eli"] as const) if (!late.includes(n)) disclose(s, round, cast[n].address, "joins", joins[n] * env.DOLLAR);
+  for (const n of ["ana", "eli"] as const) if (!late.includes(n)) disclose(s, round, cast[n].address, "joins", joins[n] * env.DOLLAR);
   writeStage(s);
   if (late.length) fail(`the keeper closed round ${round} before ${late.join(" and ")} got in: stage a fresh cast and run again`);
   say(`round ${round} has five members; nobody here sends anything more`);
 
   const paidIn = async (n: CastName) => (await env.poolRead<readonly [number, bigint, bigint]>("memberInfo", [BigInt(round), cast[n].address]))[2];
   while ((await Promise.all(names.map(paidIn))).some((block) => block === 0n)) {
-    if (Date.now() - started > 180_000) fail("not finished after 180 s: is `pnpm keeper --loop --no-house` running?");
+    if (Date.now() - started > 180_000) fail("not finished after 180 s: is `ROUND_MIN_MEMBERS=5 pnpm keeper --loop --no-house` running?");
     await env.sleep(2000);
   }
   const seconds = Math.round((Date.now() - started) / 1000);
@@ -97,10 +97,10 @@ async function round1(s: Stage): Promise<void> {
   say(`round ${round}: closed, settled (${formatDollars(net)} U supplied) and five claims in ${seconds} s, none sent by a member`);
 }
 
-/** Beats A2 and A3: Ana pays Ben 80; Ben leaves with it, Ana joins 200, Cy's 100 is in: Venus sees 220. */
+/** Beats A2 and A3: Ana pays Ben 80; Ben leaves with it, Ana joins 200, Cy's 60 and Dee's 40 are in: Venus sees 220. */
 async function netted(s: Stage): Promise<void> {
   const cast = (name: CastName) => env.who(s.keys[name]);
-  const [ana, ben, cy] = [cast("ana"), cast("ben"), cast("cy")];
+  const [ana, ben] = [cast("ana"), cast("ben")];
   const round = await env.currentRound();
   if (!skip.has("ana")) {
     await (await ana.act()).pay(ben.address, 80n * env.DOLLAR);
@@ -120,11 +120,13 @@ async function netted(s: Stage): Promise<void> {
     writeStage(s);
     say("ana: joined 200");
   }
-  if (!skip.has("cy") && (await env.memberKinds(round, cy.address)) === 0) {
-    await (await cy.act()).join(100n * env.DOLLAR);
-    disclose(s, round, cy.address, "joins", 100n * env.DOLLAR);
+  for (const [name, dollars] of [["cy", 60n], ["dee", 40n]] as const) {
+    const w = cast(name);
+    if (skip.has(name) || (await env.memberKinds(round, w.address)) !== 0) continue; // the staging put them in
+    await (await w.act()).join(dollars * env.DOLLAR);
+    disclose(s, round, w.address, "joins", dollars * env.DOLLAR);
     writeStage(s);
-    say("cy: joined 100");
+    say(`${name}: joined ${dollars}`);
   }
   // While the human still has to act, closing would leave them out of the round.
   if (skip.has("close") || skip.has("ana") || skip.has("ben")) return say(`round ${round} left open`);

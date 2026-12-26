@@ -4,6 +4,10 @@ export const ROUND_MIN_SECONDS = 45;
 export const GUEST_BNB_TARGET = 2_000_000_000_000_000n; // 0.002
 export const GUEST_BNB_DAILY_CAP = 10_000_000_000_000_000n; // 0.01
 export const GUEST_PRIVATE_TARGET = 300_000_000n; // 300 private dollars
+/** What a guest wallet has in the pool to pay from, dollar units: sent sealed by the house, again once it is below the lower figure. */
+export const GUEST_POOL_TARGET = 50_000_000n;
+export const GUEST_POOL_LOW = 15_000_000n;
+export const GUEST_POOL_DAILY = 10; // payments, over all guests
 /** Below this much pool balance in both house wallets together, joins are drawn high and exits low (dollar units). */
 export const HOUSE_TARGET = 400_000_000n;
 /** The demo payment to a visitor whose first round has settled, dollar units: drawn from this range, sealed on chain. */

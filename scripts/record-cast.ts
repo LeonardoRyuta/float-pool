@@ -29,14 +29,14 @@ if (args[0] === "--visitor") {
   const d = env.deployment();
   if (!env.sameAddress(stage.pool, d.pool)) throw new Error("the staged cast belongs to another pool");
   const who = Object.fromEntries(Object.keys(stage.labels).map((a) => [stage.labels[a as Address]!.label, a as Address]));
-  const [ana, ben, cy] = [who.Ana!, who.Ben!, who.Cy!];
+  const [ana, ben, cy, dee] = [who.Ana!, who.Ben!, who.Cy!, who.Dee!];
   const disclosed: CastInfo["disclosed"] = {};
   for (const [key, amounts] of Object.entries(stage.disclosed)) {
     const id = Number(key.split(":")[1]);
     const round = await readRound(env.pc, d, id);
-    const netted = round.members.length === 3 && [ana, ben, cy].every((a) => round.members.some((m) => env.sameAddress(m, a)));
+    const netted = round.members.length === 4 && [ana, ben, cy, dee].every((a) => round.members.some((m) => env.sameAddress(m, a)));
     const said = netted
-      ? { joins: { ...amounts.joins, [ana]: String(200n * U), [cy]: String(100n * U) }, exits: { [ben]: String(80n * U) } }
+      ? { joins: { ...amounts.joins, [ana]: String(200n * U) }, exits: { [ben]: String(80n * U) } }
       : amounts;
     const matches = movedVersusSeen({ labels: {}, disclosed: { [disclosedKey(d.pool, id)]: said } }, d, round)?.matchesChain;
     console.log(`round ${id}: ${matches ? "the amounts add up to the net on chain" : "does not add up or is not settled: left out"}`);

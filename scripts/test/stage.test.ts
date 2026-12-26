@@ -33,7 +33,8 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
   assert.match(text, /staged\. Run/);
   const open = Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
   assert.equal((await readRound(pc, d, open - 1)).state, "settled", "the staged round");
-  assert.equal((await readRound(pc, d, open)).members.length, 1, "Cy waits in the next one");
+  assert.equal((await readRound(pc, d, open)).members.length, 2, "Cy and Dee wait in the next one");
+  assert.match(text, /cy: joined 60 .*\n.*dee: joined 40 /);
 
   // The line to paste signs the app in as the wallet it names, with the staged names and amounts.
   const line = /as Ana:\n(.*)/.exec(text)?.[1] ?? "";

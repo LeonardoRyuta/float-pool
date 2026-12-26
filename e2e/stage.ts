@@ -1,7 +1,7 @@
 // The staged cast in a browser, for the golden path (beats A1 to A9).
 //
 // Chain 97: FLOAT_SITE_URL is the deployed site and FLOAT_KEYS_DIR holds the cast of a `pnpm demo:stage --fresh` that a
-// human ran; `pnpm keeper --loop --no-house` runs beside it. Nothing here stages or tops up there: without them a test
+// human ran; `ROUND_MIN_MEMBERS=4 pnpm keeper --loop --no-house` runs beside it. Nothing here stages or tops up there: without them a test
 // is skipped and says why.
 // Local mock chain: this stages by itself, with the same script, throwaway keys and its own keeper.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -117,7 +117,7 @@ export const memberInfo = (round: number, who: Address) =>
 
 const addressOf = (stage: Stage, name: Person): Address => privateKeyToAccount(keyOf(stage.keys[name]!)!).address;
 
-/** The rounds of a stage file: the staged one holds four chosen joins, Cy waits in the one after it. */
+/** The rounds of a stage file: the staged one holds four chosen joins, Cy and Dee wait in the one after it. */
 function roundsOf(stage: Stage) {
   const id = (key: string) => Number(key.split(":")[1]);
   const staged = Object.entries(stage.disclosed).find(([, r]) => Object.keys(r.joins).length === 4);
@@ -127,16 +127,16 @@ function roundsOf(stage: Stage) {
 async function phaseOf(stage: Stage | null): Promise<Phase | null> {
   const rounds = stage && roundsOf(stage);
   if (!stage || !rounds) return null;
-  const [ana, ben, cy] = [addressOf(stage, "ana"), addressOf(stage, "ben"), addressOf(stage, "cy")];
+  const [ana, ben, cy, dee] = (["ana", "ben", "cy", "dee"] as const).map((n) => addressOf(stage, n)) as [Address, Address, Address, Address];
   const current = Number(await chain.readContract({ address: pool().pool, abi: abis.pool, functionName: "currentRound" }));
   if (current < rounds.netted) return null;
   const round = await readRound(chain, pool(), rounds.netted);
   const has = (who: Address) => round.members.some((m) => sameAddress(m, who));
-  if (round.state === "settled" && round.members.length === 3 && [ana, ben, cy].every(has)) {
+  if (round.state === "settled" && round.members.length === 4 && [ana, ben, cy, dee].every(has)) {
     if ((await memberInfo(rounds.netted, ben))[2] === 0n) return null;
     return (await readPublicFacts(chain, pool(), ben)).madePublic > 0n ? "cashed" : "netted";
   }
-  if (round.state !== "open" || round.members.length !== 1 || !has(cy)) return null;
+  if (round.state !== "open" || round.members.length !== 2 || !has(cy) || !has(dee)) return null;
   const balance = (await chain.readContract({ address: pool().shares, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [ben] })) as Hash;
   return isZero(balance) ? "staged" : "paid";
 }
@@ -317,7 +317,7 @@ export async function payBen(g: Golden, ana: Page): Promise<{ clicked: number; s
   return { clicked, sent: Date.now() };
 }
 
-/** Beat A3: Ben leaves with everything, Ana joins 200 beside Cy's 100, the keeper does the rest. */
+/** Beat A3: Ben leaves with everything, Ana joins 200 beside Cy's 60 and Dee's 40, the keeper does the rest. */
 export async function nettedRound(g: Golden, ana: Page, ben: Page): Promise<void> {
   const id = g.rounds.netted;
   await tab(ben, "leave");
@@ -329,10 +329,10 @@ export async function nettedRound(g: Golden, ana: Page, ben: Page): Promise<void
   await ana.getByTestId("add-to-pool").click();
   await expect(roundPanel(ana, id).getByTestId("own-pending")).toContainText("Your 200.00 in", SLOW);
   await withKeeper(["--no-house"], async () => {
-    await expect(roundPanel(ana, id).getByTestId("round-state"), "no keeper finished the round: is `pnpm keeper --loop --no-house` running?").toHaveText("settled", SLOW);
-    for (const who of ["ana", "ben", "cy"] as const)
+    await expect(roundPanel(ana, id).getByTestId("round-state"), "no keeper finished the round: is `ROUND_MIN_MEMBERS=4 pnpm keeper --loop --no-house` running?").toHaveText("settled", SLOW);
+    for (const who of ["ana", "ben", "cy", "dee"] as const)
       await expect.poll(async () => (await memberInfo(id, g.address(who)))[2], { ...SLOW, message: `${who} is paid out` }).toBeGreaterThan(0n);
-  }, { ROUND_MIN_SECONDS: "1" });
+  }, { ROUND_MIN_SECONDS: "1", ROUND_MIN_MEMBERS: "4" });
 }
 
 /** A golden-path test asks for the stage with `golden.at("paid")`; the browser is saved and closed when the test ends. */

@@ -1,4 +1,4 @@
-// pnpm demo:stage --fresh    stop house seating, retire the old cast, fresh cast, staged four-join round, Cy's 100
+// pnpm demo:stage --fresh    stop house seating, retire the old cast, fresh cast, staged four-join round, Cy's 60 and Dee's 40
 // pnpm demo:stage --resume   restart house seating (hosted keeper if approved, else a local one) until "house seated"
 // Fay, Gus and Hal are persistent: nothing here takes money out of their positions or gives them a new key.
 import { spawn } from "node:child_process";
@@ -18,7 +18,11 @@ import { refusePersistent } from "./lib/persistent.js";
 import { CAST, disclose, readStage, writeStage, type CastName, type Stage } from "../keeper/stage.js";
 
 const STAGED: Record<Exclude<CastName, "ben">, bigint> = { ana: 120n, cy: 90n, dee: 200n, eli: 140n };
-const CY_NEXT = 100n;
+/**
+ * Two joins wait, not one of 100: Ana knows her own 200 and the 80 she paid Ben, so in a round with a single other joiner
+ * she could work that amount out. With two she knows only their sum.
+ */
+const NEXT = { cy: 60n, dee: 40n } as const;
 const VENUS_LIMIT = 1_100n * env.DOLLAR;
 const HOUSE = ["house1", "house2"] as const;
 /** Our own non-persistent wallets that can make up the numbers so a retiring round can close. Never Ben. */
@@ -245,11 +249,15 @@ async function fresh(): Promise<void> {
   say(`staged round ${open} settled: ${formatDollars(net)} U supplied to Venus`);
 
   const next = await env.currentRound();
-  const cy = env.who(keys.cy);
-  await (await cy.act()).join(CY_NEXT * env.DOLLAR);
-  disclose(stage, next, cy.address, "joins", CY_NEXT * env.DOLLAR);
-  const file = writeStage(stage);
-  say(`cy: joined ${CY_NEXT} in round ${next} (1 of 3)`);
+  let file = "";
+  for (const [i, [name, dollars]] of (Object.entries(NEXT) as [keyof typeof NEXT, bigint][]).entries()) {
+    const w = env.who(keys[name]);
+    await (await w.act()).join(dollars * env.DOLLAR);
+    disclose(stage, next, w.address, "joins", dollars * env.DOLLAR);
+    file = writeStage(stage);
+    say(`${name}: joined ${dollars} in round ${next} (${i + 1} of 3)`);
+  }
+  say("the filmed round has four members: run its keeper with ROUND_MIN_MEMBERS=4, or it closes when the third is in");
 
   const ben = env.who(keys.ben);
   const benPrivate = (await env.pc.readContract({ address: d.dollars, abi: abis.wrapper, functionName: "publicIn", args: [ben.address] })) as bigint;

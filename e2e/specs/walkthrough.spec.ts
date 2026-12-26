@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { abis, getDeployment, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
+import { installInjectedWallet, isRpc, RPC, useTestKey } from "../fixtures";
 import { addToPool, as, dev, finish, gas, giveBalance, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, openHistory, tab, visitor } from "../local";
 import { picture as shot } from "../pictures";
 import { expect, keyFile, nettedRound, openBalance, payBen, roundPanel, script, SLOW, test, withKeeper } from "../stage";
@@ -55,7 +55,7 @@ test.describe("walkthrough", () => {
     await openBalance(ben);
     await shot(ben, "A2", "ben-phone", "Ben, on his phone, presses Show my balance", [ben.getByTestId("bal-total"), ben.getByTestId("received-amount"), ben.getByTestId("earning")]);
 
-    await shot(ana, "A3", "before", "Nothing yet: Cy's join waits in the open round", [roundPanel(ana, netted).getByTestId("round-members")]);
+    await shot(ana, "A3", "before", "Nothing yet: the joins of Cy and Dee wait in the open round", [roundPanel(ana, netted).getByTestId("round-members")]);
     await nettedRound(g, ana, ben);
     const round = roundPanel(ana, netted);
     await expect(round.getByTestId("moved-vs-seen")).toBeVisible(SLOW);
@@ -203,7 +203,7 @@ test.describe("walkthrough", () => {
     await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
-    await page.route(`${new URL(RPC).origin}/**`, (route) => route.abort());
+    await page.route(isRpc, (route) => route.abort());
     await page.getByTestId("pay").click();
     await expect(page.getByTestId("action-error")).toBeVisible({ timeout: 90_000 });
     await shot(page, EDGE, "rpc-down", "Presses Pay while the chain's node is unreachable", [page.getByTestId("chain-down"), page.getByTestId("action-error")]);
