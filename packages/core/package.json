@@ -14,7 +14,7 @@
     "./deployments/*": "./deployments/*"
   },
   "scripts": {
-    "test": "tsx --test test/core.test.ts",
+    "test": "node test/run.mjs",
     "smoke": "tsx scripts/smoke.ts",
     "typecheck": "tsc -p tsconfig.json"
   },

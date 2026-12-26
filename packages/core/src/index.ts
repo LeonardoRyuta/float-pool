@@ -13,3 +13,8 @@ export {
   startRun, validateRun, verifyRun, STEP_KINDS,
   type EvidenceCheck, type EvidenceRound, type EvidenceRun, type EvidenceStep, type EvidenceWallet, type Recorder, type StepKind, type StepResult,
 } from "./evidence.js";
+export { revealRisk, type RevealRisk } from "./reveal.js";
+export { HOUSE_RANGES, inferences, type Inference, type PublicRound } from "./inference.js";
+export { readSealProof, type TotalSeal } from "./acl.js";
+export { publicExit } from "./exit.js";
+export { recentRoundTimes } from "./times.js";

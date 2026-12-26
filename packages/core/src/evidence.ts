@@ -8,6 +8,7 @@ export type EvidenceWallet = { label: string; address: Address; team?: string; r
 export const STEP_KINDS = [
   "faucet", "wrap", "join", "leave", "withdrawPending", "close", "revertedClose", "decrypt", "settle", "claim",
   "pay", "userDecrypt", "rescue", "plainSupply", "plainRedeem", "plainPay", "cashOutRequest", "cashOutFinalize",
+  "publicExitRequest", "publicExitFinalize", "publicExitRedeem",
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 export type EvidenceStep = {
@@ -148,6 +149,8 @@ function targetOf(kind: StepKind, d: Deployment): Address | null {
       return d.dollars;
     case "leave":
     case "pay":
+    case "publicExitRequest":
+    case "publicExitFinalize":
       return d.shares;
     case "withdrawPending":
     case "close":
@@ -158,6 +161,7 @@ function targetOf(kind: StepKind, d: Deployment): Address | null {
       return d.pool;
     case "plainSupply":
     case "plainRedeem":
+    case "publicExitRedeem":
       return d.vToken;
     default:
       return null;

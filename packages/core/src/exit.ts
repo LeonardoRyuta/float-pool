@@ -1,6 +1,6 @@
 // Leave alone, in public: no round and no other member. The pool share is unwrapped to Venus's own deposit token, and
 // that is redeemed at Venus. Three transactions; the amount is public. Unwrapping still needs Zama's network to decrypt.
-import { parseEventLogs, type Abi } from "viem";
+import { parseEventLogs, zeroAddress, type Abi } from "viem";
 import { abis } from "./abis.js";
 import type { ActionContext, Sent } from "./actions.js";
 import { isZeroHandle } from "./reads.js";
@@ -48,8 +48,8 @@ export function publicExit({ pc, wc, zama, d }: ActionContext): {
     },
 
     async finalize(requestId) {
+      if ((await share<Address>("unwrapRequester", [requestId])) === zeroAddress) throw new Error("this public exit is unknown or already finished");
       const handle = await share<Hash>("unwrapAmount", [requestId]);
-      if (isZeroHandle(handle)) throw new Error("this public exit is unknown or already finished");
       const { values, proof } = await zama.publicDecrypt([handle]);
       return toShares("finalizeUnwrap", [requestId, values[0]!, proof]);
     },
