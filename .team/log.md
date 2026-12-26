@@ -340,3 +340,81 @@ D:\hack-scratch\bnb\build\wt-wp04\test:
 Exit status 1
 (listening on 127.0.0.1:8545; stopped by PID afterwards)
 ```
+## FIX-01: contract review findings before the freeze (2026-12-26)
+
+Files: contracts/src (FloatPool, FloatWrapper, both interfaces), contracts/LIMITS.md (new), contracts/GAS.md, sim/sim.ts, packages/core/src/abi (generated).
+
+- P1-1 fixed. FloatWrapper tracks what was really wrapped and `inferredTotalSupply()` returns that; one wrap is capped at 1,000,000 tokens except for the pool.
+- P1-2 documented, no code fix exists: Venus needs the clear net, so the net is public before a refusal can happen. NatSpec on `close` and `rescue`, contracts/LIMITS.md item 1. The docs, app and keeper packages must carry it.
+- P2-1 fixed: payments are a list. P2-2 fixed: `withdrawPending` reverts `NothingPending`. P2-3 fixed: every path that would strand money in the pool or the wrapper is refused.
+- P2-4, P2-6 documented (NatSpec, LIMITS.md items 2 and 3): the contract cannot see an encrypted zero, and `close` is open to anyone by design.
+- P2-5 deferred: anyone can fill Venus's cap with free U directly, so it cannot be closed here. The wrap cap slows it; revert and rescue are now a sim case.
+- P2-7 documented (NatSpec, LIMITS.md item 5). A constructor argument would change the deploy flow for no gain on testnet; the deploy script must assert the links. ARCHITECTURE.md still says "one immutable pool address".
+- P2-8 fixed: 23 -> 31 cases. The 23 earlier ones are kept; "take-back twice" now also requires the revert.
+
+New cases on the contracts of e629882 (before; `pnpm sim`, failures and total):
+
+```
+FAIL  take-back twice pays nothing the second time
+AssertionError [ERR_ASSERTION]: withdrawPending in simulated block 1 succeeded, expected revert NothingPending
+FAIL  donation attack: 2^64 units of free U sent straight to the wrapper block neither wrap nor a net-redeem settle
+AssertionError [ERR_ASSERTION]: wrap (make private) in simulated block 4 reverted: ERC7984TotalSupplyOverflow()
+FAIL  one wrap is capped for everyone except the pool, whose settlements may be larger
+AbiFunctionNotFoundError: Function "maxWrap" not found on ABI.
+FAIL  a second payer, or a stranger's empty transfer, does not erase an earlier payment
+AbiFunctionNotFoundError: Function "receivedCount" not found on ABI.
+FAIL  a take-back that loses the race to close reverts NothingPending instead of succeeding silently
+AssertionError [ERR_ASSERTION]: withdrawPending in simulated block 2 succeeded, expected revert NothingPending
+FAIL  sending money to the pool without joining is refused on every path
+AssertionError [ERR_ASSERTION]: confidentialTransfer in simulated block 1 succeeded, expected revert ERC7984InvalidReceiver
+25 of 31 cases passed
+```
+
+The three new cases that pass before as well describe behaviour that is not changed: the Venus cap, and the two known limits.
+
+After (`pnpm compile`, `pnpm sim --gas`; the eight new cases and the total):
+
+```
+OK FloatWrapper  runtime 12421 bytes
+OK FloatPool  runtime 12726 bytes
+PASS  donation attack: 2^64 units of free U sent straight to the wrapper block neither wrap nor a net-redeem settle  [10.2s]
+        wrap works; round settled 239.698477 shares out; tracked supply 4569.995200 ignores the donation
+PASS  one wrap is capped for everyone except the pool, whose settlements may be larger  [9.5s]
+        cap 1000000.000000; the pool moved 2000290.000000 in and back out
+PASS  a second payer, or a stranger's empty transfer, does not erase an earlier payment  [8.5s]
+        three entries for Ben: Ana 79.9, Cy 10, a stranger's zero
+PASS  a take-back that loses the race to close reverts NothingPending instead of succeeding silently  [0.4s]
+        NothingPending(2)
+PASS  sending money to the pool without joining is refused on every path  [7.4s]
+PASS  a join above Venus's supply cap makes settle revert, and rescue returns everything  [13.1s]
+        Error(market supply cap reached)
+PASS  known limit: a refused round shows its net, so repeating the same amounts exposes a newcomer's amount  [0.6s]
+        nets 410 and 550: the difference is Eli's 140
+PASS  known limit: two empty wallets fill the three-member minimum, and the net is then one member's exact amount  [16.2s]
+        net 123.456789 is Ana's amount
+
+31 of 31 cases passed
+```
+
+Known gap: settling with a real proof of our own handles is still WP-05. The wrapper's cap and list make a wrap and a payment a little dearer (GAS.md).
+
+### ABI changes after review
+
+No existing function, event or struct changed its signature. Regenerated: packages/core/src/abi/wrapper.ts and pool.ts.
+
+FloatWrapper, added:
+- `maxWrap() view returns (uint256)`: 1,000,000,000,000 units (1,000,000 tokens, 6 decimals).
+- `receivedCount(address account) view returns (uint256)`.
+- `receivedAt(address account, uint256 index) view returns (uint64 blockNumber, address from, bytes32 amountHandle)`: oldest first; an index out of range reverts (Panic 0x32).
+- `error WrapTooLarge(uint256 units, uint256 maxUnits)`.
+
+FloatPool, added:
+- `error NothingPending(uint256 round)`.
+
+Behaviour:
+- `withdrawPending()` reverts `NothingPending(currentRound)` when the caller has nothing in the open round (it used to succeed silently). WP-04: test/unit/members.test.ts "the second take back moves nothing" must expect this revert.
+- `lastReceived(account)` returns the same as before (the newest payment, zeros if none), but a stranger can still put an encrypted zero on top. WP-03: `lastReceived()` in actions.ts should walk back from `receivedCount - 1` with `receivedAt` and skip entries that decrypt to zero.
+- `confidentialTransfer` and `confidentialTransferFrom` (both overloads each), `unwrap(from, to, ...)` and `wrap(to, ...)` revert `ERC7984InvalidReceiver(to)` when `to` is the pool or the wrapper itself. Joining and leaving through `confidentialTransferAndCall` is unchanged; the pool may still wrap to itself.
+- `wrap` reverts `WrapTooLarge` above `maxWrap()`, except for the pool.
+- `inferredTotalSupply()` returns units wrapped and not yet paid out, no longer the underlying balance divided by the rate. Underlying sent by plain transfer is not counted.
+- `settle` can also revert with Venus's plain `Error(string)` ("market supply cap reached"). This was already so; decode it as well as `VenusError(code)`.
