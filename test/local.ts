@@ -47,6 +47,17 @@ for (const w of (Array.isArray(fixed) ? fixed : fixed.wallets) as { address: str
 // compares them with the latest block, so on an idle chain every user decryption would be refused.
 await rpc("evm_setIntervalMining", [1000]);
 
+// A chain that started slowly, on a busy machine, keeps its clock behind for good, and then those permits are all refused.
+async function catchUp() {
+  const behind = Math.floor(Date.now() / 1000) - Number((await pc.getBlock()).timestamp);
+  if (behind <= 5) return;
+  await rpc("evm_increaseTime", [behind]);
+  await rpc("evm_mine", []);
+  console.log(`The chain's clock was ${behind} s behind and has been set forward.`);
+}
+await catchUp();
+setInterval(() => void catchUp().catch(() => {}), 10_000).unref();
+
 const file = new URL("../packages/core/deployments/31337.json", import.meta.url);
 mkdirSync(new URL("./", file), { recursive: true });
 const deployedAt = new Date().toISOString();
