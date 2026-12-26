@@ -1,13 +1,28 @@
 // Who is who. These names and amounts are ours, never chain data: recorded runs bundled with the site, the fixed
 // wallets, the published guest wallets, and (for a freshly staged cast) sessionStorage["float.cast"].
-import { castFromRuns, validateRun, type Address, type CastInfo, type EvidenceRun } from "@float/core";
+import { castFromRuns, positionFromRun, validateRun, type Address, type CastInfo, type EvidenceRun } from "@float/core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAddress } from "viem";
 import fixedWallets from "../../../evidence/wallets.json";
+import { mainDeployment } from "./env";
 import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
 export const bundledRuns = Object.values(files).filter((run) => validateRun(run).length === 0) as EvidenceRun[];
+
+/** By address, not by label: every staged cast has an Ana, and only one of them is in a given run. */
+export function recordedPosition(who: Address) {
+  const pool = mainDeployment()?.pool.toLowerCase();
+  for (const run of bundledRuns) {
+    const label = run.wallets.find((w) => w.address.toLowerCase() === who.toLowerCase())?.label;
+    const position = label && run.deployment.pool.toLowerCase() === pool ? positionFromRun(run, label) : null;
+    if (position) return position;
+  }
+  return null;
+}
+
+/** Ours, but visitors choose what they do with it. */
+export const GUEST_ROLE = "shared guest wallet";
 
 const FIXED = ["plain", "plainben", "fay", "gus", "hal", "house1", "house2"];
 
@@ -15,7 +30,7 @@ function buildCast(guests: { address: string; label?: string }[]): CastInfo {
   const cast = castFromRuns(bundledRuns);
   for (const w of fixedWallets as { name: string; label: string; address: string; team?: string; role?: string }[])
     if (FIXED.includes(w.name)) cast.labels[getAddress(w.address)] = { label: w.label, team: w.team, role: w.role };
-  guests.forEach((g, i) => (cast.labels[getAddress(g.address)] = { label: g.label ?? `Guest ${i + 1}`, role: "shared guest wallet" }));
+  guests.forEach((g, i) => (cast.labels[getAddress(g.address)] = { label: g.label ?? `Guest ${i + 1}`, role: GUEST_ROLE }));
   try {
     const staged = JSON.parse(sessionStorage.getItem("float.cast") ?? "null") as Partial<CastInfo> | null;
     for (const [address, info] of Object.entries(staged?.labels ?? {})) cast.labels[getAddress(address)] = info;
@@ -26,27 +41,35 @@ function buildCast(guests: { address: string; label?: string }[]): CastInfo {
   return cast;
 }
 
-type CastApi = { cast: CastInfo; oursOnScreen: boolean; seen(): () => void };
+/** Whose wallets are on screen: `all` ours, `some` of them, or none of ours. */
+type Ours = "all" | "some" | "none";
+type CastApi = { cast: CastInfo; ours: Ours; seen(ours: boolean): () => void };
 const Context = createContext<CastApi | null>(null);
 
 export function CastProvider({ children }: { children: ReactNode }) {
   const guests = useGuestWallets();
   const cast = useMemo(() => buildCast(guests ?? []), [guests]);
-  const [shown, setShown] = useState(0);
-  const seen = useMemo(() => () => {
-    setShown((n) => n + 1);
-    return () => setShown((n) => n - 1);
+  const [shown, setShown] = useState({ ours: 0, others: 0 });
+  const seen = useMemo(() => (ours: boolean) => {
+    const key = ours ? "ours" : "others";
+    setShown((n) => ({ ...n, [key]: n[key] + 1 }));
+    return () => setShown((n) => ({ ...n, [key]: n[key] - 1 }));
   }, []);
-  return <Context.Provider value={{ cast, oursOnScreen: shown > 0, seen }}>{children}</Context.Provider>;
+  const ours: Ours = shown.ours === 0 ? "none" : shown.others === 0 ? "all" : "some";
+  return <Context.Provider value={{ cast, ours, seen }}>{children}</Context.Provider>;
 }
 
 export const useCast = () => useContext(Context)!.cast;
-export const useOursOnScreen = () => useContext(Context)!.oursOnScreen;
+export const useOursOnScreen = () => useContext(Context)!.ours;
+
+/** Call it wherever a wallet is shown, so the top bar never claims a stranger's. `undefined`: no wallet is shown. */
+export function useSeen(ours: boolean | undefined) {
+  const { seen } = useContext(Context)!;
+  useEffect(() => (ours === undefined ? undefined : seen(ours)), [ours, seen]);
+}
 
 export function useLabel(address: Address) {
-  const { cast, seen } = useContext(Context)!;
-  const info = cast.labels[getAddress(address)];
-  const ours = Boolean(info);
-  useEffect(() => (ours ? seen() : undefined), [ours, seen]);
+  const info = useCast().labels[getAddress(address)];
+  useSeen(Boolean(info));
   return info;
 }

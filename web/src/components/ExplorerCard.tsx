@@ -3,7 +3,7 @@ import { explainTx, type CardRow } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { fixtureDeployment } from "../app/card";
-import { useCast } from "../app/cast";
+import { useCast, useSeen } from "../app/cast";
 import { LOCAL, mainDeployment, pc } from "../app/env";
 import { Pending } from "./Pending";
 import { SealedAmount } from "./SealedAmount";
@@ -44,6 +44,9 @@ export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose()
   const rows = card.data?.rows ?? [];
   const main = rows.filter((r) => r.role !== "internal").sort((a, b) => Number(b.role === "venus") - Number(a.role === "venus"));
   const internal = rows.filter((r) => r.role === "internal");
+  const names = rows.flatMap((r) => [r.from, r.to]);
+  // Wallets without a label appear as a short address.
+  useSeen(names.some((n) => n.startsWith("0x")) ? false : names.some((n) => Object.values(labels).includes(n)) || undefined);
 
   return (
     <dialog ref={ref} className="card-dialog" data-testid="explorer-card" onClose={onClose}>

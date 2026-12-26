@@ -13,11 +13,9 @@ export type MemberRecord = {
   joins: Record<string, { dollarUnits: string; at: string; tx: Hash }>;
   lastJoin?: string;
   lastExit?: string;
-  /** Something other than joins changed the pool balance, so "now less put in" is no longer the interest. */
-  mixed?: boolean;
   unfinished?: Unfinished;
   /** The record as it was before a leave, so taking it back restores it. */
-  beforeLeave?: { round: number } & Pick<MemberRecord, "joins" | "lastExit" | "mixed">;
+  beforeLeave?: { round: number } & Pick<MemberRecord, "joins" | "lastExit">;
 };
 
 const EMPTY: MemberRecord = { payments: [], joins: {} };

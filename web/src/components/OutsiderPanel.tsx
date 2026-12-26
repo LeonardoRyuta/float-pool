@@ -6,6 +6,7 @@ import { mainDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
 import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
+import { Reading } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
 
@@ -25,6 +26,8 @@ function Wallet({ d, round, member }: { d: Deployment; round: number; member: Ad
 }
 
 function net(r: RoundView) {
+  if (r.rescued) return "rescued, nothing went to Venus";
+  if (r.rescueOpen) return "closed, not settled in time";
   if (r.state !== "settled") return r.state === "open" ? "open, nothing decrypted" : "closed, net being decrypted";
   if ((r.netRedeem ?? 0n) > 0n) return `${formatDollars((r.netRedeem! * (r.dollarsPerShare ?? 0n)) / 1_000_000_000n)} U out of Venus`;
   return `${formatDollars(r.netSupply ?? 0n)} U into Venus`;
@@ -69,7 +72,7 @@ export function OutsiderPanel() {
           <h3>Public</h3>
           <p>Every address, who joined or left each round, what was made private or public, each round's net, and the pool total.</p>
           {!d && <p className="empty">The Float pool is not deployed on the testnet yet, so there is nothing to list.</p>}
-          {d && !pool.data && <p>{pool.isError ? "The RPC did not answer; retrying." : "Reading the chain…"}</p>}
+          {d && !pool.data && <p><Reading /></p>}
           {d && pool.data && <Public d={d} pool={pool.data} />}
         </section>
         <section data-testid="outsider-hidden">

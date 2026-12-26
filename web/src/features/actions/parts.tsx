@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pending } from "../../components/Pending";
+import { parseDollars } from "./money";
 import { useTask, useTaskError } from "./session";
 
 /** The step a running action is at, or why the last one stopped. Sits next to the button that started it. */
@@ -22,6 +23,9 @@ export function AmountField(p: { id: string; label: string; value: string; onCha
         />
         <span aria-hidden="true">U</span>
       </span>
+      {p.value.trim() !== "" && !parseDollars(p.value) && (
+        <small className="amount-hint" role="alert" data-testid="amount-hint">Type an amount above zero, such as 25 or 25.50: digits only, at most two decimals, no commas.</small>
+      )}
     </label>
   );
 }

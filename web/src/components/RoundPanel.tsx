@@ -32,7 +32,7 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
       setState("failed");
     }
   };
-  const opened = you && mine && round.state !== "settled";
+  const opened = you && mine && round.state !== "settled" && !info?.claimTx;
   const amounts = opened
     ? [
         mine.joinDollarUnits > 0n && `Your ${formatDollars(mine.joinDollarUnits)} in`,
@@ -49,12 +49,12 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
         {opened && amounts.length ? (
           <>
             <SealedAmount state="open" text={amounts.join(", ")} />
-            <small>only you can read this</small>
+            <small>opened for you; sealed on the explorer</small>
           </>
         ) : (
           <SealedAmount state={state === "decrypting" ? "decrypting" : "sealed"} />
         )}
-        {you && !opened && round.state !== "settled" && (
+        {you && !opened && round.state !== "settled" && !info?.claimTx && (
           <button className="quiet" onClick={reveal} disabled={state === "decrypting"}>
             {state === "failed" ? "Decryption did not answer. Try again" : "Show mine"}
           </button>
@@ -70,13 +70,13 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
 function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const openCard = useOpenCard();
   const txs = useRoundTxs(d, round).data;
-  const at = round.state === "open" ? 0 : round.state === "closed" ? 2 : 4;
+  const at = round.state === "open" ? 0 : round.state === "closed" && !round.rescued ? 2 : 4;
   const redeem = (round.netRedeem ?? 0n) > 0n;
   const steps = [
     { label: "Open" },
     { label: "Closed", tx: txs?.closeTx },
-    { label: "Working out the difference" },
-    { label: redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx },
+    { label: round.rescued ? "Not settled in time" : "Working out the difference" },
+    { label: round.rescued ? "Returned to every member" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx },
   ];
   return (
     <ol className="stepper">
@@ -95,6 +95,8 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
 
 function netText(round: RoundView) {
   if (round.state === "open") return "Net: nothing is decrypted until the round closes.";
+  if (round.rescued) return "Net: nothing went to Venus, and every member got their exact amount back. The net itself stays publicly readable.";
+  if (round.rescueOpen) return "Net: not settled in time, so nothing goes to Venus.";
   if (round.state === "closed") return "Net: waiting for Zama's key network.";
   const redeem = (round.netRedeem ?? 0n) > 0n;
   const dollars = redeem ? (round.netRedeem! * (round.dollarsPerShare ?? 0n)) / 1_000_000_000n : (round.netSupply ?? 0n);
@@ -108,7 +110,7 @@ export function RoundPanel({ d, round, pool }: { d: Deployment; round: RoundView
     <section className="panel round">
       <div className="panel-head">
         <h2 data-testid="round-id">Round {round.id}</h2>
-        <span className={`state state-${round.state}`} data-testid="round-state">{round.state}</span>
+        <span className={`state state-${round.state}`} data-testid="round-state">{round.rescued ? "rescued" : round.state}</span>
         <span data-testid="round-members">
           {round.state !== "open"
             ? `${round.members.length} members`
@@ -133,11 +135,11 @@ export function RoundPanel({ d, round, pool }: { d: Deployment; round: RoundView
       )}
       <Stepper d={d} round={round} />
       <ul className="lines" data-testid="round-lines">
-        <li>Joins: sealed, never decrypted.</li>
-        <li>Exits: sealed, never decrypted.</li>
+        <li>Join total: sealed. The pool never publishes it.</li>
+        <li>Exit total: sealed. The pool never publishes it.</li>
         <li className="net" data-testid="round-net">{netText(round)}</li>
       </ul>
-      {round.state === "closed" && (
+      {round.state === "closed" && !round.rescueOpen && (
         <p data-testid="replay-button"><a href="#/replay">Watch a real round (no wallet)</a> while this one settles.</p>
       )}
       <RoundControls deployment={d} round={round} />

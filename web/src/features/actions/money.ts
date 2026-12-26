@@ -4,7 +4,7 @@ import {
 } from "@float/core";
 import { parseEventLogs, zeroAddress } from "viem";
 import { pc } from "../../app/env";
-import { setOwnPending } from "../../app/stores";
+import { ownPending, setOwnPending, type OwnPending } from "../../app/stores";
 import { readRecord, updateRecord } from "./member";
 import type { Session } from "./session";
 
@@ -24,18 +24,29 @@ async function roundOf(d: Deployment, hash: Hash): Promise<number> {
   return Number((event.args as { round: bigint }).round);
 }
 
-/** What the pool really holds for this member in a round. It is what arrived, not what was typed. */
-async function openOwnPending(s: Session, round: number) {
-  try {
-    const amounts = await s.a.pendingAmounts(round);
-    setOwnPending(s.d.pool, round, s.me, amounts);
-    return amounts;
-  } catch {
-    return null; // the row keeps its "Show mine" button
+/**
+ * What the pool really holds for this member in a round. It is what arrived, not what was typed. The key network may
+ * need a moment before it can open a value this new; after three tries the row keeps its "Show mine" button.
+ */
+async function openOwnPending(s: Session, round: number, tx: Hash, side: keyof OwnPending) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((done) => setTimeout(done, 3_000));
+    try {
+      let amounts = await s.a.pendingAmounts(round);
+      if (amounts.joinDollarUnits + amounts.exitShareUnits === 0n) {
+        // A fast keeper has already paid it out; the transaction still holds the amount it moved.
+        const before = ownPending(s.d.pool, round, s.me) ?? { joinDollarUnits: 0n, exitShareUnits: 0n };
+        amounts = { ...before, [side]: before[side] + (await s.a.transferAmount(tx)) };
+      }
+      return setOwnPending(s.d.pool, round, s.me, amounts);
+    } catch {
+      // try again
+    }
   }
 }
 
-export async function addToPool(s: Session, dollarUnits: bigint) {
+/** Returns the round it joined. */
+export async function addToPool(s: Session, dollarUnits: bigint): Promise<number> {
   const sent = await s.a.addToPool(dollarUnits);
   ["Allowed the private dollars contract", "Made 1,000 private", "Joined"].slice(-sent.length).forEach((title, i) => {
     const last = i === sent.length - 1;
@@ -48,14 +59,14 @@ export async function addToPool(s: Session, dollarUnits: bigint) {
     const at = r.joins[round]?.at ?? new Date().toISOString();
     return { lastJoin: String(dollarUnits), joins: { ...r.joins, [round]: { dollarUnits: String(before + dollarUnits), at, tx } } };
   });
-  await openOwnPending(s, round);
+  await openOwnPending(s, round, tx, "joinDollarUnits");
+  return round;
 }
 
 export async function pay(s: Session, to: Address, dollarUnits: bigint): Promise<Hash> {
   const { hash } = await s.a.pay(to, dollarUnits);
   s.record(hash, "Paid", formatDollars(dollarUnits));
   updateRecord(s.d.pool, s.me, (r) => ({
-    mixed: true,
     payments: [{ hash, to, dollarUnits: String(dollarUnits), at: new Date().toISOString() }, ...r.payments],
   }));
   return hash;
@@ -81,13 +92,13 @@ export async function leave(s: Session, dollarUnits: bigint | null) {
   const { hash } = await s.a.leave(units);
   s.record(hash, "Left the pool", formatDollars(dollars));
   const round = await roundOf(s.d, hash);
-  updateRecord(s.d.pool, s.me, ({ joins, lastExit, mixed }) => ({
-    beforeLeave: { round, joins, lastExit, mixed },
+  updateRecord(s.d.pool, s.me, ({ joins, lastExit }) => ({
+    beforeLeave: { round, joins, lastExit },
     lastExit: String(dollars),
     // Leaving with everything ends the position; the next join starts a new one.
-    ...(units === "all" ? { joins: {}, mixed: false } : { mixed: true }),
+    ...(units === "all" && { joins: {} }),
   }));
-  await openOwnPending(s, round);
+  await openOwnPending(s, round, hash, "exitShareUnits");
 }
 
 export async function takeBack(s: Session, round: number) {
@@ -97,7 +108,7 @@ export async function takeBack(s: Session, round: number) {
   updateRecord(s.d.pool, s.me, (r) => {
     const undo = r.beforeLeave?.round === round ? r.beforeLeave : undefined;
     const { [round]: _gone, ...joins } = undo?.joins ?? r.joins;
-    return { joins, lastJoin: Object.values(joins).at(-1)?.dollarUnits, ...(undo && { lastExit: undo.lastExit, mixed: undo.mixed }), beforeLeave: undefined };
+    return { joins, lastJoin: Object.values(joins).at(-1)?.dollarUnits, ...(undo && { lastExit: undo.lastExit }), beforeLeave: undefined };
   });
 }
 
@@ -128,7 +139,7 @@ export async function leaveInPublic(s: Session, dollarUnits: bigint | null, from
   s.step("Sending");
   const { sent, requestId } = await s.exit.request(wanted.units);
   updateRecord(s.d.pool, s.me, () => ({
-    mixed: true, unfinished: { kind: "publicExit", requestId, dollarUnits: String(wanted.dollars) },
+    unfinished: { kind: "publicExit", requestId, dollarUnits: String(wanted.dollars) },
     ...(wanted.units === "all" && { joins: {} }),
   }));
   s.record(sent.hash, "Asked to leave in public");

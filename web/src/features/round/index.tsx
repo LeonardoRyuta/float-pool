@@ -33,6 +33,7 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const bound = known && inferences({ rounds: [known], facts: {}, house }).find((i) => i.who === "outsider");
   const [low, high] = [bound?.lowDollarUnits, bound?.highDollarUnits];
   const you = others.length === 1 && same(others[0], signer?.address);
+  const whose = you ? "your amount" : "the independent member's amount";
   return (
     <div className="house">
       <p data-testid="house-truth">
@@ -40,13 +41,15 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
         finish {seated >= needed - 1 ? "alone" : "sooner"}.{" "}
         {others.length > 1
           ? "We know the house amounts, so the round's net tells us what everyone else moved together."
-          : "We can work out your amount from the round's net; outsiders cannot."}
+          : others.length === 1
+            ? `We can work out ${whose} from the round's net. An outsider gets at most a range.`
+            : "If nobody else joins, we can work out your amount from the round's net. An outsider gets at most a range."}
       </p>
       <p data-testid="independent-members">Independent members: {others.length} of {Math.max(needed, round.members.length)}</p>
       {bound && (
         <p data-testid="outsider-bound">
           {low !== undefined && high !== undefined
-            ? `An outsider can place ${you ? "your amount" : "the independent member's amount"} between ${formatDollars(low)} and ${formatDollars(high)}.`
+            ? `An outsider can place ${whose} between ${formatDollars(low)} and ${formatDollars(high)}.`
             : bound.text}
         </p>
       )}
@@ -139,7 +142,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
       if (answer.ok) return finishRound(s, round.id, usual); // someone joined in the meantime
       setRefused(true);
     });
-  const finishable = round.state === "open" ? !held : round.state === "closed" || !!unpaid?.length;
+  const finishable = round.state === "open" ? !held : !round.rescued && (round.state === "closed" || !!unpaid?.length);
 
   return (
     <>
@@ -150,7 +153,13 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
       {round.state === "settled" && <MovedVersusSeen d={d} round={round} />}
       {(round.state === "open" || mine) && <HouseTruth d={d} round={round} />}
       {round.state === "closed" && <Slow round={round} />}
-      {round.state === "closed" && round.rescueOpen && (
+      {round.rescued && (
+        <p className="note" data-testid="rescued-note">
+          This round was not settled in time and was rescued. If you join again, choose a different amount: this round's net stays
+          public, and two nets that differ by one person show that person's amount.
+        </p>
+      )}
+      {round.rescueOpen && !round.rescued && (
         <p className="warn">This round was not settled in time. Rescue returns every member's exact amount; it needs no decryption.</p>
       )}
       {held && refused && round.members.length > 0 && <Held d={d} round={round} />}

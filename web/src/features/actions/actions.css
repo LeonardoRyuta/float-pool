@@ -22,3 +22,4 @@
 .position { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
 
 @media (max-width: 900px) { .moves { grid-template-columns: minmax(0, 1fr); } }
+.amount-hint { color: var(--warn); font-weight: 400; }

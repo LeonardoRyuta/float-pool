@@ -1,27 +1,64 @@
 // What the round shows for our own recorded amounts, and the technical details: the live check that the two totals stay
 // sealed, and what is new here.
-import { abis, disclosedKey, formatDollars, movedVersusSeen, readSealProof, type Deployment, type RoundView, type TotalSeal } from "@float/core";
+import { abis, disclosedKey, formatDollars, movedVersusSeen, readSealProof, type Address, type Deployment, type RoundView, type TotalSeal } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useCast } from "../../app/cast";
+import { GUEST_ROLE, useCast } from "../../app/cast";
 import { pc, REPO } from "../../app/env";
 import { useSigner } from "../../app/signer";
+import { useOwnAmounts } from "../../app/stores";
 import { short } from "../../components/Who";
 import { useRoundKinds } from "../actions/figures";
 
-/** Only for a round whose amounts we disclosed, and only when they add up to the net on chain. */
-export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView }) {
+/** Everyone's amount in a round, as far as this browser knows it: decrypted by a wallet used here, or disclosed by us. */
+function useAmounts(d: Deployment, round: RoundView) {
   const cast = useCast();
+  const own = useOwnAmounts(d.pool, round.id);
+  const key = disclosedKey(d.pool, round.id);
+  const chosen = Object.entries(cast.disclosed).find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1];
+  const of = (side: Record<string, string> | undefined, who: Address) => Object.entries(side ?? {}).find(([a]) => a.toLowerCase() === who.toLowerCase())?.[1];
+  const joins: Record<Address, string> = {};
+  const exits: Record<Address, string> = {};
+  let read = 0;
+  for (const who of round.members) {
+    const mine = own[who.toLowerCase()];
+    // An exit is a number of shares; the round's pinned rate, which is public, turns it into the dollars paid out.
+    const out = mine && (BigInt(mine.exitShares) * (round.dollarsPerShare ?? 0n)) / 1_000_000_000n;
+    const [join, exit] = mine ? [mine.join, String(out)] : [of(chosen?.joins, who), of(chosen?.exits, who)];
+    if (mine) read++;
+    if (join && join !== "0") joins[who] = join;
+    if (exit && exit !== "0") exits[who] = exit;
+  }
+  const ours = round.members.every((m) => cast.labels[m] && cast.labels[m]!.role !== GUEST_ROLE);
+  return { joins, exits, read, ours, cast: { labels: cast.labels, disclosed: { [key]: { joins, exits } } } };
+}
+
+/** "300", or "79.50" when there are cents. */
+const plain = (units: bigint) => formatDollars(units).replace(/\.00$/, "");
+
+/** Only when every member's amount is known here, they add up to the net on chain, and neither total was published. */
+export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView }) {
+  const { joins, exits, read, ours, cast } = useAmounts(d, round);
   const seen = movedVersusSeen(cast, d, round);
-  if (!seen?.matchesChain) return null;
-  const key = disclosedKey(d.pool, round.id).toLowerCase();
-  const amounts = Object.entries(cast.disclosed).find(([k]) => k.toLowerCase() === key)![1];
-  const sum = (side: Record<string, string>) => formatDollars(Object.values(side).reduce((t, v) => t + BigInt(v), 0n));
+  const seals = useQuery({
+    queryKey: ["totals-sealed", d.pool, round.id],
+    enabled: !!seen?.matchesChain,
+    queryFn: () => readSealProof(pc, d, round.id, round.members),
+  }).data;
+  const opened = (t: TotalSeal) => t.publiclyDecryptable || t.allowedToOthers.length > 0;
+  if (!seen?.matchesChain || !seals || opened(seals.joinTotal) || opened(seals.exitTotal)) return null;
+  const sum = (side: Record<string, string>) => Object.values(side).reduce((t, v) => t + BigInt(v), 0n);
+  const [came, went] = [sum(joins), sum(exits)];
+  const sealed = "(not readable on chain)";
+  const label = ours
+    ? `amounts we chose ${sealed}${read ? `; ${read} of ${round.members.length} read by this browser's own wallets` : ""}`
+    : `amounts read by this browser's own wallets${read < round.members.length ? ", the rest disclosed by us" : ""} ${sealed}`;
   return (
     <p className="moved" data-testid="moved-vs-seen">
-      <b>{sum(amounts.joins)}</b> in, <b>{sum(amounts.exits)}</b> out, both sealed{" "}
-      <span className="disclosed" data-testid="disclosed-label">(amounts we chose (not readable on chain))</span>. Only{" "}
-      <b>{formatDollars(seen.seenDollarUnits)}</b> was ever decrypted.
+      <b>{plain(came)}</b> in, <b>{plain(went)}</b> out,{" "}
+      {came > 0n && went > 0n ? "both sealed" : "each person's amount sealed"}{" "}
+      <span className="disclosed" data-testid="disclosed-label">({label})</span>. Only <b>{plain(seen.seenDollarUnits)}</b>
+      {came > 0n && went > 0n ? " was ever decrypted." : ", the sum, was ever decrypted."}
     </p>
   );
 }

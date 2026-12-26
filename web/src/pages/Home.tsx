@@ -9,6 +9,7 @@ import { LOCAL, mainDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
 import { useLiveRate, usePool } from "../app/queries";
 import { HEADLINE, TRUST_LINE } from "../app/copy";
 import { NetLine } from "../components/NetLine";
+import { Reading } from "../components/Reading";
 import { SealedAmount } from "../components/SealedAmount";
 
 /** A recorded payment of one kind from the bundled run files, if there is one. */
@@ -54,7 +55,7 @@ export function Home() {
   const openCard = useOpenCard();
   const plain = usePublicAmount();
   const sealedPay = recorded("pay");
-  const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? "reading…" : `${rate.data.toFixed(2)}% a year`;
+  const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? <Reading text="reading…" /> : `${rate.data.toFixed(2)}% a year`;
   const addresses: [string, Address][] = d
     ? [["Float pool", d.pool], ["Private dollars", d.dollars], ["Pool balance", d.shares], ["Venus vU market", d.vToken]]
     : [["Venus vU market", VENUS_VU], ["Test dollar contract", TEST_U]];
@@ -96,7 +97,7 @@ export function Home() {
           live={
             <>
               In the pool right now:{" "}
-              <b>{!d ? "no pool on testnet yet" : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : "reading…"}</b>
+              <b>{!d ? "no pool on testnet yet" : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : <Reading text="reading…" />}</b>
             </>
           }
           foot={

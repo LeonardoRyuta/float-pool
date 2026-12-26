@@ -13,7 +13,11 @@ export function TopBar() {
           Local mock chain: nothing here is encrypted for real
         </span>
       )}
-      {ours && <span className="ours" data-testid="ours-label">All wallets on this screen are ours (test wallets).</span>}
+      {ours !== "none" && (
+        <span className="ours" data-testid="ours-label">
+          {ours === "all" ? "All wallets on this screen are ours (test wallets)." : "Wallets with a name are ours (test wallets)."}
+        </span>
+      )}
     </header>
   );
 }

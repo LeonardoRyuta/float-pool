@@ -9,7 +9,13 @@
   <script>
     // The cross-origin isolation shim roughly halves browser encryption time. ?coi=0 switches it off (self-test).
     const coiOn = new URLSearchParams(location.search).get("coi") !== "0";
-    window.coi = { shouldRegister: () => coiOn, shouldDeregister: () => !coiOn, coepCredentialless: () => true };
+    // Where service workers are blocked, register() may resolve to nothing, which the shim does not expect.
+    const workers = navigator.serviceWorker;
+    if (workers) {
+      const register = workers.register.bind(workers);
+      workers.register = (...args) => register(...args).then((r) => r ?? Promise.reject(new Error("service workers are blocked")));
+    }
+    window.coi = { quiet: true, shouldRegister: () => coiOn, shouldDeregister: () => !coiOn, coepCredentialless: () => true };
   </script>
   <script src="coi-serviceworker.min.js"></script>
 </head>

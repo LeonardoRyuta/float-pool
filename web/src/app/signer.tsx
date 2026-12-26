@@ -49,6 +49,15 @@ export function useGuestWallets() {
   }).data;
 }
 
+/** Why connecting did not work, in words a visitor can act on. */
+function sayWhy(e: unknown): string {
+  const { name, code, message } = e as { name?: string; code?: number; message?: string };
+  if (name === "ProviderNotFoundError") return "No wallet found in this browser. Install one, such as MetaMask, or choose one of the other two ways in.";
+  if (name === "UserRejectedRequestError" || code === 4001) return "You declined in your wallet. Press Connect my wallet to be asked again.";
+  if (code === -32002) return "Your wallet already has a request open. Answer it there.";
+  return (message ?? String(e)).split("\n")[0]!;
+}
+
 export function SignerProvider({ children }: { children: ReactNode }) {
   const [own, setOwn] = useState<Signer | null>(stored);
   const [error, setError] = useState<string | null>(null);
@@ -59,10 +68,16 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const { disconnect: wagmiDisconnect } = useDisconnect();
   const { switchChainAsync } = useSwitchChain();
 
+  const elsewhere = account.isConnected && account.chainId !== CHAIN_ID;
+  // Refused, or accepted without effect: `wrongChain` below stays on screen until the wallet is really here.
+  const askToSwitch = useCallback(() => void switchChainAsync({ chainId: CHAIN_ID }).catch(() => {}), [switchChainAsync]);
   useEffect(() => {
-    if (account.isConnected && account.chainId !== CHAIN_ID)
-      switchChainAsync({ chainId: CHAIN_ID }).catch(() => setError(`Switch your wallet to chain ${CHAIN_ID}.`));
-  }, [account.isConnected, account.chainId, switchChainAsync]);
+    if (elsewhere) askToSwitch();
+  }, [elsewhere, account.chainId, askToSwitch]);
+  const wrongChain =
+    elsewhere && !own
+      ? `Your wallet is on another network (chain ${account.chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press Connect my wallet to be asked again.`
+      : null;
 
   const signer = useMemo<Signer | null>(() => {
     if (own) return own;
@@ -79,13 +94,14 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const api: SignerApi = {
     signer,
     guests: guests ?? [],
-    error,
+    error: wrongChain ?? error,
     async connectInjected() {
       clear();
+      if (account.isConnected) return elsewhere ? askToSwitch() : undefined;
       try {
-        await connectAsync({ connector: connectors[0]!, chainId: CHAIN_ID });
+        await connectAsync({ connector: connectors[0]! }); // the effect above asks for our chain
       } catch (e) {
-        setError(e instanceof Error ? e.message.split("\n")[0]! : String(e));
+        setError(sayWhy(e));
       }
     },
     useGuest() {

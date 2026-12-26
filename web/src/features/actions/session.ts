@@ -90,8 +90,10 @@ const REVERTS: Record<string, string> = {
 
 export function explain(error: unknown): string {
   if (error instanceof BaseError) {
-    if (error.walk((e) => e instanceof UserRejectedRequestError)) return "You declined it in your wallet. Nothing was sent.";
-    if (error.walk((e) => e instanceof InsufficientFundsError)) return "Not enough test BNB for the fee. Nothing was sent.";
+    if (error.walk((e) => e instanceof UserRejectedRequestError)) return "You declined it in your wallet. This step was not sent.";
+    // Nodes word it differently, and viem knows only some of the wordings.
+    const poor = (e: unknown) => e instanceof InsufficientFundsError || /(insufficient|enough) funds/i.test(`${(e as Error)?.message} ${(e as BaseError)?.details}`);
+    if (error.walk(poor)) return "This wallet does not have enough test BNB for the fee. This step was not sent. Send it a little test BNB and try again.";
     const revert = error.walk((e) => e instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const known = revert && REVERTS[revert.data?.errorName ?? ""];
     return `${known || error.shortMessage.split("\n")[0]}`.replace(/\.?$/, ".");

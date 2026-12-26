@@ -2,7 +2,7 @@
 import {
   readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type RoundView,
 } from "@float/core";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { LOCAL, pc, VENUS_VU } from "./env";
 
 const EVERY = LOCAL ? 1500 : 6000;
@@ -19,7 +19,6 @@ export const useRound = (d: Deployment | null, id: number | undefined) =>
     queryFn: () => readRound(pc, d!, id!),
     enabled: !!d && !!id,
     refetchInterval: EVERY,
-    placeholderData: keepPreviousData,
   });
 
 /** The newest rounds, current one first. */

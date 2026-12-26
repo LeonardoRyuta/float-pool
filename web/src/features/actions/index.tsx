@@ -24,12 +24,14 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
   const busy = !!useTask();
   const cast = useCast();
   const facts = usePublicFacts(d, me).data!;
-  const round = useRound(d, usePool(d).data?.currentRound).data;
   const { figures } = useFigures();
   const [text, setText] = useState("");
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ amount: string; round: number } | null>(null);
+  // True only while the money waits in the round it joined: not after a take-back, a rescue or the settlement.
+  const joined = useRound(d, done?.round).data;
+  const waits = joined && joined.state !== "settled" && !joined.rescued && joined.members.includes(me);
+  const houseThere = houseOf(cast).filter((h) => joined?.members.includes(h)).length;
   const units = parseDollars(text);
-  const house = houseOf(cast).filter((h) => round?.members.includes(h)).length;
   const first = facts.madePrivate === 0n;
   const tooMuch =
     units &&
@@ -48,8 +50,9 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
         if (!units || tooMuch) return;
         setDone(null);
         const start = first ? "Making 1,000 dollars private" : "Checking your private dollars";
-        if (await run("add", start, (s) => addToPool(s, units))) {
-          setDone(formatDollars(units));
+        let round = 0;
+        if (await run("add", start, async (s) => { round = await addToPool(s, units); })) {
+          setDone({ amount: formatDollars(units), round });
           setText("");
         }
       }}
@@ -73,9 +76,10 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
       )}
       <button className={`button ${primary ? "" : "secondary"}`} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add to the pool</button>
       <Progress of="add" />
-      {done && (
+      {done && waits && (
         <p className="done" data-testid="added">
-          Your {done} is hidden from outsiders.{house > 0 && " We run the house wallets in this round, so we can work it out; see the round below."}
+          Your {done.amount} is hidden from outsiders.
+          {houseThere > 0 && ` We run the house wallets in this round${houseThere === joined.members.length - 1 ? ", so we can work it out" : ""}; see the round below.`}
         </p>
       )}
     </Move>
@@ -97,7 +101,7 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
   const contract = [d.pool, d.shares, d.dollars, d.underlying, d.vToken, zeroAddress].some((a) => a.toLowerCase() === address.toLowerCase());
   const badAddress =
     address !== "" &&
-    (!isAddress(address) ? "That is not a complete address." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : contract && "That is not a person's wallet: it is a contract of Float, Venus or the test dollar, or the empty address. Money sent there is lost.");
+    (!isAddress(address, { strict: false }) ? "That is not a complete address: it should be 0x and 40 more characters." : !isAddress(address) ? "This address has a typo: its capital letters do not match the rest. Copy it again." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : contract && "That is not a person's wallet: it is a contract of Float, Venus or the test dollar, or the empty address. Money sent there is lost.");
   const amount = units && fit(units, worth);
   const tooMuch = amount && worth !== undefined && amount > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
   const last = payments.find((p) => p.hash === sent);

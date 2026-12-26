@@ -8,6 +8,7 @@ import { CHAIN_ID } from "./env";
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 const changed = () => listeners.forEach((f) => f());
+window.addEventListener("storage", changed); // the same site in another tab, for example a second wallet of yours
 
 export type Activity = { hash: Hash; title: string; detail?: string; at: string };
 const key = (who: Address) => `float.activity.${CHAIN_ID}.${who.toLowerCase()}`;
@@ -26,11 +27,29 @@ export function useActivity(who: Address | undefined): Activity[] {
 export type OwnPending = { joinDollarUnits: bigint; exitShareUnits: bigint };
 const own = new Map<string, OwnPending>();
 const ownKey = (pool: Address, round: number, who: Address) => `${pool}:${round}:${who}`.toLowerCase();
+const roundKey = (pool: Address, round: number) => `float.own.${CHAIN_ID}.${pool}:${round}`.toLowerCase();
+type Kept = Record<string, { join: string; exitShares: string }>;
+const parseKept = (raw: string | null) => JSON.parse(raw ?? "{}") as Kept;
 
+/** `value`: what the wallet decrypted, never what was typed. Kept in this browser, so a settled round can be summed up. */
 export function setOwnPending(pool: Address, round: number, who: Address, value: OwnPending | null) {
-  if (value) own.set(ownKey(pool, round, who), value);
-  else own.delete(ownKey(pool, round, who));
+  const kept = parseKept(localStorage.getItem(roundKey(pool, round)));
+  if (value) {
+    own.set(ownKey(pool, round, who), value);
+    kept[who.toLowerCase()] = { join: String(value.joinDollarUnits), exitShares: String(value.exitShareUnits) };
+  } else {
+    own.delete(ownKey(pool, round, who));
+    delete kept[who.toLowerCase()];
+  }
+  localStorage.setItem(roundKey(pool, round), JSON.stringify(kept));
   changed();
 }
+export const ownPending = (pool: Address, round: number, who: Address) => own.get(ownKey(pool, round, who));
 export const useOwnPending = (pool: Address, round: number, who: Address) =>
   useSyncExternalStore(subscribe, () => own.get(ownKey(pool, round, who)));
+
+/** What each wallet used in this browser moved in a round, by lower-case address. */
+export function useOwnAmounts(pool: Address, round: number): Kept {
+  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(roundKey(pool, round)));
+  return parseKept(raw);
+}

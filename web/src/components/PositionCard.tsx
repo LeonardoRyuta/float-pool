@@ -1,15 +1,13 @@
 // A position of one of our wallets, from a bundled run file. The value itself needs that wallet's decryption.
-import { formatDollars, positionFromRun } from "@float/core";
+import { formatDollars } from "@float/core";
 import { useOpenCard } from "../app/card";
-import { bundledRuns, useCast } from "../app/cast";
+import { recordedPosition } from "../app/cast";
 import { useSigner } from "../app/signer";
 
 export function PositionCard() {
   const { signer } = useSigner();
-  const cast = useCast();
   const openCard = useOpenCard();
-  const label = signer && cast.labels[signer.address]?.label;
-  const position = label ? bundledRuns.map((run) => positionFromRun(run, label)).find(Boolean) : null;
+  const position = signer && recordedPosition(signer.address);
   if (!position) return null;
   const days = Math.floor((Date.now() - Date.parse(position.joinedAt)) / 86_400_000);
   return (
