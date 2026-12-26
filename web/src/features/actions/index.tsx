@@ -1,2 +1,295 @@
-/** Placeholder until WP-21: add to the pool, pay, leave, cash out. */
-export const ActionsPanel = () => <p className="soon">Adding, paying, leaving and cashing out are not built into this page yet.</p>;
+// What a member can do: get test dollars, add to the pool, pay, leave, cash out. Paying, leaving and cashing out
+// appear once there is a balance to do it with.
+import { formatDollars, HOUSE_RANGES, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
+import { useState } from "react";
+import { getAddress, isAddress } from "viem";
+import { useOpenCard } from "../../app/card";
+import { useCast } from "../../app/cast";
+import { mainDeployment } from "../../app/env";
+import { usePool, usePublicFacts, useRound } from "../../app/queries";
+import { useSigner } from "../../app/signer";
+import { short } from "../../components/Who";
+import "./actions.css";
+import { askForFigures, houseOf, isZero, useFigures } from "./figures";
+import { useRecord } from "./member";
+import { addToPool, cashOut, finishUnfinished, fit, leave, parseDollars, pay } from "./money";
+import { AmountField, Move, Progress } from "./parts";
+import { LeaveInPublic, RevealWarning, useRevealRisk } from "./reveal";
+import { useRun, useTask } from "./session";
+
+const WRAP = 1_000_000_000n; // every wallet makes the same 1,000 private, so that amount says nothing about the join
+
+function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean }) {
+  const run = useRun();
+  const busy = !!useTask();
+  const cast = useCast();
+  const facts = usePublicFacts(d, me).data!;
+  const round = useRound(d, usePool(d).data?.currentRound).data;
+  const { figures } = useFigures();
+  const [text, setText] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const units = parseDollars(text);
+  const house = houseOf(cast).filter((h) => round?.members.includes(h)).length;
+  const first = facts.madePrivate === 0n;
+  const tooMuch =
+    units &&
+    (first
+      ? units >= WRAP && "You make 1,000 private first and join with less, so the two amounts differ. Choose less than 1,000."
+      : figures && units > figures.privateDollarUnits && facts.publicDollars < WRAP &&
+        `You have ${formatDollars(figures.privateDollarUnits)} private dollars. Choose that or less.`);
+  const large = units && houseOf(cast).length > 0 && units > 2n * HOUSE_RANGES.joinMax;
+
+  return (
+    <Move
+      title="Add to the pool"
+      onSubmit={async () => {
+        if (!units || tooMuch) return;
+        setDone(null);
+        const start = first ? "Making 1,000 dollars private" : "Checking your private dollars";
+        if (await run("add", start, (s) => addToPool(s, units))) {
+          setDone(formatDollars(units));
+          setText("");
+        }
+      }}
+    >
+      <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={setText} />
+      {first && <p className="hint">Your wallet makes 1,000 private first (that figure is public), then joins with this amount, sealed.</p>}
+      {tooMuch && <p className="warn" role="alert" data-testid="add-refused">{tooMuch}</p>}
+      {large && (
+        <p className="warn" data-testid="large-amount-warning">
+          This is large next to the house wallets ({formatDollars(HOUSE_RANGES.joinMin)} to {formatDollars(HOUSE_RANGES.joinMax)} each).
+          From the round's net an outsider can tell roughly how much it is.
+        </p>
+      )}
+      <button className={`button ${primary ? "" : "secondary"}`} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add to the pool</button>
+      <Progress of="add" />
+      {done && (
+        <p className="done" data-testid="added">
+          Your {done} is hidden from outsiders.{house > 0 && " We run the house wallets in this round, so we can work it out; see the round below."}
+        </p>
+      )}
+    </Move>
+  );
+}
+
+function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
+  const run = useRun();
+  const busy = !!useTask();
+  const openCard = useOpenCard();
+  const cast = useCast();
+  const { payments } = useRecord(d.pool, me);
+  const [to, setTo] = useState("");
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState<Hash | null>(null);
+  const units = parseDollars(text);
+  const address = to.trim();
+  const own = [d.pool, d.shares, d.dollars].some((a) => a.toLowerCase() === address.toLowerCase());
+  const badAddress =
+    address !== "" &&
+    (!isAddress(address) ? "That is not a complete address." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : own && "That is one of Float's contracts, not a person.");
+  const amount = units && fit(units, worth);
+  const tooMuch = amount && worth !== undefined && amount > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
+  const last = payments.find((p) => p.hash === sent);
+
+  return (
+    <Move
+      title="Pay someone"
+      onSubmit={async () => {
+        if (!amount || tooMuch || badAddress || !address) return;
+        setSent(null);
+        let hash: Hash | null = null;
+        // Two units short of everything: the core library rounds a payment up to the next share unit.
+        const value = amount === worth ? amount - 2n : amount;
+        if (await run("pay", "Checking your pool balance", async (s) => { hash = await pay(s, getAddress(address), value); })) {
+          setSent(hash);
+          setText("");
+        }
+      }}
+    >
+      <label className="field">
+        <span>To</span>
+        <input data-testid="pay-to" value={to} placeholder="0x…" autoComplete="off" spellCheck={false} onChange={(e) => setTo(e.target.value)} />
+      </label>
+      <AmountField id="pay-amount" label="Amount" value={text} onChange={setText} />
+      {badAddress && <p className="warn" role="alert">{badAddress}</p>}
+      {tooMuch && <p className="warn" role="alert" data-testid="pay-refused">{tooMuch}</p>}
+      <button className="button" data-testid="pay" disabled={!amount || !!tooMuch || !address || !!badAddress || busy}>Pay</button>
+      <Progress of="pay" />
+      {last && (
+        <p className="done">
+          <span data-testid="sent-amount">Sent {formatDollars(BigInt(last.dollarUnits))} U to {cast.labels[last.to]?.label ?? short(last.to)}</span>.
+          The amount is sealed on the explorer.{" "}
+          <button type="button" className="quiet" onClick={() => openCard(last.hash)}>What the explorer shows</button>
+        </p>
+      )}
+    </Move>
+  );
+}
+
+function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
+  const run = useRun();
+  const busy = !!useTask();
+  const [text, setText] = useState("");
+  const [done, setDone] = useState(false);
+  const typed = parseDollars(text);
+  const units = typed && fit(typed, worth);
+  const unclear = text.trim() !== "" && !units;
+  const tooMuch = units && worth !== undefined && units > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
+  const empty = worth === 0n;
+  return (
+    <Move
+      title="Leave the pool"
+      onSubmit={async () => {
+        if (unclear || tooMuch || empty) return;
+        setDone(false);
+        if (await run("leave", "Checking your pool balance", (s) => leave(s, units))) {
+          setDone(true);
+          setText("");
+        }
+      }}
+    >
+      <AmountField id="leave-amount" label="Amount, or leave empty for everything" value={text} placeholder="everything" onChange={setText} />
+      {tooMuch && <p className="warn" role="alert" data-testid="leave-refused">{tooMuch}</p>}
+      <button className="button secondary" data-testid="leave-all" disabled={busy || unclear || !!tooMuch || empty}>Leave the pool</button>
+      <Progress of="leave" />
+      {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. Your private dollars arrive when it is finished.</p>}
+      <p className="hint">No need to wait for anyone: alone it is public.</p>
+      <LeaveInPublic amount={units} disabled={unclear || !!tooMuch || empty} />
+    </Move>
+  );
+}
+
+function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
+  const run = useRun();
+  const busy = !!useTask();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [armed, setArmed] = useState<bigint | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const typed = parseDollars(text);
+  const units = typed && fit(typed, balance);
+  const risks = useRevealRisk(units, "private");
+  const tooMuch = units && balance !== undefined && units > balance && `You have ${formatDollars(balance)} private dollars. Nothing was sent.`;
+  const flagged = !!risks?.length && !tooMuch;
+  const change = (value: string) => {
+    setText(value);
+    setArmed(null);
+  };
+
+  if (!open)
+    return (
+      <Move title="Cash out">
+        <p className="hint">Turns private dollars (hidden) into public dollars (visible to everyone) in your wallet.</p>
+        <button
+          type="button" className="button secondary" data-testid="cash-out" disabled={busy}
+          onClick={() => {
+            askForFigures(me); // the warnings need your own figures
+            setDone(null);
+            setOpen(true);
+          }}
+        >
+          Cash out
+        </button>
+        <Progress of="cash-out" />
+        {done && <p className="done" data-testid="cashed-out">{done} U arrived at your address, in public.</p>}
+      </Move>
+    );
+  return (
+    <Move
+      title="Cash out"
+      onSubmit={async () => {
+        if (!units || tooMuch || !risks) return;
+        if (flagged && armed !== units) return setArmed(units);
+        if (await run("cash-out", "Checking your private dollars", (s) => cashOut(s, units))) {
+          setDone(formatDollars(units));
+          change("");
+          setOpen(false);
+        }
+      }}
+    >
+      <AmountField id="cash-out-amount" label="Amount" value={text} onChange={change} describedBy="cash-out-says" />
+      {tooMuch && <p className="warn" role="alert" data-testid="cash-out-refused">{tooMuch}</p>}
+      {units && !tooMuch && (
+        <p id="cash-out-says" className="warn" data-testid="cash-out-warning">Anyone will see {formatDollars(units)} U arrive at your address.</p>
+      )}
+      {flagged && <RevealWarning risks={risks} onUse={(part) => change(formatDollars(part))} />}
+      <p className="buttons">
+        <button className="button secondary" data-testid="cash-out-confirm" disabled={!units || !!tooMuch || !risks || busy}>
+          {units && !risks ? "Reading your balance…" : armed ? "Yes, show it and cash out" : flagged ? "Cash out anyway" : "Cash out"}
+        </button>
+        <button type="button" className="quiet" disabled={busy} onClick={() => setOpen(false)}>Not now</button>
+      </p>
+      {armed && <p className="warn">Press once more to go ahead. This cannot be undone.</p>}
+      <Progress of="cash-out" />
+    </Move>
+  );
+}
+
+/** A cash-out or public exit that stopped half way: closed tab, slow network, refused signature. */
+function Unfinished({ d, me }: { d: Deployment; me: Address }) {
+  const run = useRun();
+  const task = useTask();
+  const { unfinished } = useRecord(d.pool, me);
+  if (!unfinished || (task && task.key !== "unfinished")) return null;
+  return (
+    <div className="unfinished" data-testid="unfinished">
+      <p>
+        Your {unfinished.kind === "cashOut" ? "cash-out" : "exit in public"} of {formatDollars(BigInt(unfinished.dollarUnits))} U is not finished. The money is
+        yours; the last step is missing.
+      </p>
+      <button className="button" data-testid="finish-exit" disabled={!!task} onClick={() => run("unfinished", "Picking it up", finishUnfinished)}>Finish it</button>
+      <Progress of="unfinished" />
+    </div>
+  );
+}
+
+export function ActionsPanel() {
+  const d = mainDeployment();
+  const { signer } = useSigner();
+  const facts = usePublicFacts(d, signer?.address).data;
+  const rate = usePool(d).data?.exchangeRate;
+  const { handles, figures, updating } = useFigures();
+  const round = useRound(d, usePool(d).data?.currentRound).data;
+  const run = useRun();
+  const busy = !!useTask();
+  if (!d || !signer || !facts || !handles) return null;
+
+  const me = signer.address;
+  const hasPool = !isZero(handles.share);
+  // Nothing made private yet, so adding to the pool starts at the faucet. Someone who was only ever paid may never need it.
+  const needsDollars = facts.publicDollars < WRAP && facts.madePrivate === 0n;
+  const waiting = !!round?.members.some((m) => m.toLowerCase() === me.toLowerCase());
+  // While a newer balance is being decrypted the old figure must not refuse anything.
+  const worth = figures && rate && !updating ? sharesToDollars(figures.shareUnits, rate) : undefined;
+  const balance = figures && !updating ? figures.privateDollarUnits : undefined;
+  const faucet = (
+    <Move title="Get test dollars">
+      <p className="hint">1,000 public dollars from the test faucet. They are worth nothing.</p>
+      <button
+        type="button" className={`button ${needsDollars && !hasPool ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}
+        onClick={() =>
+          run("dollars", signer.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending", async (s) =>
+            s.record((await s.a.getTestDollars()).hash, "Got test dollars", "1000.00"))
+        }
+      >
+        Get test dollars
+      </button>
+      <Progress of="dollars" />
+    </Move>
+  );
+  // A new wallet gets fresh state in every form.
+  return (
+    <section className="panel actions" key={me}>
+      <h2>{hasPool ? "Move money" : "Start here"}</h2>
+      <Unfinished d={d} me={me} />
+      <div className="moves">
+        {!hasPool && facts.publicDollars < WRAP && faucet}
+        {!needsDollars && <Add d={d} me={me} primary={!hasPool} />}
+        {hasPool && <Pay d={d} me={me} worth={worth} />}
+        {hasPool && <Leave worth={worth} waiting={waiting} />}
+        {!isZero(handles.dollar) && <CashOut me={me} balance={balance} />}
+        {hasPool && facts.publicDollars < WRAP && faucet}
+      </div>
+    </section>
+  );
+}

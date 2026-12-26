@@ -1,0 +1,99 @@
+// Money leaving the private side in public: say who will see what, and stop a member from giving a payment away.
+import { formatDollars, revealRisk, sharesToDollars, type RevealRisk } from "@float/core";
+import { useEffect, useState } from "react";
+import { mainDeployment } from "../../app/env";
+import { usePool, usePublicFacts } from "../../app/queries";
+import { useSigner } from "../../app/signer";
+import { askForFigures, useFigures } from "./figures";
+import { useRecord } from "./member";
+import { leaveInPublic } from "./money";
+import { Progress } from "./parts";
+import { useRun, useTask } from "./session";
+
+/** `null` while the figures the check needs are still being decrypted. */
+export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): RevealRisk[] | null {
+  const { signer } = useSigner();
+  const d = mainDeployment();
+  const facts = usePublicFacts(d, signer?.address).data;
+  const rate = usePool(d).data?.exchangeRate;
+  const { figures, received, complete } = useFigures();
+  const mine = useRecord(d?.pool, signer?.address);
+  if (!amount) return [];
+  if (!complete || !figures || !facts || !rate) return null;
+  return revealRisk({
+    amountDollarUnits: amount,
+    privateDollarUnits: from === "private" ? figures.privateDollarUnits : sharesToDollars(figures.shareUnits, rate),
+    madePrivate: facts.madePrivate,
+    lastIncomingDollarUnits: received?.dollarValueUnits,
+    // An exit still waiting in the round is the very money being moved, not something it would reveal.
+    lastExitDollarUnits: from !== "round" && mine.lastExit ? BigInt(mine.lastExit) : undefined,
+    lastJoinDollarUnits: mine.lastJoin ? BigInt(mine.lastJoin) : undefined,
+  });
+}
+
+export function RevealWarning({ risks, onUse }: { risks: RevealRisk[]; onUse?(dollarUnits: bigint): void }) {
+  const part = risks[0]?.suggestDollarUnits;
+  if (!risks.length) return null;
+  return (
+    <div className="reveal" role="alert" data-testid="reveal-warning">
+      {risks.map((r) => <p key={r.kind}>{r.message}</p>)}
+      <p>
+        Take out part instead.{" "}
+        {part && onUse && <button type="button" className="quiet" onClick={() => onUse(part)}>Use {formatDollars(part)}</button>}
+      </p>
+    </div>
+  );
+}
+
+/** One key for both places: taking it back empties the round, and with it goes the banner this may have started in. */
+const ID = "leave-public";
+
+/**
+ * "Leave now, in public": no round and no other member. `amount` is what will become public (null: everything), or the
+ * amount waiting in the open round `fromRound`.
+ */
+export function LeaveInPublic({ amount, fromRound, disabled }: { amount: bigint | null; fromRound?: number; disabled?: boolean }) {
+  const run = useRun();
+  const task = useTask();
+  const { signer } = useSigner();
+  const d = mainDeployment();
+  const rate = usePool(d).data?.exchangeRate;
+  const { figures } = useFigures();
+  const [asking, setAsking] = useState(false);
+  const all = figures && rate ? sharesToDollars(figures.shareUnits, rate) : null;
+  const shown = fromRound === undefined ? (amount ?? all) : amount;
+  const risks = useRevealRisk(asking ? shown : null, fromRound === undefined ? "pool" : "round");
+  useEffect(() => {
+    if (asking && signer) askForFigures(signer.address);
+  }, [asking, signer]);
+
+  return (
+    <div className="leave-public">
+      {!asking ? (
+        <button type="button" className="button secondary" data-testid="leave-public" disabled={disabled || !!task} onClick={() => setAsking(true)}>
+          Leave now, in public
+        </button>
+      ) : (
+        <>
+          <p className="warn" data-testid="leave-public-warning">
+            {shown ? <>Anyone will be able to read that you took out {formatDollars(shown)} U.</> : <>Anyone will be able to read the amount.</>}{" "}
+            It takes {fromRound === undefined ? "three" : "four"} transactions and no other member.
+          </p>
+          {risks && <RevealWarning risks={risks} />}
+          <p className="buttons">
+            <button
+              type="button" className="button secondary" data-testid="leave-public-confirm" disabled={!!task || risks === null}
+              onClick={async () => {
+                if (await run(ID, "Reading your pool balance", (s) => leaveInPublic(s, amount, fromRound))) setAsking(false);
+              }}
+            >
+              {risks === null ? "Reading your balance…" : risks.length ? "Show it anyway and leave" : "Yes, leave in public"}
+            </button>
+            <button type="button" className="quiet" disabled={!!task} onClick={() => setAsking(false)}>Not now</button>
+          </p>
+        </>
+      )}
+      <Progress of={ID} />
+    </div>
+  );
+}
