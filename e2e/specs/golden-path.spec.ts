@@ -13,8 +13,9 @@ import { HEADLINE, LEAVING_NEEDS, SUBHEAD, TRUST_LINE } from "../../web/src/app/
 import { LOCAL } from "../fixtures";
 import { as, noFalseClaims, openHistory, tab } from "../local";
 import {
-  chain, expect, keyOf, nettedRound, onEitherChain, openBalance, payBen, pendingSeen, pool, ROOT, roundPanel, script, SLOW, test,
+  chain, expect, keyOf, nettedRound, onEitherChain, openBalance, payBen, pendingSeen, pool, recordEncryption, recordSettlement, ROOT, roundPanel, script, SLOW, test,
 } from "../stage";
+import { picture } from "../pictures";
 import { record } from "../timings";
 
 const CHOSEN = "amounts we chose (not readable on chain)";
@@ -59,11 +60,17 @@ test.describe("golden path", () => {
     await expect(plain).toContainText("Anyone can read this.");
     await expect(plain).not.toContainText(/earning/i);
     await expect(float.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
-    await expect(float).toContainText(LOCAL ? "sealed. Still on Venus." : "sealed. Still earning.");
+    await expect(float).toContainText(LOCAL ? "sealed. Still on Venus." : "Ana paid Ben: sealed. The money stayed in Venus.");
     // First the replay, second "Try it". While no round is recorded the replay button comes last, says so and is disabled.
     const choices = page.locator(".cta").locator("a, button");
     await expect(choices).toHaveText(LOCAL ? ["Try it", "No real rounds on the mock chain"] : ["Watch a real round (no wallet)", "Try it"]);
     if (LOCAL) await expect(choices.last()).toBeDisabled();
+    if (!LOCAL) {
+      await expect(page.getByTestId("net-line")).toBeVisible(SLOW);
+      await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year.*\d+\.\d{2} U/, SLOW);
+      await expect(plain.locator(".pay-figure")).toHaveText("80.00 U");
+    }
+    await picture(page, "A1", "home", "Opens the site", [page.getByTestId("headline"), plain, float, ...(LOCAL ? [] : [page.getByTestId("net-line"), page.getByTestId("live-numbers")])]);
     await expect(page.getByTestId("user-quote").first().getByRole("link")).toHaveAttribute("href", /news\.ycombinator\.com/);
 
     if (LOCAL) {
@@ -79,10 +86,22 @@ test.describe("golden path", () => {
     await expect(card(page)).toContainText("Plain Co.");
     await expect(card(page)).toContainText("Plain Ben");
     await expect(card(page)).toContainText("80.00 U");
+    await picture(page, "A1", "public-payment-card", "Presses What the explorer shows on the public payment", [card(page)]);
     await expect(page.getByTestId("explorer-open-bscscan")).toHaveAttribute("href", /testnet\.bscscan\.com\/tx\/0x[0-9a-f]{64}$/);
+    await closeCard(page);
+    // The sealed card opens the recorded payment it names, not any other recorded payment.
+    await readCard(page, float.getByRole("button", { name: "What the explorer shows" }));
+    await picture(page, "A1", "sealed-payment-card", "Presses What the explorer shows on the payment in Float", [card(page)]);
+    await expect(card(page)).toContainText("Ana");
+    await expect(card(page)).toContainText("Ben");
+    await expect(card(page).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await closeCard(page);
     await readCard(page, page.getByTestId("net-line").getByRole("button"));
     await expect(page.getByTestId("explorer-venus-row")).toContainText("220.00 U supplied");
+    await picture(page, "A1", "netted-card", "Presses the 220.00 in the proof line", [card(page)]);
+    const settled = JSON.parse(readFileSync(join(ROOT, "evidence/runs/netted-01.json"), "utf8")).rounds[0].settleTx;
+    await expect(page.getByTestId("net-line-tx")).toHaveAttribute("href", txUrl(settled));
+    await expect(page.locator("main")).not.toContainText(/example|illustration|mock/i);
   });
 
   test("A2 Ana pays Ben 80 and his phone reads it", async ({ golden }) => {
@@ -97,6 +116,7 @@ test.describe("golden path", () => {
     await expect(card(ana)).toContainText("Ana");
     await expect(card(ana)).toContainText("Ben");
     await expect(card(ana).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
+    await picture(ana, "A2", "payment-card", "Ana pays Ben 80 and opens the receipt", [card(ana)]);
     await expect(card(ana)).not.toContainText("80.00"); // the amount; a bare "80" also matches block 180 or 680
 
     const phone = await g.open("ben", true);
@@ -106,6 +126,7 @@ test.describe("golden path", () => {
     expect(await openBalance(phone)).toBeCloseTo(80, 1);
     await expect(phone.getByTestId("earning")).toContainText(LOCAL ? "a mock Venus market that pays no interest" : "grows at Venus's rate");
     await noSidewaysScroll(phone);
+    await picture(phone, "A2", "ben-phone", "Ben, on his phone, presses Show my balance", [phone.getByTestId("bal-total"), phone.getByTestId("received-amount"), phone.getByTestId("earning")]);
     // Ben did not send that transaction and never put anything in, and still has its card.
     await readCard(phone, phone.locator(".received").getByRole("button"));
     await expect(card(phone).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
@@ -142,10 +163,14 @@ test.describe("golden path", () => {
     await readCard(ana, round.getByRole("button", { name: /^Sent to Venus/ }));
     await expect(ana.getByTestId("explorer-venus-row")).toHaveCount(1);
     await expect(ana.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
+    await picture(ana, "A3", "settlement-card", "Ana opens the settlement's receipt", [card(ana)]);
 
-    const { closedAt, settledBlock, netSupply } = await readRound(chain, pool(), id);
+    const { netSupply } = await readRound(chain, pool(), id);
     expect(Math.abs(Number(netSupply! - 220_000_000n))).toBeLessThanOrEqual(50_000);
-    record("round closed to settled, by the chain's clock", Number((await chain.getBlock({ blockNumber: BigInt(settledBlock!) })).timestamp) - closedAt!);
+    await recordSettlement(id);
+    await recordEncryption(ana);
+    await recordEncryption(ben);
+    await picture(ana, "A3", "netted-round", "Ben leaves with 80, Ana joins with 200, the keeper closes and settles", [round.getByTestId("round-lines"), caption]);
 
     const stranger = await g.stranger();
     await expect(roundPanel(stranger, id).getByTestId("round-net")).toContainText("Net 220.00 U into Venus", SLOW);
@@ -174,6 +199,7 @@ test.describe("golden path", () => {
     const row = round.getByTestId("member-row").filter({ hasText: "Ben" });
     await expect(row.getByRole("button", { name: "Receipt" })).toBeEnabled(SLOW);
     await readCard(ana, row.getByRole("button", { name: "Receipt" }));
+    await picture(ana, "A4", "ben-leave-card", "Ana opens the receipt of Ben's leave", [card(ana)]);
     await expect(card(ana).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await expect(card(ana)).not.toContainText("80.00"); // the amount; a bare "80" also matches block 180 or 680
     await closeCard(ana);
@@ -188,6 +214,7 @@ test.describe("golden path", () => {
     await expect(proof).toContainText(/Exit total 0x\S+: not publicly decryptable, readable only by the pool contract/);
     await expect(proof).toContainText("Net: publicly decryptable, on purpose.");
     await expect(proof).toContainText(/checked on chain at \d\d:\d\d:\d\d/);
+    await picture(ana, "A4", "technical-details", "Ana opens Technical details", [proof, round.getByTestId("delta-table")]);
     const rows = round.getByTestId("delta-table").locator("tr");
     await expect(rows).toHaveCount(3);
     for (const [i, name] of ["Zama's confidential vault", "OpenZeppelin's batcher", "Float"].entries()) await expect(rows.nth(i)).toContainText(name);
@@ -225,6 +252,7 @@ test.describe("golden path", () => {
     await expect(held).toContainText(`You never need other members to get your money. With others your amount stays sealed; alone it is public. ${LEAVING_NEEDS}`);
     await expect(held.getByTestId("take-back")).toHaveText("Take it back");
     await expect(held.getByTestId("leave-public")).toHaveText("Leave now, in public");
+    await picture(dee, "A5", "round-held", "Dee leaves alone and presses Close round", [held]);
     expect(await current(), "no close transaction").toBe(open);
     expect(await nonce(), "only the leave was sent").toBe(sent + 1);
     await held.getByTestId("take-back").click();
@@ -273,6 +301,7 @@ test.describe("golden path", () => {
     await expect(worked).toContainText(`Any member of round ${netted} knows what the other 2 put in or took out together`, SLOW);
     await expect(worked).toContainText(`Whoever holds 2 of the 3 seats in round ${netted} knows the last member's amount exactly.`);
     await expect(worked.locator(".about li").filter({ hasText: "Ben" })).toContainText("nothing yet");
+    await picture(ana, "A6", "outsider", "Ana reads her balance beside what an outsider sees", [ana.getByTestId("bal-pool"), open.locator(".nets"), ana.getByTestId("outsider-hidden"), worked]);
     const table = ana.getByTestId("decrypt-table").locator("tr");
     expect(await table.count()).toBeGreaterThanOrEqual(4);
     await expect(table.filter({ hasText: "A second reader" })).toContainText("Not built");
@@ -290,6 +319,7 @@ test.describe("golden path", () => {
     const interest = cents(/Interest: \+(\d+\.\d\d) U/.exec(text)![0]);
     expect(Math.abs(interest - Math.max(0, now - 500))).toBeLessThanOrEqual(0.0101);
     expect(text).toMatch(/in \d+ days?/);
+    await picture(fay, "A7", "position", "Fay presses Show my balance", [own]);
     if (LOCAL) {
       const held = await (await as(privateKeyToAccount(keyOf("fay")!))).balances();
       expect(Math.abs(now - Number(held.poolBalanceDollarUnits) / 1e6)).toBeLessThanOrEqual(0.01);
@@ -315,6 +345,7 @@ test.describe("golden path", () => {
     const warning = phone.getByTestId("reveal-warning");
     await expect(warning).toContainText("everything here was paid to you", SLOW);
     await expect(warning).toContainText("Take out part instead.");
+    await picture(phone, "A8", "cash-out-warning", "Ben presses Cash out and types 80, everything he was paid", [phone.getByTestId("cash-out-warning"), warning]);
     await phone.getByTestId("cash-out-amount").fill("30");
     await expect(warning).toHaveCount(0);
     await expect(phone.getByTestId("cash-out-warning")).toHaveText("Anyone will see 30.00 U arrive at your address.");
@@ -325,6 +356,7 @@ test.describe("golden path", () => {
     expect(await pendingSeen(phone)).toMatch(/Step 1 of 2.*Step 2 of 2/s);
     expect((await readPublicFacts(chain, pool(), ben)).publicDollars - publicBefore).toBe(30_000_000n);
     await expect(phone.getByTestId("bal-private-dollars")).toHaveText(/^(49\.9\d|50\.00)$/, SLOW);
+    await picture(phone, "A8", "cashed-out", "Ben takes out 30 instead", [phone.getByTestId("cashed-out"), phone.getByTestId("bal-total"), phone.locator(".split")]);
     await noSidewaysScroll(phone);
     await openHistory(phone);
     await readCard(phone, phone.getByTestId("activity-row").filter({ hasText: "Cashed out" }).getByRole("button"));
@@ -348,6 +380,7 @@ test.describe("golden path", () => {
     await expect(mine).toContainText("Sent 80.00");
     await expect(mine.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d\d-\d\dT/);
     await expect(mine.getByRole("button", { name: "Transaction" })).toBeVisible();
+    await picture(ana, "A8", "my-payments", "Ana looks at My payments", [ana.getByTestId("my-payments")]);
     const waiting = ana.waitForEvent("download");
     await ana.getByTestId("download-csv").click();
     expect(readFileSync(await (await waiting).path(), "utf8")).toMatch(new RegExp(`"Ben","${ben}","80\\.00","0x[0-9a-f]{64}"`));
@@ -379,6 +412,7 @@ test.describe("golden path", () => {
     await expect(proof.getByRole("link").first()).toHaveAttribute("href", /actions\/workflows\/ci\.yml$/);
     await expect(proof).toContainText("README");
     if (!LOCAL) await expect(proof).toContainText("Verified source on Sourcify");
+    await picture(page, "A9", "limits", "Opens All limits", [fails, limits.locator(":scope > ul"), proof]);
     if (LOCAL) {
       // Nothing is recorded, so nothing leads there, and the page itself says why it is empty.
       await expect(limits.locator('a[href="#/replay"]')).toHaveCount(0);

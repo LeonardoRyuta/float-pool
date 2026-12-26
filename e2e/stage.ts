@@ -17,6 +17,7 @@ import { createPublicClient, http, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { test as base, expect, LOCAL, RPC } from "./fixtures";
+import { record } from "./timings";
 import { emptyRound, giveBalance, onLocalChain, openRound, tab } from "./local";
 
 export const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -232,15 +233,11 @@ export class Golden {
     const key = person && keyOf(this.stage.keys[person] ?? person);
     if (person && !key) throw new Error(`there is no key for ${person}`);
     const { labels, disclosed } = this.cast();
+    await watchPending(page);
     await page.addInitScript(
       ([k, c]) => {
         if (k) sessionStorage.setItem("float.testKey", k);
         sessionStorage.setItem("float.cast", c!);
-        const seen = new Set<string>();
-        Object.assign(window, { floatPending: seen });
-        document.addEventListener("DOMContentLoaded", () =>
-          new MutationObserver(() => document.querySelectorAll('[data-testid="pending-state"]').forEach((e) => seen.add(e.textContent ?? ""))).observe(document.body, { subtree: true, childList: true, characterData: true }),
-        );
       },
       [key, JSON.stringify({ labels, disclosed })] as const,
     );
@@ -259,15 +256,53 @@ export class Golden {
   }
 }
 
-/** The pending states a page has shown since it was opened, also those too short to look at. */
+/** Notes every pending state from the first load on, also those too short to look at, and when it began. */
+export const watchPending = (page: Page) =>
+  page.addInitScript(() => {
+    const seen = new Set<string>();
+    const log: { at: number; text: string }[] = [];
+    Object.assign(window, { floatPending: seen, floatPendingLog: log });
+    document.addEventListener("DOMContentLoaded", () =>
+      new MutationObserver(() => {
+        const now = [...document.querySelectorAll('[data-testid="pending-state"]')].map((e) => e.textContent ?? "");
+        now.forEach((t) => seen.add(t));
+        const text = now.join(" | ");
+        if (text !== (log.at(-1)?.text ?? "")) log.push({ at: Date.now(), text });
+      }).observe(document.body, { subtree: true, childList: true, characterData: true }),
+    );
+  });
+/** The pending states a page has shown since it was opened. */
 export const pendingSeen = (page: Page) => page.evaluate(() => [...((window as any).floatPending as Set<string>)].join(" | "));
+/** How long the page showed `step` each time, in seconds. */
+export async function pendingTimes(page: Page, step: string): Promise<number[]> {
+  const log = (await page.evaluate(() => (window as any).floatPendingLog)) as { at: number; text: string }[];
+  const out: number[] = [];
+  let from: number | null = null;
+  for (const { at, text } of log) {
+    const on = text.includes(step);
+    if (on && from === null) from = at;
+    if (!on && from !== null) (out.push((at - from) / 1000), (from = null));
+  }
+  return out;
+}
+/** Encryption in this page, as its user waits for it. */
+export async function recordEncryption(page: Page): Promise<void> {
+  for (const s of await pendingTimes(page, "Encrypting on your device")) record("encrypt an amount in the browser", s);
+}
+/** By the chain's clock, from `close` to `settle`: the key network's decryption is inside it. */
+export async function recordSettlement(id: number): Promise<void> {
+  const { closedAt, settledBlock } = await readRound(chain, pool(), id);
+  record("round closed to settled, by the chain's clock", Number((await chain.getBlock({ blockNumber: BigInt(settledBlock!) })).timestamp) - closedAt!);
+}
 export const roundPanel = (page: Page, id: number) =>
   page.locator(".round", { has: page.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${id}$`) }) });
 /** "239.99 U" as a number, once the balance is open. */
 export async function openBalance(page: Page): Promise<number> {
   await expect(page.getByTestId("show-balance").or(page.getByTestId("bal-pool")).first()).toBeVisible(SLOW);
-  if (await page.getByTestId("show-balance").isVisible()) await page.getByTestId("show-balance").click();
+  const pressed = (await page.getByTestId("show-balance").isVisible()) ? Date.now() : null;
+  if (pressed) await page.getByTestId("show-balance").click();
   await expect(page.getByTestId("bal-pool")).toHaveText(/^\d+\.\d\d U$/, SLOW);
+  if (pressed) record("Show my balance to the figures on screen", (Date.now() - pressed) / 1000);
   return parseFloat(await page.getByTestId("bal-pool").innerText());
 }
 

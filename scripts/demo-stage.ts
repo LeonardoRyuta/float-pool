@@ -117,7 +117,7 @@ async function retire(): Promise<void> {
     const pending = await env.hasPending(round, w.address);
     const held = (await poolUnits(w.address, name)) > 0n;
     if (!pending && !held) continue;
-    await env.fund(w.address);
+    await env.fund(w.address, env.FUND_TO_LEAVE);
     const act = await w.act();
     if (pending) {
       await act.withdrawPending();

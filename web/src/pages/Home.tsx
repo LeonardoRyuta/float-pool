@@ -14,19 +14,18 @@ import { hasReplay, ReplayButton } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { SealedAmount } from "../components/SealedAmount";
 
-/** A recorded payment of one kind from the bundled run files, if there is one. */
-function recorded(kind: "plainPay" | "pay") {
-  for (const run of bundledRuns) {
-    const step = run.steps.find((s) => s.kind === kind && s.tx && s.expectStatus === "success");
-    if (step) return { tx: step.tx as Hash, deployment: run.deployment };
-  }
-  return null;
+/** The recorded public payment, and the recorded sealed payment of the same amount: the two cards are one comparison. */
+function recordedPayments() {
+  const all = bundledRuns.flatMap((run) =>
+    run.steps.filter((s) => s.tx && s.expectStatus === "success").map((s) => ({ ...s, tx: s.tx as Hash, deployment: run.deployment })));
+  const plain = all.find((s) => s.kind === "plainPay");
+  const sealed = plain && all.find((s) => s.kind === "pay" && s.disclosedByUs?.payDollarUnits === plain.public.paidDollarUnits);
+  return { plain, sealed };
 }
 
 /** The public payment's amount, read from its receipt. */
-function usePublicAmount() {
-  const found = recorded("plainPay");
-  const amount = useQuery({
+function usePublicAmount(found: ReturnType<typeof recordedPayments>["plain"]) {
+  return useQuery({
     queryKey: ["plain-payment", found?.tx],
     enabled: !!found,
     queryFn: async () => {
@@ -35,7 +34,6 @@ function usePublicAmount() {
       return row?.amount.kind === "clear" ? row.amount.text : null;
     },
   }).data;
-  return { found, amount };
 }
 
 function PayCard(props: { id: string; kind: string; title: string; figure: ReactNode; claim: ReactNode; foot: ReactNode }) {
@@ -54,8 +52,8 @@ export function Home() {
   const pool = usePool(d);
   const rate = useLiveRate(d);
   const openCard = useOpenCard();
-  const plain = usePublicAmount();
-  const sealedPay = recorded("pay");
+  const { plain, sealed } = recordedPayments();
+  const amount = usePublicAmount(plain);
   const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? <Reading text="reading…" /> : `${rate.data.toFixed(2)}% a year`;
   const addresses: [string, Address][] = d
     ? [["Float pool", d.pool], ["Private dollars", d.dollars], ["Pool balance", d.shares], ["Venus vU market", d.vToken]]
@@ -79,11 +77,11 @@ export function Home() {
           id="plain-card"
           kind="in-public"
           title="Paying from Venus, in public"
-          figure={<span className="clear-amount">{plain.amount ?? "80.00 U"}</span>}
-          claim={plain.found ? "Plain Co. paid a colleague. Anyone can read this." : "Anyone can read this."}
+          figure={<span className="clear-amount">{plain ? amount ?? <Reading text="reading…" /> : "80.00 U"}</span>}
+          claim={plain ? `${plain.actor} paid ${plain.public.to}. Anyone can read this.` : "Anyone can read this."}
           foot={
-            plain.found ? (
-              <button className="quiet" onClick={() => openCard(plain.found!.tx)}>What the explorer shows</button>
+            plain ? (
+              <button className="quiet" onClick={() => openCard(plain.tx)}>What the explorer shows</button>
             ) : (
               <span className="example">An example, not a recorded payment.</span>
             )
@@ -94,10 +92,10 @@ export function Home() {
           kind="in-float"
           title="The same payment in Float"
           figure={<SealedAmount size="large" />}
-          claim={sealedPay ? "Ana paid Ben: sealed. Still earning." : `Ana pays Ben: sealed. ${LOCAL ? "Still on Venus." : "Still earning."}`}
+          claim={sealed ? `${sealed.actor} paid ${sealed.public.to}: sealed. The money stayed in Venus.` : `Ana pays Ben: sealed. ${LOCAL ? "Still on Venus." : "Still earning."}`}
           foot={
-            sealedPay ? (
-              <button className="quiet" onClick={() => openCard(sealedPay.tx)}>What the explorer shows</button>
+            sealed ? (
+              <button className="quiet" onClick={() => openCard(sealed.tx)}>What the explorer shows</button>
             ) : (
               <span className="example">An illustration, not a recorded payment.</span>
             )

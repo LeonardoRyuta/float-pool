@@ -1,10 +1,11 @@
 // WP-22: the replay page. Fixtures live in e2e/fixtures/replay/ and reach the page through sessionStorage only; the
 // chain they are compared with is a stub built here, so these tests need no network and prove nothing about a real run.
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionResult, pad, parseAbi, toFunctionSelector, type Abi, type Address, type Hex } from "viem";
 import { abis, validateRun, type EvidenceRun, type EvidenceStep } from "@float/core";
 import { expect, LOCAL, RPC, test } from "../fixtures";
+import { picture } from "../pictures";
 
 const FIXTURE: EvidenceRun = JSON.parse(readFileSync(new URL("../fixtures/replay/netted.json", import.meta.url), "utf8"));
 const d = FIXTURE.deployment;
@@ -221,16 +222,17 @@ test.describe("replay", () => {
     await page.screenshot(process.env.FLOAT_SHOTS ? { path: `${process.env.FLOAT_SHOTS}/wp22-capture.png` } : {});
   });
 
-  // After WP-12: the recorded runs themselves, against the real RPC.
-  for (const name of ["proof-01", "netted-01"])
+  // Every recorded run, against the real RPC.
+  const RUNS = new URL("../../evidence/runs/", import.meta.url);
+  for (const name of readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)))
     test(`replay: the real run ${name} is confirmed by the chain`, async ({ page }) => {
-      const file = new URL(`../../evidence/runs/${name}.json`, import.meta.url);
-      test.skip(!existsSync(file), `evidence/runs/${name}.json is not recorded yet`);
-      const run: EvidenceRun = JSON.parse(readFileSync(file, "utf8"));
+      const run: EvidenceRun = JSON.parse(readFileSync(new URL(`${name}.json`, RUNS), "utf8"));
       await page.goto(`/#/replay/${run.name}`);
       await expect(page.getByTestId("replay-tick")).toHaveCount(run.steps.filter((s) => s.tx).length, { timeout: 120_000 });
       await expect(page.getByTestId("replay-failed")).toHaveCount(0);
       await expect(page.getByTestId("replay-fixture-label")).toHaveCount(0);
       await shot(page, name);
+      await expect(page.locator("main")).toContainText("0 contradict the file, 0 not re-checked");
+      await picture(page, "Part C", `replay-${name}`, `Opens the recorded run ${name}; every transaction is fetched from the chain and compared`, [page.locator(".run-title"), page.getByText("recorded transactions:")]);
     });
 });

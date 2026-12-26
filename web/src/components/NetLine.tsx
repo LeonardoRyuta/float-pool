@@ -1,6 +1,6 @@
 // The proof line on the home page. The amounts in and out are sums of what we disclosed for the bundled netted run; the
 // net is that round's public figure, read from the chain. No run, no line: nothing here is a literal.
-import { castFromRuns, formatDollars, movedVersusSeen, readRound, type EvidenceRun, type Hash } from "@float/core";
+import { castFromRuns, formatDollars, movedVersusSeen, readRound, txUrl, type EvidenceRun, type Hash } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useOpenCard } from "../app/card";
 import { bundledRuns } from "../app/cast";
@@ -46,7 +46,8 @@ export function NetLine() {
       <b>{formatDollars(line.exits)}</b>{" "}
       <span className="disclosed" data-testid="net-line-label">(amounts we chose (not readable on chain))</span>. Venus saw one
       deposit of{" "}
-      <button className="quiet" onClick={() => openCard(line.settleTx)}>{formatDollars(seen.seenDollarUnits)}</button>.
+      <button className="quiet" onClick={() => openCard(line.settleTx)}>{formatDollars(seen.seenDollarUnits)}</button>
+      {" "}(<a href={txUrl(line.settleTx)} target="_blank" rel="noreferrer" data-testid="net-line-tx">the transaction</a>).
       {fixture && <small> Test fixture, not a real run.</small>}
     </p>
   );

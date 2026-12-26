@@ -1,52 +1,23 @@
 // Not a test run: `pnpm walkthrough <folder>` plays the demo script on the local mock chain and photographs it for readers
-// who will not run the app. The sentences in index.md are read off the page at the moment of the shot, never typed here.
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// who will not run the app (e2e/pictures.ts).
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { abis, getDeployment, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
 import { addToPool, as, dev, finish, gas, giveBalance, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, openHistory, tab, visitor } from "../local";
+import { picture as shot } from "../pictures";
 import { expect, keyFile, nettedRound, openBalance, payBen, roundPanel, script, SLOW, test, withKeeper } from "../stage";
 
 const DIR = process.env.FLOAT_WALKTHROUGH_DIR!;
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
-const lines: string[] = [];
 const card = (page: Page) => page.getByTestId("explorer-card");
 const closeCard = (page: Page) => card(page).getByRole("button", { name: "Close", exact: true }).click();
 async function openCard(page: Page, button: Locator) {
   await button.click();
   await expect(card(page).locator(".rows .row").first()).toBeVisible(SLOW);
-}
-
-/** `says`: the parts of the page whose words matter in this shot. */
-async function shot(page: Page, beat: string, name: string, did: string, says: Locator[]) {
-  const words: string[] = [];
-  for (const part of says) {
-    await expect(part.first()).toBeVisible(SLOW);
-    words.push((await part.first().innerText()).replace(/\s*\n\s*/g, " / ").replace(/\s+/g, " ").trim());
-  }
-  await expect(page.getByTestId("local-mock-badge")).toBeVisible();
-  const cardOpen = await card(page).isVisible();
-  if (!cardOpen) await page.evaluate(() => scrollTo(0, 0));
-  const file = `${String(lines.length + 1).padStart(2, "0")}-${beat.replace(/\W+/g, "-")}-${name}.png`;
-  // A card is a dialog over the window, so it is photographed as the window shows it.
-  await page.screenshot({ path: join(DIR, file), fullPage: !cardOpen, animations: "disabled" });
-  lines.push(`${lines.length + 1}. [${file}](${file}) | **${beat}** | ${did} | ${words.map((w) => `"${w}"`).join(" · ")}`);
-  writeFileSync(
-    join(DIR, "index.md"),
-    [
-      "# Float walkthrough",
-      "",
-      `Taken ${new Date().toISOString().slice(0, 10)} by \`pnpm walkthrough\` on the LOCAL MOCK CHAIN: nothing in these pictures is encrypted for real, no market pays interest, and none of it is evidence about BSC testnet. All wallets are ours and all amounts are seeded. The page, the contracts and every click are the real ones.`,
-      "",
-      "Each line: picture | beat of the demo script | what the user did | the words on screen that matter, read from the page (/ is a line break). Pictures show the whole page, except explorer cards, which show the window. On a phone the dark 'What an outsider sees' button stays at the bottom of the window; in a picture of the whole page it lies across the middle.",
-      "",
-      ...lines,
-      "",
-    ].join("\n"),
-  );
 }
 
 test.describe("walkthrough", () => {

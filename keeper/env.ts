@@ -17,8 +17,13 @@ export const LOCAL = CHAIN_ID === 31337;
 /** Another port for a second local chain (parallel work trees). */
 const LOCAL_URL = setting("FLOAT_LOCAL_RPC") || rpcUrls(31337)[0]!;
 
-/** Test BNB per wallet. The local mock chain prices gas higher than testnet does, and its coins are free. */
-export const FUND = LOCAL ? parseEther("1") : parseEther("0.0015");
+/**
+ * Test BNB per wallet: about twice what the busiest one (Ana: 3.6 million gas at 0.1 gwei) spends between two stagings.
+ * The local mock chain prices gas higher than testnet does, and its coins are free.
+ */
+export const FUND = LOCAL ? parseEther("1") : parseEther("0.0008");
+/** Enough for a wallet that only takes back and leaves before its gas is swept. */
+export const FUND_TO_LEAVE = LOCAL ? FUND : parseEther("0.0004");
 
 const chain = LOCAL ? hardhat : bscTestnet;
 const transport = () => fallback((LOCAL ? [LOCAL_URL] : rpcUrls(97)).map((u) => http(u)));

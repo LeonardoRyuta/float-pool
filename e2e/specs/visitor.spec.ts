@@ -5,12 +5,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { abis, readRound, type Address } from "@float/core";
-import { createWalletClient, http, parseEther } from "viem";
+import { createWalletClient, formatEther, http, parseEther } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { LOCAL, RPC } from "../fixtures";
 import { gas, noFalseClaims, openHistory, tab } from "../local";
-import { chain, expect, keyFile, keyOf, onEitherChain, openBalance, pendingSeen, pool, roundPanel, script, SLOW, test, withKeeper } from "../stage";
+import { chain, expect, keyFile, keyOf, onEitherChain, openBalance, pendingSeen, pool, recordEncryption, recordSettlement, roundPanel, script, SLOW, test, watchPending, withKeeper } from "../stage";
 import { record } from "../timings";
 
 const card = (page: Page) => page.getByTestId("explorer-card");
@@ -18,17 +18,6 @@ const currentRound = async () => Number(await chain.readContract({ address: pool
 const members = async (id: number) => (await readRound(chain, pool(), id)).members;
 /** Somebody to pay: an address nobody keeps the key of. */
 const ANYONE = privateKeyToAccount(generatePrivateKey()).address;
-
-/** Notes every pending state from the first load on. */
-async function watchPending(page: Page) {
-  await page.addInitScript(() => {
-    const seen = new Set<string>();
-    Object.assign(window, { floatPending: seen });
-    document.addEventListener("DOMContentLoaded", () =>
-      new MutationObserver(() => document.querySelectorAll('[data-testid="pending-state"]').forEach((e) => seen.add(e.textContent ?? ""))).observe(document.body, { subtree: true, childList: true, characterData: true }),
-    );
-  });
-}
 
 /** Two house wallets wait in the open round, put there by the keeper. */
 async function houseSeated(page: Page) {
@@ -90,38 +79,44 @@ test.describe("visitor", () => {
 
   test("judge path: a new wallet gets dollars, joins, reads its balance, pays and leaves", async ({ page }) => {
     const deployer = LOCAL ? null : keyOf("deployer");
-    test.skip(!LOCAL && !deployer, "on chain 97 the new wallet needs 0.003 test BNB from the deployer, whose key is not here");
-    await withKeeper(["--house"], async () => {
-      await watchPending(page);
-      await page.goto("/#/app");
-      await page.getByTestId("wallet-throwaway").click();
-      const me = (await page.getByTestId("signer-address").innerText()) as Address;
-      await expect(page.getByTestId("no-gas-note")).toBeVisible(SLOW);
-      if (LOCAL) await gas(me);
-      else {
-        const account = privateKeyToAccount(deployer!);
-        const hash = await createWalletClient({ account, chain: bscTestnet, transport: http(RPC) }).sendTransaction({ to: me, value: parseEther("0.003") });
-        await chain.waitForTransactionReceipt({ hash });
-      }
-      await expect(page.getByTestId("no-gas-note")).toHaveCount(0, SLOW);
-      await page.getByTestId("get-test-dollars").click();
-      await expect(page.getByTestId("bal-public-dollars")).toHaveText("1000.00", SLOW);
-      await houseSeated(page);
-      const first = await add(page, "120.00");
-      await finish(page, first, me);
-      expect(await openBalance(page)).toBeCloseTo(120, 1);
-      await expect(page.getByTestId("bal-private-dollars")).toHaveText("880.00", SLOW);
-      const sent = await chain.getTransactionCount({ address: me });
-      console.log(`      transactions this wallet sent from "Get test dollars" to its own balance: ${sent}`);
-      await payAnyone(page);
-      const second = await leaveWithEverything(page);
-      await finish(page, second, me);
-      await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U", SLOW);
-      await expect(page.getByTestId("bal-private-dollars")).toHaveText(/^(989\.9\d|990\.00)$/, SLOW);
-      for (const step of ["Making 1,000 dollars private", "Encrypting on your device", "Sending"]) expect(await pendingSeen(page)).toContain(step);
-      expect((await page.getByTestId("activity-row").count())).toBeGreaterThanOrEqual(4);
-      await noFalseClaims(page);
-    });
+    test.skip(!LOCAL && !deployer, "on chain 97 the new wallet needs 0.0015 test BNB from the deployer, whose key is not here");
+    try {
+      await withKeeper(["--house"], async () => {
+        await watchPending(page);
+        await page.goto("/#/app");
+        await page.getByTestId("wallet-throwaway").click();
+        const me = (await page.getByTestId("signer-address").innerText()) as Address;
+        await expect(page.getByTestId("no-gas-note")).toBeVisible(SLOW);
+        if (LOCAL) await gas(me);
+        else {
+          const account = privateKeyToAccount(deployer!);
+          const hash = await createWalletClient({ account, chain: bscTestnet, transport: http(RPC) }).sendTransaction({ to: me, value: parseEther("0.0015") });
+          await chain.waitForTransactionReceipt({ hash });
+        }
+        await expect(page.getByTestId("no-gas-note")).toHaveCount(0, SLOW);
+        await page.getByTestId("get-test-dollars").click();
+        await expect(page.getByTestId("bal-public-dollars")).toHaveText("1000.00", SLOW);
+        await houseSeated(page);
+        const first = await add(page, "120.00");
+        await finish(page, first, me);
+        await recordSettlement(first);
+        expect(await openBalance(page)).toBeCloseTo(120, 1);
+        await expect(page.getByTestId("bal-private-dollars")).toHaveText("880.00", SLOW);
+        const sent = await chain.getTransactionCount({ address: me });
+        console.log(`      transactions this wallet sent from "Get test dollars" to its own balance: ${sent}`);
+        await payAnyone(page);
+        const second = await leaveWithEverything(page);
+        await finish(page, second, me);
+        await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U", SLOW);
+        await expect(page.getByTestId("bal-private-dollars")).toHaveText(/^(989\.9\d|990\.00)$/, SLOW);
+        for (const step of ["Making 1,000 dollars private", "Encrypting on your device", "Sending"]) expect(await pendingSeen(page)).toContain(step);
+        expect((await page.getByTestId("activity-row").count())).toBeGreaterThanOrEqual(4);
+        await noFalseClaims(page);
+        await recordEncryption(page);
+      });
+    } finally {
+      if (!LOCAL) await giveGasBack(page, privateKeyToAccount(deployer!).address);
+    }
   });
 
   test("lone visitor: a guest wallet, nobody else acting, from the home page to money out", async ({ page }) => {
@@ -142,6 +137,19 @@ test.describe("visitor", () => {
     record("lone visitor, page load to own balance", toBalance);
   });
 });
+
+/** Test BNB is scarce: what the throwaway wallet did not spend goes back to the deployer. */
+async function giveGasBack(page: Page, to: Address) {
+  const key = (await page.evaluate(() => sessionStorage.getItem("float.throwaway"))) as `0x${string}` | null;
+  if (!key) return;
+  const account = privateKeyToAccount(key);
+  const [have, gasPrice] = [await chain.getBalance({ address: account.address }), await chain.getGasPrice()];
+  const value = have - 21_000n * gasPrice;
+  if (value <= 0n) return;
+  const hash = await createWalletClient({ account, chain: bscTestnet, transport: http(RPC) }).sendTransaction({ to, value, gas: 21_000n, gasPrice });
+  await chain.waitForTransactionReceipt({ hash });
+  console.log(`      ${formatEther(value)} test BNB of ${account.address} returned to the deployer`);
+}
 
 async function loneVisitor(page: Page): Promise<number> {
   if (LOCAL) {
