@@ -45,7 +45,7 @@ node tools/local-keys.mjs                        # writes stand-in keys, prints 
 pnpm keeper --loop --house
 ```
 
-Open http://localhost:4173/#/app, paste the printed `sessionStorage.setItem(...)` line into the browser console and reload. Press "Get test dollars", enter an amount under 1000 and add it to the pool. The round closes after about 45 seconds and then settles; "Show my balance" shows your position.
+Open http://localhost:4173/#/app, paste the printed `sessionStorage.setItem(...)` line into the browser console and reload. Enter an amount under 1000 and add it to the pool (press "Get test dollars" first if the app offers it). The round closes once it is about 45 seconds old and then settles; a few seconds later "Show my balance" shows your position.
 
 The stand-in house wallets are not the addresses the app knows as ours, so on this setup it lists them as ordinary members. They are run by your keeper.
 
