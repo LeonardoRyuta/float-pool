@@ -1,7 +1,7 @@
 // The first review of the running app (design-6 to 9, product-12 to 15): one test for each thing it asked for.
 import type { Locator, Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { useTestKey } from "../fixtures";
+import { installInjectedWallet, useTestKey } from "../fixtures";
 import { addToPool, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, seatHouse, shot, tab, visitor, emptyRound } from "../local";
 import { expect, test } from "../fixtures";
 
@@ -88,7 +88,70 @@ test.describe("ux", () => {
     await (await as(HOUSE[0])).pay(privateKeyToAccount(key).address, 4n * DOLLAR);
     await visitor(page, useTestKey, key);
     await page.getByTestId("show-balance").click();
-    await expect(page.locator(".received")).toContainText("Received from House 1: 4.00 U, a demo payment from our own wallet");
+    await expect(page.locator(".received")).toContainText("Received from House 1: 4.00 U: a demo payment from our wallet, so you can see what being paid looks like");
+  });
+
+  test("a round with one house wallet on each side says so, and that both are ours", async ({ page }) => {
+    await giveBalance(PAYER, 100n); // pays the house out too, so that one of them can leave
+    await emptyRound();
+    await joinAs(HOUSE[0], 60n);
+    await (await as(HOUSE[1])).leave(40n * DOLLAR);
+    await visitor(page);
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const house = panelOf(page, id).locator(".house > p").first();
+    await expect(house).toContainText("One house wallet joined and one is leaving, both sealed; Venus will see only the net. We can work out your amount, because both are ours.");
+    await finish(page);
+    await expect(house).toContainText("One house wallet joined and one left, both sealed; Venus saw only the net. We can work out your amount, because both are ours.");
+    await expect(panelOf(page, id).getByTestId("one-sided")).toHaveCount(0);
+    // Net 119.91 in (40 shares are 40.09); the house put in 40 to 120 and took out 40 to 120, so 80 either way.
+    await expect(panelOf(page, id).getByTestId("outsider-bound")).toHaveText(/between 39\.9\d and 199\.9\d\.$/);
+  });
+
+  test("the page says how often a member's own wallet will ask, and the wallet asks that often", async ({ page }) => {
+    const key = generatePrivateKey();
+    const { address } = privateKeyToAccount(key);
+    await gas(address);
+    await seatHouse();
+    const asked = await installInjectedWallet(page, key);
+    await page.goto("/#/app");
+    const total = () => asked.transactions + asked.signatures;
+    const forms = page.locator(".actions");
+    /** Reads the promise that is on screen, acts, and compares. */
+    const kept = async (where: Locator, says: string, count: number, act: () => Promise<void>) => {
+      await expect(where.getByTestId("asks").filter({ visible: true })).toHaveText(says);
+      const before = total();
+      await act();
+      expect(total() - before, says).toBe(count);
+    };
+    await kept(forms, "Your wallet will ask once: 1 transaction.", 1, async () => {
+      await page.getByTestId("get-test-dollars").click();
+      await expect(page.getByTestId("add-to-pool-amount")).toBeVisible();
+    });
+    await page.getByTestId("add-to-pool-amount").fill("100");
+    await kept(forms, "Your wallet will ask 5 times: 3 transactions, 2 signatures (free) to open your own amounts.", 5, async () => {
+      await page.getByTestId("add-to-pool").click();
+      await expect(page.getByTestId("added")).toBeVisible();
+    });
+    await kept(page.getByTestId("next-step"), "Your wallet will ask up to 5 times: 5 transactions.", 5, () => finish(page));
+    await kept(page.getByTestId("next-step"), "Your wallet will ask once: 1 signature (free) to open your own amounts.", 1, async () => {
+      await page.getByTestId("next-balance").click();
+      await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    });
+    await page.getByTestId("tab-pay").click();
+    await page.getByTestId("pay-to").fill(PAYER.address);
+    await page.getByTestId("pay-amount").fill("10");
+    await kept(forms, "Your wallet will ask once: 1 transaction.", 1, async () => {
+      await page.getByTestId("pay").click();
+      await expect(page.getByTestId("sent-amount")).toBeVisible();
+      await expect(page.getByTestId("bal-pool")).toHaveText("90.00 U");
+    });
+    await page.getByTestId("cash-out").click();
+    await page.getByTestId("cash-out-amount").fill("50");
+    await kept(forms, "Your wallet will ask 2 times: 2 transactions.", 2, async () => {
+      await page.getByTestId("cash-out-confirm").click();
+      await expect(page.getByTestId("cashed-out")).toBeVisible();
+    });
   });
 
   test("a guest wallet is not an independent member and its amount is not called hidden", async ({ page }) => {

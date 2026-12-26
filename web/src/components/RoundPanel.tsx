@@ -11,6 +11,8 @@ import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
 import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
+import { Asks } from "../features/actions/asks";
+import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety";
 import { Fold } from "./Fold";
 import { ReplayHint } from "./ReplayLink";
@@ -25,6 +27,7 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
   const you = signer?.address.toLowerCase() === member.toLowerCase();
   const mine = useOwnPending(d.pool, round.id, member);
   const [state, setState] = useState<"sealed" | "decrypting" | "failed">("sealed");
+  const [why, setWhy] = useState("");
 
   const reveal = async () => {
     setState("decrypting");
@@ -32,7 +35,8 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
       const a = await getActions();
       setOwnPending(d.pool, round.id, member, await a!.pendingAmounts(round.id));
       setState("sealed");
-    } catch {
+    } catch (error) {
+      setWhy(whyNotOpened(error, "your amount"));
       setState("failed");
     }
   };
@@ -59,9 +63,11 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
           <SealedAmount state={state === "decrypting" ? "decrypting" : "sealed"} />
         )}
         {you && !opened && round.state !== "settled" && !info?.claimTx && (
-          <button className="quiet" onClick={reveal} disabled={state === "decrypting"}>
-            {state === "failed" ? "Decryption did not answer. Try again" : "Show mine"}
-          </button>
+          <>
+            {state === "failed" && <small className="warn" role="alert">{why}</small>}
+            <button className="quiet" onClick={reveal} disabled={state === "decrypting"}>{state === "failed" ? "Try again" : "Show mine"}</button>
+            <Asks opens={["pool"]} />
+          </>
         )}
       </span>
       <button className="quiet" disabled={!info?.actionTx} onClick={() => openCard(info!.actionTx!)}>

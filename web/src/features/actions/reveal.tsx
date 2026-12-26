@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { shownDeployment } from "../../app/env";
 import { usePool, usePublicFacts } from "../../app/queries";
 import { useSigner } from "../../app/signer";
+import { Asks, AsksToShow } from "./asks";
 import { askForFigures, useFigures } from "./figures";
 import { useRecord } from "./member";
 import { leaveInPublic } from "./money";
@@ -58,7 +59,7 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
   const { signer } = useSigner();
   const d = shownDeployment();
   const rate = usePool(d).data?.exchangeRate;
-  const { figures } = useFigures();
+  const { figures, wanted } = useFigures();
   const [asking, setAsking] = useState(false);
   const all = figures && rate ? sharesToDollars(figures.shareUnits, rate) : null;
   const shown = fromRound === undefined ? (amount ?? all) : amount;
@@ -70,9 +71,12 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
   return (
     <div className="leave-public">
       {!asking ? (
-        <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || !!task} onClick={() => setAsking(true)}>
-          Leave now, in public
-        </button>
+        <>
+          <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || !!task} onClick={() => setAsking(true)}>
+            Leave now, in public
+          </button>
+          {!wanted && <AsksToShow />}
+        </>
       ) : (
         <>
           <p className="warn" data-testid="leave-public-warning">
@@ -80,6 +84,7 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
             It takes {fromRound === undefined ? "three" : "four"} transactions and no other member.
           </p>
           {risks && <RevealWarning risks={risks} />}
+          <Asks tx={fromRound === undefined ? 3 : 4} opens={fromRound === undefined ? ["shares"] : ["shares", "pool"]} />
           <p className="buttons">
             <button
               type="button" className="button secondary" data-testid="leave-public-confirm" disabled={!!task || risks === null}

@@ -10,6 +10,7 @@ import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useOwnPending } from "../../app/stores";
 import { Fold } from "../../components/Fold";
+import { Asks, AsksToFinish } from "../actions/asks";
 import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
 import { takeBack } from "../actions/money";
 import { Progress } from "../actions/parts";
@@ -39,6 +40,9 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const open = round.state === "open";
   const because = `because we know what our ${seated === 1 ? "wallet" : "wallets"} moved`;
   // A guest wallet is ours as well, and so is everybody else with a name here.
+  const kinds = known && round.members.filter((m) => house.includes(m)).map((m) => known.kinds[m]);
+  const oneEach = kinds?.length === 2 && kinds.some((k) => k?.joined && !k.left) && kinds.some((k) => k?.left && !k.joined);
+  const ours = oneEach && `One house wallet joined and one ${open ? "is leaving" : "left"}, both sealed; Venus ${open ? "will see" : round.state === "settled" ? "saw" : "sees"} only the net. `;
   const independent = others.filter((m) => !cast.labels[m]).length;
   const guest = others.some((m) => cast.labels[m]?.role === GUEST_ROLE);
   return (
@@ -47,9 +51,10 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
         <span data-testid="house-note">
           {seated} house {seated === 1 ? "member (ours) is" : "members (ours) are"} in this round.
         </span>{" "}
+        {ours}
         {others.length === 0
           ? "If you alone join them, we can work out your amount."
-          : `We can work out ${others.length === 1 ? whose : "what everyone else moved together"}.`}
+          : `We can work out ${others.length === 1 ? whose : "what everyone else moved together"}${ours ? ", because both are ours" : ""}.`}
       </p>
       <p data-testid="independent-members">
         Independent members: {independent} of {Math.max(needed, round.members.length)}
@@ -72,8 +77,8 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
             {low !== undefined && high !== undefined
               ? `An outsider${guest ? " without the guest key" : ""} can place ${whose} between ${formatDollars(low)} and ${formatDollars(high)}.`
               : `Anyone else${guest ? " without the guest key" : ""} ${open ? "will get" : "gets"} a range, not the exact figure: ${whose} is ${bound.rule}.`}
-          </p>
-        )}
+          </p>        )}
+        {bound && <p>That range is certain. Some amounts in it are likelier than others.</p>}
       </Fold>
     </div>
   );
@@ -117,6 +122,7 @@ function TakeBack({ round }: { round: RoundView }) {
       <button className="button secondary" data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
         Take it back
       </button>
+      <Asks tx={1} />
       <Progress of="take-back" />
     </p>
   );
@@ -192,6 +198,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
           {round.state === "open" && mine && !(held && refused) && <TakeBack round={round} />}
         </div>
       )}
+      {signer && finishable && !inStrip && !task && <AsksToFinish round={round} unpaid={unpaid} />}
       {!signer && finishable && <p className="hint">Anyone can finish this round. Choose a wallet to press the button.</p>}
       {!inStrip && <Progress of={key} />}
     </>

@@ -29,6 +29,8 @@ export type Session = {
   a: ReturnType<typeof actions>;
   exit: ReturnType<typeof publicExit>;
   zama: ZamaClient;
+  /** How long to keep asking for a value the key network cannot open yet, from now on. */
+  patience(ms: number): void;
   /** "Step 1 of 2" in front of whatever the action is doing. */
   phase(text: string | undefined): void;
   step(text: string, usual?: string): void;
@@ -42,6 +44,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
   const me = signer.address;
   let now: Partial<Task> = {};
   const step = (text: string, usual?: string) => show((now = { step: text, usual }));
+  let patience = PATIENCE_MS;
   const zama: ZamaClient = {
     ...base,
     async encrypt64(value, contract, user) {
@@ -52,9 +55,18 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     },
     async userDecrypt(handle, contract) {
       const before = now;
+      const started = Date.now();
       step("Reading your own amount");
       try {
-        return await base.userDecrypt(handle, contract);
+        for (;;)
+          try {
+            return await base.userDecrypt(handle, contract);
+          } catch (error) {
+            // A balance written seconds ago may not be ready there yet. The signature is kept, so asking again needs no other.
+            if (final(error) || Date.now() - started > patience) throw error;
+            step("Reading your own amount: Zama's network is not ready with it yet, asking again");
+            await new Promise((done) => setTimeout(done, 4_000));
+          }
       } finally {
         if (before.step) step(before.step, before.usual);
       }
@@ -78,6 +90,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
   const context = { pc, wc: { ...signer.walletClient, writeContract }, zama, d };
   return {
     d, me, zama, step,
+    patience: (ms) => (patience = ms),
     sending: () => sending,
     a: actions(context),
     exit: publicExit(context),
@@ -101,6 +114,18 @@ function caused(error: unknown, is: (e: Error) => boolean): boolean {
   for (let e = error; e instanceof Error; e = e.cause) if (is(e)) return true;
   return false;
 }
+const isOffline = (error: unknown) => caused(error, (e) => e instanceof HttpRequestError || e instanceof TimeoutError);
+const isDeclined = (error: unknown) => caused(error, (e) => e.name === "SigningRejectedError" || e instanceof UserRejectedRequestError);
+/** The relayer refuses a signature dated later than its own clock (core tries for some seconds first). */
+const isClockFast = (error: unknown) => caused(error, (e) => e.message.includes("requestValidity"));
+/** Asking again at once would end the same way, or would open the wallet once more. */
+const final = (error: unknown) => isOffline(error) || isDeclined(error) || isClockFast(error);
+
+const CLOCK = "Your computer's clock is fast, so Zama's network refuses to open your amounts. Set the clock to automatic time, then try again.";
+/** Why a sealed value of your own could not be opened. */
+export const whyNotOpened = (error: unknown, what: string) =>
+  isClockFast(error) ? CLOCK : isDeclined(error) ? "You declined the signature that opens your own amounts." : `Zama's network did not open ${what}.`;
+
 const DECLINED = "You declined it in your wallet. This step was not sent.";
 
 /**
@@ -111,7 +136,8 @@ export function explain(error: unknown, sending = false): string {
   const after = sending
     ? "The last step may have gone through all the same. Check your balance and the list of transactions before you try again."
     : "Nothing was sent and your money has not moved. Try again in a moment.";
-  if (caused(error, (e) => e instanceof HttpRequestError || e instanceof TimeoutError)) return `This page lost its connection to ${CHAIN_NAME}. ${after}`;
+  if (isClockFast(error)) return `${CLOCK} ${sending ? "A step before it may have gone through: check the list of transactions." : "Nothing was sent."}`;
+  if (isOffline(error)) return `This page lost its connection to ${CHAIN_NAME}. ${after}`;
   if (caused(error, (e) => e instanceof WaitForTransactionReceiptTimeoutError)) return `No confirmation of the last step came from ${CHAIN_NAME}. ${after}`;
   if (caused(error, (e) => e.name === "SigningRejectedError")) return DECLINED;
   if (caused(error, (e) => ["RelayerRequestFailedError", "EncryptionFailedError"].includes(e.name))) return `Zama's network did not answer. ${after}`;

@@ -55,7 +55,7 @@ test.describe("actions", () => {
   });
 
   test("the whole way through an injected wallet", async ({ page }) => {
-    await visitor(page, installInjectedWallet);
+    await visitor(page, async (p, key) => void (await installInjectedWallet(p, key)));
     await wholeWay(page);
   });
 
@@ -216,12 +216,12 @@ test.describe("actions", () => {
     await expect(page.getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
     await expect(page.getByTestId("house-truth")).toContainText("When the round closes, its net becomes public");
     await expect(page.getByTestId("house-truth")).toContainText("We can work out your amount from it, because we know what our wallets moved.");
-    await expect(page.getByTestId("outsider-bound")).toHaveText("Anyone else will get a range, not the exact figure: your amount is between the net less 180.00 and the net less 40.00.");
+    await expect(page.getByTestId("outsider-bound")).toHaveText("Anyone else will get a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
     await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());
     await finish(page);
     // 200 net; the house put in 40 to 180 together.
-    await expect(page.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 20.00 and 160.00.");
+    await expect(page.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 0.00 and 120.00.");
     await noFalseClaims(page);
   });
 

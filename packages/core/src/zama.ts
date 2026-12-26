@@ -9,6 +9,8 @@ import type { Address, Hash, Hex } from "./types.js";
 export type ZamaClient = {
   encrypt64(value: bigint, contract: Address, user: Address): Promise<{ handle: Hash; proof: Hex; ms: number }>;
   userDecrypt(handle: Hash, contract: Address): Promise<bigint>;
+  /** Whether the signature that `userDecrypt` needs for this contract is already stored. Never asks the wallet. */
+  hasPermit(contract: Address): Promise<boolean>;
   publicDecrypt(handles: Hash[]): Promise<{ values: bigint[]; encoded: Hex; proof: Hex; ms: number }>;
   health(): Promise<{ ok: boolean; publicMs?: number; userMs?: number; detail: string }>;
   close(): void;
@@ -21,7 +23,7 @@ const decryptable = parseAbiItem("event AllowedForDecryption(address indexed cal
 /**
  * The SDK stamps a permit with this computer's clock, and the relayer refuses a stamp later than its own ("requestValidity:
  * Timestamp must not be in the future"). The signed permit is kept, so asking again a few seconds later needs no new
- * signature. A clock more than about ten seconds fast still fails, and then the relayer's message is shown.
+ * signature. A clock more than about ten seconds fast still fails; the caller sees the relayer's message, and the site says that the clock is fast.
  */
 export async function whenClockAccepted<T>(ask: () => Promise<T>, waitMs = 3_000, tries = 4): Promise<T> {
   for (let attempt = 1; ; attempt++) {
@@ -87,6 +89,7 @@ export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl
       return { handle: r.encryptedValues[0] as Hash, proof: r.inputProof as Hex, ms: Date.now() - started };
     },
     userDecrypt,
+    hasPermit: (contract) => sdk.permits.hasPermit([contract]),
     publicDecrypt,
     async health() {
       const notes: string[] = [];

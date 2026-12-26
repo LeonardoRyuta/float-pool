@@ -26,22 +26,21 @@ async function roundOf(d: Deployment, hash: Hash): Promise<number> {
 
 /**
  * What the pool really holds for this member in a round. It is what arrived, not what was typed. The key network may
- * need a moment before it can open a value this new; after three tries the row keeps its "Show mine" button.
+ * need a moment before it can open a value this new; the money has moved, so after fifteen seconds this gives up and the row
+ * keeps its "Show mine" button.
  */
 async function openOwnPending(s: Session, round: number, tx: Hash, side: keyof OwnPending) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt) await new Promise((done) => setTimeout(done, 3_000));
-    try {
-      let amounts = await s.a.pendingAmounts(round);
-      if (amounts.joinDollarUnits + amounts.exitShareUnits === 0n) {
-        // A fast keeper has already paid it out; the transaction still holds the amount it moved.
-        const before = ownPending(s.d.pool, round, s.me) ?? { joinDollarUnits: 0n, exitShareUnits: 0n };
-        amounts = { ...before, [side]: before[side] + (await s.a.transferAmount(tx)) };
-      }
-      return setOwnPending(s.d.pool, round, s.me, amounts);
-    } catch {
-      // try again
+  s.patience(15_000);
+  try {
+    let amounts = await s.a.pendingAmounts(round);
+    if (amounts.joinDollarUnits + amounts.exitShareUnits === 0n) {
+      // A fast keeper has already paid it out; the transaction still holds the amount it moved.
+      const before = ownPending(s.d.pool, round, s.me) ?? { joinDollarUnits: 0n, exitShareUnits: 0n };
+      amounts = { ...before, [side]: before[side] + (await s.a.transferAmount(tx)) };
     }
+    setOwnPending(s.d.pool, round, s.me, amounts);
+  } catch {
+    // "Show mine" stays
   }
 }
 

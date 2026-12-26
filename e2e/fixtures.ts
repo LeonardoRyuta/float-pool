@@ -20,7 +20,9 @@ export async function useTestKey(page: Page, key: Hex) {
  * `elsewhere`: the wallet starts on that chain and refuses to switch, until the test sets window.floatSwitch to "ignore"
  * (say yes, stay there) or "accept".
  */
+/** Returns what the wallet has been asked for so far. */
 export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: Hex) {
+  const asked = { transactions: 0, signatures: 0 };
   const account = privateKeyToAccount(key);
   const wc = createWalletClient({ account, chain, transport: http(RPC) });
   await page.exposeFunction("floatWalletRpc", async (method: string, params: any[] = []) => {
@@ -36,8 +38,10 @@ export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: He
       case "personal_sign":
         return account.signMessage({ message: { raw: params[0] } });
       case "eth_signTypedData_v4":
+        asked.signatures++;
         return account.signTypedData(typeof params[1] === "string" ? JSON.parse(params[1]) : params[1]);
       case "eth_sendTransaction": {
+        asked.transactions++;
         const { to, data, value, gas } = params[0];
         return wc.sendTransaction({ to, data, value: value ? BigInt(value) : undefined, gas: gas ? BigInt(gas) : undefined });
       }
@@ -67,6 +71,7 @@ export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: He
       removeListener() {},
     };
   }, elsewhere);
+  return asked;
 }
 
 /** A freshly staged cast lives outside the repository; hand it to the page when it is there. */

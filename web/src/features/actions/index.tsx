@@ -12,6 +12,7 @@ import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { short } from "../../components/Who";
 import "./actions.css";
+import { Asks, AsksToAdd, AsksToShow } from "./asks";
 import { askForFigures, houseOf, isZero, useFigures } from "./figures";
 import { useRecord } from "./member";
 import { addToPool, cashOut, finishUnfinished, fit, leave, parseDollars, pay } from "./money";
@@ -77,6 +78,7 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
           From the round's net an outsider can tell roughly how much it is.
         </p>
       )}
+      <AsksToAdd d={d} me={me} wraps={first || (figures ? !!units && units > figures.privateDollarUnits : undefined)} />
       <button className={`button ${primary ? "" : "secondary"}`} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add to the pool</button>
       <Progress of="add" />
       {done && waits && (
@@ -133,6 +135,7 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
       <AmountField id="pay-amount" label="Amount" value={text} onChange={setText} />
       {badAddress && <p className="warn" role="alert">{badAddress}</p>}
       {tooMuch && <p className="warn" role="alert" data-testid="pay-refused">{tooMuch}</p>}
+      <Asks tx={1} opens={["shares"]} />
       <button className="button" data-testid="pay" disabled={!amount || !!tooMuch || !address || !!badAddress || busy}>Pay</button>
       <Progress of="pay" />
       {last && (
@@ -170,6 +173,7 @@ function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
     >
       <AmountField id="leave-amount" label="Amount, or leave empty for everything" value={text} placeholder="everything" onChange={setText} />
       {tooMuch && <p className="warn" role="alert" data-testid="leave-refused">{tooMuch}</p>}
+      <Asks tx={1} opens={["shares", "pool"]} />
       <button className="button secondary" data-testid="leave-all" disabled={busy || unclear || !!tooMuch || empty}>Leave the pool</button>
       <Progress of="leave" />
       {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. Your private dollars arrive when it is finished.</p>}
@@ -191,6 +195,7 @@ function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint;
   const typed = parseDollars(text);
   const units = typed && fit(typed, balance);
   const risks = useRevealRisk(units, "private");
+  const { wanted } = useFigures();
   const tooMuch = units && balance !== undefined && units > balance && `You have ${formatDollars(balance)} private dollars. Nothing was sent.`;
   const flagged = !!risks?.length && !tooMuch;
   const change = (value: string) => {
@@ -231,11 +236,19 @@ function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint;
       }}
     >
       <AmountField id="cash-out-amount" label="Amount" value={text} onChange={change} describedBy="cash-out-says" />
+      {!wanted && (
+        <>
+          <p className="hint">What a cash-out gives away can only be checked against your own balance.</p>
+          <AsksToShow />
+          <button type="button" className="button" onClick={() => askForFigures(me)}>Show my balance</button>
+        </>
+      )}
       {tooMuch && <p className="warn" role="alert" data-testid="cash-out-refused">{tooMuch}</p>}
       {units && !tooMuch && (
         <p id="cash-out-says" className="warn" data-testid="cash-out-warning">Anyone will see {formatDollars(units)} U arrive at your address.</p>
       )}
       {flagged && <RevealWarning risks={risks} onUse={(part) => change(formatDollars(part))} />}
+      {wanted && <Asks tx={2} opens={["dollars"]} />}
       <p className="buttons">
         <button className="button secondary" data-testid="cash-out-confirm" disabled={!units || !!tooMuch || !risks || busy}>
           {units && !risks ? "Reading your balance…" : armed ? "Yes, show it and cash out" : flagged ? "Cash out anyway" : "Cash out"}
@@ -262,6 +275,7 @@ function Unfinished({ d, me }: { d: Deployment; me: Address }) {
         Your {unfinished.kind === "cashOut" ? "cash-out" : "exit in public"} of {formatDollars(BigInt(unfinished.dollarUnits))} U is not finished. The money is
         yours; the last step is missing.
       </p>
+      <Asks tx={unfinished.kind === "cashOut" ? 1 : 2} upTo={unfinished.kind !== "cashOut"} />
       <button className="button" data-testid="finish-exit" disabled={!!task} onClick={() => run("unfinished", "Picking it up", finishUnfinished)}>Finish it</button>
       <Progress of="unfinished" />
     </div>
@@ -291,6 +305,7 @@ export function ActionsPanel() {
   const faucet = (
     <Move title="Get test dollars">
       <p className="hint">1,000 public dollars from the test faucet. They are worth nothing.</p>
+      <Asks tx={1} />
       <button
         type="button" className={`button ${needsDollars ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}
         onClick={() =>
@@ -320,7 +335,8 @@ export function ActionsPanel() {
     ] : []),
     ...(!isZero(handles.dollar) ? [
       // The warnings need your own figures.
-      { id: "cash-out", label: "Cash out", form: <CashOut me={me} balance={balance} open={!captureMode()} />, onPick: () => askForFigures(me) },
+      { id: "cash-out", label: "Cash out", form: <CashOut me={me} balance={balance} open={!captureMode()} />, // A connected wallet would open at once; there the form has a button for it.
+        onPick: () => signer.kind !== "injected" && askForFigures(me) },
     ] : []),
   ];
   // Paying is what the pool is for, so it comes first once there is something to pay with.

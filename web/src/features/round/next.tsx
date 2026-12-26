@@ -4,6 +4,7 @@ import type { Address, Deployment, RoundView } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { usePool, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
+import { AsksToFinish, AsksToShow } from "../actions/asks";
 import { askForFigures, EVERY, useFigures } from "../actions/figures";
 import { Progress } from "../actions/parts";
 import { useRun, useTask } from "../actions/session";
@@ -39,7 +40,7 @@ export function useWaitingRounds(d: Deployment | null, who: Address | undefined)
   return [...(waits ? [previous.id] : []), ...(has(current, who) ? [current!.id] : [])];
 }
 
-type Next = { kind: "finish" | "wait" | "show"; round: RoundView };
+type Next = { kind: "finish" | "wait" | "show"; round: RoundView; unpaid?: Address[] };
 
 export function useNext(d: Deployment | null): Next | null {
   const { signer } = useSigner();
@@ -47,7 +48,7 @@ export function useNext(d: Deployment | null): Next | null {
   const { current, previous, unpaid } = useLastTwo(d);
   const { wanted, handles } = useFigures();
   const me = signer?.address;
-  if (previous && has(previous, me) && canFinish(previous, min, unpaid)) return { kind: "finish", round: previous };
+  if (previous && has(previous, me) && canFinish(previous, min, unpaid)) return { kind: "finish", round: previous, unpaid };
   if (current && has(current, me)) return { kind: canFinish(current, min, undefined) ? "finish" : "wait", round: current };
   if (previous && has(previous, me) && previous.state === "settled" && !wanted && handles) return { kind: "show", round: previous };
   return null;
@@ -61,7 +62,7 @@ export function NextStep({ d }: { d: Deployment }) {
   const run = useRun();
   const task = useTask();
   if (!next || !signer) return null;
-  const { kind, round } = next;
+  const { kind, round, unpaid } = next;
   const key = `round-${round.id}`;
   const missing = min - round.members.length;
   const usual = times?.count ? `${times.medianSeconds} s, the median of recent rounds` : undefined;
@@ -101,6 +102,8 @@ export function NextStep({ d }: { d: Deployment }) {
           Open my balance
         </button>
       )}
+      {kind === "finish" && !task && <AsksToFinish round={round} unpaid={unpaid} />}
+      {kind === "show" && <AsksToShow />}
       <Progress of={key} />
     </section>
   );

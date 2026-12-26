@@ -239,13 +239,13 @@ test.describe("truth", () => {
     await expect(round.getByTestId("house-truth")).toHaveText(
       "Two of these members are house wallets run by us. The round is closed and its net is public: what went in less what went out, as one figure. We can work out your amount from it, because we know what our wallets moved.",
     );
-    await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is between the net less 180.00 and the net less 40.00.");
+    await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
     const text = await round.locator(".house").innerText();
     for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);
-    await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount between the net less 180.00 and the net less 40.00.`);
+    await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount between the net less 240.00 and the net less 80.00.`);
     await shot(page, "qa2-n4", round);
     await (await as(PAYER)).finishRound(); // it is closed already, so not through finish(), which takes the open one
-    await expect(round.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 20.00 and 160.00.");
+    await expect(round.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 0.00 and 120.00.");
   });
 
   test("QA2 N9: a wallet without gas gets a whole sentence", async ({ page }) => {

@@ -12,8 +12,10 @@ import { Fold } from "../../components/Fold";
 import { Pending } from "../../components/Pending";
 import { SealedAmount } from "../../components/SealedAmount";
 import { short } from "../../components/Who";
+import { AsksToShow } from "../actions/asks";
 import { askForFigures, houseOf, isZero, useFigures } from "../actions/figures";
 import { useRecord } from "../actions/member";
+import { whyNotOpened } from "../actions/session";
 import { useWaitingRounds } from "../round/next";
 
 type Own = { principal: bigint; since: number; joinTx?: Hash };
@@ -136,7 +138,7 @@ export function BalanceCard() {
   const down = useChainDown(d);
   const cast = useCast();
   const openCard = useOpenCard();
-  const { wanted, handles, figures, updating, failed, retry, received } = useFigures();
+  const { wanted, handles, figures, updating, failed, error, retry, received } = useFigures();
   const waiting = useWaitingRounds(d, signer?.address);
   useSeen(received ? Boolean(cast.labels[received.from]) : undefined);
   if (!d || !signer || !handles || (isZero(handles.share) && isZero(handles.dollar))) return null;
@@ -154,10 +156,11 @@ export function BalanceCard() {
         </span>
         {!wanted && <button className="button" data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
       </div>
+      {!wanted && <AsksToShow />}
       {received && (
         <p className="received">
           <span data-testid="received-amount">Received from {from}: <b>{formatDollars(received.dollarValueUnits)} U</b></span>
-          {houseOf(cast).some((h) => h.toLowerCase() === received.from.toLowerCase()) && <span data-testid="demo-payment">, a demo payment from our own wallet</span>}{" "}
+          {houseOf(cast).some((h) => h.toLowerCase() === received.from.toLowerCase()) && <span data-testid="demo-payment">: a demo payment from our wallet, so you can see what being paid looks like</span>}{" "}
           {received.hash && <button className="quiet" onClick={() => openCard(received.hash!)}>What the explorer shows</button>}
         </p>
       )}
@@ -180,7 +183,7 @@ export function BalanceCard() {
       {wanted && updating && !failed && <Pending step={figures ? "Your balance changed; opening the new one" : `${LOCAL ? "The mock" : "Zama's network"} is opening your balance for you`} />}
       {failed && (
         <p className="warn" role="alert">
-          {down ? `Your balance cannot be opened while this page cannot reach ${CHAIN_NAME}.` : "Zama's network did not open your balance."} Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>
+          {down ? `Your balance cannot be opened while this page cannot reach ${CHAIN_NAME}.` : whyNotOpened(error, "your balance")} Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>
         </p>
       )}
     </section>

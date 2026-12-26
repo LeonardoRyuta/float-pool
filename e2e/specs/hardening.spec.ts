@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { abis, getDeployment, readRound, type Address } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
-import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, tab, visitor } from "../local";
+import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, tab, visitor } from "../local";
 import { expect, test } from "../fixtures";
 
 const origin = `${new URL(RPC).origin}/**`;
@@ -70,6 +70,38 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("no-gas-note")).toHaveCount(0);
     await page.getByTestId("get-test-dollars").click();
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("1000.00");
+  });
+
+  test("a slow key network: the first add to the pool from an own wallet goes through at once", async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem("float.mockKeys", "slow:8"));
+    const me = await visitor(page, async (p, key) => void (await installInjectedWallet(p, key)));
+    await seatHouse();
+    await page.getByTestId("get-test-dollars").click();
+    await page.getByTestId("add-to-pool-amount").fill("100");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.locator(".progress")).toContainText("not ready with it yet, asking again");
+    await expect(page.getByTestId("added")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("action-error")).toHaveCount(0);
+    expect(await nonce(me.address)).toBe(4); // dollars, approve, make private, join: nothing twice
+    await expect(ownRow(page)).toContainText("Your 100.00 in");
+    await finish(page);
+  });
+
+  test("a fast computer clock is named, not the relayer's message", async ({ page }) => {
+    const key = generatePrivateKey();
+    await giveBalance(privateKeyToAccount(key), 100n);
+    await page.addInitScript(() => sessionStorage.setItem("float.mockKeys", "clock"));
+    await visitor(page, useTestKey, key);
+    await page.getByTestId("show-balance").click();
+    const alert = page.locator(".balance").getByRole("alert");
+    await expect(alert).toContainText("Your computer's clock is fast, so Zama's network refuses to open your amounts. Set the clock to automatic time, then try again.");
+    await tab(page, "pay");
+    await page.getByTestId("pay-to").fill(dev(5).address);
+    await page.getByTestId("pay-amount").fill("10");
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("action-error")).toContainText("Your computer's clock is fast");
+    await expect(page.getByTestId("action-error")).toContainText("Nothing was sent.");
+    await expect(page.locator("body")).not.toContainText("requestValidity");
   });
 
   test("zero balance: nothing to pay, leave or cash out with, and the page offers the first step", async ({ page }) => {

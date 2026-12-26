@@ -38,7 +38,8 @@ export function useHandles(d: Deployment | null, who: Address | undefined) {
 
 /** An answer for this wallet may stand in while a newer one is decrypted; another wallet's never. */
 const sameWallet = (who?: Address) => (previous: any, query: any) => (query?.queryKey[2] === who ? previous : undefined);
-const patient = { staleTime: Infinity, retry: 5, retryDelay: 3_000 };
+/** The session itself keeps asking while the key network is not ready, so a failure here is one that asking again will not cure. */
+const patient = { staleTime: Infinity, retry: false };
 
 export function useFigures() {
   const { signer } = useSigner();
@@ -74,6 +75,7 @@ export function useFigures() {
     /** Every figure the reveal check compares with is decrypted and current. */
     complete: !!figures.data && !figures.isPlaceholderData && !figures.isFetching && (!handles?.received || received.isError || (received.isSuccess && !received.isPlaceholderData)),
     failed: figures.isError,
+    error: figures.error,
     retry: () => void figures.refetch(),
     received: wanted ? received.data : undefined,
   };
