@@ -1,11 +1,14 @@
 import { addressUrl } from "@float/core";
 import { MAIN_POOL_URL, onRescueDemo, REPO, RESCUE_DEMO_URL, rescueDemo, shownDeployment } from "../app/env";
+import { useSigner } from "../app/signer";
 import { ReplayHint } from "./ReplayLink";
 import { IfSomethingFails } from "../features/safety";
 
+/** Only where guest wallets are set up: without them nobody has their keys. */
+export const GUEST_LIMIT = "Guest wallets are ours and shared: every visitor can have their keys, so anyone can open the amounts in them.";
 export const LIMITS = [
   "Testnet only: test dollars, not real money.",
-  "Every wallet with a name on this site is ours. Guest wallets, where this site offers them, have keys that every visitor can have, so anyone can open the amounts in them.",
+  "Every wallet with a name on this site is ours.",
   "The pool total and each round's net are public.",
   "In a round with only joins, or only exits, the net is that side's total.",
   "Addresses are public.",
@@ -26,11 +29,12 @@ const CI_BADGE = `https://img.shields.io/github/actions/workflow/status/${new UR
 
 export function LimitsPanel() {
   const d = shownDeployment();
+  const { guests } = useSigner();
   return (
     <section className="panel limits" data-testid="limits-panel">
       <IfSomethingFails />
       <h2>Limits</h2>
-      <ul>{LIMITS.map((l) => <li key={l}>{l}</li>)}</ul>
+      <ul>{[...LIMITS.slice(0, 2), ...(guests.length ? [GUEST_LIMIT] : []), ...LIMITS.slice(2)].map((l) => <li key={l}>{l}</li>)}</ul>
       <p className="proof" data-testid="proof-links">
         <a href={`${REPO}/actions/workflows/ci.yml`} target="_blank" rel="noreferrer">
           {/* shields.io, because GitHub's own badge is blocked on a cross-origin isolated page. */}
