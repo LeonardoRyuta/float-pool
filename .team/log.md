@@ -458,3 +458,107 @@ $ pnpm check:commits                  # OK
 ```
 
 Screenshots (team machine, outside the repo): `D:\hack-scratch\bnb\build\shots\wp20-home.png`, `wp20-app-local.png`, also `wp20-card-local.png`, `wp20-app97.png`, `wp20-phone.png`.
+
+## WP-06: safety tests, sealed-totals proof, inference and reveal rules (2026-12-26)
+
+### Repair of what FIX-01 left (commit 4348b0e, CI green)
+
+- `test/unit/members.test.ts`: the second take-back expects `NothingPending`.
+- Flaky user-decrypt tests: cause found and reproduced. The plugin dates a decryption permit at the wall clock less 3 s; the mock ACL compares that with the latest block. The deployment burst puts the chain about 30 s ahead, which hides it; when the last block is older than that lead plus 3 s (a busy machine, an idle chain) every user decryption is refused with `CleartextErrorStartTimestampInFuture`. `userDecrypt` in `test/lib/harness.ts` now takes the earlier of the two clocks. The "cannot decrypt" checks now also require the ACL's own refusal ("is not authorized to decrypt"), so a clock error can no longer pass for one.
+- The same cause broke user decryption on `pnpm local` after about 30 s without a transaction. `test/local.ts` now mines a block every second.
+- `lastReceived()` walks the payment list newest first and skips entries that decrypt to zero, at most 25 of them.
+
+### CONTRACT DEFECT FOUND AND FIXED (commit "Pool: totalsOf view; keep encrypted totals readable by the pool only...")
+
+C1 says a round's totals are allowed to the pool only. They were not when one member was the whole side of a round, which is the demo's netted round (Ben is the only leaver). Zama derives a handle from the operation and its operands, and `add(pending, amount)` and `add(total, amount)` had the same operands, so the total was the same handle as that member's pending amount and the member was allowed to decrypt it. No amount leaked (it was the member's own), but `readSealProof` would have shown "allowed to Ben". Fix: the totals add in the other order (two lines in `FloatPool.sol`). Seen failing before and passing after, on the mock stack and on live chain 97 state (new sim case "round totals are allowed to the pool only..."). Cost: a first join or leave on a side costs about 23,000 gas more.
+
+### Built
+
+`totalsOf` view; `test/safety/` (the seven stated titles, plus sealed totals and close() cost); two sim cases (33 in all); core `reveal.ts`, `inference.ts`, `acl.ts`, `exit.ts`, `times.ts` with tests, three step kinds; `docs/SAFETY.md`. Zama's ACL does answer "is this handle publicly decryptable": `isAllowedForDecryption(bytes32)`, with `persistAllowed(bytes32,address)` per address, so the on-screen text may say "checked on chain".
+
+close() for 3, 5 and 10 members: 4,428,224 compute units, depth 2,138,096, 626,715 gas, the same for all three (limits 20,000,000 and 5,000,000).
+
+### For the next packages
+
+- Files touched beyond the ownership list: `test/hh.mjs` (runs `unit/` and `safety/`), `test/local.ts`, `test/lib/harness.ts`, `packages/core/package.json` (its `test` script now accepts `--grep`), `sim/`.
+- `pnpm test` now takes about two and a half minutes, nearly all of it "claims never exceed holdings". `FLOAT_SEED=n` plays other sequences.
+- The core tests start their own mock chain on a free port and need the `test/` package installed. CI does not run the core tests; adding `pnpm --filter @float/core test` to the `test` job is one line (ci.yml is not this package's file).
+- `readPublicFacts().madePublic` counts private dollars only. A public exit unwraps on the share wrapper, so "was paid at least X" misses it: the caller should add `shares.publicOut(account)` at the Venus rate before calling `inferences`. WP-21 and `verify:run --observer` need this.
+- `inferences` gives a house bound for an open or unsettled round too, in words and without numbers.
+- `readSealProof` marks a side nobody used with `empty: true`.
+- `actions().cashOutFinalize` cannot recognise a finished request (OpenZeppelin's `unwrapAmount` returns its argument); the contract then reverts `InvalidUnwrapRequest`, so nothing is lost. `publicExit` checks `unwrapRequester` instead.
+- Not proven here: `publicExit` and `readSealProof` on a real chain 97 deployment (needs gas), and the rescue on the main pool (WP-12).
+
+Acceptance, run fresh after rebasing on 34ee283:
+
+```
+$ pnpm compile
+OK FloatWrapper  runtime 12421 bytes
+OK FloatPool  runtime 12783 bytes
+$ pnpm sim --gas   (33 PASS, 0 FAIL; the two new cases and the total)
+PASS  round totals are allowed to the pool only and never public, even when one member is a whole side  [2.3s]
+        asked Zama's access control list; only the net 220.002501 is public
+PASS  close costs the same gas for 3, 5 and 10 members  [65.1s]
+        3 members 626,715; 5 members 626,715; 10 members 626,715
+33 of 33 cases passed
+exit=0
+$ pnpm test -- --grep "safety"
+Running node:test tests
+      200 sequences, seed 1: leave 650, take back 101, leave with everything 227, join 631, close 222, rate moves before settle 118, VenusShortfall 17, rescue 159, pay 250, rate moves 135, settle: redeem 118, claim 555, settle: supply 55, RateMoved 32
+  safety
+    ✔ claims never exceed holdings (113098ms)
+    ✔ rounding favours the pool as a whole (2826ms)
+    ✔ join above balance moves zero and the round still settles (381ms)
+  safety
+    ✔ Venus refuses the supply: settle reverts VenusError, nothing moves, rescue after the deadline returns exact amounts (484ms)
+    ✔ Venus refuses the redeem: settle reverts VenusError, nothing moves, rescue after the deadline returns exact amounts (729ms)
+    ✔ no owner: the pool has no owner, no pause, no upgrade path, and release reverts for every caller but the pool (356ms)
+    ✔ two seats work out the third (374ms)
+      close, 3 members, all join: 4428224 compute units, depth 2138096
+      close, 3 members, one leaves: 4428160 compute units, depth 2138064
+      close, 5 members, all join: 4428224 compute units, depth 2138096
+      close, 5 members, one leaves: 4428160 compute units, depth 2138064
+      close, 10 members, all join: 4428224 compute units, depth 2138096
+      close, 10 members, one leaves: 4428160 compute units, depth 2138064
+    ✔ close costs the same for 3, 5 and 10 members (3987ms)
+  safety: sealed totals
+    ✔ round totals are allowed to the pool only and never public, also with a single member on one side (750ms)
+9 passing (9 nodejs)
+exit=0
+$ pnpm test
+33 passing (33 nodejs)
+exit=0
+$ FLOAT_SEED=2 pnpm test -- --grep "claims never"
+      200 sequences, seed 2: join 646, leave 675, rate moves 129, take back 109, pay 241, leave with everything 228, close 225, rate moves before settle 104, settle: redeem 121, claim 600, settle: supply 65, RateMoved 24, rescue 132, VenusShortfall 15
+    ✔ claims never exceed holdings (116603ms)
+1 passing (1 nodejs)
+exit=0
+$ pnpm --filter @float/core test -- --grep "revealRisk|inferences|readSealProof|publicExit|recentRoundTimes"
+        ok 1 - recentRoundTimes is all zero before the first round
+        ok 2 - readSealProof while the round is open: joins sealed, no exits, no net yet
+        ok 3 - readSealProof after close: both totals not publicly decryptable, the net publicly decryptable
+        ok 4 - recentRoundTimes counts settled and unsettled rounds from chain time
+        ok 5 - publicExit: a lone holder turns part of the share, then the rest, into public dollars
+        ok 6 - publicExit: a code returned by Venus is an error, not a silent success
+    ok 1 - readSealProof, recentRoundTimes and publicExit
+ok 1 - on the local mock chain
+ok 3 - revealRisk: all 80 of 80 with nothing made private is everythingYouWerePaid and suggests a part; 30 is fine
+ok 4 - revealRisk: an amount equal to the last payment, exit or join is flagged, others are not
+ok 5 - inferences: made nothing private and 30 public gives 'was paid at least 30'
+ok 6 - inferences: a member knows the others' sum, and N-1 seats know the last amount
+ok 7 - inferences: two house joins put a visitor between net minus 180 and net minus 40
+ok 8 - inferences: the house bound contains the true amount for every mix of joins and leaves
+ok 9 - publicExit steps are evidence step kinds
+# pass 15
+# fail 0
+exit=0
+$ pnpm --filter @float/core test
+# pass 36
+# fail 0
+exit=0
+$ pnpm local, then VITE_FLOAT_CHAIN=local pnpm e2e --grep shell
+  8 passed (38.2s)
+exit=0
+$ pnpm check:commits
+check:commits OK
+```
