@@ -681,3 +681,74 @@ $ tsc -p tsconfig.json                  exit 0
 ```
 
 WP-23, re-run after rebasing on e8927f2 (fresh mock chain): `keeper/acceptance.ts` 4 passes (round settled and claimed in 29.0 s); `demo:actors visitor` 38 s; `demo:stage --fresh` twice exit 0 (550.00 U staged, open round empty before it, 201 U and under in Venus; no Fay round seeded this time); `demo:actors netted` 220.00 U; `refusal` 1 of 3; `demo:stage --resume` "house seated".
+
+## WP-21: web actions (2026-12-26)
+
+Built: `web/src/features/{actions,balance,round,wallets,safety,payments}` and `e2e/specs/actions.spec.ts`. Get dollars, add to the pool, pay, leave, take back, close (or the held banner), finish or rescue a round, leave alone in public, cash out with the reveal guard, own balance and position, payments with CSV, worked-out block, failure card, round times, slow-network message, technical details. Local mock chain only; nothing broadcast. From the contract review: the round says who can make a total public, joining with the whole wrapped amount is refused (the rest of it is warned about), and the pay form refuses the pool, wrappers, U, vU and the empty address.
+
+Notes for later builders:
+- The app finishes a round with its own `features/round/finish.ts`, not core `finishRound`: it works on one round id, stops asking when somebody else settles, and never closes the next round by accident.
+- Test ids beyond C6: `cash-out-amount`, `cash-out-refused`, `cashed-out`, `leave-public-warning`, `leave-public-confirm`, `pay-refused`, `leave-refused`, `add-refused`, `added`, `whole-amount-warning`, `totals-note`, `action-error`, `unfinished`, `finish-exit`, `position-value`.
+- `cash-out` opens the form and `cash-out-confirm` sends; a flagged amount needs `cash-out-confirm` twice. `own-pending`, `leave-public` and `finish-round` can be on screen twice, so scope them to a panel.
+- Own payments, joins and a half-finished cash-out are in local storage, so on another device the reveal guard does not know the last join or exit (the "everything you were paid" and "last payment" rules still work there).
+- The mock chain's clock runs ahead of the wall clock (ten minutes after a few hundred transactions). The slow message uses the chain's clock.
+- Set `FLOAT_SITE_URL` to a preview on your own port to avoid 4173. `FLOAT_SHOTS_DIR` makes the spec write its screenshots.
+
+Seams in files of WP-20, not changed here (for WP-24):
+- `components/RoundPanel.tsx` says "only you can read this" beside your own amount. With both house wallets seated we can work it out, so it should go. The same file and `DecryptTable.tsx` say the totals are "never decrypted" by anybody; a side's only member can open that side's total (contracts/LIMITS.md item 8). The note under each round says so.
+- `useRound` keeps the previous round's data, so right after a close the same round is briefly on screen twice.
+- `Public` in the outsider panel counts cash-outs only, not public exits. The worked-out block counts both.
+
+Not covered: nothing ran on chain 97 (no deployment; WP-24). The three wallet-chooser buttons are not clicked by any test; the signers behind the test key and an injected wallet are. The delta table has no Ghostlend row (not verified). Usual waits on chain 97 come from recent rounds; only the 8 s for encryption is written down.
+
+During development one e2e run each failed on a round shown twice (test now reads the settled panel) and on a chain read made too early (now polled); the last two full runs passed 12 of 12.
+
+Acceptance, run fresh after rebasing on 37582dc (WP-22 and WP-23 merged), with `pnpm local` running in another terminal and the site on a private preview port:
+
+```
+rebase exit=0 on 84101d2
+install exit=0
+pnpm build exit=0
+$ VITE_FLOAT_CHAIN=local FLOAT_SITE_URL=http://localhost:4187/ pnpm e2e --grep "actions"
+  ok  1 actions › a fresh key goes the whole way with two house wallets and nobody else (7.9s)
+  ok  2 actions › the whole way through an injected wallet (6.2s)
+  ok  3 actions › own pending: your row is opened, too much is refused before sending (4.3s)
+  ok  4 actions › cash out: the warning, both steps, and public dollars arrive (2.6s)
+  ok  5 actions › reveal guard: Ben is stopped from giving his pay away (4.5s)
+  ok  6 actions › public exit: a lone leaver needs nobody (5.6s)
+  ok  7 actions › house truth: the page says what we can work out (5.0s)
+  ok  8 actions › slow state: the message and the rescue time after two minutes, and a refresh resumes (2.1m)
+  ok  9 actions › my payments: the list and the CSV (2.7s)
+  ok 10 actions › found tx: a payment and a settlement this wallet did not send (2.2s)
+  ok 11 actions › moved versus seen: only for amounts we disclosed that match the chain (1.4s)
+  ok 12 actions › 390 px and capture: the forms fit (2.0s)
+  12 passed (2.9m)
+exit=0
+pnpm build exit=0
+$ VITE_FLOAT_CHAIN= FLOAT_SITE_URL=http://localhost:4187/ pnpm e2e --grep "shell|replay"
+  ok  1 replay › replay fixtures are not run files and are not presented without the test hook (390ms)
+  ok  2 replay › replay: ticks when the RPC agrees, and the fixture label is on screen (374ms)
+  ok  3 replay › replay: no receipt is not re-checked, never a failure (345ms)
+  ok  4 replay › replay: a failure mark only where the receipt contradicts the file (334ms)
+  ok  5 replay › replay: the amounts we chose are behind a toggle and sum to the public net (360ms)
+  ok  6 replay › replay: amounts that do not add up are said so (325ms)
+  ok  7 replay › replay: observer view and technical panel (572ms)
+  ok  8 replay › replay: phone width and the capture layout (614ms)
+  -   9 replay › replay: the real run proof-01 is confirmed by the chain
+  -  10 replay › replay: the real run netted-01 is confirmed by the chain
+  -  11 shell local: a real round shows in the panels and the settlement card
+  ok 12 shell › home: headline and both cards with numbers (1.1s)
+  ok 13 shell › home: the proof line is built from a netted run and its round on chain (266ms)
+  ok 14 shell › app: two columns, outsider panel, who can read what, limits (283ms)
+  ok 15 shell › explorer card: a settlement is one Venus row and 3 internal moves (430ms)
+  ok 16 shell › 390 px: no horizontal scroll, the outsider view is a drawer (1.6s)
+  ok 17 shell › capture: nothing under the face cam, also after scrolling (2.8s)
+  ok 18 shell › signers: the test key and an injected wallet (574ms)
+  3 skipped
+  15 passed (17.1s)
+exit=0
+$ pnpm check:commits
+check:commits OK
+```
+
+Screenshots (team machine, outside the repo): `D:\hack-scratch\bnb\build\shots\wp21-whole-way.png`, `wp21-reveal-warning.png`, `wp21-round-held.png`, `wp21-house-truth.png`, `wp21-slow-state.png`, `wp21-phone.png`.
