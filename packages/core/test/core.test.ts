@@ -1,3 +1,4 @@
+import { whenClockAccepted } from "../src/zama.js";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -431,4 +432,14 @@ test("lastReceived skips entries that decrypt to zero and finds the newest real 
   assert.deepEqual(await received(list), { from: addr(0xc), shareUnits: 10n, dollarValueUnits: 10n, hash: null });
   assert.equal(await received(list.slice(2)), null);
   assert.equal(await received([]), null);
+});
+
+test("a permit stamped ahead of the relayer's clock is asked again, and other failures are not", async () => {
+  let calls = 0;
+  const late = () => (++calls < 3 ? Promise.reject(new Error("Validation failed for 1 field in the request: requestValidity")) : Promise.resolve(7n));
+  assert.equal(await whenClockAccepted(late, 0), 7n);
+  assert.equal(calls, 3);
+  calls = 0;
+  await assert.rejects(whenClockAccepted(() => (calls++, Promise.reject(new Error("not entitled"))), 0), /not entitled/);
+  assert.equal(calls, 1);
 });

@@ -18,6 +18,22 @@ const HEALTH_LIMIT_MS = 60_000;
 const ZERO_HANDLE = /^0x0{64}$/;
 const decryptable = parseAbiItem("event AllowedForDecryption(address indexed caller, bytes32[] handlesList)");
 
+/**
+ * The SDK stamps a permit with this computer's clock, and the relayer refuses a stamp later than its own ("requestValidity:
+ * Timestamp must not be in the future"). The signed permit is kept, so asking again a few seconds later needs no new
+ * signature. A clock more than about ten seconds fast still fails, and then the relayer's message is shown.
+ */
+export async function whenClockAccepted<T>(ask: () => Promise<T>, waitMs = 3_000, tries = 4): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (attempt >= tries || !(error instanceof Error && error.message.includes("requestValidity"))) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
+
 export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl: Address, logs?: PublicClient): ZamaClient {
   const publicDecrypt: ZamaClient["publicDecrypt"] = async (handles) => {
     const started = Date.now();
@@ -33,7 +49,7 @@ export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl
 
   const userDecrypt: ZamaClient["userDecrypt"] = async (handle, contract) => {
     if (ZERO_HANDLE.test(handle)) return 0n; // never written: there is nothing to decrypt
-    const result = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: contract }]);
+    const result = await whenClockAccepted(() => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: contract }]));
     const value = Object.values(result)[0];
     if (value === undefined) throw new Error(`no clear value returned for ${handle}`);
     return BigInt(value as bigint);
@@ -43,7 +59,7 @@ export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl
   async function recentPublicHandle(): Promise<{ handle: Hash; age: number } | null> {
     const client = logs ?? pc;
     const head = await client.getBlockNumber();
-    for (const span of [2_000n, 20_000n]) {
+    for (const span of [2_000n, 4_900n]) { // the logs host refuses more than 5000 blocks
       const found = await client.getLogs({ address: acl, event: decryptable, fromBlock: head - (span < head ? span : head), toBlock: head - 60n > 0n ? head - 60n : head });
       const last = found.at(-1);
       const handle = last?.args.handlesList?.[0];
