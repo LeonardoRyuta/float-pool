@@ -584,3 +584,36 @@ $ pnpm test
 33 passing (33 nodejs)
 exit=0
 ```
+## WP-22: replay (2026-12-26)
+
+Built: `/replay` (`web/src/features/replay/`): run list, one step at a time with Public and Hidden columns, a tick from `verifyRun` per step ("not re-checked" without a receipt, a failure mark only on a contradiction), inline explorer cards read with the run's own deployment, the amounts-we-chose toggle with the sum check and the netted line, the observer view (`inferences` over public reads, public exits counted), the technical panel (the difference sentence, live `readSealProof`, three-row table). `web/scripts/copy-evidence.mjs` now fails the build on a file in `evidence/runs/` that is not a real run (the site already bundles that folder). No new dependency. Nothing broadcast.
+
+**Fixtures.** No real run exists yet. The only run the tests play is invented: `e2e/fixtures/replay/netted.json`, marked `simulated: true` so `validateRun`, the site bundle, `verify:run` and the prebuild all refuse it as a run. It reaches the page only through `sessionStorage["float.replayFixtures"]`, set by the spec, and is then labelled "Fixture, not a real run" (sticky banner, run list, heading "Replay a test fixture", ticks worded "test stub (fixture)", every card and seal check; no BscScan link). With no recorded run, "Watch a real round" opens a page that says there is nothing to replay. The fixture tests prove the page's logic against a stubbed RPC, not anything about the chain.
+
+Acceptance, run fresh after rebasing on 806fe8a (`pnpm build`, then `vite preview --port 4322` because 4173 was in use by another builder, then `FLOAT_SITE_URL=http://localhost:4322/ pnpm e2e --grep replay`):
+
+```
+evidence/runs: 0 recorded runs bundled with the site
+    Running 10 tests using 1 worker
+    
+      ok  1 specs\replay.spec.ts:120:3 › replay › replay fixtures are not run files and are not presented without the test hook (673ms)
+      ok  2 specs\replay.spec.ts:132:3 › replay › replay: ticks when the RPC agrees, and the fixture label is on screen (703ms)
+      ok  3 specs\replay.spec.ts:154:3 › replay › replay: no receipt is not re-checked, never a failure (471ms)
+      ok  4 specs\replay.spec.ts:161:3 › replay › replay: a failure mark only where the receipt contradicts the file (637ms)
+      ok  5 specs\replay.spec.ts:169:3 › replay › replay: the amounts we chose are behind a toggle and sum to the public net (741ms)
+      ok  6 specs\replay.spec.ts:181:3 › replay › replay: amounts that do not add up are said so (641ms)
+      ok  7 specs\replay.spec.ts:188:3 › replay › replay: observer view and technical panel (1.0s)
+      ok  8 specs\replay.spec.ts:204:3 › replay › replay: phone width and the capture layout (902ms)
+      -   9 specs\replay.spec.ts:222:5 › replay › replay: the real run proof-01 is confirmed by the chain
+      -  10 specs\replay.spec.ts:222:5 › replay › replay: the real run netted-01 is confirmed by the chain
+    
+      2 skipped
+      8 passed (15.1s)
+```
+
+Second line of the acceptance ("after WP-12: the same spec passes against proof-01 and netted-01 on the real RPC"): NOT RUN, the two files do not exist; those two tests skip until they do. An earlier run of `pnpm e2e --grep "replay|shell"` on the same code: 15 passed, 3 skipped. `pnpm check:commits` OK. Screenshots (team machine): `D:\hack-scratch\bnb\build\shots\wp22-{no-runs,ticks,amounts,contradiction,observer,phone,capture}.png`.
+
+Gaps for later packages:
+- `verifyRun` (core) does not compare the recorded `block` with the receipt, and has no wrap-amount check, though C4 lists both. The replay shows what `verifyRun` decides, so both gaps apply here.
+- Run files: keys in `public` ending in `DollarUnits` are shown as U; other keys are shown as written. `hidden` entries are short names of what is hidden ("amount joined").
+- The replay has its own delta table and inline card; `components/ExplorerCard` reads the main deployment only and WP-21 writes its own table. WP-24 may share them.
