@@ -1,0 +1,2 @@
+.payments li { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: baseline; border-top: 1px solid var(--line); padding: 8px 0; }
+@media (max-width: 900px) { .payments li { grid-template-columns: minmax(0, 1fr) auto; } }
