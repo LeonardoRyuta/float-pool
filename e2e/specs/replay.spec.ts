@@ -138,7 +138,7 @@ test.describe("replay", () => {
   test("replay: ticks when the RPC agrees, and the fixture label is on screen", async ({ page }) => {
     await open(page);
     await expect(page.getByTestId("replay-fixture-label")).toContainText("Fixture, not a real run");
-    await expect(page.getByTestId("replay-run").last()).toContainText("Fixture, not a real run");
+    await expect(page.getByTestId("replay-run").filter({ hasText: FIXTURE.title })).toContainText("Fixture, not a real run");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Replay a test fixture");
     await expect(page.locator("main")).not.toContainText("The chain agrees");
     await expect(page.getByTestId("replay-step")).toHaveCount(FIXTURE.steps.length);
@@ -194,6 +194,7 @@ test.describe("replay", () => {
   test("replay: observer view and technical panel", async ({ page }) => {
     await open(page);
     const observer = page.getByTestId("replay-observer");
+    await page.getByTestId("replay-audit").locator(":scope > summary").click();
     await observer.getByRole("button").click();
     await expect(observer).toContainText("Ben (0x3333…3333) made nothing private and cashed out 30.00, so it was paid at least 30.00");
     await expect(observer).toContainText("Any member of round 2 knows");
