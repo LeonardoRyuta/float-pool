@@ -23,6 +23,29 @@
       "rescueDelay": 3600,
       "bufferPpm": 5,
       "verified": false
+    },
+    {
+      "generation": 2,
+      "purpose": "main",
+      "label": "Float pool",
+      "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+      "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+      "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+      "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+      "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+      "deployBlock": 150736800,
+      "deployedAt": "2026-12-26T13:44:07.621Z",
+      "deployTxs": [
+        "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+        "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+        "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+        "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+        "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+      ],
+      "minMembers": 3,
+      "rescueDelay": 3600,
+      "bufferPpm": 20,
+      "verified": true
     }
   ]
 }
