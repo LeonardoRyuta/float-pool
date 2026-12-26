@@ -96,7 +96,7 @@ test.describe("golden path", () => {
     await expect(card(ana)).toContainText("Ana");
     await expect(card(ana)).toContainText("Ben");
     await expect(card(ana).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
-    await expect(card(ana)).not.toContainText("80");
+    await expect(card(ana)).not.toContainText("80.00"); // the amount; a bare "80" also matches block 180 or 680
 
     const phone = await g.open("ben", true);
     await phone.getByTestId("show-balance").click();
