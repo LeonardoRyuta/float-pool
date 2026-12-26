@@ -1,0 +1,63 @@
+# Safety
+
+What can go wrong with money in Float, what the contracts do about it, and what they cannot do. Testnet only, unaudited.
+
+Tests named here are in [`test/safety/`](../test/safety) and [`test/unit/`](../test/unit) (`pnpm test`, Zama's cleartext mock stack, run in [CI](../.github/workflows/ci.yml) on every push) and in [`sim/sim.ts`](../sim/sim.ts) (`pnpm sim`, live BSC testnet state through `eth_simulateV1`, nothing broadcast, Zama's KMS verifier stubbed). None of this is a recorded transaction. Real runs are listed under `evidence/runs/` once they exist; the rescue on the main pool is not recorded yet.
+
+## If something fails
+
+| What fails | What happens | Backed by |
+|---|---|---|
+| **Venus refuses the supply or the redeem** after the net was decrypted | `settle` reverts as a whole and nothing moves. It can be tried again until the deadline. After it, `rescue` returns every member's exact amounts. The net is public by then and stays public | safety tests "Venus refuses the supply…" and "Venus refuses the redeem…"; sim "a join above Venus's supply cap makes settle revert, and rescue returns everything" |
+| **The decryption never arrives** | One hour after `close` anyone can call `rescue`, which needs no decryption. Each member gets back exactly what they put in. Reading a balance or cashing out still needs Zama's network, so until it returns the money is safe but stuck | unit tests "rescue only after the deadline…" and "settle happens only before the deadline…"; sim "settle after a rate jump…" |
+| **The Venus rate moves between close and settle** | Everyone in a round is paid at the rates pinned at `close`, less 20 parts per million. If the rate has risen by more than that, `settle` reverts `RateMoved`; if Venus pays out less than the pinned rate promises, it reverts `VenusShortfall`. Both end in `rescue`. All rounding is down, in the pool's favour | safety tests "claims never exceed holdings" and "rounding favours the pool as a whole"; unit tests "RateMoved…" and "Venus paying less…"; sim "settle 59 minutes after close…" |
+| **We disappear, or turn hostile** | The pool has no owner, no pause and no upgrade path. Closing, settling, claiming and rescuing are open to anyone and pay only the member concerned. The keeper has no right that another address lacks. The deployer had one: naming each wrapper's pool, once | safety test "no owner…"; [`FloatPool.sol`](../contracts/src/FloatPool.sol) |
+
+Leaving never depends on other members: `publicExit` unwraps the pool share to Venus's own deposit token and redeems it there, in three transactions. The amount is public, and the unwrap still needs Zama's network. Test: "publicExit: a lone holder turns part of the share…" in [`packages/core/test/chain.test.ts`](../packages/core/test/chain.test.ts).
+
+## The pinned rate and the rounding
+
+`close` reads Venus's exchange rate once and stores two rates, shares per dollar and dollars per share. Each is rounded down and reduced by 20 ppm (0.002%). Every member of the round is paid at those two rates. The buffer covers about seven times the interest of the one hour in which a round can be settled: the simulation moved the rate 2.62 ppm in 59 minutes.
+
+- Joining and leaving again costs a member about 0.004% at an unchanged rate. The difference stays in the pool; nobody can withdraw it.
+- Splitting an amount over several addresses never pays more than sending it whole.
+- "claims never exceed holdings" plays 200 random sequences of joins, exits, payments, take-backs, rate moves, refusals and rescues, with rounds overlapping. After every step both wrappers hold at least what they owe, and the pool holds at least what all members could claim. The sequences are seeded; `FLOAT_SEED=2 pnpm test -- --grep "claims never"` plays others.
+
+## What others can work out
+
+The arithmetic is encrypted, but the net is public and people can subtract. The app computes these statements from public data (`inferences` in [`packages/core/src/inference.ts`](../packages/core/src/inference.ts)).
+
+- **Three members means three addresses, not three independent people.** An address can also take a seat with an encrypted zero, which the contract cannot see.
+- **Any member** of a round knows what the others put in or took out together: the net less their own amount.
+- **Two seats of three work out the third**, exactly. In general, whoever holds all seats but one knows the last amount. Safety test "two seats work out the third".
+- **Closing is open to anyone**, so anyone can seat two wallets beside a target and close the round.
+- **On the live site both house wallets are ours.** We can work out a lone visitor's amount. An outsider can place it in a range, from the net and the published house ranges (joins of 20 to 90, exits of 60 to 140): with two house joins, between the net less 180 and the net less 40.
+- **A refused round still shows its net.** If the same members join again with the same amounts and one more person joins, the difference of the two nets is the newcomer's amount.
+- **Cashing out everything you were paid shows what you were paid.** The app warns first (`revealRisk`).
+
+More limits, each tied to a simulation case: [`contracts/LIMITS.md`](../contracts/LIMITS.md).
+
+## What stays sealed
+
+`totalsOf(round)` returns the handles of the encrypted join total and exit total. In Zama's access control list both are allowed to the pool contract only and neither is marked publicly decryptable; the two net handles are. `readSealProof` asks that list live. Tests: "round totals are allowed to the pool only…" in `test/safety/` and, against Zama's real list on BSC testnet, in the simulation.
+
+This holds for the ciphertext, not for the arithmetic: if only one person leaves in a round, the exit total is that person's amount, which that person knows.
+
+## What `close()` costs
+
+It does not depend on the number of members: the totals are kept up to date by each join and leave, and `close` never loops.
+
+| Members | Compute units | Depth | Gas |
+|---:|---:|---:|---:|
+| 3 | 4,428,224 | 2,138,096 | 626,715 |
+| 5 | 4,428,224 | 2,138,096 | 626,715 |
+| 10 | 4,428,224 | 2,138,096 | 626,715 |
+| Zama's limit per transaction | 20,000,000 | 5,000,000 | |
+
+Everybody joins in these rounds. Compute units: Zama's own price table (Hardhat plugin 0.14.1) applied to the transaction's operations, test "close costs the same for 3, 5 and 10 members". Gas: simulated on live BSC testnet state, sim case "close costs the same gas for 3, 5 and 10 members"; not a receipt. All other costs: [`contracts/GAS.md`](../contracts/GAS.md).
+
+## What we rely on
+
+- **Zama:** the key network decrypts correctly and only what the access control list allows, and its contracts on BSC testnet, which Zama can upgrade, keep working. If it stops, nothing can be read or cashed out until it returns.
+- **Venus:** money in the pool is lent out through Venus. A loss there is a loss for every member. Nothing here protects against it.
+- **Nobody has audited this code.** An AI review found two serious issues before the freeze: one was fixed, one is a documented limit ([review notes](../contracts/LIMITS.md)).
