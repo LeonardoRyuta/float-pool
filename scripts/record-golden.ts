@@ -162,13 +162,13 @@ const is = (...kinds: EvidenceStep["kind"][]) => (s: Step) => kinds.includes(s.k
 
 const cash = steps.filter(is("cashOutRequest", "cashOutFinalize")).filter((s) => s.actor === "Ben");
 const runs = [
-  build("staged", "A later cast: four people join, then a sealed payment", steps.filter((s) => is("faucet", "wrap", "pay")(s) || roundOf(stagedId)(s)), staged, [
+  build("staged", `Four people join, then a sealed payment (test cast ${stage.cast})`, steps.filter((s) => is("faucet", "wrap", "pay")(s) || roundOf(stagedId)(s)), staged, [
     { name: "Venus was supplied 550.00", pass: staged.netSupply === 550n * U, detail: `${usd(staged.netSupply!)} U` }, noWrap,
   ]),
-  build("netted", "Four members, 300 in, 80 out: Venus sees one deposit of 220", steps.filter(roundOf(nettedId)), netted, [
+  build("netted", `Four members, 300 in, 80 out: Venus sees one deposit of 220 (test cast ${stage.cast})`, steps.filter(roundOf(nettedId)), netted, [
     { name: "Venus was supplied 220.00 within 0.05", pass: near(netted.netSupply!, 220n * U, CENT5) && netted.netRedeem === 0n, detail: `${usd(netted.netSupply!)} U` }, noWrap,
   ]),
-  ...(cash.length ? [build("cashout", "A later cast: Ben cashes out 30 and keeps the rest private", cash, null, [
+  ...(cash.length ? [build("cashout", `Ben cashes out 30 and keeps the rest private (test cast ${stage.cast})`, cash, null, [
     { name: "30.00 public dollars arrived", pass: cash.at(-1)!.public.cashOutDollarUnits === String(30n * U), detail: `${usd(BigInt(cash.at(-1)!.public.cashOutDollarUnits ?? 0))} U` }, noWrap,
   ])] : []),
 ];

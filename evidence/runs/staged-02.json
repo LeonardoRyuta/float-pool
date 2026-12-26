@@ -1,7 +1,7 @@
 {
   "schema": "float.evidence/1",
   "name": "staged-02",
-  "title": "A later cast: four people join, then a sealed payment",
+  "title": "Four people join, then a sealed payment (test cast 3)",
   "chainId": 97,
   "simulated": false,
   "startedAt": "2026-12-26T19:25:19.000Z",

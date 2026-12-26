@@ -1277,3 +1277,56 @@ pnpm demo:stage --fresh --local, pnpm capture --local   exit 0, 9 beats, 4 membe
 - A cast staged before this change has only Cy waiting: run `pnpm demo:stage --fresh` again before filming or running the golden path. Neither has been run on chain 97 with four members; the cost is one more join and one more claim.
 - `shell-local.spec` needs a chain where no house wallet sits in the open round, so restart `pnpm local` before a full run (as CI does).
 - Pictures before and after are outside the repository, in `shots/fix4/`.
+
+## GOLDEN-97: the golden path on BSC testnet with a round of four (2026-12-26)
+
+**Result.** Four members fit the budget. The single browser-test run gave **9 of 10**; A7 failed on one missing half sentence. The same nine beats were then played a second time, with another fresh cast, by `pnpm capture`: all nine passed in one run. A 10-of-10 run of the browser tests on chain 97 does **not** exist: a third staging would have taken the deployer below the floor of 0.0060.
+
+**Browser tests, one run, 19:30 to 19:37 UTC, cast 3** (`demo:stage --fresh`, keeper `--loop --no-house` with `ROUND_MIN_MEMBERS=4`, chain-97 build served locally)
+
+| Beat | Result | Transactions |
+|---|---|---|
+| A1 | passed | none |
+| A2 Ana pays Ben 80 | passed, 55.8 s | pay 0xa033e71a765c0068becebaf4bd22b29ad222358920872899bab74bcdf47ca625 |
+| A3 netted round 21, 4 members, 300 in, 80 out | passed, 2.3 min | close 0xd1978648dacc7e9a6adb6d333fe7326726cc65a4cb9ffd0e6a02a9644acce8ea, **settle 0xd0bf2eb5ad24135380616bc45909da0eaf40562e65c3b1d7948fd968b7872a9c** (220.00 U to Venus) |
+| A4, A5, A6 | passed | A5: Dee's leave and take-back |
+| A7 aged position | **failed** | none. See below |
+| A8 cash-out of 30 | passed, whole, for the first time on chain 97 | 0xe9660e7c25c1d42f74f9c80824670976f43fbb862b1e6745ddecb17bb1543889, 0xe6c7a6f5a313b08f5c0a6872f51acc39a6ad7f491524370a3f40e85c1106992b |
+| A9, both tests | passed | none |
+
+**A7: cause and fix.** While interest is below one cent the page says so, and since FIX-4 that sentence left out "our own deposits lower it", which the test wants beside every rate. The page was changed (54739f5). Checked afterwards, read only, with a temporary test that is not in the repository (A7's checks, on the same page and wallet): passed. Fay's 500.00 is worth 500.00, "No interest to show yet", which is true: her deposit is hours old.
+
+**Capture, one run, 19:50 to 19:59 UTC, cast 4:** exit 0, nine beats, `demo-cut.mp4` 133.7 s (limit 170), face-cam corner clear in all nine. Staged round 23, netted round 24: pay 0xf793594ebe72fab670a1f2d3b2d4695ef91765260c092d49afdf1fa21f7facdf, settle 0x8cb8c19c037840c764640614d0a3cf0a411691e8bdcde5dbcc88ad1a8509b872, cash-out 0x28b01fea6ffcd22e141e04ccba9d61ad51c3930102bafa399c25287f95d8c9bf and 0x1cd3333ca7ad4e550f0d8784280111b43b9bd2f9ec99cd41f579b71dd29a9896. Ben leaving to public dollars: 5.0 minutes, recording included.
+
+**Bugs in `scripts/capture.ts` found by reading before that run, fixed (0fa9dcf).** A8 waited for "paid at least 30.00" anywhere on the panel, which a Ben of an earlier cast satisfies at once; it now looks for this Ben's address. BscScan answers an automated browser with a bot check, and that page would have been in the picture; it is now tried in a tab that is not filmed.
+
+**Recorded runs:** `staged`, `netted` and `cashout`, `-02` (cast 3) and `-03` (cast 4), written from the chain by the new `scripts/record-golden.ts` after the browser had sent them. All six pass `pnpm verify:run --observer`, exit 0. They leave out decryptions, which have no transaction. The first four-member runs; the home page and the replay's opening story still use `netted-01`.
+
+**Gas, tBNB**
+
+| Step | Deployer before | after | Keeper wallet |
+|---|---:|---:|---:|
+| Staging 1 (sweeps cast 2) | 0.012047 | 0.009532 | 0.001622 |
+| Browser tests | 0.009532 | 0.009532 | 0.001622 to 0.001248 |
+| Staging 2 (sweeps cast 3) | 0.009532 | 0.006909 | 0.001248 |
+| Capture | 0.006909 | **0.006909** | 0.001248 to 0.000874 |
+
+`KEEPER_TOPUP_DAILY_CAP` was 0.000000001, so the keeper took nothing from the deployer. Cast 4 still holds its leftover gas; the next staging sweeps it. The keeper wallet has gas for one more round, the house wallets for two each: with the cap lifted a running keeper refills them from the deployer.
+
+**Other checks**
+```
+clarity.spec and replay.spec, chain-97 build, read only    42 passed, 9 skipped (mock chain only), 0 failed
+pnpm check:commits                                         OK
+CI on 0fa9dcf                                              success
+```
+`clarity.spec` counted three main runs in the replay; it now counts the files.
+
+**Unproven or open**
+- 10 of 10 browser tests in one run on chain 97. It needs one more staging: about 0.0026 from the deployer, so at least 0.0086 there first.
+- Interest on screen. Film A7 again once Fay's card says "Interest earned"; it needs no staging and no gas.
+- The BscScan shots of A1 and A4 have to be recorded by hand in a normal window: 0xd7e94340e53e6fa4c4bb94b192b9838a732967ad3a5de3f9aba8f4e89f9baf8e and the settlement of round 24.
+- Seen in the pictures of A3 (both runs): "Pay out this round" can stay on the page for some seconds after the keeper has paid everyone. Not changed.
+- On camera the outsider panel in A8 also lists "Ben (test cast 3)".
+- No house wallet took part, and the visitor and member tests were not run again.
+
+**Outside the repository:** `shots/capture-97/` (clips, stills, cut, `cuts.json`), `shots/walkthrough-97b/` (pictures with `index.md`; A7 is from the check after the fix). Keeper and preview are stopped. Pages, hosted keeper, Actions secrets and guest keys stay off.

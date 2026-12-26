@@ -1,7 +1,7 @@
 {
   "schema": "float.evidence/1",
   "name": "netted-02",
-  "title": "Four members, 300 in, 80 out: Venus sees one deposit of 220",
+  "title": "Four members, 300 in, 80 out: Venus sees one deposit of 220 (test cast 3)",
   "chainId": 97,
   "simulated": false,
   "startedAt": "2026-12-26T19:28:41.000Z",

@@ -1,7 +1,7 @@
 {
   "schema": "float.evidence/1",
   "name": "cashout-02",
-  "title": "A later cast: Ben cashes out 30 and keeps the rest private",
+  "title": "Ben cashes out 30 and keeps the rest private (test cast 3)",
   "chainId": 97,
   "simulated": false,
   "startedAt": "2026-12-26T19:36:53.000Z",

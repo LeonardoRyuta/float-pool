@@ -19,7 +19,7 @@ pnpm install --frozen-lockfile
 pnpm build && pnpm preview    # leave VITE_FLOAT_CHAIN unset; opens on http://localhost:4173/
 ```
 
-- **Without a wallet:** http://localhost:4173/#/replay fetches every transaction of the twelve recorded runs from the chain and compares it with the file. The home page and the pool figures are read live.
+- **Without a wallet:** http://localhost:4173/#/replay fetches every transaction of the fifteen recorded runs from the chain and compares it with the file. The home page and the pool figures are read live.
 - **With your own wallet and a little test BNB** (our test visitor used about 0.0007 for a first join, a payment and a leave): http://localhost:4173/#/app. A round needs three members, and no keeper of ours runs around the clock yet. Until it does, a visitor who comes alone can join, take the money back or leave in public, but cannot complete a round.
 
 Measured in this build on BSC testnet, 2026-12-26: a closed round settles in 19 s (median of 8, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
