@@ -2,7 +2,7 @@
 // fails and at least 90% of its transactions could be re-checked. With --observer it also prints what public data alone
 // implies for each hidden amount, and fails if one is pinned exactly without the run saying that was intended.
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { abis, formatDollars, readRound, verifyRun, type EvidenceRun, type PublicRound } from "@float/core";
 import { erc20Abi, parseEventLogs, zeroAddress } from "viem";
 import { args, env, fail, finish, LOCAL, problems, recordedRuns, ROOT, say, start } from "./lib/common.js";
@@ -26,12 +26,12 @@ async function mockBurn(r: { n: number; result: string; detail: string }): Promi
 const observer = args.includes("--observer");
 const files = args.filter((a) => a !== "--observer");
 if (files.length !== 1) fail("usage: pnpm verify:run <file> [--observer] [--local]");
+await start(`verify:run ${basename(files[0]!)}`);
 const path = [resolve(files[0]!), join(ROOT, files[0]!)].find((p) => existsSync(p)) ?? fail(`${files[0]}: no such file`);
 const run = JSON.parse(readFileSync(path, "utf8")) as EvidenceRun;
 if (LOCAL !== (Number(run.chainId) === 31337)) fail(LOCAL ? "this run is not from the local mock chain: drop --local" : "this file is from the local mock chain, not evidence: add --local");
 const bad = problems(run);
 if (bad.length) fail(`not a valid run file: ${bad.join("; ")}`);
-await start(`verify:run ${run.name}`);
 
 let failed = false;
 const line = (ok: boolean, text: string) => {
