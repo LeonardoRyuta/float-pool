@@ -143,6 +143,10 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
 
   return (
     <>
+      <p className="hint" data-testid="totals-note">
+        The pool never publishes the two totals. If only one member is on a side, that member can make that side's total public; it shows
+        their own amount and nobody else's.
+      </p>
       {round.state === "settled" && <MovedVersusSeen d={d} round={round} />}
       {(round.state === "open" || mine) && <HouseTruth d={d} round={round} />}
       {round.state === "closed" && <Slow round={round} />}

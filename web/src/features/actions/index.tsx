@@ -2,7 +2,7 @@
 // appear once there is a balance to do it with.
 import { formatDollars, HOUSE_RANGES, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
 import { useState } from "react";
-import { getAddress, isAddress } from "viem";
+import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
 import { mainDeployment } from "../../app/env";
@@ -33,10 +33,12 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
   const first = facts.madePrivate === 0n;
   const tooMuch =
     units &&
-    (first
-      ? units >= WRAP && "You make 1,000 private first and join with less, so the two amounts differ. Choose less than 1,000."
+    (units === facts.madePrivate || units >= (first ? WRAP : facts.madePrivate + (facts.publicDollars >= WRAP ? WRAP : 0n))
+      ? `What you make private (${formatDollars(first ? WRAP : facts.madePrivate)}) is public. Joining with all of it would show anyone your amount. Choose less.`
       : figures && units > figures.privateDollarUnits && facts.publicDollars < WRAP &&
         `You have ${formatDollars(figures.privateDollarUnits)} private dollars. Choose that or less.`);
+  // The core library refuses the whole wrapped total. The rest of it, after an earlier join, is a weaker giveaway.
+  const all = units && !tooMuch && figures && units >= figures.privateDollarUnits && figures.privateDollarUnits > 0n;
   const large = units && houseOf(cast).length > 0 && units > 2n * HOUSE_RANGES.joinMax;
 
   return (
@@ -55,6 +57,14 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
       <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={setText} />
       {first && <p className="hint">Your wallet makes 1,000 private first (that figure is public), then joins with this amount, sealed.</p>}
       {tooMuch && <p className="warn" role="alert" data-testid="add-refused">{tooMuch}</p>}
+      {!first && (
+        <p className="hint">You made {formatDollars(facts.madePrivate)} private, and that figure is public. Do not join with all of it.</p>
+      )}
+      {all && (
+        <p className="warn" data-testid="whole-amount-warning">
+          This is all the private money you have left. Someone who knows what you joined with before can subtract it from the public figure.
+        </p>
+      )}
       {large && (
         <p className="warn" data-testid="large-amount-warning">
           This is large next to the house wallets ({formatDollars(HOUSE_RANGES.joinMin)} to {formatDollars(HOUSE_RANGES.joinMax)} each).
@@ -84,10 +94,10 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
   const units = parseDollars(text);
   const address = to.trim();
   // Money sent to any of these would be lost or refused (contracts/LIMITS.md, item 7).
-  const contract = [d.pool, d.shares, d.dollars, d.underlying, d.vToken].some((a) => a.toLowerCase() === address.toLowerCase());
+  const contract = [d.pool, d.shares, d.dollars, d.underlying, d.vToken, zeroAddress].some((a) => a.toLowerCase() === address.toLowerCase());
   const badAddress =
     address !== "" &&
-    (!isAddress(address) ? "That is not a complete address." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : contract && "That is a contract of Float, Venus or the test dollar, not a person. Money sent there is lost.");
+    (!isAddress(address) ? "That is not a complete address." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : contract && "That is not a person's wallet: it is a contract of Float, Venus or the test dollar, or the empty address. Money sent there is lost.");
   const amount = units && fit(units, worth);
   const tooMuch = amount && worth !== undefined && amount > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
   const last = payments.find((p) => p.hash === sent);
