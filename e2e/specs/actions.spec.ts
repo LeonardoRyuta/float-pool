@@ -105,7 +105,9 @@ async function addToPool(page: Page, amount: string) {
 
 /** Your amount in the round that is open or waiting; an earlier settled round may be on screen below it. */
 const ownRow = (page: Page) => page.locator(".round").first().getByTestId("own-pending");
-const panelOf = (page: Page, id: number) => page.locator(".round", { has: page.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${id}$`) }) });
+// `last`: right after a close the page can show the round twice for a moment (the "current" slot keeps old data).
+const panelOf = (page: Page, id: number) =>
+  page.locator(".round", { has: page.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${id}$`) }) }).last();
 
 /** Presses "Finish this round" and waits until the round is settled and everyone in it is paid. */
 async function finish(page: Page) {
