@@ -6,7 +6,7 @@ import { basename, join, resolve } from "node:path";
 import { abis, formatDollars, readRound, verifyRun, type EvidenceRun, type PublicRound } from "@float/core";
 import { erc20Abi, parseEventLogs, zeroAddress } from "viem";
 import { args, env, fail, finish, LOCAL, problems, recordedRuns, ROOT, say, start } from "./lib/common.js";
-import { observe } from "./lib/observer.js";
+import { impliedBy, observe } from "./lib/observer.js";
 
 /**
  * Core's check expects Venus to move redeemed vU to the market's own address (not yet seen on chain 97); the mock burns
@@ -65,7 +65,8 @@ for (const w of run.wallets.filter((x) => x.label === "Ben")) {
   const raw = (await env.pc.readContract({ address: run.deployment.dollars, abi: abis.wrapper, functionName: "publicIn", args: [w.address] })) as bigint;
   line(raw === 0n, `Ben made nothing private (${formatDollars(raw / 10n ** 12n)})`);
 }
-for (const c of run.checks) line(c.pass, `recorded check: ${c.name}: ${c.detail}`);
+// The details name amounts we chose. Next to what an observer can work out they would only confuse.
+for (const c of run.checks) line(c.pass, `recorded check: ${c.name}${observer ? "" : `: ${c.detail}`}`);
 
 if (observer) {
   say("\nWhat public data alone implies after the last step:");
@@ -81,7 +82,12 @@ if (observer) {
   }
   const house = env.fixedWallets().filter((w) => w.name.startsWith("house")).map((w) => w.address);
   const found = observe(run, history, rounds, house);
-  if (!found.length) say("  this run hides no amount");
+  if (!found.length) {
+    say("  no payment, join or leave in this run. About its wallets:");
+    const known = impliedBy(run, history, rounds, house);
+    for (const i of known) say(`      ${run.wallets.find((w) => w.address === i.subject)?.label ?? "the round"}: ${i.text}`);
+    if (!known.length) say("      nothing");
+  }
   for (const h of found) {
     say(`  ${h.actor} ${h.what} ${formatDollars(h.amount)} (amount we chose): ${h.pinned ? `SHOWN: ${h.pinned}${h.intended ? " (the run says so: intended)" : ""}` : "not pinned"}`);
     for (const text of h.implied) say(`      ${text}`);

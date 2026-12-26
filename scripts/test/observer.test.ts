@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EvidenceRun, EvidenceStep } from "@float/core";
-import { observe } from "../lib/observer.js";
+import { impliedBy, observe } from "../lib/observer.js";
 
 const A = (n: number) => `0x${String(n).padStart(40, "0")}` as const;
 const wallets = [["Ana", 1], ["Ben", 2], ["Eli", 3]].map(([label, n]) => ({ label: label as string, address: A(n as number), ours: true as const }));
@@ -19,6 +19,14 @@ test("cashing out 30 of 80 pins nothing, and says at least 30", () => {
   const h = only([paid, cashOut("30000000")]);
   assert.equal(h.pinned, null);
   assert.match(h.implied.join(), /paid at least 30\.00/);
+});
+
+test("a run with only the cash-out still says at least 30, and never the 80", () => {
+  const run = runOf([cashOut("30000000")]);
+  assert.deepEqual(observe(run, [run], [], []), []);
+  const said = impliedBy(run, [run], [], []).map((i) => i.text).join();
+  assert.match(said, /paid at least 30\.00/);
+  assert.doesNotMatch(said, /80/);
 });
 
 test("cashing out all 80 pins the payment, and no run may do that silently", () => {

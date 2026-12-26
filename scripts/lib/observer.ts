@@ -8,8 +8,13 @@ const near = (a: bigint, b: bigint) => a - b <= TOLERANCE && b - a <= TOLERANCE;
 
 export type Hidden = { n: number; actor: string; what: string; amount: bigint; pinned: string | null; intended: boolean; implied: string[] };
 
+type Args = [run: EvidenceRun, history: EvidenceRun[], rounds: PublicRound[], house: Address[]];
+/** What public data says about this run's wallets, whatever the run itself hides. */
+export const impliedBy = (...args: Args) => work(...args).implied;
+export const observe = (...args: Args): Hidden[] => work(...args).hidden;
+
 /** `history`: this run and every earlier one on the same pool, oldest first. `rounds`: the settled rounds of this run. */
-export function observe(run: EvidenceRun, history: EvidenceRun[], rounds: PublicRound[], house: Address[]): Hidden[] {
+function work(...[run, history, rounds, house]: Args) {
   const steps = history.flatMap((r) => r.steps.map((s) => ({ s, address: r.wallets.find((w) => w.label === s.actor)!.address })));
   const total = (who: Address, kind: EvidenceStep["kind"], key: string) =>
     steps.filter((x) => x.s.kind === kind && x.address === who).reduce((sum, x) => sum + BigInt(x.s.public[key] ?? 0), 0n);
@@ -22,7 +27,7 @@ export function observe(run: EvidenceRun, history: EvidenceRun[], rounds: Public
   const implied = inferences({ rounds, facts, house });
   const intended = new Set(run.steps.filter((s) => s.public.intendedDisclosure).map((s) => s.actor));
 
-  return run.steps.flatMap((s): Hidden[] => {
+  const hidden = run.steps.flatMap((s): Hidden[] => {
     const key = HIDDEN[s.kind];
     const amount = key && s.disclosedByUs?.[key];
     if (!amount) return [];
@@ -42,4 +47,5 @@ export function observe(run: EvidenceRun, history: EvidenceRun[], rounds: Public
     }
     return [{ n: s.n, actor: s.actor, what: s.kind, amount: units, pinned, intended: about.some((w) => intended.has(w.label)), implied: texts.map((t) => t.text) }];
   });
+  return { hidden, implied };
 }
