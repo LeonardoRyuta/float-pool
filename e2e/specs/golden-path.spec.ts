@@ -22,6 +22,8 @@ const CHOSEN = "amounts we chose (not readable on chain)";
 const BANNED = /unlinkable|anonymous|untraceable|production-ready/i;
 const card = (page: Page) => page.getByTestId("explorer-card");
 const closeCard = (page: Page) => card(page).getByRole("button", { name: "Close", exact: true }).click();
+/** As the page shortens an address. */
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const cents = (text: string) => parseFloat(/(\d+\.\d\d)/.exec(text)![1]!);
 
 /** Said out loud in the report, so that a green local run is not read as more than it is. */
@@ -300,7 +302,7 @@ test.describe("golden path", () => {
     const worked = ana.getByTestId("outsider-worked-out");
     await expect(worked).toContainText(`Any member of round ${netted} knows what the other 2 put in or took out together`, SLOW);
     await expect(worked).toContainText(`Whoever holds 2 of the 3 seats in round ${netted} knows the last member's amount exactly.`);
-    await expect(worked.locator(".about li").filter({ hasText: "Ben" })).toContainText("nothing yet");
+    await expect(worked.locator(".about li").filter({ hasText: short(g.address("ben")) })).toContainText("nothing yet");
     await picture(ana, "A6", "outsider", "Ana reads her balance beside what an outsider sees", [ana.getByTestId("bal-pool"), open.locator(".nets"), ana.getByTestId("outsider-hidden"), worked]);
     const table = ana.getByTestId("decrypt-table").locator("tr");
     expect(await table.count()).toBeGreaterThanOrEqual(4);
@@ -369,7 +371,7 @@ test.describe("golden path", () => {
 
     // Everyone else: 30 at least, and no 80 beside Ben's address.
     const stranger = await g.stranger();
-    const about = stranger.getByTestId("worked-out").locator(".about li").filter({ hasText: "Ben" });
+    const about = stranger.getByTestId("worked-out").locator(".about li").filter({ hasText: short(ben) }); // by address: earlier casts have a Ben too
     await expect(about).toContainText("was paid at least 30.00. How much more:", SLOW);
     await expect(about.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await expect(stranger.locator("body")).not.toContainText(/(?<![\d.])80\.00/); // not the end of Eli's public 180.00

@@ -9,27 +9,52 @@
       "role": "a throwaway wallet of ours, made in the page by a browser test"
     },
     "0x8d393B787D7D15376B81bf33A4A10C8D5267c6d3": {
-      "label": "Ana",
+      "label": "Ana (test cast 1)",
       "team": "Team 1",
       "role": "member"
     },
     "0xd7e4e18c33ed862993444F48C6C6F53088391660": {
-      "label": "Ben",
+      "label": "Ben (test cast 1)",
       "team": "Team 1",
       "role": "gets paid; holds gas only, never joins"
     },
     "0xA542c44C9174A886795603Dc8fdF6DFdCbeF6406": {
-      "label": "Cy",
+      "label": "Cy (test cast 1)",
       "team": "Team 1",
       "role": "member"
     },
     "0x95Ba44C5699F53c0D6BA6Fb2B7740cCcB10864D8": {
-      "label": "Dee",
+      "label": "Dee (test cast 1)",
       "team": "Team 2",
       "role": "member"
     },
     "0xEE196e0842C350AdABDb66C10CB446Ee64aE11b1": {
-      "label": "Eli",
+      "label": "Eli (test cast 1)",
+      "team": "Team 2",
+      "role": "member"
+    },
+    "0xf2C1365E2e37762F1332c852D420a48dfcD560Dd": {
+      "label": "Ana (test cast 2)",
+      "team": "Team 1",
+      "role": "member"
+    },
+    "0x48570374E7B034440fa89a6C2e7F4f570E922E33": {
+      "label": "Ben (test cast 2)",
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    },
+    "0x1B38928E4d491198fE656A88fA1180737E131095": {
+      "label": "Cy (test cast 2)",
+      "team": "Team 1",
+      "role": "member"
+    },
+    "0xF68d1f4446B3779122a3ae54A4b989486F5e8320": {
+      "label": "Dee (test cast 2)",
+      "team": "Team 2",
+      "role": "member"
+    },
+    "0x51859433406DE4b4CA5c356A61adD7e46E232bfa": {
+      "label": "Eli (test cast 2)",
       "team": "Team 2",
       "role": "member"
     }
@@ -51,6 +76,24 @@
       },
       "exits": {
         "0xd7e4e18c33ed862993444F48C6C6F53088391660": "80000000"
+      }
+    },
+    "0x11bc7cAC6fa5440e9791aAdB717497e89af7C1e0:17": {
+      "joins": {
+        "0xf2C1365E2e37762F1332c852D420a48dfcD560Dd": "120000000",
+        "0x1B38928E4d491198fE656A88fA1180737E131095": "90000000",
+        "0xF68d1f4446B3779122a3ae54A4b989486F5e8320": "200000000",
+        "0x51859433406DE4b4CA5c356A61adD7e46E232bfa": "140000000"
+      },
+      "exits": {}
+    },
+    "0x11bc7cAC6fa5440e9791aAdB717497e89af7C1e0:18": {
+      "joins": {
+        "0x1B38928E4d491198fE656A88fA1180737E131095": "100000000",
+        "0xf2C1365E2e37762F1332c852D420a48dfcD560Dd": "200000000"
+      },
+      "exits": {
+        "0x48570374E7B034440fa89a6C2e7F4f570E922E33": "80000000"
       }
     }
   }

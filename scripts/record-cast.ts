@@ -42,7 +42,8 @@ if (args[0] === "--visitor") {
     console.log(`round ${id}: ${matches ? "the amounts add up to the net on chain" : "does not add up or is not settled: left out"}`);
     if (matches) disclosed[key] = said;
   }
-  Object.assign(all.labels, stage.labels);
+  // Every cast has a Ben. Two of them on one page have to be told apart; the recorded runs keep the plain names.
+  for (const [address, info] of Object.entries(stage.labels)) all.labels[address as Address] = { ...info, label: `${info.label} (test cast ${stage.cast})` };
   Object.assign(all.disclosed, disclosed);
   save();
   console.log(`cast ${stage.cast} recorded in evidence/casts.json`);

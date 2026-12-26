@@ -40,3 +40,23 @@
 {"at":"2026-12-26T16:26:43.738Z","what":"beat A8, whole test","seconds":86.8,"ok":false}
 {"at":"2026-12-26T16:26:49.513Z","what":"beat A9, whole test","seconds":0.8,"ok":true}
 {"at":"2026-12-26T16:26:49.767Z","what":"beat A9, whole test","seconds":0.2,"ok":true}
+{"at":"2026-12-26T16:40:21.848Z","what":"beat A1, whole test","seconds":5.3,"ok":true}
+{"at":"2026-12-26T16:40:38.955Z","what":"Show my balance to the figures on screen","seconds":14.8,"ok":true}
+{"at":"2026-12-26T16:41:17.815Z","what":"Ana clicks Pay to payment sent","seconds":19.7,"ok":true}
+{"at":"2026-12-26T16:41:17.818Z","what":"payment sent to readable on Ben's phone","seconds":18.2,"ok":true}
+{"at":"2026-12-26T16:41:17.821Z","what":"beat A2, whole test","seconds":56,"ok":true}
+{"at":"2026-12-26T16:43:35.436Z","what":"Ben leaves to everyone in the netted round is paid out","seconds":135.6,"ok":true}
+{"at":"2026-12-26T16:43:36.692Z","what":"round closed to settled, by the chain's clock","seconds":20,"ok":true}
+{"at":"2026-12-26T16:43:36.704Z","what":"encrypt an amount in the browser","seconds":16.1,"ok":true}
+{"at":"2026-12-26T16:43:53.552Z","what":"beat A3, whole test","seconds":155.7,"ok":true}
+{"at":"2026-12-26T16:43:59.929Z","what":"beat A4, whole test","seconds":6.3,"ok":true}
+{"at":"2026-12-26T16:44:17.066Z","what":"Show my balance to the figures on screen","seconds":14.7,"ok":true}
+{"at":"2026-12-26T16:44:50.353Z","what":"beat A5, whole test","seconds":50.4,"ok":true}
+{"at":"2026-12-26T16:45:07.832Z","what":"Show my balance to the figures on screen","seconds":14.6,"ok":true}
+{"at":"2026-12-26T16:45:09.819Z","what":"beat A6, whole test","seconds":19.4,"ok":false}
+{"at":"2026-12-26T16:45:32.455Z","what":"Show my balance to the figures on screen","seconds":14.7,"ok":true}
+{"at":"2026-12-26T16:45:56.577Z","what":"beat A7, whole test","seconds":41.7,"ok":true}
+{"at":"2026-12-26T16:46:51.641Z","what":"cash-out, both steps","seconds":33.7,"ok":true}
+{"at":"2026-12-26T16:46:54.369Z","what":"beat A8, whole test","seconds":57.7,"ok":false}
+{"at":"2026-12-26T16:47:00.216Z","what":"beat A9, whole test","seconds":0.8,"ok":true}
+{"at":"2026-12-26T16:47:00.461Z","what":"beat A9, whole test","seconds":0.2,"ok":true}
