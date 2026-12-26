@@ -1,0 +1,16 @@
+{
+  "name": "@float/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@float/core": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "~22.20.0",
+    "typescript": "~5.9.0",
+    "viem": "2.58.15"
+  }
+}

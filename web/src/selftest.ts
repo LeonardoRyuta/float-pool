@@ -21,7 +21,7 @@ type Timing = { first: number; second: number; isolated: boolean };
 const KEY = "float.selftest.";
 
 export async function runSelftest(root: HTMLElement) {
-  const mode: Mode = new URLSearchParams(location.search).has("coi") ? "shim" : "plain";
+  const mode: Mode = new URLSearchParams(location.search).get("coi") === "0" ? "plain" : "shim";
   root.innerHTML = `
     <h1>Self-test</h1>
     <h2>Venus vU market (read from chain)</h2>
@@ -32,7 +32,7 @@ export async function runSelftest(root: HTMLElement) {
        <strong data-testid="selftest-encrypt-ms">working...</strong></p>
     <table data-testid="selftest-compare"></table>
     <p>The first encryption includes downloading the SDK's code and public key.
-       <a href="${mode === "shim" ? "?" : "?coi=1"}#/selftest">Measure ${mode === "shim" ? "without" : "with"} the shim</a></p>`;
+       <a href="${mode === "shim" ? "?coi=0" : "?"}#/selftest">Measure ${mode === "shim" ? "without" : "with"} the shim</a></p>`;
   const set = (id: string, text: string) => {
     root.querySelector(`[data-testid="${id}"]`)!.textContent = text;
   };

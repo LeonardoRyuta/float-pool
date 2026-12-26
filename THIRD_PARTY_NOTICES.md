@@ -708,3 +708,11 @@ Apache License
 ### TFHE-rs and Zama KMS WebAssembly (shipped inside @fhevm/sdk)
 
 Copyright (c) Zama. BSD-3-Clause-Clear, as reproduced for @fhevm/sdk above.
+
+## Font
+
+- Archivo, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1. The latin subset is served from web/public/fonts with its licence (OFL.txt).
+
+## Web app libraries
+
+- react and react-dom 19.3.1, react-router-dom 7.18.8, wagmi 3.7.12, @tanstack/react-query 5.108.10: MIT, Copyright their authors (licence texts in each package).

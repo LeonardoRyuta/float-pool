@@ -1,0 +1,86 @@
+// The right column: what someone with only a block explorer can work out. Public reads only; no signer, no labels of
+// amounts, nothing decrypted.
+import { formatDollars, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
+import { useState } from "react";
+import { mainDeployment } from "../app/env";
+import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
+import { DecryptTable } from "./DecryptTable";
+import { SealedAmount } from "./SealedAmount";
+import { Who } from "./Who";
+
+function Wallet({ d, round, member }: { d: Deployment; round: number; member: Address }) {
+  const did = useMember(d, round, member).data;
+  const facts = usePublicFacts(d, member).data;
+  return (
+    <li>
+      <Who address={member} />
+      <span>
+        {did?.joined && did.left ? "joined and left" : did?.left ? "left" : "joined"} round {round}
+        {facts && `; made ${formatDollars(facts.madePrivate)} U private`}
+        {facts && facts.madePublic > 0n && `, ${formatDollars(facts.madePublic)} U public again`}
+      </span>
+    </li>
+  );
+}
+
+function net(r: RoundView) {
+  if (r.state !== "settled") return r.state === "open" ? "open, nothing decrypted" : "closed, net being decrypted";
+  if ((r.netRedeem ?? 0n) > 0n) return `${formatDollars((r.netRedeem! * (r.dollarsPerShare ?? 0n)) / 1_000_000_000n)} U out of Venus`;
+  return `${formatDollars(r.netSupply ?? 0n)} U into Venus`;
+}
+
+function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
+  const rounds = useRecentRounds(d, pool.currentRound);
+  const busy = rounds.find((r) => r.members.length > 0);
+  return (
+    <>
+      <p className="figure">{formatDollars(pool.poolValueDollarUnits)} U</p>
+      <p>in Venus for the whole pool, read from the chain.</p>
+      {busy && (
+        <ul className="outside-wallets">
+          {busy.members.map((m) => <Wallet key={m} d={d} round={busy.id} member={m} />)}
+        </ul>
+      )}
+      <ul className="nets">
+        {rounds.map((r) => (
+          <li key={r.id}>
+            <span>Round {r.id}: {r.members.length} {r.members.length === 1 ? "member" : "members"}</span>
+            <b>{net(r)}</b>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function OutsiderPanel() {
+  const d = mainDeployment();
+  const pool = usePool(d);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="drawer-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Back to what you see" : "What an outsider sees"}
+      </button>
+      <aside className={`outsider ${open ? "outsider-open" : ""}`} data-testid="outsider-panel">
+        <h2>What an outsider sees</h2>
+        <section data-testid="outsider-public">
+          <h3>Public</h3>
+          <p>Every address, who joined or left each round, what was made private or public, each round's net, and the pool total.</p>
+          {!d && <p className="empty">The Float pool is not deployed on the testnet yet, so there is nothing to list.</p>}
+          {d && !pool.data && <p>{pool.isError ? "The RPC did not answer; retrying." : "Reading the chain…"}</p>}
+          {d && pool.data && <Public d={d} pool={pool.data} />}
+        </section>
+        <section data-testid="outsider-hidden">
+          <h3>Hidden</h3>
+          <ul className="hidden-list">
+            <li><span>Each member's amount</span><SealedAmount /></li>
+            <li><span>Each round's join total and exit total</span><SealedAmount /></li>
+            <li><span>Every payment amount</span><SealedAmount /></li>
+          </ul>
+        </section>
+        <DecryptTable />
+      </aside>
+    </>
+  );
+}

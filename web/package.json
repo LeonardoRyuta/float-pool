@@ -5,16 +5,25 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/copy-evidence.mjs",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview --port 4173 --strictPort"
   },
   "dependencies": {
+    "@float/core": "workspace:*",
+    "@tanstack/react-query": "5.108.10",
     "@zama-fhe/sdk": "3.10.0",
     "coi-serviceworker": "0.1.7",
-    "viem": "2.58.15"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8",
+    "viem": "2.58.15",
+    "wagmi": "3.7.12"
   },
   "devDependencies": {
     "@types/node": "~22.20.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "typescript": "~5.9.0",
     "vite": "~8.4.0"
   }

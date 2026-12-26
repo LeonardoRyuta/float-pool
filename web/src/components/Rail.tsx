@@ -1,0 +1,20 @@
+const STEPS = ["Get test dollars", "Add to the pool", "Watch it earn"];
+
+/** `current` is the next thing to do (1 to 3); 0 while there is no wallet. */
+export function Rail({ current }: { current: number }) {
+  return (
+    <ol className="rail">
+      {STEPS.map((label, i) => (
+        <li
+          key={label}
+          data-testid={`rail-step-${i + 1}`}
+          className={i + 1 === current ? "now" : i + 1 < current ? "done" : ""}
+          aria-current={i + 1 === current ? "step" : undefined}
+        >
+          <span className="num">{i + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
