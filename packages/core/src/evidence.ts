@@ -171,14 +171,50 @@ function targetOf(kind: StepKind, d: Deployment): Address | null {
 export type StepResult = { n: number; result: "pass" | "fail" | "not-rechecked"; detail: string };
 
 /**
- * Fetches each step's transaction and compares sender, target and outcome; for a settlement, also that Venus received
- * exactly the net in the pool's event. A transaction the node will not serve is "not-rechecked", never a failure.
+ * C4's wrap rule across a run, on the amounts the chain shows: nobody's wrap equals an amount they say they joined with,
+ * the wallets that join all made the same amount private, and a wallet that never joins made nothing private. It needs
+ * the run's join steps: given none (the replay page checks one step at a time) there is nothing to compare with.
+ * Returns what is wrong, by step number.
+ */
+function wrapProblems(run: EvidenceRun, wrapped: Map<number, bigint>): Map<number, string[]> {
+  const problems = new Map<number, string[]>();
+  const add = (n: number, text: string) => problems.set(n, [...(problems.get(n) ?? []), text]);
+  const joins = run.steps.filter((s) => s.kind === "join");
+  const totals = new Map<string, { steps: number[]; sum: bigint }>();
+  for (const s of run.steps) {
+    const amount = wrapped.get(s.n);
+    if (amount === undefined) continue;
+    if (joins.some((j) => j.actor === s.actor && j.disclosedByUs?.joinDollarUnits === String(amount)))
+      add(s.n, `it made private exactly what ${s.actor} joined with`);
+    const total = totals.get(s.actor) ?? { steps: [], sum: 0n };
+    totals.set(s.actor, { steps: [...total.steps, s.n], sum: total.sum + amount });
+  }
+  if (joins.length === 0) return problems;
+  // The persistent wallets hold an older position and are not part of a cast.
+  const persistent = new Set(run.wallets.filter((w) => w.persistent).map((w) => w.label));
+  const joiners: { actor: string; steps: number[]; sum: bigint }[] = [];
+  for (const [actor, total] of totals) {
+    if (!joins.some((j) => j.actor === actor)) total.steps.forEach((n) => add(n, `${actor} never joins, so should have made nothing private`));
+    else if (!persistent.has(actor)) joiners.push({ actor, ...total });
+  }
+  if (new Set(joiners.map((j) => j.sum)).size > 1) {
+    const said = joiners.map((j) => `${j.actor} ${j.sum}`).join(", ");
+    for (const j of joiners) j.steps.forEach((n) => add(n, `the wallets that join made different amounts private (${said} dollar units)`));
+  }
+  return problems;
+}
+
+/**
+ * Fetches each step's transaction and compares sender, target, outcome and block; for a wrap, also the amount that
+ * moved into the wrapper (see `wrapProblems`); for a settlement, also that Venus received exactly the net in the pool's
+ * event. A transaction the node will not serve is "not-rechecked", never a failure.
  */
 export async function verifyRun(pc: PublicClient, run: EvidenceRun): Promise<{ pass: boolean; steps: StepResult[] }> {
   const chainId = await pc.getChainId();
   if (chainId !== run.chainId) throw new Error(`the RPC is chain ${chainId}, the run is from chain ${run.chainId}`);
   const d = run.deployment;
   const steps: StepResult[] = [];
+  const wrapped = new Map<number, bigint>(); // step number -> dollar units the chain shows going into the wrapper
   for (const s of run.steps) {
     const done = (result: StepResult["result"], detail: string) => steps.push({ n: s.n, result, detail });
     if (!s.tx) {
@@ -199,7 +235,19 @@ export async function verifyRun(pc: PublicClient, run: EvidenceRun): Promise<{ p
     if (receipt.status !== s.expectStatus) wrong.push(`status is ${receipt.status}, the file says ${s.expectStatus}`);
     if (!wallet || !same(tx.from, wallet.address)) wrong.push(`sender is ${tx.from}`);
     if (target && !same(tx.to, target)) wrong.push(`target is ${tx.to}`);
-    let detail = `${receipt.status}, sender and target as recorded`;
+    if (s.block !== undefined && Number(receipt.blockNumber) !== s.block) wrong.push(`block is ${receipt.blockNumber}, the file says ${s.block}`);
+    let detail = `${receipt.status}, sender, target${s.block === undefined ? "" : " and block"} as recorded`;
+    if (s.kind === "wrap" && receipt.status === "success") {
+      const raw = parseEventLogs({ abi: transferAbi, logs: receipt.logs })
+        .filter((l) => same(l.address, d.underlying) && same(l.args.from, tx.from) && same(l.args.to, d.dollars))
+        .reduce((sum, l) => sum + l.args.value, 0n);
+      const amount = raw / RAW_PER_DOLLAR_UNIT;
+      if (raw === 0n) wrong.push("no U moved into the wrapper");
+      else wrapped.set(s.n, amount);
+      // Any amount the file states for this step is in dollar units.
+      for (const [key, value] of Object.entries({ ...s.public, ...s.disclosedByUs }))
+        if (key.endsWith("DollarUnits") && value !== String(amount)) wrong.push(`${key} is ${value} in the file, the chain shows ${amount}`);
+    }
     if (s.kind === "settle" && receipt.status === "success") {
       const event = parseEventLogs({ abi: abis.pool, eventName: "RoundSettled", logs: receipt.logs }).find((e) => same(e.address, d.pool));
       if (!event) wrong.push("no RoundSettled event");
@@ -218,6 +266,11 @@ export async function verifyRun(pc: PublicClient, run: EvidenceRun): Promise<{ p
       }
     }
     done(wrong.length ? "fail" : "pass", wrong.length ? wrong.join("; ") : detail);
+  }
+  for (const [n, problems] of wrapProblems(run, wrapped)) {
+    const found = steps.find((s) => s.n === n)!;
+    found.detail = [...(found.result === "fail" ? [found.detail] : []), ...problems].join("; ");
+    found.result = "fail";
   }
   return { pass: steps.every((s) => s.result !== "fail"), steps };
 }

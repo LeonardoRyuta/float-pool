@@ -298,6 +298,59 @@ test("verifyRun: pass, fail only on a contradiction, not re-checked without a re
   assert.ok(!bad.pass);
 });
 
+test("verifyRun: a wrong block or a wrong wrap amount fails", async () => {
+  const [ana, cy, ben] = WALLETS.map((w) => w.address);
+  const who = ["Ana", "Cy", "Ben"];
+  const addresses = [ana!, cy!, ben!];
+  // Each step's transaction hash says who sent it and how many dollars moved into the wrapper.
+  const tx = (i: number, dollars: number) => hash(i * 1_000_000 + dollars);
+  const client = {
+    getChainId: async () => 97,
+    getTransaction: async ({ hash: h }: { hash: Hash }) => {
+      const n = Number(BigInt(h));
+      return { from: addresses[Math.floor(n / 1_000_000)]!, to: D.dollars };
+    },
+    getTransactionReceipt: async ({ hash: h }: { hash: Hash }) => {
+      const n = Number(BigInt(h));
+      const from = addresses[Math.floor(n / 1_000_000)]!;
+      const moved = BigInt(n % 1_000_000) * 10n ** 18n;
+      const log = {
+        address: D.underlying,
+        topics: encodeEventTopics({ abi: abis.erc20, eventName: "Transfer", args: { from, to: D.dollars } }),
+        data: encodeAbiParameters([{ type: "uint256" }], [moved]),
+      };
+      return { status: "success", blockNumber: 585n, logs: moved ? [log] : [] };
+    },
+  } as unknown as PublicClient;
+  const usd = (n: number) => String(n * 1_000_000);
+  type Wrap = { actor: 0 | 1 | 2; dollars: number; block?: number; said?: number };
+  const check = async (wraps: Wrap[], only?: number) => {
+    const rec = startRun("w", "t", D, WALLETS);
+    for (const w of wraps)
+      rec.step({ kind: "wrap", actor: who[w.actor]!, tx: tx(w.actor, w.dollars), block: w.block ?? 585, public: { amountDollarUnits: usd(w.said ?? w.dollars) } });
+    rec.step({ kind: "join", actor: "Ana", tx: tx(0, 0), disclosedByUs: { joinDollarUnits: usd(200) } });
+    rec.step({ kind: "join", actor: "Cy", tx: tx(1, 0), disclosedByUs: { joinDollarUnits: usd(100) } });
+    const run = rec.run();
+    const out = await verifyRun(client, only === undefined ? run : { ...run, steps: [run.steps[only]!] });
+    return { pass: out.pass, details: out.steps.map((s) => s.detail).join(" | ") };
+  };
+  const good: Wrap[] = [{ actor: 0, dollars: 1000 }, { actor: 1, dollars: 1000 }];
+  assert.ok((await check(good)).pass, (await check(good)).details);
+  const fails = async (wraps: Wrap[], why: RegExp) => {
+    const out = await check(wraps);
+    assert.equal(out.pass, false);
+    assert.match(out.details, why);
+  };
+  await fails([{ actor: 0, dollars: 1000, block: 1 }, good[1]!], /block is 585, the file says 1/);
+  await fails([{ actor: 0, dollars: 1000, said: 5 }, good[1]!], /amountDollarUnits is 5000000 in the file, the chain shows 1000000000/);
+  await fails([{ actor: 0, dollars: 200 }, { actor: 1, dollars: 200 }], /exactly what Ana joined with/);
+  await fails([good[0]!, { actor: 1, dollars: 500 }], /different amounts private/);
+  await fails([...good, { actor: 2, dollars: 1000 }], /Ben never joins/);
+  // One step alone, as the replay page asks: its own block and amount are still checked.
+  assert.ok((await check(good, 0)).pass);
+  assert.equal((await check([{ actor: 0, dollars: 1000, block: 1 }, good[1]!], 0)).pass, false);
+});
+
 // ---------------------------------------------------------------- finishRound
 
 /** A pool state machine behind just enough of the two viem clients. */
