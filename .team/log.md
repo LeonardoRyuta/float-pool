@@ -872,7 +872,7 @@ Runs on a fresh clone (D:), rebased on ec4bdd4:
 pnpm install / compile / sim          exit 0 (sim 34 of 34, before the rebase; contracts unchanged since)
 pnpm test                             33 passing
 pnpm --filter @float/core test        37 pass, 0 fail
-keeper tests                          6 pass, 0 fail  (the combined keeper summary line in the run shows 6)
+keeper tests                          6 pass, 0 fail
 scripts/test/*.test.ts                12 pass, 0 fail
 tsc -p tsconfig.json, check:commits   exit 0, OK
 VITE_FLOAT_CHAIN=local pnpm e2e       33 passed, 10 skipped
