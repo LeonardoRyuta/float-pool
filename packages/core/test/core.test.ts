@@ -359,3 +359,23 @@ test("finishRound resumes a half-claimed round and rescues one past its deadline
   await late.run();
   assert.deepEqual(late.calls, ["rescue", "rescue", "rescue"]);
 });
+
+// ---------------------------------------------------------------- lastReceived
+
+test("lastReceived skips entries that decrypt to zero and finds the newest real payment", async () => {
+  // Oldest first: Ana's 80, Cy's 10, then two empty transfers from a stranger.
+  const list = [[5n, addr(0xa), hash(80)], [6n, addr(0xc), hash(10)], [7n, addr(0xe), hash(1)], [8n, addr(0xe), hash(1)]] as const;
+  const received = (entries: readonly (readonly [bigint, Address, Hash])[]) => {
+    const pc = {
+      readContract: async ({ functionName, args }: any) =>
+        functionName === "receivedCount" ? BigInt(entries.length) : entries[Number(args[1])],
+      simulateContract: async () => ({ result: 10n ** 28n }),
+      getBlock: async () => ({ transactions: [] }),
+    } as unknown as PublicClient;
+    const zama = { userDecrypt: async (h: Hash) => (h === hash(1) ? 0n : BigInt(h)) } as unknown as ZamaClient;
+    return actions({ pc, wc: { account: { address: addr(0xb) } } as any, zama, d: D }).lastReceived();
+  };
+  assert.deepEqual(await received(list), { from: addr(0xc), shareUnits: 10n, dollarValueUnits: 10n, hash: null });
+  assert.equal(await received(list.slice(2)), null);
+  assert.equal(await received([]), null);
+});

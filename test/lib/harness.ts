@@ -123,6 +123,21 @@ export async function pay(from: Address, to: Address, shareUnits: bigint) {
 
 // ---------------------------------------------------------------- reads
 
+/**
+ * User decryption with a permit that is valid on both clocks that check it: the SDK compares its start with the wall
+ * clock, the mock ACL with the latest block. The plugin's default start is the wall clock less three seconds, which the
+ * ACL refuses (`CleartextErrorStartTimestampInFuture`) whenever the latest block is older than that, for example when a
+ * busy machine takes a few seconds between the last transaction and the decryption.
+ */
+export async function userDecrypt(euint64: Hex, contractAddress: Address, userAddress: Address): Promise<bigint> {
+  const block = Number((await pc.getBlock()).timestamp);
+  const startTimestamp = Math.min(block, Math.floor(Date.now() / 1000)) - 3;
+  return fhevm.helpers.decryptUint64({ euint64, contractAddress, userAddress, options: { validity: { startTimestamp, durationDays: 1 } } });
+}
+/** The access control list refuses this reader (and nothing else went wrong). */
+export const refusesReader = (euint64: Hex, contractAddress: Address, userAddress: Address) =>
+  assert.rejects(userDecrypt(euint64, contractAddress, userAddress), /is not authorized to decrypt/);
+
 export const clear = async (handle: Hex) => (BigInt(handle) === 0n ? 0n : fhevm.cleartextDb.readUint64({ euint64: handle }));
 export async function balance(member: Address) {
   return {

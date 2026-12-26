@@ -34,12 +34,11 @@ describe("open round", () => {
     assert.equal((await f.close()).supply, 430n * DOLLAR);
   });
 
-  it("take back pays a pending amount once: the second take back moves nothing", async () => {
+  it("take back pays a pending amount once: the second take back reverts NothingPending", async () => {
     await f.fund(ana);
     await f.join(ana, 120n * DOLLAR);
     await f.tx(ana, pool, "withdrawPending");
-    const again = await f.tx(ana, pool, "withdrawPending");
-    assert.equal(again.logs.length, 0);
+    await f.reverts(ana, pool, "withdrawPending", [], "NothingPending", [1n]);
     assert.equal((await f.balance(ana)).dollars, 1000n * DOLLAR);
     assert.deepEqual(await f.pending(1n, ana), { join: 0n, exit: 0n });
   });
@@ -129,9 +128,9 @@ describe("who can do and read what", () => {
   it("only the member can user-decrypt a pending amount, round totals are never public and only the net is", async () => {
     await f.fourJoins();
     const [handle] = await f.read<[Hex, Hex]>(pool, "pendingOf", [1n, ana]);
-    const own = await f.fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: pool, userAddress: ana });
+    const own = await f.userDecrypt(handle, pool, ana);
     assert.equal(own, 120n * DOLLAR);
-    await assert.rejects(f.fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: pool, userAddress: cy }));
+    await f.refusesReader(handle, pool, cy);
     await assert.rejects(f.fhevm.helpers.decryptPublicUint64({ euint64: handle }));
     const net = await f.close();
     const r = await f.round(net.id);
@@ -147,8 +146,8 @@ describe("who can do and read what", () => {
     const [, from, handle] = await f.read<[bigint, string, Hex]>(shares, "lastReceived", [ben]);
     assert.equal(from, ana);
     for (const user of [ana, ben])
-      assert.equal(await f.fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: shares, userAddress: user }), 80n * DOLLAR);
-    await assert.rejects(f.fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: shares, userAddress: cy }));
+      assert.equal(await f.userDecrypt(handle, shares, user), 80n * DOLLAR);
+    await f.refusesReader(handle, shares, cy);
     assert.equal((await f.balance(ben)).shares, 80n * DOLLAR);
     assert.deepEqual(await f.balance(pool), poolBefore);
     assert.ok(receipt.logs.length > 0);

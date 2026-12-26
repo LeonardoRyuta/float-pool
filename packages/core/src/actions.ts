@@ -22,6 +22,8 @@ export type Net = { netSupply: bigint; netRedeem: bigint; encoded: Hex; proof: H
 
 const DOLLAR = 1_000_000n;
 const FAUCET_RAW = 1000n * 10n ** 18n;
+/** How many incoming entries `lastReceived` reads at most: each one is a decryption. */
+const RECEIVED_LOOKBACK = 25n;
 
 export type ActionContext = { pc: PublicClient; wc: WalletClient; zama: ZamaClient; d: Deployment };
 
@@ -232,14 +234,24 @@ export function actions({ pc, wc, zama, d }: ActionContext) {
       return zama.userDecrypt(handle, token);
     },
 
+    /**
+     * The newest payment to this wallet that moved money. Anyone can add an encrypted zero to the list, so entries that
+     * decrypt to zero are skipped, newest first, up to RECEIVED_LOOKBACK of them.
+     */
     async lastReceived(): Promise<{ from: Address; shareUnits: bigint; dollarValueUnits: bigint; hash: Hash | null } | null> {
-      const [block, from, handle] = await wrapper<[bigint, Address, Hash]>(d.shares, "lastReceived", [me]);
-      if (block === 0n) return null;
-      const [shareUnits, rate] = await Promise.all([zama.userDecrypt(handle, d.shares), exchangeRate(pc, d.vToken)]);
-      let hash: Hash | null = null;
-      for (const selector of selectorsOf(abis.wrapper, "confidentialTransfer"))
-        hash ??= await findTx(pc, Number(block), { to: d.shares, from, selector, includes: [pad(me)] });
-      return { from, shareUnits, dollarValueUnits: sharesToDollars(shareUnits, rate), hash };
+      const count = await wrapper<bigint>(d.shares, "receivedCount", [me]);
+      const oldest = count > RECEIVED_LOOKBACK ? count - RECEIVED_LOOKBACK : 0n;
+      for (let i = count - 1n; i >= oldest; i--) {
+        const [block, from, handle] = await wrapper<[bigint, Address, Hash]>(d.shares, "receivedAt", [me, i]);
+        const shareUnits = await zama.userDecrypt(handle, d.shares);
+        if (shareUnits === 0n) continue;
+        const rate = await exchangeRate(pc, d.vToken);
+        let hash: Hash | null = null;
+        for (const selector of selectorsOf(abis.wrapper, "confidentialTransfer"))
+          hash ??= await findTx(pc, Number(block), { to: d.shares, from, selector, includes: [pad(me)] });
+        return { from, shareUnits, dollarValueUnits: sharesToDollars(shareUnits, rate), hash };
+      }
+      return null;
     },
 
     canClose,
