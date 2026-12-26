@@ -8,11 +8,11 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { abis, allDeployments, readRound, readRoundTxs, txUrl, type Hash } from "@float/core";
+import { abis, allDeployments, exchangeRate, readRound, readRoundTxs, sharesToDollars, txUrl, type Hash } from "@float/core";
 import { rpcUrls, setting } from "@float/core/node";
 import { recentHouseKeepers } from "../keeper/log.js";
 import { readStage, type CastName } from "../keeper/stage.js";
-import { args, DRY, env, fail, finish, LOCAL, outPath, preflight, reason, recordedRuns, ROOT, say, shown, start, writeText } from "./lib/common.js";
+import { args, DRY, env, fail, finish, LOCAL, outPath, preflight, reason, recordedRuns, ROOT, say, shown, start, writeText, zamaOf } from "./lib/common.js";
 import { cutBeat, joinCuts, LIMIT, lengthOf, seconds, segments, type Beat, type Wait } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
 
@@ -35,16 +35,56 @@ const d = stage && allDeployments(env.CHAIN_ID).find((x) => env.sameAddress(x.po
 if (stage && !d) fail(`the staged cast belongs to pool ${stage.pool}, which is not a deployment here: run \`pnpm demo:stage --fresh\` again`);
 const keyOf = (name: CastName) => stage?.keys[name] ?? name;
 
+// ---------------------------------------------------------------- everything the nine beats need, before anything is sent
+
+const borrow = (pkg: string, name: string) => import(pathToFileURL(createRequire(join(ROOT, pkg, "package.json")).resolve(name)).href);
+const playwright = await borrow("e2e", "@playwright/test");
+const { chromium } = playwright.default ?? playwright;
+const ROUND = d ? Number(await env.pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })) : 0;
+
+/** What a wallet holds in the pool, in dollar units. Its own decryption; sends nothing. */
+async function inPool(name: string): Promise<bigint> {
+  const handle = await env.shareHandle(env.who(name).address);
+  if (/^0x0*$/.test(handle)) return 0n;
+  return sharesToDollars(await (await zamaOf(name)).userDecrypt(handle, d!.shares), await exchangeRate(env.pc, d!.vToken));
+}
+
+/** Each entry says what is missing and what to run. A beat that waits for something absent would hang for five minutes. */
+async function missing(): Promise<string[]> {
+  const out: string[] = [];
+  if (spawnSync("ffmpeg", ["-version"]).status !== 0) out.push("ffmpeg is not on the PATH: install it");
+  if (!existsSync(chromium.executablePath())) out.push("the browser is not installed: run `pnpm --filter ./e2e exec playwright install chromium`");
+  if (!stage || !d) return out;
+  const flag = LOCAL ? " --local" : "";
+  if (recentHouseKeepers(env.CHAIN_ID, 60).length) out.push("a house keeper was active in the last minute: `pnpm demo:stage --fresh` stops it");
+  const { members } = await readRound(env.pc, d, ROUND);
+  const staged = members.length === 1 && env.sameAddress(members[0]!, env.who(keyOf("cy")).address);
+  if (!staged) out.push(`round ${ROUND} should hold Cy's join and nothing else: run \`pnpm demo:stage --fresh${flag}\``);
+  // An earlier recording that stopped after A2 leaves the round as it was, but Ana has paid.
+  else if ((await inPool(keyOf("ana"))) < 119n * env.DOLLAR || (await inPool(keyOf("ben"))) > 0n)
+    out.push(`Ana should hold 120 and Ben nothing, but this cast has been used: run \`pnpm demo:stage --fresh${flag}\``);
+  if (!env.hasKey("fay") || (await inPool("fay")) === 0n)
+    out.push(
+      "Fay has no pool balance, and beat A7 shows it. `pnpm proof` gives her one and needs an empty round, so it comes before the staging: " +
+        (LOCAL
+          ? "restart `pnpm local`, then run `pnpm proof --local`, `pnpm demo:stage --fresh --local` and `pnpm capture --local`" +
+            (env.hasKey("fay") ? "" : ". There is no fay.key in FLOAT_KEYS_DIR: on the mock chain any new private key will do for fay.key, gus.key and hal.key")
+          : "run `pnpm proof`, `pnpm demo:stage --fresh` and `pnpm capture`"),
+    );
+  return out;
+}
+const lacking = await missing();
+if (lacking.length) {
+  const text = `capture cannot start:\n${lacking.map((l) => `- ${l}`).join("\n")}`;
+  if (!DRY) fail(`${text}\nNothing sent.`);
+  say(`${text}\nA real run would stop here.`);
+}
+
 await preflight({
   deployer: [], keeper: ["close", "settle", "claim", "claim", "claim"],
   [keyOf("ana")]: ["pay", "join"], [keyOf("ben")]: ["leave", "cashOutRequest", "cashOutFinalize"], [keyOf("dee")]: ["leave", "takeBack"],
 });
 if (!stage || !d) fail("no staged cast");
-if (recentHouseKeepers(env.CHAIN_ID, 60).length) fail("a house keeper was active in the last minute: `pnpm demo:stage --fresh` stops it. Nothing sent.");
-const ROUND = Number(await env.pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
-const at = await readRound(env.pc, d, ROUND);
-if (at.members.length !== 1 || !env.sameAddress(at.members[0]!, env.who(keyOf("cy")).address))
-  fail(`round ${ROUND} should hold Cy's join and nothing else: run \`pnpm demo:stage --fresh\`. Nothing sent.`);
 
 const OUT = outPath("capture");
 rmSync(OUT, { recursive: true, force: true });
@@ -53,7 +93,6 @@ const RPC = LOCAL ? setting("FLOAT_LOCAL_RPC") || rpcUrls(31337)[0]! : rpcUrls(9
 
 // ---------------------------------------------------------------- the site, the keeper, the browser
 
-const borrow = (pkg: string, name: string) => import(pathToFileURL(createRequire(join(ROOT, pkg, "package.json")).resolve(name)).href);
 const closers: (() => unknown)[] = [];
 
 async function site(): Promise<string> {
@@ -78,9 +117,6 @@ function keeper(): ChildProcess {
   closers.push(() => child.kill());
   return child;
 }
-
-const playwright = await borrow("e2e", "@playwright/test");
-const { chromium } = playwright.default ?? playwright;
 
 type Rec = { page: any; close(): Promise<void>; file: string; t0: number };
 /**
@@ -428,7 +464,9 @@ async function record(): Promise<void> {
     await s.show(s.page.getByTestId("limits-panel"));
     await s.hold(3);
     await s.page.goto(`${base}?capture=1#/`);
-    await s.page.getByTestId("watch-replay").click();
+    const watch = s.page.getByTestId("watch-replay");
+    if (await watch.isEnabled()) await watch.click();
+    else await s.page.goto(`${base}?capture=1#/replay`);
     await s.page.getByTestId("replay-run").or(s.page.getByTestId("replay-empty")).first().waitFor();
     if (await s.page.getByTestId("replay-empty").count()) s.note("no run is recorded on the testnet yet, so the replay is empty");
     else await s.page.getByTestId("replay-run").first().click();
@@ -473,7 +511,6 @@ async function assemble(): Promise<number> {
 let failure = "";
 let total = 0;
 try {
-  if (spawnSync("ffmpeg", ["-version"]).status !== 0) throw new Error("ffmpeg is not on the PATH");
   await record();
   total = await assemble();
   writeText(join(OUT, "cuts.json"), JSON.stringify({

@@ -5,6 +5,7 @@ import {
   type Address, type Deployment, type EvidenceRun, type EvidenceStep, type Hash, type Sent, type ZamaClient,
 } from "@float/core";
 import { maxUint256, parseEther, parseEventLogs } from "viem";
+import { refusePersistent } from "./persistent.js";
 import { carefully, confirmed, env, fail, LOCAL, outPath, problems, ROOT, runName, reason, say, send, writeText, zamaOf } from "./common.js";
 
 export const DOLLAR = 1_000_000n;
@@ -16,7 +17,12 @@ export const near = (a: bigint, b: bigint, tolerance = 10_000n) => a - b <= tole
 
 export function openRun(name: string, title: string, d: Deployment, cast: string[], again = false, file?: string) {
   const runId = file ? name : runName(name, again);
-  const wallets = env.fixedWallets().filter((w) => cast.includes(w.name));
+  // The run file has to name the wallets that really sent. On the mock chain that may be a stand-in key.
+  const wallets = env.fixedWallets().filter((w) => cast.includes(w.name)).map((w) => {
+    const { address } = env.who(w.name);
+    if (!LOCAL && !env.sameAddress(address, w.address)) fail(`${w.name}.key gives ${address}, evidence/wallets.json says ${w.address}. Nothing sent.`);
+    return { ...w, address };
+  });
   const label = (n: string) => wallets.find((w) => w.name === n)?.label ?? fail(`"${n}" is not in this run's cast`);
   const rec = startRun(runId, title, d, wallets.map(({ label, address, team, role, persistent }) => ({
     label, address, ours: true as const, ...(team && { team }), ...(role && { role }), ...(persistent && { persistent }),
@@ -86,7 +92,7 @@ export function openRun(name: string, title: string, d: Deployment, cast: string
 
   /** Leaves through the open round with everything. Returns what that is worth at the live rate. */
   async function leaveAll(n: string): Promise<bigint> {
-    env.refusePersistent(env.who(n).address, "leave the pool with");
+    refusePersistent(env.who(n), "leave the pool with");
     const worth = (await balances(n, false)).poolBalanceDollarUnits;
     await act1("leave", n, (a) => a.leave("all"), {
       round: await round(), hidden: ["amount leaving"], disclosedByUs: { exitDollarUnits: String(worth) },

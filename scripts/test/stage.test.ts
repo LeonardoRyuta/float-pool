@@ -10,8 +10,8 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { abis, actions, readRound, type Deployment } from "@float/core";
 import { createLocalZama } from "@float/core/local";
-import { createPublicClient, createWalletClient, http, toHex, type PublicClient } from "viem";
-import { mnemonicToAccount } from "viem/accounts";
+import { createPublicClient, createWalletClient, http, type Hex, type PublicClient } from "viem";
+import { mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -83,14 +83,46 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
   const rescued = await readRound(pc, d, 1);
   assert.deepEqual([rescued.state, rescued.rescued], ["closed", true]);
 
-  const child = spawn(process.execPath, ["--import", "tsx", "scripts/demo-stage.ts", "--fresh", "--local"], { cwd: ROOT, env });
-  let text = "";
-  child.stdout.on("data", (c) => (text += c));
-  child.stderr.on("data", (c) => (text += c));
-  const [code] = await once(child, "close");
+  const run = async (...args: string[]) => {
+    const child = spawn(process.execPath, ["--import", "tsx", ...args, "--local"], { cwd: ROOT, env });
+    let text = "";
+    child.stdout.on("data", (c) => (text += c));
+    child.stderr.on("data", (c) => (text += c));
+    const [code] = await once(child, "close");
+    return { code, text };
+  };
+  const { code, text } = await run("scripts/demo-stage.ts", "--fresh");
   assert.equal(code, 0, text);
   assert.match(text, /staged\. Run/);
   const open = Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
   assert.equal((await readRound(pc, d, open - 1)).state, "settled", "the staged round");
   assert.equal((await readRound(pc, d, open)).members.length, 1, "Cy waits in the next one");
+
+  // The line to paste signs the app in as the wallet it names, with the staged names and amounts.
+  const line = /as Ana:\n(.*)/.exec(text)?.[1] ?? "";
+  const stored: Record<string, string> = {};
+  new Function("sessionStorage", line)({ setItem: (k: string, v: string) => (stored[k] = v) });
+  const ana = privateKeyToAccount(stored["float.testKey"] as Hex).address;
+  assert.equal(JSON.parse(stored["float.cast"]!).labels[ana].label, "Ana");
+
+  // capture says at once what is missing (Fay's position), instead of waiting for it in the seventh beat.
+  const started = Date.now();
+  const capture = await run("scripts/capture.ts");
+  assert.equal(capture.code, 1, capture.text);
+  assert.match(capture.text, /capture cannot start:[\s\S]*Fay has no pool balance[\s\S]*pnpm proof --local[\s\S]*Nothing sent/);
+  assert.doesNotMatch(capture.text, /should hold/, "the staged cast itself is fine");
+  assert.ok(Date.now() - started < 120_000, "it did not wait");
+
+  // A dry run of rate:log writes nothing, a real one does.
+  const log = join(ROOT, "out/local-mock/rate-log.jsonl");
+  const kept = existsSync(log) ? readFileSync(log) : null;
+  t.after(() => (kept ? writeFileSync(log, kept) : rmSync(log, { force: true })));
+  const size = () => (existsSync(log) ? readFileSync(log).length : 0);
+  const at = size();
+  const dry = await run("scripts/rate-log.ts", "--dry-run");
+  assert.equal(dry.code, 0, dry.text);
+  assert.match(dry.text, /nothing written/);
+  assert.equal(size(), at);
+  assert.equal((await run("scripts/rate-log.ts")).code, 0);
+  assert.ok(size() > at);
 });

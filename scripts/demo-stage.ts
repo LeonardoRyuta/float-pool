@@ -12,6 +12,8 @@ import { finishRound } from "../keeper/finish.js";
 import { hostedApproved, startHosted, stopHosted } from "../keeper/hosted.js";
 import { recentHouseKeepers } from "../keeper/log.js";
 import { runPass } from "../keeper/pass.js";
+import { rawKey } from "./lib/key.js";
+import { refusePersistent } from "./lib/persistent.js";
 import { CAST, disclose, readStage, writeStage, type CastName, type Stage } from "../keeper/stage.js";
 
 const STAGED: Record<Exclude<CastName, "ben">, bigint> = { ana: 120n, cy: 90n, dee: 200n, eli: 140n };
@@ -109,7 +111,7 @@ async function retire(): Promise<void> {
   const names = [...new Set([...oldCast(), ...FILLERS])]; // fillers of an earlier retirement leave too
   for (const name of names) {
     const w = env.who(name);
-    env.refusePersistent(w.address, "retire");
+    refusePersistent(w, "retire");
     const pending = await env.hasPending(round, w.address);
     const held = (await poolUnits(w.address, name)) > 0n;
     if (!pending && !held) continue;
@@ -134,7 +136,7 @@ async function flush(round: number): Promise<void> {
   const min = Number(await env.poolRead<number>("minMembers"));
   for (const name of FILLERS) {
     const w = env.who(name);
-    env.refusePersistent(w.address, "fill a round with");
+    refusePersistent(w, "fill a round with");
     const now = await members();
     if (now.length >= min) break;
     if (now.some((m) => env.sameAddress(m, w.address))) continue;
@@ -158,7 +160,7 @@ async function sweep(names: string[]): Promise<void> {
   const gasPrice = await env.pc.getGasPrice();
   for (const name of names) {
     const w = env.who(name);
-    env.refusePersistent(w.address, "sweep");
+    refusePersistent(w, "sweep");
     const spare = (await env.pc.getBalance({ address: w.address })) - 21_000n * gasPrice;
     if (spare <= 0n) continue;
     const hash = await w.wc.sendTransaction({ account: w.account, chain: w.wc.chain, to, value: spare, gas: 21_000n, gasPrice });
@@ -179,6 +181,18 @@ function newCast(): { cast: number; keys: Record<CastName, string> } {
     writeFileSync(join(keysDir(), `${keys[name]}.key`), generatePrivateKey(), { flag: "wx", mode: 0o600 });
   }
   return { cast, keys };
+}
+
+/**
+ * How to look at the staged round in the app. Mock chain only: these keys were made a moment ago for this cast and are
+ * worth nothing. On the testnet no key is ever printed.
+ */
+function showScene(stage: Stage): void {
+  const names = JSON.stringify(JSON.stringify({ labels: stage.labels, disclosed: stage.disclosed }));
+  say("\nTo see the scene, open http://localhost:4173/#/app, paste one of these lines into the browser console and reload:");
+  for (const name of ["ana", "ben"] as const)
+    say(`\nas ${stage.labels[env.who(stage.keys[name]).address]!.label}:\nsessionStorage.setItem("float.cast", ${names}); sessionStorage.setItem("float.testKey", "${rawKey(stage.keys[name])}")`);
+  say("");
 }
 
 async function fresh(): Promise<void> {
@@ -206,7 +220,7 @@ async function fresh(): Promise<void> {
   const fixed = env.fixedWallets();
   for (const name of CAST) {
     const w = env.who(keys[name]);
-    env.refusePersistent(w.address, "stage");
+    refusePersistent(w, "stage");
     const { label, team } = fixed.find((f) => f.name === name)!;
     stage.labels[w.address] = { label, ...(team && { team }), role: name === "ben" ? "gets paid; holds gas only, never joins" : "member" };
     await env.fund(w.address);
@@ -240,6 +254,7 @@ async function fresh(): Promise<void> {
   if (benPrivate !== 0n) fail("Ben made something private; he never may");
   if (fay && fayBefore !== (await env.shareHandle(fay.address))) fail("Fay's balance changed during staging");
   if (fay) say(`Fay's balance unchanged: ${formatDollars(await poolUnits(fay.address, "fay"))} pool shares`);
+  if (env.LOCAL) showScene(stage);
   say(`written ${file}\nstaged. Run \`pnpm demo:stage --resume\` when you are done.`);
 }
 

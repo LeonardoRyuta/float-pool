@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { budget, gasOf } from "../lib/gas.js";
 import { judgeChain } from "../lib/guard.js";
+import { judgeWallet, KeyMismatch } from "../lib/persistent.js";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -62,6 +63,23 @@ test("judgeChain: mainnet is refused whatever was expected, and any other mismat
   assert.throws(() => judgeChain(31337, 97, "rpc"), /expected 97/);
   judgeChain(97, 97, "rpc");
   judgeChain(31337, 31337, "rpc");
+});
+
+test("a persistent wallet is refused by its name and by its address; a key that belongs elsewhere is refused too", () => {
+  const at = (n: number) => `0x${String(n).repeat(40)}` as `0x${string}`;
+  const fixed = [{ name: "fay", label: "Fay", address: at(1), persistent: true }, { name: "ana", label: "Ana", address: at(2) }, { name: "house1", label: "House 1", address: at(3) }];
+  for (const standIns of [true, false]) {
+    const judge = (name: string, address: string) => () => judgeWallet(name, address, "sweep", fixed, standIns);
+    assert.throws(judge("fay", at(1)), /Fay is persistent/);
+    assert.throws(judge("fay", at(9)), /Fay is persistent/, "the name, although the key was made again");
+    assert.throws(judge("ana", at(1)), /Fay is persistent/, "the address, whatever the file is called");
+    assert.throws(judge("cast-1/ana", at(1).toUpperCase().replace("0X", "0x")), /Fay is persistent/);
+    assert.throws(judge("cast-1/ana", at(2)), KeyMismatch);
+    assert.doesNotThrow(judge("ana", at(2)));
+    assert.doesNotThrow(judge("cast-1/ana", at(9)));
+  }
+  assert.throws(() => judgeWallet("ana", at(9), "sweep", fixed, false), KeyMismatch);
+  assert.doesNotThrow(() => judgeWallet("house1", at(9), "retire", fixed, true), "a stand-in on the mock chain");
 });
 
 test("budget: short of test BNB is not ok; enough is; wallets that hold enough get nothing", () => {

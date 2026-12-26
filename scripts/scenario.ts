@@ -10,6 +10,7 @@ import { recentHouseKeepers, LOG_FILE } from "../keeper/log.js";
 import { existsSync, readFileSync } from "node:fs";
 import { args, carefully, confirmed, DRY, env, fail, findDeployment, finish, LOCAL, preflight, recordedRuns, say, start } from "./lib/common.js";
 import type { Plan } from "./lib/gas.js";
+import { KeyMismatch, refusePersistent } from "./lib/persistent.js";
 import { DOLLAR, near, openRun, publicInOf, type Run } from "./lib/run.js";
 
 type Scenario = { file: string; title: string; cast: string[]; plan: Plan; run(r: Run): Promise<string | void> };
@@ -34,9 +35,10 @@ function leavers(): { names: string[]; refused: string[] } {
   const refused: string[] = [];
   for (const n of ["ana", "cy", "dee", "fay", "gus", "hal"]) {
     try {
-      env.refusePersistent(env.who(n).address, "clean up");
+      refusePersistent(env.who(n), "clean up");
       names.push(n);
     } catch (error) {
+      if (error instanceof KeyMismatch) throw error;
       refused.push(env.short(error));
     }
   }
@@ -251,7 +253,7 @@ async function takeBackOwn(r: Run, cast: string[]): Promise<void> {
   for (const n of cast) {
     const w = env.who(n);
     if (!(await env.hasPending(id, w.address))) continue;
-    env.refusePersistent(w.address, "take back");
+    refusePersistent(w, "take back");
     const a = await r.act(n);
     const sent = await confirmed(await carefully(n, "take back", () => a.withdrawPending()));
     say(`${n}: took back what was pending in round ${id} (${sent.hash})`);
