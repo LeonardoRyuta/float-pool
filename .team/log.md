@@ -861,3 +861,27 @@ Unproven until gas arrives:
 - publishing the source on Sourcify (its chain list includes 97; nothing was submitted) and on BscScan (needs `ETHERSCAN_API_KEY`);
 - Venus's real supply and redeem through the pool, including where a real redeem moves vU, which `verify:run` checks on `redeem-01`;
 - gas on chain 97 (the table is an estimate), waits, BscScan's bot check in `capture`.
+
+## FIX-QA1-OPS: QA round 1 findings outside the web and e2e (2026-12-26)
+
+Built: P1-4 staging guard counts only our own positions that staging does not retire (persistent and visitor keys), before anything is stopped; P1-6 README quick start, with `tools/local-keys.mjs` for stand-in keeper wallets on the local chain; P1-7 `verifyRun` compares the block, the wrap amount and the wrap rule; P2-7 two test titles; P2-8 core and keeper tests in the CI test job; P2-10 keeper log ignored. Local mock chain only; nothing broadcast.
+
+Runs on a fresh clone (D:), rebased on ec4bdd4:
+
+```
+pnpm install / compile / sim          exit 0 (sim 34 of 34, before the rebase; contracts unchanged since)
+pnpm test                             33 passing
+pnpm --filter @float/core test        37 pass, 0 fail
+keeper tests                          6 pass, 0 fail  (the combined keeper summary line in the run shows 6)
+scripts/test/*.test.ts                12 pass, 0 fail
+tsc -p tsconfig.json, check:commits   exit 0, OK
+VITE_FLOAT_CHAIN=local pnpm e2e       33 passed, 10 skipped
+pnpm e2e --grep "shell|replay" (97)   15 passed, 3 skipped (before the rebase)
+demo:stage --fresh with 1,200 U of strangers in the pool          exit 0, "ours left in Venus 0.00 U"
+demo:stage --resume                                               "house seated"
+demo:stage --fresh with 1,300 U in a persistent wallet of ours    exit 1, "nothing changed", stage.json untouched
+README member action in a browser: joined 100, round settled, balance shown
+verifyRun on a real local wrap (block 985): true file passes; "block 1" fails; "5 U" fails
+```
+
+For the next builder: the replay page calls `verifyRun` with one step at a time, so there it checks the block and the stated amount, but not the rule across wallets (equal wraps, non-joiners); `pnpm verify:run` passes the whole run and checks everything. On Windows, stopping the shell that runs `pnpm keeper` can leave the node process running: stop it by its process id.
