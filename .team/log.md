@@ -1214,3 +1214,66 @@ In all 0.006885 spent. The rest, 0.010284, is top-ups that are still in the cast
 **Walkthrough of the chain-97 build:** 32 pictures, 5.0 MB, outside the repository.
 
 **Off, not approved:** Pages, hosted keeper, Actions secrets, guest keys. The README lists what each needs. No keeper is running.
+## FIX-4: second review of the app (2026-12-26, branch `fix4`)
+
+Built in a worktree and tested on a local mock chain of its own. BSC testnet was only read (and Zama's relayer asked for one encryption by the self-test page): no transaction was sent on chain 97 or 56. Contracts unchanged. Pages, hosted keeper, secrets and guest keys stay off.
+
+| # | Finding | Commit | What changed | How verified |
+|---|---|---|---|---|
+| 1 | design-13, product-20: "Round N is closed" after it settled | 1766a20 | "Round N is settled. x of y members paid out; yours is still to come." "Pay out this round" comes after 20 s if nobody did it, as a second button; the strip no longer sticks. With both house wallets in the round it first says that our keeper, when it runs, finishes it; "Finish it yourself" becomes the main button after 90 s | `clarity.spec`: a settled round is not called closed |
+| 2 | design-12: stale balance | 09464e9 | Old figures at 35%, a spinner with "Updating (usually about N s)", "These are the figures from before the last change" | `clarity.spec`: while a new balance is opened |
+| 3 | design-11, product-19: replay | e6726ee, 44359df | `/replay` is a story in three parts (Ana paid Ben, one round one deposit, Ben cashed out). Each run: result, one line of story, then steps with worded labels; the script's checks, the observer and the technical details are folded. Run files are unchanged | `clarity.spec` against the chain-97 build: the story, all nine runs, and no code name, raw unit or 64-digit hash in the page text |
+| 4 | product-17: setup before paying | 75983f8, 026a381, eb51c7c | The keeper gives each guest wallet about 50 U in the pool, so Pay is the first tab; "Pay another guest wallet"; "See it as the person you paid" opens that guest in a new tab. `keeper.yml` has `--pay-visitors` (workflow not enabled, not run) | `stage.test` (guest can pay at once), `keeper.test` (which house wallet may pay), `clarity.spec` (guest pays guest), `visitor.spec` lone visitor |
+| 5 | design-6: capture type size | 026a381 | App 1.35, home, replay and limits 1.25, phone 1.25 in the cut; tabs stay; folds are closed until the script opens them | `clarity.spec` (tabs, size), `shell.spec` (face-cam corner), and `pnpm capture --local` from start to finish: 9 beats, 119 s, corner clear |
+| 6 | product-18: interest | 09464e9 | "Interest earned: +X U" from 0.01 U; before that "No interest to show yet" with what is awaited, computed from the live rate | `clarity.spec`: mock rate raised by 0.5% and put back, +0.50 U shown |
+| 7 | zama-devrel: a joiner who knows the leaver's amount | d5312bc, 75983f8 | The old "two of three" wording did not cover it. Limits page (16 items), `docs/LIMITS.md`, `docs/PRIVACY.md` and the live "What can be worked out" text now say it. Filmed round: Cy 60 and Dee 40 instead of Cy 100, still 300 in, 80 out, 220. New keeper setting `ROUND_MIN_MEMBERS` (never below the pool's own 3) | golden path A3 with four members, `stage.test`, core tests |
+| 8 | engineering-13: one RPC host | d0a8a79 | Three hosts for reads (`WEB_RPCS_97`) | `clarity.spec` on the chain-97 build with the first host blocked; `fresh.test` |
+| 8 | engineering-14: `fresh.ts` misses other wallets' transactions | d0a8a79 | Every read names the newest block seen by any read | `fresh.test`: fails on the old file ("read 1 went back to before the settlement"), passes now |
+| 8 | design-14: first steps flash | 1766a20, 026a381 | They show only without a wallet, or once the balance is known to be empty | `clarity.spec`: watches the page while it loads slowly |
+
+**QA round 3 (`verify/round-3/qa.md`)**
+
+| QA id | Commit | What changed or why not | How verified |
+|---|---|---|---|
+| P0-1, P1-3 | none | The human's (hosted site, test BNB). Not touched | |
+| P0-2 | e0951c5 | Cause: redeemed shares were converted at the pinned rate that members are paid at, which keeps 20 ppm back. The net is now `underlyingRedeemed` from the settlement's receipt; "about" stands before it if no node has the receipt. The same mistake was in the round panel and the outsider panel. The recorded check in redeem-01 still says 629.97: evidence stays as recorded, and the page puts "Venus paid 629.99 U" beside it | core test; `clarity.spec` on the chain-97 build: "Venus saw 629.99 U" |
+| P0-3 | 8e914c5 | The sentence about shared guest keys is listed only if `guest-wallets.json` has wallets | `clarity.spec`: both states |
+| P1-1 | 47f55bd | "You could not finish a round here right now", with who is missing and a link to the replay, at the top of `/app`. Shown when no house wallet sits in the open round and too few others wait. It appears at most 30 s after a round closed, because a running keeper needs a moment to seat the house | `clarity.spec`: shown, and gone once the house is seated; seen on the chain-97 build |
+| P1-2 | 1766a20 | Finding 1 above | |
+| P2-1 | 07f17a3 | A refusal without a known name is said in words, with the likely cause (another tab) | `clarity.spec`, with the token's own error fed to the page. The two-tab race itself was not repeated |
+| P2-2 | e0c6b46 | `pnpm local` sets its clock forward when it is more than 5 s behind, at the start and every 10 s | Started a chain 173 s in the past: "127 s behind and has been set forward"; the browser tests then passed on it |
+| P2-3 | e6726ee, e0951c5 | Labels as in finding 3; no toggle on a run with nothing to disclose | `clarity.spec` |
+| P2-4 | d785d19 | "three test wallets of ours put in"; "All wallets on this screen are ours" from the first screen | `clarity.spec`, `shell.spec` |
+| P2-5 | rejected here | The screen is right and the script is behind. `plan/DEMO_SCRIPT.md` is not part of this package. Lines to change: A1 "The money stayed in Venus."; A3 four members, Cy 60 and Dee 40; A6 239.99 is the pool line under the total; A8 "50.00" private dollars (49.998 rounded) and "Anyone will see 30.00 U arrive at your address."; A9 starts on `/limits` | |
+| P2-6 | 943d867 | `--observer` now ends with "Ben: made nothing private and cashed out 30.00, so it was paid at least 30.00", and leaves out the details that name our own amounts | run on cashout-01, exit 0, no 80 in the output; `observer.test` |
+| P2-7 | d785d19 | Link to the pool's own DefiLlama page | Page answers 200; its chart has 50.19M at 2.474% on 25 December |
+| P2-8 | 1b55065 | README: 5 to 15 minutes | |
+| P2-9 | 1b55065 | Time and proof length | Self-test on the chain-97 build: "10249 ms first, 5506 ms second; proof of 230 bytes" |
+
+**Rejected or limited**
+- Finding 4: no hosted visitor gets this until guest keys are published and the keeper runs, which needs the human's approval. Until then the first steps stay for a new wallet, because it really has nothing to pay with.
+- Finding 3: recorded run netted-01 has three members, so the story shows a three-member round. Only a new recording on chain 97 can show four.
+
+**Found on the way.** The first version of the guest payment could wait for ever in a new pool, because it wanted twice the amount in one house wallet. The new test caught it (eb51c7c).
+
+**Checks**
+```
+pnpm test                                        33 passing, exit 0
+pnpm --filter @float/core test                   # pass 44  # fail 0
+keeper/test/keeper.test.ts                       # pass 12  # fail 0
+scripts/test/*.test.ts                           # pass 17  # fail 0
+pnpm sim                                         34 of 34 cases passed (before the QA fixes; contracts and sim/ unchanged)
+pnpm build                                       exit 0
+pnpm check:commits                               OK
+pnpm e2e, mock chain, fresh                      83 passed, 31 skipped (chain 97 only), 0 failed (10.4m)
+e2e clarity shell replay truth ux, chain-97 build, read only
+                                                 43 passed, 30 skipped (mock only), 2 failed: replay.spec still expected the unfolded audit part;
+                                                 spec corrected, replay.spec again: 17 passed, 0 failed
+pnpm demo:stage --fresh --local, pnpm capture --local   exit 0, 9 beats, 4 members, 300 in, 80 out, 220
+```
+
+**For the next builder**
+- Film with `ROUND_MIN_MEMBERS=4` on the keeper (`pnpm capture` sets it). Without it the round can close when the third member is in.
+- A cast staged before this change has only Cy waiting: run `pnpm demo:stage --fresh` again before filming or running the golden path. Neither has been run on chain 97 with four members; the cost is one more join and one more claim.
+- `shell-local.spec` needs a chain where no house wallet sits in the open round, so restart `pnpm local` before a full run (as CI does).
+- Pictures before and after are outside the repository, in `shots/fix4/`.
