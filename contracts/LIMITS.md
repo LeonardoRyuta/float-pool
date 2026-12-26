@@ -17,7 +17,10 @@ Items marked "sim" are reproduced by a named case in `sim/sim.ts`.
    members wait for the deadline and `rescue`. The keeper checks health before it closes; it cannot stop others.
 4. **One member can make a round fail (sim).** Test U is free, so somebody can join with more than Venus's supply cap
    allows. `settle` then reverts and everyone is rescued, with nothing lost except the time and item 1. The limit of
-   1,000,000 per wrap makes this slower, not impossible.
+   1,000,000 per wrap makes this slower, not impossible. The same happens without any member doing anything, if other
+   users of Venus have filled the cap: every round that would supply is refused and rescued until there is room again, so
+   no new money reaches Venus through the pool meanwhile. Rounds that redeem, and `publicExit`, supply nothing and are
+   not stopped by the cap.
 5. **The pool address is set in a second transaction.** Each wrapper's deployer calls `setPool` once, right after
    deployment. Until then the deployer could have named any address, and the wrapper trusts it. Say "set once by the
    deployer, then fixed", not "immutable", and link both `PoolSet` transactions. A deploy script must check that

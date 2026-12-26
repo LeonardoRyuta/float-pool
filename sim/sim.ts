@@ -7,7 +7,7 @@ import {
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import {
-  ACL, DOLLAR, KMS, PARAMS, Session, U, VU, ana, ben, cy, dee, dollars, eli, encrypt, gasSeen, kmsAbi, pc, person, pool, shares, stop,
+  ACL, DOLLAR, KMS, PARAMS, Session, U, VENUS_ROOM, VU, ana, ben, cy, dee, dollars, eli, encrypt, gasSeen, kmsAbi, pc, person, pool, shares, stop,
   stranger, type Call,
 } from "./harness.js";
 
@@ -761,7 +761,7 @@ test("sending money to the pool without joining is refused on every path", async
 test("a join above Venus's supply cap makes settle revert, and rescue returns everything", async () => {
   const s = await Session.open([cy, dee]);
   s.nextBlock(5);
-  const wraps = 21n; // Venus's cap on this market is 20,000,000 U
+  const wraps = VENUS_ROOM / 1_000_000n + 1n; // one wrap more than there is room for under Venus's supply cap
   s.tx(ana, U, "faucet", [wraps * CAP * DOLLAR_RAW], "");
   s.tx(ana, U, "approve", [dollars, wraps * CAP * DOLLAR_RAW], "");
   for (let i = 0n; i < wraps; i++) s.tx(ana, dollars, "wrap", [ana, CAP * DOLLAR_RAW], "");
@@ -842,7 +842,8 @@ const argument = (name: string) => process.argv[process.argv.indexOf(name) + 1];
 const only = process.argv.includes("--only") ? argument("--only")! : "";
 const block = await pc.getBlockNumber();
 console.log(`eth_simulateV1 on BSC testnet (chain 97) from block ${block}. Nothing is broadcast.`);
-console.log("Venus and Zama's host contracts are live state; only the KMS verifier is stubbed, except where a case says otherwise.\n");
+console.log("Venus and Zama's host contracts are live state; only the KMS verifier is stubbed, except where a case says otherwise.");
+console.log(`Venus's supply cap is seeded to leave ${VENUS_ROOM.toLocaleString("en-US")} U of room.\n`);
 let failed = 0;
 const selected = cases.filter((c) => c.name.includes(only));
 for (const c of selected) {

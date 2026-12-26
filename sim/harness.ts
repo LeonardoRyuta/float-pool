@@ -1,7 +1,7 @@
 // Runs transactions with eth_simulateV1 on top of live chain 97 state. Nothing is broadcast and no key is needed.
 //
 // Real: Venus, U, Zama's ACL, executor, input verifier, and every encrypted input (made by the SDK, signed by Zama's
-// relayer). Replaced: the code of Zama's KMS verifier, by YesKMS, because a simulated ciphertext can never get a real
+// relayer). Seeded: Venus's supply cap, set so that there is always the same room under it. Replaced: the code of Zama's KMS verifier, by YesKMS, because a simulated ciphertext can never get a real
 // decryption proof. `kms: "real"` keeps the real verifier.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { bscTestnet as zamaBscTestnet } from "@zama-fhe/sdk/chains";
 import { node } from "@zama-fhe/sdk/node";
 import { createConfig } from "@zama-fhe/sdk/viem";
 import {
-  createPublicClient, createWalletClient, decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData,
+  createPublicClient, createWalletClient, decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeDeployData, encodeFunctionData,
   getAddress, getContractAddress, http, keccak256, maxUint256, parseAbi, parseEther, parseEventLogs, toHex, type Abi, type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -27,6 +27,18 @@ const EXECUTOR: Hex = "0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08";
 export const KMS: Hex = "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB";
 
 export const DOLLAR = 1_000_000n; // one dollar in dollar units; one share in share units
+/**
+ * What Venus's vU market can still take, in U, at the start of every session. Test U is free, so how full the market is
+ * on chain 97 is up to strangers; the simulation sets the cap itself so that no case depends on it.
+ */
+export const VENUS_ROOM = BigInt(process.env.FLOAT_SIM_VENUS_ROOM || 20_000_000);
+const SUPPLY_CAPS_SLOT = 39n; // mapping(vToken => cap) in Venus's Comptroller, checked against the getter before use
+const comptrollerAbi = parseAbi([
+  "function supplyCaps(address) view returns (uint256)",
+  "function comptroller() view returns (address)",
+  "function totalSupply() view returns (uint256)",
+  "function exchangeRateStored() view returns (uint256)",
+]);
 export const PARAMS = { minMembers: 3, rescueDelay: 3600, bufferPpm: 20 };
 const E18 = 10n ** 18n;
 
@@ -85,6 +97,25 @@ export function encrypt(token: Hex, user: Hex, value: bigint): Promise<[Hex, Hex
   return made;
 }
 
+// ---------------------------------------------------------------- Venus's supply cap
+
+/** A state override that leaves VENUS_ROOM U of room under Venus's supply cap, whatever strangers have supplied. */
+async function supplyCapOverride(blockNumber: bigint): Promise<[Hex, object]> {
+  const read = <T>(address: Hex, functionName: string, args: unknown[] = []) =>
+    pc.readContract({ address, abi: comptrollerAbi, functionName, args, blockNumber } as never) as Promise<T>;
+  const comptroller = await read<Hex>(VU, "comptroller");
+  const slot = keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [VU, SUPPLY_CAPS_SLOT]));
+  const [cap, stored, vSupply, rate] = await Promise.all([
+    read<bigint>(comptroller, "supplyCaps", [VU]),
+    pc.getStorageAt({ address: comptroller, slot, blockNumber }),
+    read<bigint>(VU, "totalSupply"),
+    read<bigint>(VU, "exchangeRateStored"),
+  ]);
+  assert.equal(BigInt(stored!), cap, `Venus Comptroller slot ${SUPPLY_CAPS_SLOT} is not supplyCaps`);
+  const seeded = (vSupply * rate) / E18 + VENUS_ROOM * E18;
+  return [comptroller, { stateDiff: { [slot]: toHex(seeded, { size: 32 }) } }];
+}
+
 // ---------------------------------------------------------------- simulation session
 
 type Revert = { name: string; args: readonly unknown[] };
@@ -119,6 +150,8 @@ export class Session {
     const s = new Session({ number, timestamp });
     s.nextBlock(1);
     const o = s.blocks[0]!.overrides;
+    const [comptroller, seededCap] = await supplyCapOverride(number);
+    o[comptroller] = seededCap;
     if (opts.kms !== "real") o[KMS] = { code: artifact("YesKMS").deployedBytecode };
     for (const a of [deployer, ana, ben, cy, dee, eli, stranger, ...members]) o[a] = { balance: toHex(parseEther("1")) };
     s.deploy("FloatWrapper", [U, "Float Private Dollar", "cU"]);
