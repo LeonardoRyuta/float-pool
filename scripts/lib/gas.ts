@@ -11,7 +11,7 @@ export const GAS = {
   takeBack: 486_000,
   close: 627_000,
   refusedClose: 200_000,
-  settle: 1_250_000,
+  settle: 1_400_000, // measured on chain 97: 1,346,000 and 1,394,000
   claim: 499_000,
   rescue: 410_000,
   pay: 653_000,
