@@ -1,7 +1,9 @@
 // WP-20: the shell. Home, the two columns, the explorer card, phone width, the capture layout and the signers.
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { encodeFunctionResult, toFunctionSelector, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { abis } from "@float/core";
 import { expect, installInjectedWallet, LOCAL, RPC, test, useTestKey } from "../fixtures";
 
 const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
@@ -52,7 +54,11 @@ const underFaceCam = (page: Page) =>
 test.describe("shell", () => {
   test("home: headline and both cards with numbers", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("headline")).toContainText("Venus sees one deposit");
+    await expect(page.getByTestId("headline")).toContainText("Pay each other from money that keeps earning");
+    await expect(page.getByTestId("trust-line")).toContainText("Unaudited");
+    await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
+    // No netted run is bundled yet, or it is: the line and its label always come together.
+    expect(await page.getByTestId("net-line-label").count()).toBe(await page.getByTestId("net-line").count());
     await expect(page.getByTestId("subline")).toContainText("only ever sees the difference");
     await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2} U/);
     await expect(page.getByTestId("float-card").getByTestId("sealed-amount")).toBeVisible();
@@ -66,13 +72,45 @@ test.describe("shell", () => {
     else await expect(page.getByTestId("local-mock-badge")).toHaveCount(0);
   });
 
+  test("home: the proof line is built from a netted run and its round on chain", async ({ page }) => {
+    const address = (n: number) => `0x${String(n).repeat(40)}` as Address;
+    const pool = address(9);
+    const people = [address(1), address(2), address(3)];
+    const step = (actor: string, kind: string, amount: Record<string, string>) => ({ kind, actor, round: 2, expectStatus: "success", disclosedByUs: amount });
+    const run = {
+      name: "netted-fixture", deployment: { ...settle.deployment, pool },
+      wallets: people.map((a, i) => ({ label: `p${i}`, address: a })),
+      steps: [step("p0", "join", { joinDollarUnits: "200000000" }), step("p1", "join", { joinDollarUnits: "100000000" }), step("p2", "leave", { exitDollarUnits: "80000000" })],
+      rounds: [{ id: 2, members: people, settleTx: TX }],
+    };
+    const round = {
+      state: 2, members: 3, closedAt: 1n, deadline: 2n, rateAtClose: 1n, sharesPerDollar: 1n, dollarsPerShare: 1n,
+      netSupplyHandle: TX, netRedeemHandle: TX, netSupply: 220000000n, netRedeem: 0n, closedBlock: 1n, settledBlock: 2n,
+    };
+    await page.addInitScript((runs) => sessionStorage.setItem("float.fixtureRuns", runs), JSON.stringify([run]));
+    await page.route(`${new URL(RPC).origin}/**`, async (route) => {
+      const body = route.request().postDataJSON();
+      const call = body?.method === "eth_call" ? body.params[0] : null;
+      if (call?.to?.toLowerCase() !== pool) return route.continue();
+      const name = call.data.startsWith(toFunctionSelector("function rounds(uint256)")) ? "rounds" : "membersOf";
+      const result = encodeFunctionResult({ abi: abis.pool, functionName: name, result: name === "rounds" ? round : people } as never);
+      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result } });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("net-line")).toContainText("three people put in 300.00 U and took out 80.00");
+    await expect(page.getByTestId("net-line")).toContainText("one deposit of 220.00");
+    await expect(page.getByTestId("net-line-label")).toBeVisible();
+  });
+
   test("app: two columns, outsider panel, who can read what, limits", async ({ page }) => {
     await page.goto("/#/app");
     await expect(page.getByTestId("outsider-panel")).toBeVisible();
     await expect(page.getByTestId("outsider-public")).toContainText("Public");
     await expect(page.getByTestId("outsider-hidden")).toContainText("Every payment amount");
-    await expect(page.getByTestId("decrypt-table").locator("tr")).toHaveCount(4);
-    await expect(page.getByTestId("limits-panel")).toContainText("Testnet only");
+    await expect(page.getByTestId("decrypt-table").locator("tr")).toHaveCount(5);
+    for (const sentence of ["Testnet only", "three addresses, not three independent people", "shows what you were paid", "it can be stuck", "including the person being paid", "Venus's own risks apply"])
+      await expect(page.getByTestId("limits-panel")).toContainText(sentence);
+    await expect(page.getByTestId("outsider-panel")).toContainText("What can be worked out");
     await expect(page.getByTestId("proof-links")).toContainText("README");
     await expect(page.getByTestId("live-rate")).toBeVisible();
     for (const n of [1, 2, 3]) await expect(page.getByTestId(`rail-step-${n}`)).toBeVisible();

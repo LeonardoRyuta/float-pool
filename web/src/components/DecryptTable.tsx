@@ -3,6 +3,7 @@ const ROWS = [
   ["A round's join total and exit total", "Nobody. The pool computes on them; they are never decrypted"],
   ["A round's net and direction", "Everyone, after close, with the key network's signatures checked on chain"],
   ["Pool total, addresses, round membership, amounts made private or public", "Everyone, always"],
+  ["A second reader, such as your accountant", "Not built."],
 ];
 
 export function DecryptTable() {

@@ -7,6 +7,8 @@ import { useOpenCard } from "../app/card";
 import { bundledRuns } from "../app/cast";
 import { LOCAL, mainDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
 import { useLiveRate, usePool } from "../app/queries";
+import { HEADLINE, TRUST_LINE } from "../app/copy";
+import { NetLine } from "../components/NetLine";
 import { SealedAmount } from "../components/SealedAmount";
 
 /** A recorded payment of one kind from the bundled run files, if there is one. */
@@ -55,11 +57,15 @@ export function Home() {
   const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? "reading…" : `${rate.data.toFixed(2)}% a year`;
   const addresses: [string, Address][] = d
     ? [["Float pool", d.pool], ["Private dollars", d.dollars], ["Pool balance", d.shares], ["Venus vU market", d.vToken]]
-    : [["Venus vU market", VENUS_VU], ["U test dollar", TEST_U]];
+    : [["Venus vU market", VENUS_VU], ["Test dollar contract", TEST_U]];
 
   return (
     <main className="home">
-      <h1 data-testid="headline">Venus sees one deposit; nobody on BscScan sees which teammate owns how much.</h1>
+      <div className="lead">
+        <h1 data-testid="headline">{HEADLINE}</h1>
+        <NetLine />
+        <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
+      </div>
       <p className="subline" data-testid="subline">
         Pool dollars into Venus, earn its interest, pay each other. Joins and exits cancel out inside the pool, so Venus
         only ever sees the difference.
@@ -71,8 +77,8 @@ export function Home() {
           kind="in-public"
           title="Paying from Venus, in public"
           figure={<span className="clear-amount">{plain.amount ?? "80.00 U"}</span>}
-          claim="Anyone can read this. It stopped earning when it left Venus."
-          live={<>It had been earning Venus's rate: <b>{apr}</b>.</>}
+          claim={plain.found ? "Plain Co. paid a colleague. Anyone can read this." : "Anyone can read this."}
+          live={<>Venus's supply rate today: <b>{apr}</b>.</>}
           foot={
             plain.found ? (
               <button className="quiet" onClick={() => openCard(plain.found!.tx)}>What the explorer shows</button>
@@ -86,7 +92,7 @@ export function Home() {
           kind="in-float"
           title="The same payment in Float"
           figure={<SealedAmount size="large" />}
-          claim="Ana paid Ben: sealed. Still earning."
+          claim={sealedPay ? "Ana paid Ben: sealed. Still earning." : "Ana pays Ben: sealed. Still earning."}
           live={
             <>
               In the pool right now:{" "}
@@ -103,8 +109,12 @@ export function Home() {
         />
       </div>
 
+      <p className="one-pool">One pool for any team. Teammates and strangers share rounds; more members hide you better.</p>
+
       <p className="cta">
-        <Link className="button" data-testid="watch-replay" to="/replay">Watch a real round (no wallet)</Link>
+        <span data-testid="replay-button">
+          <Link className="button" data-testid="watch-replay" to="/replay">Watch a real round (no wallet)</Link>
+        </span>
         <Link className="button secondary" data-testid="try-it" to="/app">Try it</Link>
       </p>
 

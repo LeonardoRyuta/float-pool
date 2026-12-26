@@ -12,6 +12,7 @@ import { usePool, usePublicFacts, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { ActionsPanel } from "../features/actions";
 import { BalanceCard } from "../features/balance";
+import { MyPayments } from "../features/payments";
 import { WalletChooser } from "../features/wallets";
 
 const KIND = { injected: "your wallet", guest: "shared guest wallet, not private: other visitors use it too", throwaway: "throwaway wallet in this tab", test: "test wallet" };
@@ -47,12 +48,12 @@ export function AppPage() {
         {facts && facts.testBnb === 0n && (
           <p className="warn" data-testid="no-gas-note">
             This wallet has no test BNB for gas. {!LOCAL && <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get some from the faucet</a>}{" "}
-            or <a href="#/replay">watch a real round</a>.
+            or <span data-testid="replay-button"><a href="#/replay">watch a real round</a></span>.
           </p>
         )}
         {facts && (
           <p className="public-dollars">
-            Public dollars in this wallet: <b data-testid="bal-public-dollars">{formatDollars(facts.publicDollars)}</b>
+            Public dollars (visible to everyone) in this wallet: <b data-testid="bal-public-dollars">{formatDollars(facts.publicDollars)}</b>
           </p>
         )}
         <BalanceCard />
@@ -74,6 +75,7 @@ export function AppPage() {
         <LiveRate />
         <PositionCard />
         <ActivityList />
+        <MyPayments />
         <LimitsPanel />
       </div>
       <OutsiderPanel />

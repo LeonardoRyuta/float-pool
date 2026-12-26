@@ -4,6 +4,7 @@ import { formatDollars, type Address, type Deployment, type PoolView, type Round
 import { useState } from "react";
 import { mainDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
+import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
@@ -78,6 +79,10 @@ export function OutsiderPanel() {
             <li><span>Each round's join total and exit total</span><SealedAmount /></li>
             <li><span>Every payment amount</span><SealedAmount /></li>
           </ul>
+        </section>
+        <section data-testid="outsider-worked-out">
+          <h3>What can be worked out</h3>
+          <WorkedOut />
         </section>
         <DecryptTable />
       </aside>

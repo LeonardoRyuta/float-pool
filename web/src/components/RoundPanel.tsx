@@ -9,6 +9,7 @@ import { useSigner } from "../app/signer";
 import { setOwnPending, useOwnPending } from "../app/stores";
 import { useFloatActions } from "../app/zama";
 import { RoundControls } from "../features/round";
+import { RecentRounds } from "../features/safety";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
 
@@ -74,8 +75,8 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const steps = [
     { label: "Open" },
     { label: "Closed", tx: txs?.closeTx },
-    { label: "Zama's key network decrypts only the difference" },
-    { label: redeem ? "Redeemed from Venus" : "Supplied to Venus", tx: txs?.settleTx },
+    { label: "Working out the difference" },
+    { label: redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx },
   ];
   return (
     <ol className="stepper">
@@ -136,7 +137,11 @@ export function RoundPanel({ d, round, pool }: { d: Deployment; round: RoundView
         <li>Exits: sealed, never decrypted.</li>
         <li className="net" data-testid="round-net">{netText(round)}</li>
       </ul>
+      {round.state === "closed" && (
+        <p data-testid="replay-button"><a href="#/replay">Watch a real round (no wallet)</a> while this one settles.</p>
+      )}
       <RoundControls deployment={d} round={round} />
+      <RecentRounds />
     </section>
   );
 }
