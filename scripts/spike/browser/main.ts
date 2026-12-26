@@ -19,7 +19,7 @@ document.querySelector("button")!.addEventListener("click", async () => {
       ? createWalletClient({ account: privateKeyToAccount(key), chain, transport: http(setup.rpcUrl) })
       : createWalletClient({ account: (await provider.request({ method: "eth_requestAccounts" }))[0], chain, transport: custom(provider) });
     const zama = setup.chainId === 97
-      ? await (await import("@float/core/web")).createWebZama(wc, { rpcUrl: setup.rpcUrl })
+      ? await (await import("@float/core/web")).createWebZama(wc, { rpcUrls: [setup.rpcUrl] })
       : await (await import("@float/core/local")).createLocalZama(wc, { rpcUrl: setup.rpcUrl });
     const d = setup.deployment;
     const handle = await pc.readContract({ address: d.shares, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [wc.account!.address] });

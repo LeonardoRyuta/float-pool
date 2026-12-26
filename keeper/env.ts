@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { abis, actions, allDeployments, freshHttp, getDeployment, type Address, type ChainId, type Deployment, type Hex, type ZamaClient } from "@float/core";
 import { createNodeZama, keysDir, loadKey, rpcUrls, ROOT, setting } from "@float/core/node";
 import { createLocalZama } from "@float/core/local";
-import { createPublicClient, createWalletClient, fallback, http, parseEther, type PublicClient, type WalletClient } from "viem";
+import { createPublicClient, createWalletClient, http, parseEther, type PublicClient, type WalletClient } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 
@@ -26,7 +26,7 @@ export const FUND = LOCAL ? parseEther("1") : parseEther("0.00055");
 export const FUND_TO_LEAVE = LOCAL ? FUND : parseEther("0.0004");
 
 const chain = LOCAL ? hardhat : bscTestnet;
-const transport = () => fallback(LOCAL ? [http(LOCAL_URL)] : rpcUrls(97).map((u) => freshHttp(u)));
+const transport = () => (LOCAL ? http(LOCAL_URL) : freshHttp(rpcUrls(97)));
 export const pc = createPublicClient({ chain, transport: transport(), ...(LOCAL && { pollingInterval: 200 }) }) as PublicClient;
 
 export function deployment(): Deployment {

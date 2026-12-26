@@ -6,7 +6,7 @@ import { ZamaSDK } from "@zama-fhe/sdk";
 import { bscTestnet as zamaBscTestnet } from "@zama-fhe/sdk/chains";
 import { node } from "@zama-fhe/sdk/node";
 import { createConfig } from "@zama-fhe/sdk/viem";
-import { createPublicClient, createWalletClient, fallback, http, type PublicClient, type WalletClient } from "viem";
+import { createPublicClient, createWalletClient, http, type PublicClient, type WalletClient } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { DEFAULT_RPC_97, LOCAL_RPC, viemChain } from "./chains.js";
@@ -51,13 +51,11 @@ export function loadKey(name: string): PrivateKeyAccount {
 export function rpcUrls(chainId: ChainId = 97): string[] {
   if (chainId === 31337) return [LOCAL_RPC];
   const main = setting("FLOAT_RPC_URL") || DEFAULT_RPC_97;
-  const rest =
-    setting("FLOAT_RPC_FALLBACKS") ||
-    "https://data-seed-prebsc-1-s1.bnbchain.org:8545,https://data-seed-prebsc-2-s1.bnbchain.org:8545";
+  const rest = setting("FLOAT_RPC_FALLBACKS") || "https://data-seed-prebsc-2-s1.bnbchain.org:8545";
   return [main, ...rest.split(",").map((s) => s.trim()).filter(Boolean)];
 }
 
-const transport = (chainId: ChainId) => fallback(rpcUrls(chainId).map((u) => (chainId === 97 ? freshHttp(u) : http(u))));
+const transport = (chainId: ChainId) => (chainId === 97 ? freshHttp(rpcUrls(97)) : http(LOCAL_RPC));
 
 export function nodeClients(name: string, chainId: ChainId = 97): { pc: PublicClient; wc: WalletClient; account: PrivateKeyAccount } {
   const account = loadKey(name);

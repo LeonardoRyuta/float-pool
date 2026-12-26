@@ -1,5 +1,5 @@
 // Which chain the app reads, and its one public client.
-import { allDeployments, freshHttp, registerDeployments, type ChainId, type Deployment, type Purpose } from "@float/core";
+import { allDeployments, freshHttp, registerDeployments, WEB_RPCS_97, type ChainId, type Deployment, type Purpose } from "@float/core";
 import { createPublicClient, http, type PublicClient } from "viem";
 import { bscTestnet, hardhat } from "viem/chains";
 
@@ -8,7 +8,9 @@ export const LOCAL = CHAIN_ID === 31337;
 /** The chain in a sentence. */
 export const CHAIN_NAME = LOCAL ? "the local mock chain" : "BSC testnet";
 export const RPC_URL: string =
-  import.meta.env.VITE_FLOAT_RPC_URL || (LOCAL ? "http://127.0.0.1:8545" : "https://bsc-testnet-dataseed.bnbchain.org");
+  import.meta.env.VITE_FLOAT_RPC_URL || (LOCAL ? "http://127.0.0.1:8545" : WEB_RPCS_97[0]);
+/** The next one is asked when one fails, so the site does not hang on one host. */
+export const RPC_URLS = LOCAL ? [RPC_URL] : [RPC_URL, ...WEB_RPCS_97];
 
 // deployments/31337.json exists only after `pnpm local`, so it is picked up if it is there at build time.
 if (LOCAL) {
@@ -16,9 +18,9 @@ if (LOCAL) {
   for (const file of Object.values(files)) registerDeployments(file as Parameters<typeof registerDeployments>[0]);
 }
 
-export const chain = { ...(LOCAL ? hardhat : bscTestnet), rpcUrls: { default: { http: [RPC_URL] } } };
+export const chain = { ...(LOCAL ? hardhat : bscTestnet), rpcUrls: { default: { http: RPC_URLS } } };
 /** One transport for every client of the page, so a read never answers from before a transaction the page has seen. */
-export const transport = LOCAL ? http(RPC_URL) : freshHttp(RPC_URL);
+export const transport = LOCAL ? http(RPC_URL) : freshHttp(RPC_URLS);
 export const pc = createPublicClient({ chain, transport, pollingInterval: LOCAL ? 200 : 1500 }) as PublicClient;
 
 /** Venus's vU market and the U dollar on BSC testnet, for reads before a Float pool exists. */

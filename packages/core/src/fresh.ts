@@ -1,11 +1,11 @@
 // The public testnet RPC is many nodes (and caches) behind one address. For some seconds after a transaction a read of
 // "latest" can answer from before it: "Venus refused the redeem" for one that had worked, "your private dollars are 0"
 // straight after making 1,000 private. Both were seen on chain 97. A node says "header not found" about a block it does
-// not have, so for a while after each receipt every read names the newest block this page knows, and asks again until a
-// node has it. What was read once is never read older afterwards.
-import { http, type Transport } from "viem";
+// not have, so every contract, balance and nonce read names the newest block this page has seen, and asks again until a
+// node has it. That holds for other people's transactions too: the page has no receipt of the keeper's settlement, but it
+// has seen the block. Such a read never answers from before an earlier one.
+import { fallback, http, type Transport } from "viem";
 
-const WINDOW_MS = 60_000;
 const PATIENCE_MS = 12_000;
 const HEAD_AGE_MS = 1_000;
 /** Which parameter names the block. */
@@ -23,7 +23,7 @@ const unknownBlock = (error: unknown): boolean => {
 export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: number) => Promise<unknown> = pause): Request {
   let head = 0n; // the newest block seen in any answer
   let headAt = 0;
-  let sentAt = -Infinity; // when the last receipt came in
+  let looking: Promise<unknown> | undefined; // reads that start together share one look at the head
   const receipts = new Map<string, unknown>();
   const saw = (hex: unknown) => {
     if (typeof hex === "string" && BigInt(hex) > head) head = BigInt(hex);
@@ -33,6 +33,8 @@ export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: nu
     headAt = now();
     return head;
   };
+  const refreshHead = (options?: unknown) =>
+    (looking ??= lookUpHead(options).catch(() => {}).finally(() => (looking = undefined)));
 
   return async function request(args, options) {
     const { method } = args;
@@ -42,7 +44,6 @@ export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: nu
       const hash = String(params[0]).toLowerCase();
       const found = (await ask(args, options)) as { blockNumber?: string } | null;
       if (!found) return receipts.get(hash) ?? null; // seen before, so it exists
-      if (!receipts.has(hash)) sentAt = now();
       saw(found.blockNumber);
       receipts.set(hash, found);
       return found;
@@ -50,8 +51,7 @@ export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: nu
 
     const at = BLOCK_AT[method];
     const tag = at === undefined ? undefined : (params[at] ?? "latest");
-    const recent = now() - sentAt < WINDOW_MS;
-    if (at === undefined || !recent || (tag !== "latest" && tag !== "pending")) {
+    if (at === undefined || (tag !== "latest" && tag !== "pending")) {
       if (method !== "eth_getBlockByNumber" || typeof params[0] !== "string" || !params[0].startsWith("0x")) return ask(args, options);
       // A block that exists, asked of a node that is not there yet.
       for (const until = now() + PATIENCE_MS; ; await wait(300)) {
@@ -60,7 +60,8 @@ export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: nu
       }
     }
 
-    if (now() - headAt > HEAD_AGE_MS) await lookUpHead(options).catch(() => {});
+    if (head === 0n || now() - headAt > HEAD_AGE_MS) await refreshHead(options);
+    if (head === 0n) return ask(args, options); // no node says where the chain is, so there is nothing to compare with
     const pinned = [...params];
     for (const until = now() + PATIENCE_MS; ; await wait(300)) {
       pinned[at] = `0x${head.toString(16)}`;
@@ -76,15 +77,21 @@ export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: nu
   };
 }
 
-/** One memory for each address, shared by every client of the page or process. */
+/** One memory for each list of addresses, shared by every client of the page or process. */
 const shared = new Map<string, Request>();
 
-/** viem's `http` for chain 97. The mock chain is a single node and needs plain `http`. */
-export function freshHttp(url: string): Transport {
+/**
+ * viem's `http` for chain 97, over one address or several in order of preference: the next one is asked when one fails.
+ * All of them share one memory, so changing the host never goes back in time. The mock chain is a single node and needs
+ * plain `http`.
+ */
+export function freshHttp(urls: string | readonly string[]): Transport {
+  const list = [...new Set([urls].flat())];
   return ((options: Parameters<Transport>[0]) => {
-    const inner = http(url)(options);
-    let request = shared.get(url);
-    if (!request) shared.set(url, (request = freshRequest(inner.request as Request)));
+    const inner = (list.length === 1 ? http(list[0]) : fallback(list.map((url) => http(url, { timeout: 8_000 }))))(options);
+    const key = list.join();
+    let request = shared.get(key);
+    if (!request) shared.set(key, (request = freshRequest(inner.request as Request)));
     return { ...inner, request };
   }) as Transport;
 }
