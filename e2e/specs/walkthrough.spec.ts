@@ -40,7 +40,7 @@ async function shot(page: Page, beat: string, name: string, did: string, says: L
       "",
       `Taken ${new Date().toISOString().slice(0, 10)} by \`pnpm walkthrough\` on the LOCAL MOCK CHAIN: nothing in these pictures is encrypted for real, no market pays interest, and none of it is evidence about BSC testnet. All wallets are ours and all amounts are seeded. The page, the contracts and every click are the real ones.`,
       "",
-      "Each line: picture | beat of the demo script | what the user did | the words on screen that matter, read from the page (/ is a line break). Pictures show the whole page, except explorer cards, which show the window. On a phone the dark "What an outsider sees" button stays at the bottom of the window; in a picture of the whole page it lies across the middle.",
+      "Each line: picture | beat of the demo script | what the user did | the words on screen that matter, read from the page (/ is a line break). Pictures show the whole page, except explorer cards, which show the window. On a phone the dark 'What an outsider sees' button stays at the bottom of the window; in a picture of the whole page it lies across the middle.",
       "",
       ...lines,
       "",
