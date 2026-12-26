@@ -101,7 +101,9 @@ function oldCast(): string[] {
 /** The old cast and the house wallets leave with everything in one round, which this script finishes itself. */
 async function retire(): Promise<void> {
   const round = await env.currentRound();
-  if (round > 1 && (await readRound(env.pc, env.deployment(), round - 1)).state === "closed")
+  const last = round > 1 ? await readRound(env.pc, env.deployment(), round - 1) : null;
+  // A rescued round stays "closed" in the contract for good. Everyone has their money back, so it is finished.
+  if (last?.state === "closed" && !last.rescued)
     fail(`round ${round - 1} is closed but not settled: wait for the keeper or the rescue deadline, then run again`);
 
   const names = [...new Set([...oldCast(), ...FILLERS])]; // fillers of an earlier retirement leave too
