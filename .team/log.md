@@ -418,3 +418,5 @@ Behaviour:
 - `wrap` reverts `WrapTooLarge` above `maxWrap()`, except for the pool.
 - `inferredTotalSupply()` returns units wrapped and not yet paid out, no longer the underlying balance divided by the rate. Underlying sent by plain transfer is not counted.
 - `settle` can also revert with Venus's plain `Error(string)` ("market supply cap reached"). This was already so; decode it as well as `VenusError(code)`.
+
+FIX-01, after rebasing on WP-04 (4571c95): `pnpm test` gives 23 passing, 1 failing. **CI job `test` is red until this is changed** (test/ is WP-04's): test/unit/members.test.ts line 41, the second `withdrawPending`, must become `await f.reverts(ana, pool, "withdrawPending", [], "NothingPending", [1n])`, and the `again.logs` check goes. An earlier run of the same tree also failed two user-decrypt tests with `CleartextErrorStartTimestampInFuture`; they passed on the rerun, so the mock stack's clock makes them intermittent (cause not investigated).
