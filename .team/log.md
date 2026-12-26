@@ -972,3 +972,25 @@ Read in the code, not tested: the recorded-position card has no label saying it 
 Sources of the numbers in docs: `test/lib/deploy.ts` (3 members, 3,600 s, 20 ppm), `packages/core/src/inference.ts` (house ranges), `keeper/rules.ts` (45 s), `scripts/lib/run.ts` (1,000 U), `evidence/rate-log.jsonl` (Venus market), `contracts/GAS.md` (gas, compute units), `e2e/specs/visitor.spec.ts` (transactions sent).
 
 CI on this branch from a clean checkout (run 51933624613): build, test, sim and e2e all green. The e2e job runs the whole suite and took 7 min 25 s.
+
+## FIX-3: privacy link, chain-down message, rescue demo pool, README, walkthrough pack
+
+Everything below ran on the LOCAL MOCK CHAIN. Nothing was broadcast to a public chain, no contract changed, nothing installed.
+
+- **F-R2-A9:** the proof links now include `docs/PRIVACY.md`. `test.fail` removed.
+- **F-S3-hard-edges:** with the RPC down the app shows a panel (what failed, that the contracts and not the page hold the money, Try again now) and the action says "This page lost its connection to ... Nothing was sent and your money has not moved. Try again in a moment." If a transaction had already been handed to the wallet it says instead that the step may have gone through, because repeating a payment could pay twice. viem waits three minutes before that second message; the panel shows long before. `test.fail` removed, one test added. New wording for an unreachable Zama relayer is typed against the SDK's error names and NOT tested: the mock has no relayer.
+- **F-S3-rescue-button:** `?pool=rescue-demo` before the `#` opens the newest `rescue-demo` deployment; there is a link in the limits panel when one exists, and the page says it is the short-delay demo deployment. `pnpm local` deploys such a pool beside the main one. `test.fixme` replaced by a real test.
+- **F-M2-min-docs:** README has problem with quote, diagram, Zama section, what-is-new table, "why not a confidential token", findings, limits, AI usage, built during the event. Still open, needs chain 97: live link, and the 300/80/220 line with a transaction link (it now says it is a mock-chain result).
+- `pnpm walkthrough <folder>`: 38 screenshots and `index.md`; the sentences are read off the page. Uses ffmpeg to shrink the files if it is there. Not part of `pnpm e2e`.
+- Member rows no longer squeeze a name into a 25 px column at 1440 px.
+- `FLOAT_PREVIEW_PORT` moves the browser tests off port 4173.
+
+```
+pnpm walkthrough (fresh chain)     8 passed; 38 PNG, 12.3 MB
+pnpm e2e (fresh chain)             60 passed, 10 skipped (replay: chain 97 build only), 0 failed, 7.3 min
+pnpm build (testnet setting)       exit 0
+pnpm test                          33 passing
+@float/core / keeper / scripts     37 / 6 / 14 pass, 0 fail
+```
+
+Known gap: on the demo pool "Finish this round" settles at once, so a visitor alone cannot produce an unsettled round there; the test closes it with a script. No `rescue-demo` pool exists on chain 97: `pnpm deploy:testnet --purpose rescue-demo` is still to be run.
