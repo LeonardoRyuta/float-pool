@@ -1,4 +1,28 @@
 {
   "chainId": 97,
-  "deployments": []
+  "deployments": [
+    {
+      "generation": 1,
+      "purpose": "spike",
+      "label": "Spike contracts (first proofs)",
+      "pool": "0xda0fded9e14043315c408230959fd43011b18cd4",
+      "dollars": "0xd26d500bb43a3032649682c11d3fe705ae3df5b2",
+      "shares": "0x5f0f1e861aab3a53eba02a76ceb14c9f3a4a9b2a",
+      "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+      "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+      "deployBlock": 150735542,
+      "deployedAt": "2026-12-26T13:34:28.863Z",
+      "deployTxs": [
+        "0x9bcc4e99281abef2789d177bd4b9b0186aec6dcb9e0effc1a6b72bd8d4fde102",
+        "0x954c2e26f162246fc9cb067b9dbc2f5de6c2b573b6215f6cf3853a8a1d474060",
+        "0x23f55fe225be2c96433aefd5596f3ce257e438b956c1b94bd8af9c7c3aeac9ff",
+        "0x85ad134d272564d60ef6c95e7fb2740ea0d0e332281202eb9713b24e60ef9f2b",
+        "0xfcfbdffbc2cf0eef4fde9494152e0be9daf33e5748addb2e34cad4e9ed7c1fae"
+      ],
+      "minMembers": 3,
+      "rescueDelay": 3600,
+      "bufferPpm": 5,
+      "verified": false
+    }
+  ]
 }

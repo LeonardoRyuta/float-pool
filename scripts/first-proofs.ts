@@ -166,7 +166,20 @@ async function delegate(): Promise<void> {
     say(`Gus lets Hal read for a week: ${granted.txHash}`);
     const handle = (await env.pc.readContract({ address: d.shares, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [gus.address] })) as Hex;
     const at = Date.now();
-    const values = await sdkOf("hal").decryption.delegatedDecryptValues([{ encryptedValue: handle, contractAddress: d.shares }], gus.address);
+    // The relayer refuses a permit stamped ahead of its own clock, and needs a while to see a new delegation.
+    const reader = sdkOf("hal");
+    const ask = async () => {
+      for (let tries = 1; ; tries++) {
+        try {
+          return await reader.decryption.delegatedDecryptValues([{ encryptedValue: handle, contractAddress: d.shares }], gus.address);
+        } catch (error) {
+          if (tries >= 12) throw error;
+          say(`  delegated read: ${env.short(error)} Trying again.`);
+          await env.sleep(15_000);
+        }
+      }
+    };
+    const values = await ask();
     const read = sharesToDollars(BigInt(Object.values(values)[0] as bigint), await exchangeRate(env.pc, d.vToken));
     const ok = near(read, JOINS.gus * DOLLAR, 50_000n);
     record({ delegated: { ok, detail: `Hal read ${formatDollars(read)} U of Gus's in ${Date.now() - at} ms; permission given in ${granted.txHash}` } });

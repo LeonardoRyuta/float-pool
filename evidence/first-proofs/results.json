@@ -1,0 +1,54 @@
+{
+  "flow": {
+    "tally": "0x7320e7372bfa1296b73a72b8ca5f8d535879d8eb",
+    "userMs": 7080,
+    "publicMs": 2498
+  },
+  "round": {
+    "settleTx": "0x5f19d66603859c2fcad02cc883222bdd65c01e12759757600414ed185279ae82",
+    "encodingMatches": true,
+    "proofBytes": 489,
+    "decryptMs": 13056,
+    "encryptMs": [
+      9814,
+      9307,
+      9579
+    ],
+    "userDecryptMs": [
+      6326,
+      6065,
+      6031,
+      6085,
+      2571,
+      6052,
+      2596,
+      6077,
+      2602
+    ],
+    "balances": {
+      "fay": "100.00",
+      "gus": "60.00",
+      "hal": "40.00"
+    }
+  },
+  "browser": [
+    {
+      "ok": true,
+      "address": "0xDB79353f991ADcEBdfb8C3f683949B63bccA5A05",
+      "signer": "session key",
+      "balance": "100.00",
+      "ms": 5268
+    },
+    {
+      "ok": true,
+      "address": "0xDB79353f991ADcEBdfb8C3f683949B63bccA5A05",
+      "signer": "injected wallet",
+      "balance": "100.00",
+      "ms": 7972
+    }
+  ],
+  "delegated": {
+    "ok": true,
+    "detail": "Hal read 60.00 U of Gus's in 20549 ms; permission given in 0x40aee93a3e3f5c905b0fb3c32fb1d3cc72b04b3430cc04e6453d47fdff2d051f"
+  }
+}

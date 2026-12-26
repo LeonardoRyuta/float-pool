@@ -1076,3 +1076,18 @@ $ tsx scripts/signatures.ts --local                              the table in do
 ```
 
 Chain 97 estimate at 0.1 gwei, not receipts: 6,296,000 gas (0.00063 test BNB) a visitor round, 474,000 (0.000047) more than before; twenty rounds a day 0.0126, 0.00095 more than before. Source: `docs/NUMBERS.md`.
+
+## REAL-97: first real transactions on BSC testnet (2026-12-26)
+
+SDK: stable `@zama-fhe/sdk` 3.10.0. Deployer started with 0.040000 tBNB. Chain 97 only.
+
+**WP-05, green.** `pnpm first-proofs`, `--browser`, `--delegate`, each exit 0.
+- Own ciphertext 42: Tally deploy 0x71a1686f56c24929826b9a72057f993ab0a2bfcf46e275e3db0e6e6d42a8e0e4, add 0x229b4fcfebc3778a13da5ca501619fc02ea29e61fb98ed45aa8b58828ac50c13, reveal 0x7c49755823fd70a98e7534e3ebe36316975ac9ca234124dd0fd0f9e737522ec1. User decryption 7.1 s, public decryption 2.5 s.
+- Spike round settled: 0x5f19d66603859c2fcad02cc883222bdd65c01e12759757600414ed185279ae82, 200 U from the pool to Venus. All hashes: `evidence/first-proofs/first-proofs.json`.
+- Proof format accepted by `settle`: cleartexts `abi.encode(uint64 netSupply, uint64 netRedeem)` (64 bytes, the same as the SDK's own encoding), handles in that order; proof 489 bytes = 1 count byte (7) + 7 signatures of 65 bytes + 33 bytes of extra data. It goes to `settle` unchanged. This is what FloatPool expects: C1 confirmed, no contract change.
+- Browser: Fay reads 100.00 with a session key (5.3 s) and an injected wallet (8.0 s).
+- Delegated decryption: first try refused by the relayer (`validation_failed ... startTimestamp`: our clock runs ahead, and the SDK's delegated path does not go through `whenClockAccepted`). The script now asks again; second run green, Hal read Gus's 60.00. Grants 0x58bebb4e649cb613e0632311bf7b8330853b81dc26cf82cf173caf94fcc12474 and 0x40aee93a3e3f5c905b0fb3c32fb1d3cc72b04b3430cc04e6453d47fdff2d051f. An auditor view in the app would need the same retry.
+- Real settle gas 1,345,908 on the spike; the pre-flight table said 1,250,000.
+- Deployer after the step: 0.034287 tBNB.
+
+**Contract freeze.** Last commit that touches `contracts/src`: 6dd0df2. Since the second contract review (806fe8a, "freeze") only comments changed in deployed contracts, plus a test contract that is never deployed. That review's findings are written into `contracts/LIMITS.md`. `contracts/src` is frozen from here.
