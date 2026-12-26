@@ -70,6 +70,18 @@ const shares = (units: bigint) => `${units / 1_000_000n}.${String(units % 1_000_
 /** U per share, from Venus's raw rate (18 decimals of U per 8 decimals of vU, scaled 1e18). */
 const perShare = (rate: bigint) => (Number(rate / 10n ** 16n) / 1e12).toFixed(8);
 
+const CENT = 10_000n;
+/** Joining costs a little, so a young position is worth less than was put in. What is awaited, and at today's rate how long. */
+function waitingForACent(principal: bigint, now: bigint, apr: number | undefined): string {
+  const short = principal > now ? principal - now : 0n;
+  const first = short >= 5_000n ? `Interest has first to make up the ${formatDollars(short)} U that joining cost` : "Interest is still below one cent";
+  if (LOCAL) return `No interest to show yet. ${first}. This mock market pays none by itself.`;
+  const perDay = apr === undefined ? 0 : (Number(now) * apr) / 100 / 365;
+  const days = perDay > 0 ? Number(principal + CENT - now) / perDay : undefined;
+  const when = days === undefined ? "" : days < 1 ? "in less than a day" : days < 730 ? `in about ${Math.ceil(days)} ${Math.ceil(days) === 1 ? "day" : "days"}` : "in more than two years";
+  return `No interest to show yet. ${first}.${when && ` At today's Venus rate (${apr!.toFixed(1)}% a year) the first +0.01 U shows ${when}.`}`;
+}
+
 function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Address; shareUnits: bigint; handle: Hash; rate: bigint }) {
   const openCard = useOpenCard();
   const apr = useLiveRate(d).data;
@@ -103,12 +115,15 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
     <div className="position" data-testid={recorded ? "position-value" : "position-card"}>
       {!recorded && <h3>Earning since {new Date(position.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</h3>}
       <p>Put in: <b>{formatDollars(position.principal)} U</b>. {value}</p>
-      <p>
-        Interest: <b>+{formatDollars(earned)} U</b> in {days} {days === 1 ? "day" : "days"}
-        {!LOCAL && apr !== undefined && <> at the live Venus rate ({apr.toFixed(1)}% a year today; our own deposits lower it)</>}.
-        {/* Said only of interest that is there to read: joining costs a little, so a young position is still below what went in. */}
-        {!LOCAL && recorded && earned >= 10_000n && " This is our proof that interest accrues."}
-      </p>
+      {earned >= CENT ? (
+        <p className="earned" data-testid="interest">
+          Interest earned: <b>+{formatDollars(earned)} U</b> in {days} {days === 1 ? "day" : "days"}
+          {!LOCAL && apr !== undefined && <> at the live Venus rate ({apr.toFixed(1)}% a year today; our own deposits lower it)</>}.
+          {!LOCAL && recorded && " This is our proof that interest accrues."}
+        </p>
+      ) : (
+        <p data-testid="interest-waiting">{waitingForACent(position.principal, now, apr)}</p>
+      )}
       {cost}
       {!recorded && position.joinTx && <button className="quiet" onClick={() => openCard(position.joinTx!)}>See the join</button>}
     </div>
@@ -130,6 +145,9 @@ function Earning({ d, poolUnits }: { d: Deployment; poolUnits: bigint }) {
   );
 }
 
+/** Measured in the browser on BSC testnet: evidence/timings.md, "Show my balance to the figures on screen". */
+const USUAL = LOCAL ? undefined : "about 15 s";
+
 /** As the parts are shown, to the cent, so that the total is always their sum on screen. */
 const cents = (units: bigint) => ((units + 5_000n) / 10_000n) * 10_000n;
 
@@ -147,15 +165,17 @@ export function BalanceCard() {
   const open = figures && rate !== undefined;
   const state = wanted && !failed ? "decrypting" : "sealed";
   const from = received && (cast.labels[received.from]?.label ?? short(received.from));
+  const stale = !!open && updating && !failed;
   const inPool = open ? sharesToDollars(figures.shareUnits, rate) : 0n;
 
   return (
     <section className="panel balance" id="balance">
       <h2>Your hidden money</h2>
       <div className="balance-line">
-        <span className="figure" data-testid="bal-total">
+        <span className={`figure ${stale ? "stale" : ""}`} data-testid="bal-total">
           {open ? `${formatDollars(cents(inPool) + cents(figures.privateDollarUnits))} U` : <SealedAmount state={state} size="large" />}
         </span>
+        {stale && <span className="updating" data-testid="bal-updating"><Pending step="Updating" usual={USUAL} /></span>}
         {!wanted && <button className="button" data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
       </div>
       {!wanted && <AsksToShow />}
@@ -167,12 +187,12 @@ export function BalanceCard() {
         </p>
       )}
       {open && (
-        <ul className="split">
+        <ul className={`split ${stale ? "stale" : ""}`}>
           <li>In the pool, on Venus: <b data-testid="bal-pool">{formatDollars(inPool)} U</b></li>
           <li className="private-line">Private dollars, not on Venus: <b data-testid="bal-private-dollars">{formatDollars(figures.privateDollarUnits)}</b></li>
         </ul>
       )}
-      {waiting.length > 0 && (
+      {waiting.length > 0 && !stale && (
         <p className="hint" data-testid="bal-waiting">Not counted here: what you have waiting in round {waiting.join(" and ")}.</p>
       )}
       {signer.kind === "guest" && (
@@ -180,9 +200,10 @@ export function BalanceCard() {
           This guest wallet is ours and we hand its key to every visitor, so anyone can open these amounts. Use your own wallet for amounts of your own.
         </p>
       )}
-      {open && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
+      {open && !stale && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
       {open && !updating && <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />}
-      {wanted && updating && !failed && <Pending step={figures ? "Your balance changed; opening the new one" : `${LOCAL ? "The mock" : "Zama's network"} is opening your balance for you`} />}
+      {stale && <p className="hint">These are the figures from before the last change. The new ones are being opened.</p>}
+      {wanted && updating && !failed && !open && <Pending step={`${LOCAL ? "The mock" : "Zama's network"} is opening your balance for you`} usual={USUAL} />}
       {failed && (
         <p className="warn" role="alert">
           {down ? `Your balance cannot be opened while this page cannot reach ${CHAIN_NAME}.` : whyNotOpened(error, "your balance")} Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>
