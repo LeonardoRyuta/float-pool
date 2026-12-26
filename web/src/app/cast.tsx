@@ -9,7 +9,8 @@ import { LOCAL, mainDeployment } from "./env";
 import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
-export const bundledRuns = Object.values(files).filter((run) => validateRun(run).length === 0) as EvidenceRun[];
+/** Recorded on BSC testnet, so the local mock build, which cannot check them against its chain, shows none. */
+export const bundledRuns = (LOCAL ? [] : Object.values(files).filter((run) => validateRun(run).length === 0)) as EvidenceRun[];
 
 /** By address, not by label: every staged cast has an Ana, and only one of them is in a given run. */
 export function recordedPosition(who: Address) {

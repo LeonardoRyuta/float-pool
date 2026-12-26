@@ -38,13 +38,13 @@ export function Technical({ replay }: { replay: Replay }) {
   return (
     <section className="panel">
       <h2>Technical details</h2>
-      <p>Zama's key network decrypts only the difference.</p>
+      <p>In a round, Zama's key network decrypts only the difference for everyone to read.</p>
       <table className="decrypt" data-testid="delta-table">
         <caption>What is new</caption>
         <tbody>
           <tr><th scope="row">Zama's vault and OpenZeppelin's batcher</th><td>A sum in one direction.</td></tr>
           <tr><th scope="row">Float</th><td>Joins are netted against exits under encryption; only the net and its direction are opened.</td></tr>
-          <tr><th scope="row">Float</th><td>The net goes into a live Venus market, and the pool share is paid on with sealed amounts.</td></tr>
+          <tr><th scope="row">Float</th><td>The net goes into, or comes out of, a live Venus market, and the pool share is paid on with sealed amounts.</td></tr>
         </tbody>
       </table>
       <button className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>

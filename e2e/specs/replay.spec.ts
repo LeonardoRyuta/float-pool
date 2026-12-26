@@ -121,10 +121,14 @@ test.describe("replay", () => {
     // As written, the fixture is refused by the schema, so neither the site bundle nor verify:run can take it.
     expect(validateRun(FIXTURE)).toContain("simulated must be false");
     await page.goto("/");
-    await page.getByTestId("watch-replay").click();
-    await expect(page.getByRole("heading", { name: "Replay a real round" })).toBeVisible();
+    const watch = page.getByTestId("watch-replay");
+    const recorded = await watch.isEnabled();
+    if (recorded) await watch.click();
+    else await page.goto("/#/replay");
+    await expect(page.getByRole("heading", { name: recorded ? "Replay a real round" : "No round to replay" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/fixture/i);
     const runs = await page.getByTestId("replay-run").count();
+    expect(runs > 0).toBe(recorded);
     await expect(page.getByTestId("replay-empty")).toHaveCount(runs ? 0 : 1);
     await shot(page, "no-runs");
   });

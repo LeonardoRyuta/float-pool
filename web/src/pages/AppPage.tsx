@@ -6,6 +6,7 @@ import { LiveRate } from "../components/LiveRate";
 import { OutsiderPanel } from "../components/OutsiderPanel";
 import { PositionCard } from "../components/PositionCard";
 import { Rail } from "../components/Rail";
+import { hasReplay } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
@@ -52,8 +53,11 @@ export function AppPage() {
         {error && <p className="warn" role="alert">{error}</p>}
         {facts && facts.testBnb === 0n && (
           <p className="warn" data-testid="no-gas-note">
-            This wallet has no test BNB for gas. {!LOCAL && <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get some from the faucet</a>}{" "}
-            or <span data-testid="replay-button"><a href="#/replay">watch a real round</a></span>.
+            This wallet has no test BNB for gas.{" "}
+            {LOCAL
+              ? "Use one of the funded test accounts of the local chain: the README says how."
+              : <><a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get some from the faucet</a>.</>}
+            {hasReplay && <>{" "}Or <span data-testid="replay-button"><a href="#/replay">watch a real round</a></span>.</>}
           </p>
         )}
         {facts && (
@@ -65,10 +69,11 @@ export function AppPage() {
         <ActionsPanel />
         {!d && (
           <section className="panel">
-            <h2>The pool is not on the testnet yet</h2>
+            <h2>{LOCAL ? "There is no pool on this local chain yet" : "The pool is not on the testnet yet"}</h2>
             <p className="empty">
-              The contracts are waiting for deployment. Until then this page reads only the live Venus market and shows no
-              rounds.
+              {LOCAL
+                ? "Start `pnpm local`, then build the app again."
+                : "The contracts are waiting for deployment. Until then this page reads only the live Venus market and shows no rounds."}
             </p>
           </section>
         )}

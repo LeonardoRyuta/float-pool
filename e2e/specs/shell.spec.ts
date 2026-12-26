@@ -54,18 +54,22 @@ const underFaceCam = (page: Page) =>
 test.describe("shell", () => {
   test("home: headline and both cards with numbers", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("headline")).toHaveText("Pay each other from money that keeps earning on Venus. BscScan shows no amounts for what each person holds or pays.");
-    await expect(page.getByTestId("trust-line")).toContainText("Unaudited");
+    await expect(page.getByTestId("headline")).toHaveText("Pay each other from money that keeps earning on Venus. BscScan shows no amounts for what each person holds or pays inside the pool.");
+    await expect(page.getByTestId("trust-line")).toHaveText("Testnet only. Not real money. Unaudited. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.");
     await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
     // No netted run is bundled yet, or it is: the line and its label always come together.
     expect(await page.getByTestId("net-line-label").count()).toBe(await page.getByTestId("net-line").count());
-    await expect(page.getByTestId("subline")).toContainText("only ever sees the difference");
+    await expect(page.getByTestId("subline")).toContainText("In a round, Venus only sees the difference.");
     await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2} U/);
     await expect(page.getByTestId("float-card").getByTestId("sealed-amount")).toBeVisible();
     // The live numbers come from the chain, not from the page.
     if (!LOCAL) await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2}% a year/);
     else await expect(page.getByTestId("float-card")).toContainText(/\d+\.\d{2} U/);
     await expect(page.getByTestId("watch-replay")).toBeVisible();
+    // The first button never leads to an empty page: while no round is recorded it says so and does nothing.
+    const watch = page.getByTestId("watch-replay");
+    if (await watch.isEnabled()) await expect(watch).toHaveText("Watch a real round (no wallet)");
+    else await expect(watch).toHaveText("No real round recorded yet");
     await expect(page.getByTestId("try-it")).toBeVisible();
     await expect(page.getByTestId("user-quote")).toContainText("they'd know my salary");
     if (LOCAL) await expect(page.getByTestId("local-mock-badge")).toBeVisible();
@@ -116,6 +120,21 @@ test.describe("shell", () => {
     await expect(page.getByTestId("proof-links")).toContainText("README");
     await expect(page.getByTestId("live-rate")).toBeVisible();
     for (const n of [1, 2, 3]) await expect(page.getByTestId(`rail-step-${n}`)).toBeVisible();
+  });
+
+  test("QA2 N9: the local build does not say BSC testnet, and nothing links to an empty replay", async ({ page }) => {
+    for (const path of ["/#/", "/#/app"]) {
+      await page.goto(path);
+      await expect(page.locator("main")).toBeVisible();
+      if (LOCAL) await expect(page.locator("body")).not.toContainText("BSC testnet");
+      else await expect(page.locator(".topbar")).toContainText("BSC testnet. Test dollars (U). Not real money.");
+      const links = await page.locator('a[href="#/replay"]').count();
+      await page.goto("/#/replay");
+      const empty = page.getByTestId("replay-empty");
+      await expect(empty.or(page.getByTestId("replay-run")).first()).toBeVisible();
+      if (links) await expect(empty).toHaveCount(0);
+    }
+    if (LOCAL) await expect(page.getByTestId("replay-empty")).toContainText("This is the local mock build");
   });
 
   test("explorer card: a settlement is one Venus row and 3 internal moves", async ({ page }) => {

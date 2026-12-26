@@ -71,7 +71,7 @@ function Seal({ name, handle, seal, alone }: { name: string; handle: string; sea
     <li>
       {name} <code>{short(handle)}</code>:{" "}
       {sealed
-        ? "not publicly decryptable, readable only by the pool contract."
+        ? "not publicly decryptable, readable only by the pool contract among those asked."
         : `${seal.publiclyDecryptable ? "publicly decryptable" : "not publicly decryptable"}; also allowed to ${seal.allowedToOthers.map(short).join(", ") || "nobody else"}.`}
       {!sealed && alone && " Only one member is on this side, so this total is that member's own amount, and only they could have opened it. The pool never publishes a total."}
     </li>

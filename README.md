@@ -55,6 +55,13 @@ Stop the keeper (Ctrl+C), wait one minute, then in the same terminal:
 
 ```bash
 pnpm demo:stage --fresh       # fresh cast, a settled four-member round, one member waiting in the next
+```
+
+To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, "Show my balance" opens her 120.00 U; the round panel names Cy, waiting alone with a sealed amount, and the settled round below shows its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
+
+When you have seen it:
+
+```bash
 pnpm demo:stage --resume      # starts a house keeper in the background and waits until two house members are seated
 ```
 
@@ -75,7 +82,7 @@ Tests that need BSC testnet or a recorded run are reported as skipped.
 
 ## Limits
 
-Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, two seats of three can work out the third, and nobody has audited this code. Read [docs/SAFETY.md](docs/SAFETY.md) for what can fail, what others can work out and what we rely on.
+Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, two seats of three can work out the third, and nobody has audited this code. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus. Read [docs/SAFETY.md](docs/SAFETY.md) for what can fail, what others can work out and what we rely on.
 
 ## Credits and disclosure
 

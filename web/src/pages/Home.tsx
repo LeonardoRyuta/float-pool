@@ -9,6 +9,7 @@ import { LOCAL, mainDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
 import { useLiveRate, usePool } from "../app/queries";
 import { HEADLINE, TRUST_LINE } from "../app/copy";
 import { NetLine } from "../components/NetLine";
+import { hasReplay, ReplayButton } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { SealedAmount } from "../components/SealedAmount";
 
@@ -68,8 +69,8 @@ export function Home() {
         <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
       </div>
       <p className="subline" data-testid="subline">
-        Pool dollars into Venus, earn its interest, pay each other. Joins and exits cancel out inside the pool, so Venus
-        only ever sees the difference.
+        Pool dollars into Venus, earn its interest, pay each other. Joins and exits cancel out inside the pool. In a
+        round, Venus only sees the difference.
       </p>
 
       <div className="pay-cards">
@@ -84,7 +85,7 @@ export function Home() {
             plain.found ? (
               <button className="quiet" onClick={() => openCard(plain.found!.tx)}>What the explorer shows</button>
             ) : (
-              <span className="example">An example amount. The real public payment is not recorded yet.</span>
+              <span className="example">An example amount, not a recorded payment.</span>
             )
           }
         />
@@ -97,26 +98,25 @@ export function Home() {
           live={
             <>
               In the pool right now:{" "}
-              <b>{!d ? "no pool on testnet yet" : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : <Reading text="reading…" />}</b>
+              <b>{!d ? LOCAL ? "no pool on this chain yet" : "no pool on testnet yet" : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : <Reading text="reading…" />}</b>
             </>
           }
           foot={
             sealedPay ? (
               <button className="quiet" onClick={() => openCard(sealedPay.tx)}>What the explorer shows</button>
             ) : (
-              <span className="example">An illustration. The real private payment is not recorded yet.</span>
+              <span className="example">An illustration, not a recorded payment.</span>
             )
           }
         />
       </div>
 
-      <p className="one-pool">One pool for any team. Teammates and strangers share rounds; more members hide you better.</p>
+      <p className="one-pool">One pool for any team. Teammates and strangers share rounds; more independent members hide you better.</p>
 
       <p className="cta">
-        <span data-testid="replay-button">
-          <Link className="button" data-testid="watch-replay" to="/replay">Watch a real round (no wallet)</Link>
-        </span>
-        <Link className="button secondary" data-testid="try-it" to="/app">Try it</Link>
+        {hasReplay && <ReplayButton />}
+        <Link className={hasReplay ? "button secondary" : "button"} data-testid="try-it" to="/app">Try it</Link>
+        {!hasReplay && <ReplayButton />}
       </p>
 
       <figure className="quote" data-testid="user-quote">

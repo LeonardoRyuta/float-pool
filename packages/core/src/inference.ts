@@ -16,6 +16,8 @@ export type Inference = {
   text: string;
   lowDollarUnits?: bigint;
   highDollarUnits?: bigint;
+  /** In place of the two bounds while the net is not known here: how they follow from it. "between … and …" */
+  rule?: string;
 };
 
 type Kinds = { joined: boolean; left: boolean };
@@ -93,17 +95,27 @@ function houseBound(r: PublicRound, seated: Address[], target: Address): Inferen
     if (k.joined) [least, most] = [least + HOUSE_RANGES.joinMin, most + HOUSE_RANGES.joinMax];
     if (k.left) [least, most, exits] = [least - HOUSE_RANGES.leaveMax, most - HOUSE_RANGES.leaveMin, true];
   }
+  const left = t.left && seated.every((h) => kindsOf(r, h).left && !kindsOf(r, h).joined);
   const verb = t.joined ? "joined with" : "left with";
   const net = r.state === "open" ? undefined : signedNet(r);
   const base = { subject: target, round: r.id, who: "outsider" as const };
   if (net === undefined) {
-    // Not settled yet: say how the bound will follow. Amount = net - house for a join, house - net for a leave.
-    const [low, high] = t.joined ? [most, least] : [least, most];
-    const term = (house: bigint) =>
-      t.joined
-        ? `the net ${house < 0n ? "plus" : "less"} ${formatDollars(house < 0n ? -house : house)}`
-        : `${formatDollars(house)} less the net`;
-    return { ...base, text: `Once round ${r.id} is closed, anyone can place the amount ${short(target)} ${verb} between ${term(low)} and ${term(high)}. A redeemed net counts as negative.` };
+    // Not settled yet: say how the bound follows. Amount = net - house for a join, house - net for a leave.
+    const abs = (v: bigint) => (v < 0n ? -v : v);
+    const term = (net: string, rest: bigint) => `${net} ${rest < 0n ? "less" : "plus"} ${formatDollars(abs(rest))}`;
+    const allJoined = t.joined && !exits;
+    const rule = allJoined
+      ? `between ${term("the net", -most)} and ${term("the net", -least)}`
+      : left // everyone left, so the net came out of Venus: amount = net out - what the house left with
+        ? `between ${term("the net", least)} and ${term("the net", most)}`
+        : t.joined
+          ? `between ${term("the net into Venus", -most)} and ${term("the net into Venus", -least)} (if money came out of Venus instead, subtract it)`
+          : `between ${term("the net out of Venus", least)} and ${term("the net out of Venus", most)} (if money went into Venus instead, subtract it)`;
+    const who = `${short(target)} ${verb}`;
+    return {
+      ...base, rule,
+      text: r.state === "open" ? `Once round ${r.id} closes, anyone will be able to place the amount ${who} ${rule}.` : `Anyone can place the amount ${who} in round ${r.id} ${rule}.`,
+    };
   }
   const slack = exits ? EXIT_SLACK : 0n;
   const [lo, hi] = t.joined ? [net - most, net - least] : [least - net, most - net];

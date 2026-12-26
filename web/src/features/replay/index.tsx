@@ -72,14 +72,21 @@ export function ReplayPage() {
           {FIXTURE_LABEL}. Invented test data: no transaction was sent, and the ticks below come from the test harness.
         </p>
       )}
-      <h1>{chosen?.fixture ? "Replay a test fixture" : "Replay a real round"}</h1>
-      <p>
-        {chosen?.fixture
-          ? "No wallet needed. These transactions never happened: the test harness answers in place of the chain."
-          : "No wallet needed. Each recorded transaction is fetched from the chain now and compared with the file."}
-      </p>
+      <h1>{chosen?.fixture ? "Replay a test fixture" : all.length === 0 ? "No round to replay" : "Replay a real round"}</h1>
+      {all.length > 0 && (
+        <p>
+          {chosen?.fixture
+            ? "No wallet needed. These transactions never happened: the test harness answers in place of the chain."
+            : "No wallet needed. Each recorded transaction is fetched from the chain now and compared with the file."}
+        </p>
+      )}
       {all.length === 0 && (
-        <p data-testid="replay-empty">No run has been recorded on the testnet yet, so there is nothing to replay.</p>
+        <p data-testid="replay-empty">
+          {LOCAL
+            ? "This is the local mock build. Recorded rounds are on BSC testnet, so there is nothing to replay here."
+            : "No round has been recorded on the testnet yet, so there is nothing to replay."}{" "}
+          <Link to="/app">Try the app instead</Link>.
+        </p>
       )}
       {all.length > 0 && (
         <nav className="run-list" aria-label="Recorded runs">

@@ -63,7 +63,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
         try {
           return await base.publicDecrypt(handles);
         } catch (error) {
-          if (Date.now() - started > PATIENCE_MS) throw new Error("Zama's network did not answer. Your money is safe; try again in a while", { cause: error });
+          if (Date.now() - started > PATIENCE_MS) throw new Error("Zama's network did not answer. Your money is not lost, but it waits for the network; try again in a while", { cause: error });
           await new Promise((done) => setTimeout(done, 4_000));
         }
     },

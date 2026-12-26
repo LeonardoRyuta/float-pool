@@ -1,6 +1,6 @@
 import { addressUrl } from "@float/core";
-import { Link } from "react-router-dom";
 import { mainDeployment, REPO } from "../app/env";
+import { ReplayHint } from "./ReplayLink";
 import { IfSomethingFails } from "../features/safety";
 
 export const LIMITS = [
@@ -14,6 +14,7 @@ export const LIMITS = [
   "The contracts are not audited.",
   "Three members means three addresses, not three independent people: whoever controls two seats in a round of three can work out the third amount, and on this site two house wallets are ours.",
   "Cashing out everything you were paid shows what you were paid.",
+  "You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.",
   "If Zama's network stops, your money cannot be read or cashed out until it returns; it can be stuck.",
   "Everyone needs a little BNB for fees, including the person being paid.",
   "Money in the pool is lent out through Venus; Venus's own risks apply.",
@@ -42,7 +43,7 @@ export function LimitsPanel() {
         <a href={`${REPO}#readme`} target="_blank" rel="noreferrer">README</a>
         <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       </p>
-      <Link className="button secondary" to="/replay">Check a real round yourself, no wallet</Link>
+      <ReplayHint after="and check it against the chain yourself." />
     </section>
   );
 }

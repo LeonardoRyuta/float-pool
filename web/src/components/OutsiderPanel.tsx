@@ -2,7 +2,7 @@
 // amounts, nothing decrypted.
 import { formatDollars, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
-import { mainDeployment } from "../app/env";
+import { LOCAL, mainDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
 import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
@@ -71,15 +71,15 @@ export function OutsiderPanel() {
         <section data-testid="outsider-public">
           <h3>Public</h3>
           <p>Every address, who joined or left each round, what was made private or public, each round's net, and the pool total.</p>
-          {!d && <p className="empty">The Float pool is not deployed on the testnet yet, so there is nothing to list.</p>}
+          {!d && <p className="empty">{LOCAL ? "There is no pool on this local chain yet" : "The Float pool is not deployed on the testnet yet"}, so there is nothing to list.</p>}
           {d && !pool.data && <p><Reading /></p>}
           {d && pool.data && <Public d={d} pool={pool.data} />}
         </section>
         <section data-testid="outsider-hidden">
           <h3>Hidden</h3>
           <ul className="hidden-list">
-            <li><span>Each member's amount</span><SealedAmount /></li>
-            <li><span>Each round's join total and exit total</span><SealedAmount /></li>
+            <li><span>Each member's amount, unless they leave alone or cash out</span><SealedAmount /></li>
+            <li><span>Each round's join total and exit total: the pool never publishes them</span><SealedAmount /></li>
             <li><span>Every payment amount</span><SealedAmount /></li>
           </ul>
         </section>

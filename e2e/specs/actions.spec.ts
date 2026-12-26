@@ -169,7 +169,7 @@ test.describe("actions", () => {
     await page.getByTestId("close-round").click();
     const held = page.getByTestId("round-held");
     await expect(held).toContainText("Round held. 1 of 3 members. Closing now would publish your amount.");
-    await expect(held).toContainText("alone it is public");
+    await expect(held).toContainText("alone it is public. Leaving still needs Zama's network and Venus.");
     await shot(page, "round-held", page.locator(".round").first());
     await held.getByTestId("take-back").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("60.00 U");
@@ -185,6 +185,8 @@ test.describe("actions", () => {
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("100.00");
     await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
     await expect(page.getByTestId("worked-out")).toContainText("left alone, in public, with 100.00");
+    // QA2 N2: the block beside it must not call the same amount sealed without saying when it is not.
+    await expect(page.getByTestId("outsider-hidden")).toContainText("Each member's amount, unless they leave alone or cash out");
     await expect.poll(async () => (await openRound()).members.length).toBe(0);
   });
 
@@ -202,7 +204,9 @@ test.describe("actions", () => {
     await expect(page.getByTestId("large-amount-warning")).toHaveCount(0);
     await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
     await expect(page.getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
-    await expect(page.getByTestId("outsider-bound")).toContainText("Once round");
+    await expect(page.getByTestId("house-truth")).toContainText("When the round closes, its net becomes public");
+    await expect(page.getByTestId("house-truth")).toContainText("We can work out your amount from it, because we know what our wallets moved.");
+    await expect(page.getByTestId("outsider-bound")).toHaveText("Anyone else will get a range, not the exact figure: your amount is between the net less 180.00 and the net less 40.00.");
     await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());
     await finish(page);

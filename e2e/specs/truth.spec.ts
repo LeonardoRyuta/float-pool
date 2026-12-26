@@ -211,6 +211,31 @@ test.describe("truth", () => {
     await expect(page.getByTestId("pay")).toBeEnabled();
   });
 
+  test("QA2 N4: once the round is closed the house statement says so, in words a first visitor can follow", async ({ page }) => {
+    const me = await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    const round = panelOf(page, id);
+    await expect(round.getByTestId("round-state")).toHaveText("closed");
+    await expect(round.getByTestId("house-truth")).toHaveText(
+      "Two of these members are house wallets run by us. The round is closed and its net is public: what went in less what went out, as one figure. We can work out your amount from it, because we know what our wallets moved.",
+    );
+    await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is between the net less 180.00 and the net less 40.00.");
+    const text = await round.locator(".house").innerText();
+    for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);
+    await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount between the net less 180.00 and the net less 40.00.`);
+    await shot(page, "qa2-n4", round);
+    await finish(page);
+  });
+
+  test("QA2 N9: a wallet without gas gets a whole sentence", async ({ page }) => {
+    await useTestKey(page, generatePrivateKey());
+    await page.goto("/#/app");
+    await expect(page.getByTestId("no-gas-note")).toHaveText("This wallet has no test BNB for gas. Use one of the funded test accounts of the local chain: the README says how.");
+  });
+
   // Last: it moves the chain's clock an hour ahead.
   test("P1-1: a rescued round says so and offers no button", async ({ page }) => {
     await visitor(page);

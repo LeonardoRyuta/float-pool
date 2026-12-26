@@ -1,5 +1,6 @@
 // Three ways in. The plumbing is app/signer.tsx.
 import { LOCAL } from "../../app/env";
+import { ReplayHint } from "../../components/ReplayLink";
 import { useSigner } from "../../app/signer";
 import "./wallets.css";
 
@@ -26,7 +27,7 @@ export function WalletChooser() {
           <p>New and empty: send it a little test BNB first. Its key stays in this tab and is gone when you close it.</p>
         </li>
       </ul>
-      <p data-testid="replay-button"><a href="#/replay">Watch a real round (no wallet)</a> instead.</p>
+      <ReplayHint after="instead." />
     </section>
   );
 }

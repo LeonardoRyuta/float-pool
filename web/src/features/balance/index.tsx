@@ -142,7 +142,7 @@ export function BalanceCard() {
       {wanted && updating && !failed && <Pending step={figures ? "Your balance changed; opening the new one" : "Zama's network is opening your balance for you"} />}
       {failed && (
         <p className="warn" role="alert">
-          Zama's network did not open your balance. Your money is safe. <button className="quiet" onClick={retry}>Try again</button>
+          Zama's network did not open your balance. Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>
         </p>
       )}
     </section>

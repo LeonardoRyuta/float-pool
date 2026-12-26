@@ -10,6 +10,7 @@ import { setOwnPending, useOwnPending } from "../app/stores";
 import { useFloatActions } from "../app/zama";
 import { RoundControls } from "../features/round";
 import { RecentRounds } from "../features/safety";
+import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
 
@@ -140,7 +141,7 @@ export function RoundPanel({ d, round, pool }: { d: Deployment; round: RoundView
         <li className="net" data-testid="round-net">{netText(round)}</li>
       </ul>
       {round.state === "closed" && !round.rescueOpen && (
-        <p data-testid="replay-button"><a href="#/replay">Watch a real round (no wallet)</a> while this one settles.</p>
+        <ReplayHint after="while this one settles." />
       )}
       <RoundControls deployment={d} round={round} />
       <RecentRounds />

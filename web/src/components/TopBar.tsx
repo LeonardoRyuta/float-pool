@@ -7,7 +7,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <Link to="/" className="wordmark">Float</Link>
-      <span>BSC testnet. Test dollars (U). Not real money.</span>
+      <span>{LOCAL ? "" : "BSC testnet. "}Test dollars (U). Not real money.</span>
       {LOCAL && (
         <span className="badge" data-testid="local-mock-badge">
           Local mock chain: nothing here is encrypted for real

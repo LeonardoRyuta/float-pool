@@ -6,7 +6,7 @@ import { useQueries } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { bundledRuns, useCast } from "../../app/cast";
-import { mainDeployment, pc, REPO } from "../../app/env";
+import { LOCAL, mainDeployment, pc, REPO } from "../../app/env";
 import { usePool, useRecentRounds } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { SealedAmount } from "../../components/SealedAmount";
@@ -55,13 +55,14 @@ export function WorkedOut() {
   const house = houseOf(cast);
   const wallets = [...seen].filter((w) => !house.includes(w));
   const amounts = usePublicAmounts(d, wallets, pool?.exchangeRate);
-  if (!d) return <div data-testid="worked-out"><p>Nothing yet: there is no pool on the testnet.</p></div>;
+  if (!d) return <div data-testid="worked-out"><p>Nothing yet: there is no pool on {LOCAL ? "this local chain" : "the testnet"}.</p></div>;
 
   const facts = Object.fromEntries(amounts.map((a) => [a.who, a]));
   const all = inferences({ rounds: known, facts, house });
   // The general statements are the same for every round: say them once, for the newest closed one.
   const newest = Math.max(0, ...all.filter((i) => i.who !== "outsider").map((i) => i.round ?? 0));
   const general = all.filter((i) => i.who !== "outsider" && i.round === newest);
+  const open = (id: number) => rounds.some((r) => r.id === id && r.state === "open");
   const about = (who: Address) => all.filter((i): i is Inference & { subject: Address } => i.who === "outsider" && i.subject === who);
 
   return (
@@ -83,7 +84,7 @@ export function WorkedOut() {
             ) : i.lowDollarUnits !== undefined ? (
               <span key={i.round}>round {i.round}: an amount from {formatDollars(i.lowDollarUnits)} to {formatDollars(i.highDollarUnits!)}.</span>
             ) : (
-              <span key={i.round}>{i.text}</span>
+              <span key={i.round}>round {i.round}: an amount {i.rule}{open(i.round!) && ", once it closes"}.</span>
             ),
           );
           if (leftInPublic > 0n) lines.push(<span key="alone">left alone, in public, with {formatDollars(leftInPublic)}.</span>);
@@ -110,17 +111,17 @@ export function IfSomethingFails() {
       <h3>If something fails</h3>
       <ul>
         <li>
-          <b>Venus refuses the transfer.</b> The whole settlement fails and nothing moves. {out(code("test/safety/refusals.test.ts"), "The test")}
+          <b>Venus refuses the transfer.</b> The whole settlement fails and nothing moves; the round's net is public by then. After one hour anyone can rescue the round. {out(code("test/safety/refusals.test.ts"), "The test")}
         </li>
         <li>
-          <b>Zama's network never answers.</b> After one hour anyone can rescue the round and every member gets their exact amount back.{" "}
-          {rescue ? <Link to={`/replay/${rescue.name}`}>The real run on this pool</Link> : <>{out(code("test/unit/rounds.test.ts"), "The test")} (a real run is not recorded yet)</>}
+          <b>Zama's network never answers.</b> After one hour anyone can rescue the round and every member gets their exact amount back, still sealed. Reading it or cashing it out waits for the network.{" "}
+          {rescue ? <Link to={`/replay/${rescue.name}`}>The real run on this pool</Link> : <>{out(code("test/unit/rounds.test.ts"), "The test")}{!LOCAL && " (a real run is not recorded yet)"}</>}
         </li>
         <li>
-          <b>The rate moves.</b> It is fixed when the round closes, and rounding favours the pool as a whole. {out(code("test/safety/holdings.test.ts"), "The test")}
+          <b>The rate moves.</b> It is fixed when the round closes. If it moves too far before the settlement, the settlement fails and the round can be rescued. Rounding favours the pool as a whole. {out(code("test/safety/holdings.test.ts"), "The test")}
         </li>
         <li>
-          <b>We disappear.</b> No owner, no upgrade, and our keeper has no special rights: anyone can press every button.{" "}
+          <b>We disappear.</b> No owner, no upgrade, and our keeper has no special rights: anyone can close, settle, pay out or rescue a round.{" "}
           {d?.verified ? out(`https://repo.sourcify.dev/97/${d.pool}`, "The verified source") : out(code("contracts/src/FloatPool.sol"), "The source")}
         </li>
       </ul>

@@ -4,6 +4,7 @@ import { formatDollars, inferences, sharesToDollars, type Address, type Deployme
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useCast } from "../../app/cast";
+import { LEAVING_NEEDS } from "../../app/copy";
 import { pc } from "../../app/env";
 import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
@@ -33,24 +34,30 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const bound = known && inferences({ rounds: [known], facts: {}, house }).find((i) => i.who === "outsider");
   const [low, high] = [bound?.lowDollarUnits, bound?.highDollarUnits];
   const you = others.length === 1 && same(others[0], signer?.address);
-  const whose = you ? "your amount" : "the independent member's amount";
+  const whose = you ? "your amount" : "the other member's amount";
+  const open = round.state === "open";
+  const because = `because we know what our ${seated === 1 ? "wallet" : "wallets"} moved`;
   return (
     <div className="house">
       <p data-testid="house-truth">
-        {seated === 1 ? "One of these members is a house wallet run by us. It lets" : `${seated === 2 ? "Two" : seated} of these members are house wallets run by us. They let`} you
-        finish {seated >= needed - 1 ? "alone" : "sooner"}.{" "}
+        {seated === 1 ? "One of these members is a house wallet run by us." : `${seated === 2 ? "Two" : seated} of these members are house wallets run by us.`}
+        {open && ` ${seated === 1 ? "It takes a seat" : "They take seats"} so that you need ${seated >= needed - 1 ? "no" : "fewer"} other people.`}{" "}
+        {open ? "When the round closes, its net becomes public" : "The round is closed and its net is public"}: what went in less what
+        went out, as one figure.{" "}
         {others.length > 1
-          ? "We know the house amounts, so the round's net tells us what everyone else moved together."
+          ? `We can work out from it what everyone else moved together, ${because}.`
           : others.length === 1
-            ? `We can work out ${whose} from the round's net. An outsider gets at most a range.`
-            : "If nobody else joins, we can work out your amount from the round's net. An outsider gets at most a range."}
+            ? `We can work out ${whose} from it, ${because}.`
+            : `If nobody else joins, we can work out your amount from it, ${because}.`}
       </p>
-      <p data-testid="independent-members">Independent members: {others.length} of {Math.max(needed, round.members.length)}</p>
+      <p data-testid="independent-members">
+        Independent members: {others.length} of {Math.max(needed, round.members.length)}
+      </p>
       {bound && (
         <p data-testid="outsider-bound">
           {low !== undefined && high !== undefined
             ? `An outsider can place ${whose} between ${formatDollars(low)} and ${formatDollars(high)}.`
-            : bound.text}
+            : `Anyone else ${open ? "will get" : "gets"} a range, not the exact figure: ${whose} is ${bound.rule}.`}
         </p>
       )}
     </div>
@@ -82,7 +89,7 @@ function Held({ d, round }: { d: Deployment; round: RoundView }) {
           amount={own && pool ? sharesToDollars(own.exitShareUnits, pool.exchangeRate) : null}
         />
       )}
-      <p>You never need other members to get your money. With others it stays private; alone it is public.</p>
+      <p>You never need other members to get your money. With others your amount stays sealed; alone it is public. {LEAVING_NEEDS}</p>
     </div>
   );
 }

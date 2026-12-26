@@ -5,6 +5,7 @@ import { useState } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
+import { LEAVING_NEEDS } from "../../app/copy";
 import { mainDeployment } from "../../app/env";
 import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
@@ -168,7 +169,7 @@ function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
       <button className="button secondary" data-testid="leave-all" disabled={busy || unclear || !!tooMuch || empty}>Leave the pool</button>
       <Progress of="leave" />
       {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. Your private dollars arrive when it is finished.</p>}
-      <p className="hint">No need to wait for anyone: alone it is public.</p>
+      <p className="hint">No need to wait for other members or us: alone it is public. {LEAVING_NEEDS}</p>
       <LeaveInPublic amount={units} disabled={unclear || !!tooMuch || empty} />
     </Move>
   );
