@@ -1,0 +1,211 @@
+// Part B of the demo script: someone who has nothing to do with the team, on the site alone.
+//   VITE_FLOAT_CHAIN=local pnpm e2e --grep "judge|lone visitor"
+// On the mock chain a house keeper runs beside each test, as the hosted one does for the live site; nobody else acts. On
+// chain 97 nothing is started here: the hosted keeper and the published guest wallets have to be there.
+import { existsSync, readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { abis, readRound, type Address } from "@float/core";
+import { createWalletClient, http, parseEther } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { bscTestnet } from "viem/chains";
+import { LOCAL, RPC } from "../fixtures";
+import { gas, noFalseClaims } from "../local";
+import { chain, expect, keyFile, keyOf, onEitherChain, openBalance, pendingSeen, pool, roundPanel, script, SLOW, test, withKeeper } from "../stage";
+import { record } from "../timings";
+
+const card = (page: Page) => page.getByTestId("explorer-card");
+const currentRound = async () => Number(await chain.readContract({ address: pool().pool, abi: abis.pool, functionName: "currentRound" }));
+const members = async (id: number) => (await readRound(chain, pool(), id)).members;
+/** Somebody to pay: an address nobody keeps the key of. */
+const ANYONE = privateKeyToAccount(generatePrivateKey()).address;
+
+/** Notes every pending state from the first load on. */
+async function watchPending(page: Page) {
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { floatPending: seen });
+    document.addEventListener("DOMContentLoaded", () =>
+      new MutationObserver(() => document.querySelectorAll('[data-testid="pending-state"]').forEach((e) => seen.add(e.textContent ?? ""))).observe(document.body, { subtree: true, childList: true, characterData: true }),
+    );
+  });
+}
+
+/** Two house wallets wait in the open round, put there by the keeper. */
+async function houseSeated(page: Page) {
+  await expect(page.locator(".round").first().getByTestId("house-note"), "no house in the open round: is the house keeper running?").toContainText("2 house members (ours)", SLOW);
+}
+
+/** The card behind the newest line of the activity list. */
+async function newestCard(page: Page, title: RegExp) {
+  await page.getByTestId("activity-row").filter({ hasText: title }).first().getByRole("button").click();
+  await expect(card(page).locator(".rows .row").first()).toBeVisible(SLOW);
+  if (!LOCAL) await expect(page.getByTestId("explorer-open-bscscan")).toBeVisible();
+  const text = await card(page).innerText();
+  await card(page).getByRole("button", { name: "Close", exact: true }).click();
+  return text;
+}
+
+async function add(page: Page, amount: string): Promise<number> {
+  const id = await currentRound();
+  await page.getByTestId("add-to-pool-amount").fill(amount);
+  await page.getByTestId("add-to-pool").click();
+  await expect(roundPanel(page, id).getByTestId("own-pending")).toContainText(`Your ${amount} in`, SLOW);
+  return id;
+}
+
+/** Presses the button if the keeper has not been faster, and waits until this wallet is paid. */
+async function finish(page: Page, id: number, who: Address) {
+  const button = roundPanel(page, id).getByTestId("finish-round");
+  await button.click({ timeout: 20_000 }).catch(() => {});
+  await expect(roundPanel(page, id).getByTestId("round-state")).toHaveText("settled", SLOW);
+  await expect.poll(async () => ((await chain.readContract({ address: pool().pool, abi: abis.pool, functionName: "memberInfo", args: [BigInt(id), who] })) as readonly [number, bigint, bigint])[2], SLOW).toBeGreaterThan(0n);
+  await expect(page.getByTestId("pending-state")).toHaveCount(0, SLOW);
+}
+
+async function payAnyone(page: Page) {
+  await page.getByTestId("pay-to").fill(ANYONE);
+  await page.getByTestId("pay-amount").fill("10");
+  await page.getByTestId("pay").click();
+  await expect(page.getByTestId("sent-amount")).toContainText("Sent 10.00 U", SLOW);
+  expect(await newestCard(page, /Paid \d/)).toContain("sealed");
+  await expect(page.getByTestId("my-payments").locator("li").first()).toContainText("Sent 10.00");
+}
+
+async function leaveWithEverything(page: Page): Promise<number> {
+  await houseSeated(page);
+  const id = await currentRound();
+  await page.getByTestId("leave-all").click();
+  await expect(roundPanel(page, id).getByTestId("own-pending")).toContainText(/Your \d+\.\d\d out/, SLOW);
+  return id;
+}
+
+test.describe("visitor", () => {
+  onEitherChain();
+  // A button that stays disabled fails within a minute instead of using up the whole test.
+  test.use({ actionTimeout: 60_000 });
+
+  test("judge path: a new wallet gets dollars, joins, reads its balance, pays and leaves", async ({ page }) => {
+    const deployer = LOCAL ? null : keyOf("deployer");
+    test.skip(!LOCAL && !deployer, "on chain 97 the new wallet needs 0.003 test BNB from the deployer, whose key is not here");
+    await withKeeper(["--house"], async () => {
+      await watchPending(page);
+      await page.goto("/#/app");
+      await page.getByTestId("wallet-throwaway").click();
+      const me = (await page.getByTestId("signer-address").innerText()) as Address;
+      await expect(page.getByTestId("no-gas-note")).toBeVisible(SLOW);
+      if (LOCAL) await gas(me);
+      else {
+        const account = privateKeyToAccount(deployer!);
+        const hash = await createWalletClient({ account, chain: bscTestnet, transport: http(RPC) }).sendTransaction({ to: me, value: parseEther("0.003") });
+        await chain.waitForTransactionReceipt({ hash });
+      }
+      await expect(page.getByTestId("no-gas-note")).toHaveCount(0, SLOW);
+      await page.getByTestId("get-test-dollars").click();
+      await expect(page.getByTestId("bal-public-dollars")).toHaveText("1000.00", SLOW);
+      await houseSeated(page);
+      const first = await add(page, "120.00");
+      await finish(page, first, me);
+      expect(await openBalance(page)).toBeCloseTo(120, 1);
+      await expect(page.getByTestId("bal-private-dollars")).toHaveText("880.00", SLOW);
+      const sent = await chain.getTransactionCount({ address: me });
+      console.log(`      transactions this wallet sent from "Get test dollars" to its own balance: ${sent}`);
+      await payAnyone(page);
+      const second = await leaveWithEverything(page);
+      await finish(page, second, me);
+      await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U", SLOW);
+      await expect(page.getByTestId("bal-private-dollars")).toHaveText(/^(989\.9\d|990\.00)$/, SLOW);
+      for (const step of ["Making 1,000 dollars private", "Encrypting on your device", "Sending"]) expect(await pendingSeen(page)).toContain(step);
+      expect((await page.getByTestId("activity-row").count())).toBeGreaterThanOrEqual(4);
+      await noFalseClaims(page);
+    });
+  });
+
+  test("lone visitor: a guest wallet, nobody else acting, from the home page to money out", async ({ page }) => {
+    let toBalance: number | null = null;
+    try {
+      if (LOCAL) {
+        // The file the site would publish and the keeper tops up: made by the same script, not published here.
+        await script(["tools/local-keys.mjs"]);
+        await script(["scripts/guests.ts"]);
+      }
+      await withKeeper(["--house", "--guests"], async () => {
+        toBalance = await loneVisitor(page);
+      });
+    } catch (error) {
+      if (test.info().expectedStatus !== "skipped") record("lone visitor, page load to own balance", toBalance, false);
+      throw error;
+    }
+    record("lone visitor, page load to own balance", toBalance);
+  });
+});
+
+async function loneVisitor(page: Page): Promise<number> {
+  if (LOCAL) {
+    const guests = guestFile();
+    await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+    // The keeper's first pass gives every guest gas and 300 private dollars, and seats the house.
+    for (const g of guests)
+      await expect.poll(async () => (await chain.readContract({ address: pool().dollars, abi: abis.wrapper, functionName: "publicIn", args: [g.address] })) as bigint, { timeout: 120_000 }).toBeGreaterThan(0n);
+    await expect.poll(async () => (await members(await currentRound())).length, { timeout: 120_000 }).toBeGreaterThanOrEqual(2);
+  }
+  // 0.002 is plenty at the testnet's gas price; the mock chain charges about ten times more.
+  if (LOCAL) for (const g of guestFile()) await gas(g.address);
+  await watchPending(page);
+  const loaded = Date.now();
+  await page.goto("/");
+  if (!LOCAL) await expect(page.locator(".cta a").first()).toHaveText("Watch a real round (no wallet)");
+  await page.getByTestId("try-it").click(); // B1
+  const guest = page.getByTestId("wallet-guest");
+  await expect(guest.or(page.getByText("no guest wallets are set up")).first()).toBeVisible();
+  test.skip(!LOCAL && (await guest.isDisabled()), "the live site has no guest wallets yet");
+  await expect(page.locator(".wallets")).toContainText("Shared, not private: other visitors use it too.");
+  await guest.click();
+  const me = (await page.getByTestId("signer-address").innerText()) as Address;
+
+  await houseSeated(page); // B4, before B3: what is on screen when the visitor arrives
+  const round = page.locator(".round").first();
+  await expect(round.getByTestId("house-truth")).toContainText("house wallets run by us");
+  await expect(round.getByTestId("house-truth")).toContainText(/we can work out/i);
+  await expect(page.getByTestId("recent-rounds").first()).toContainText(/Recent rounds: median \d+ s, worst \d+ s|No round has been settled yet/);
+  // A shared wallet can still hold what an earlier visitor left in it.
+  const held = await page.getByTestId("show-balance").or(page.getByTestId("add-to-pool")).first().waitFor(SLOW).then(async () => ((await page.getByTestId("show-balance").isVisible()) ? openBalance(page) : 0));
+
+  const id = await add(page, "100.00"); // B3
+  await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
+  await expect(roundPanel(page, id).getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
+  await expect(roundPanel(page, id).getByTestId("outsider-bound")).toContainText("between");
+  await noFalseClaims(page);
+  await finish(page, id, me); // B5
+  await expect.poll(async () => Math.abs((await openBalance(page)) - held - 100), SLOW).toBeLessThanOrEqual(0.011); // B6
+  const seconds = (Date.now() - loaded) / 1000;
+  console.log(`      page load to the visitor's own decrypted balance: ${seconds.toFixed(1)} s`);
+  expect(seconds).toBeLessThanOrEqual(180);
+  const again = Date.now();
+  await houseSeated(page);
+  if (LOCAL) expect((Date.now() - again) / 1000, "the house is back within a minute").toBeLessThanOrEqual(60);
+
+  await payAnyone(page); // B7
+  const second = await leaveWithEverything(page); // B8
+  await finish(page, second, me);
+  await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U", SLOW);
+
+  const before = parseFloat(await page.getByTestId("bal-public-dollars").innerText()); // B9
+  await page.getByTestId("cash-out").click();
+  await page.getByTestId("cash-out-amount").fill("25");
+  await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see 25.00 U arrive at your address.");
+  await expect(page.getByTestId("cash-out-confirm")).toBeEnabled(SLOW);
+  await page.getByTestId("cash-out-confirm").click();
+  await expect(page.getByTestId("cashed-out")).toContainText("25.00 U arrived", SLOW);
+  await expect.poll(async () => parseFloat(await page.getByTestId("bal-public-dollars").innerText()) - before, SLOW).toBeCloseTo(25, 2);
+  expect(await newestCard(page, /Cashed out/)).toContain("25.00 U");
+  await expect(page.getByTestId("outsider-public").locator(".outside-wallets li").filter({ hasText: me.slice(0, 6) })).toContainText(/\d+\.\d\d U public again/, SLOW);
+  await noFalseClaims(page);
+  for (const step of ["Encrypting on your device", "Sending", "Step 2 of 2"]) expect(await pendingSeen(page)).toContain(step);
+  return seconds;
+}
+
+function guestFile(): { address: Address; privateKey: string; label: string }[] {
+  const file = keyFile("guests/guest-wallets.json");
+  if (!existsSync(file)) throw new Error("scripts/guests.ts wrote no guest wallets file");
+  return JSON.parse(readFileSync(file, "utf8"));
+}
