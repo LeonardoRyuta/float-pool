@@ -1,4 +1,174 @@
-import type { Deployment, RoundView } from "@float/core";
+// Under each round: who can work out what, and what you can do about it. Take back, close (or be told why not), finish,
+// and the slow-network message.
+import { formatDollars, inferences, sharesToDollars, type Address, type Deployment, type RoundView } from "@float/core";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useCast } from "../../app/cast";
+import { pc } from "../../app/env";
+import { usePool } from "../../app/queries";
+import { useSigner } from "../../app/signer";
+import { useOwnPending } from "../../app/stores";
+import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
+import { takeBack } from "../actions/money";
+import { Progress } from "../actions/parts";
+import { LeaveInPublic } from "../actions/reveal";
+import { useRun, useTask } from "../actions/session";
+import { useRoundTimes } from "../safety/times";
+import { MovedVersusSeen, TechnicalDetails } from "./details";
+import { finishRound, unpaidMembers } from "./finish";
+import "./round.css";
 
-/** Placeholder until WP-21: close, finish, take back, moved versus seen. */
-export const RoundControls = (_: { deployment: Deployment; round: RoundView }) => null;
+const same = (a?: string, b?: string) => !!a && a.toLowerCase() === b?.toLowerCase();
+const SLOW_AFTER_S = 120;
+
+function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
+  const cast = useCast();
+  const { signer } = useSigner();
+  const needed = usePool(d).data?.minMembers ?? 3;
+  const house = houseOf(cast);
+  const [known] = useRoundKinds(d, [round]);
+  const seated = round.members.filter((m) => house.includes(m)).length;
+  if (seated === 0) return null;
+  const others = round.members.filter((m) => !house.includes(m));
+  const bound = known && inferences({ rounds: [known], facts: {}, house }).find((i) => i.who === "outsider");
+  const [low, high] = [bound?.lowDollarUnits, bound?.highDollarUnits];
+  const you = others.length === 1 && same(others[0], signer?.address);
+  return (
+    <div className="house">
+      <p data-testid="house-truth">
+        {seated === 1 ? "One of these members is a house wallet run by us. It lets" : `${seated === 2 ? "Two" : seated} of these members are house wallets run by us. They let`} you
+        finish {seated >= needed - 1 ? "alone" : "sooner"}.{" "}
+        {others.length > 1
+          ? "We know the house amounts, so the round's net tells us what everyone else moved together."
+          : "We can work out your amount from the round's net; outsiders cannot."}
+      </p>
+      <p data-testid="independent-members">Independent members: {others.length} of {Math.max(needed, round.members.length)}</p>
+      {bound && (
+        <p data-testid="outsider-bound">
+          {low !== undefined && high !== undefined
+            ? `An outsider can place ${you ? "your amount" : "the independent member's amount"} between ${formatDollars(low)} and ${formatDollars(high)}.`
+            : bound.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Closing now would open the amounts of too few people. Nobody is stuck: take it back, or leave alone in public. */
+function Held({ d, round }: { d: Deployment; round: RoundView }) {
+  const cast = useCast();
+  const { signer } = useSigner();
+  const pool = usePool(d).data;
+  const [known] = useRoundKinds(d, [round]);
+  const me = signer?.address as Address | undefined;
+  const own = useOwnPending(d.pool, round.id, me ?? d.pool);
+  const only = round.members.length === 1 ? round.members[0]! : null;
+  const whose = only ? (cast.labels[only] ? `${cast.labels[only]!.label}'s` : same(only, me) ? "your" : "that member's") : null;
+  const mine = round.members.find((m) => same(m, me));
+  const leaving = mine && known?.kinds[mine]?.left;
+  return (
+    <div className="held" role="alert" data-testid="round-held">
+      <p>
+        <b>Round held. {round.members.length} of {pool?.minMembers ?? 3} members.</b>{" "}
+        {whose ? `Closing now would publish ${whose} amount.` : "Closing now would tell each of the two what the other moved."}
+      </p>
+      {mine && <TakeBack round={round} />}
+      {leaving && (
+        <LeaveInPublic
+          fromRound={round.id}
+          amount={own && pool ? sharesToDollars(own.exitShareUnits, pool.exchangeRate) : null}
+        />
+      )}
+      <p>You never need other members to get your money. With others it stays private; alone it is public.</p>
+    </div>
+  );
+}
+
+function TakeBack({ round }: { round: RoundView }) {
+  const run = useRun();
+  const task = useTask();
+  return (
+    <p className="buttons">
+      <button className="button secondary" data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
+        Take it back
+      </button>
+      <Progress of="take-back" />
+    </p>
+  );
+}
+
+/** Seconds, by the chain's clock: a visitor's own may be wrong, and the round's times are the chain's. */
+const useChainTime = () =>
+  useQuery({ queryKey: ["chain-time"], refetchInterval: EVERY, queryFn: async () => Number((await pc.getBlock()).timestamp) }).data;
+
+function Slow({ round }: { round: RoundView }) {
+  const now = useChainTime();
+  if (round.rescueOpen || !round.closedAt || !round.deadline || !now || now - round.closedAt < SLOW_AFTER_S) return null;
+  const at = new Date(round.deadline * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <p className="warn" role="status" data-testid="slow-state">
+      Zama's network is slow. Your money is safe. If this round is not settled by {at}, anyone can press Rescue and you get your exact
+      amount back.
+    </p>
+  );
+}
+
+export function RoundControls({ deployment: d, round }: { deployment: Deployment; round: RoundView }) {
+  const { signer } = useSigner();
+  const run = useRun();
+  const task = useTask();
+  const pool = usePool(d).data;
+  const times = useRoundTimes(d);
+  const [refused, setRefused] = useState(false);
+  const unpaid = useQuery({
+    queryKey: ["unpaid", d.pool, round.id, round.state],
+    enabled: round.state !== "open",
+    // Once everyone is paid nothing can change.
+    refetchInterval: (q) => (q.state.data?.length === 0 ? false : EVERY),
+    queryFn: () => unpaidMembers(d, round.id, round.members),
+  }).data;
+  const mine = round.members.some((m) => same(m, signer?.address));
+  useEffect(() => setRefused(false), [round.id, mine]);
+  const held = round.state === "open" && round.members.length < (pool?.minMembers ?? 3);
+  const key = `round-${round.id}`;
+  const usual = times?.count ? `${times.medianSeconds} s, the median of recent rounds` : undefined;
+
+  const closeOrExplain = () =>
+    run(key, "Asking the pool", async (s) => {
+      const answer = await s.a.canClose();
+      if (answer.ok) return finishRound(s, round.id, usual); // someone joined in the meantime
+      setRefused(true);
+    });
+  const finishable = round.state === "open" ? !held : round.state === "closed" || !!unpaid?.length;
+
+  return (
+    <>
+      {round.state === "settled" && <MovedVersusSeen d={d} round={round} />}
+      {(round.state === "open" || mine) && <HouseTruth d={d} round={round} />}
+      {round.state === "closed" && <Slow round={round} />}
+      {round.state === "closed" && round.rescueOpen && (
+        <p className="warn">This round was not settled in time. Rescue returns every member's exact amount; it needs no decryption.</p>
+      )}
+      {held && refused && round.members.length > 0 && <Held d={d} round={round} />}
+      {signer && (
+        <div className="round-buttons">
+          {held && round.members.length > 0 && !refused && (
+            <button className="button secondary" data-testid="close-round" disabled={!!task} onClick={closeOrExplain}>Close round</button>
+          )}
+          {finishable && (
+            <button
+              className="button" data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
+              onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}
+            >
+              {round.rescueOpen ? "Rescue this round" : round.state === "settled" ? "Pay out this round" : "Finish this round"}
+            </button>
+          )}
+          {round.state === "open" && mine && !(held && refused) && <TakeBack round={round} />}
+        </div>
+      )}
+      {!signer && finishable && <p className="hint">Anyone can finish this round. Choose a wallet to press the button.</p>}
+      <Progress of={key} />
+      <TechnicalDetails d={d} round={round} />
+    </>
+  );
+}

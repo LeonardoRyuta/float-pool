@@ -1,0 +1,11 @@
+.house { display: grid; gap: 4px; border-left: 4px solid var(--line); padding-left: 14px; color: var(--soft); }
+.held { display: grid; gap: 12px; justify-items: start; background: #fff3dc; border-left: 5px solid #d88a00; border-radius: 6px; padding: 16px 18px; }
+.round-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.moved { font-size: 21px; }
+.technical > summary { cursor: pointer; font-weight: 600; color: var(--seal); }
+.technical[open] { display: grid; gap: 14px; }
+.technical ul { display: grid; gap: 4px; }
+.delta { border-collapse: collapse; width: 100%; font-size: 16px; margin: 14px 0; }
+.delta caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.delta th, .delta td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-top: 1px solid var(--line); }
+.delta th { width: 34%; font-weight: 600; }

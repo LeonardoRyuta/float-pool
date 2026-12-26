@@ -1,0 +1,7 @@
+import { recentRoundTimes, type Deployment } from "@float/core";
+import { useQuery } from "@tanstack/react-query";
+import { pc } from "../../app/env";
+import { EVERY } from "../actions/figures";
+
+export const useRoundTimes = (d: Deployment | null) =>
+  useQuery({ queryKey: ["round-times", d?.pool], enabled: !!d, refetchInterval: EVERY * 5, queryFn: () => recentRoundTimes(pc, d!, 20) }).data;

@@ -1,0 +1,8 @@
+.worked-out, .worked-out ul { display: grid; gap: 10px; }
+.worked-out li { color: var(--outside-soft); }
+.worked-out .about li { display: flex; flex-wrap: wrap; gap: 4px 12px; border-top: 1px solid #27464f; padding-top: 8px; color: var(--outside-ink); }
+.worked-out .seal { font-size: 15px; min-width: 6em; }
+.if-fails { display: grid; gap: 8px; border: 1px solid var(--line); border-left: 4px solid var(--earn); border-radius: 6px; padding: 14px 18px; }
+.recent-rounds { color: var(--soft); font-size: 16px; }
+/* Up to three round panels are on screen and each has this slot; once is enough. */
+.round ~ .round .recent-rounds { display: none; }

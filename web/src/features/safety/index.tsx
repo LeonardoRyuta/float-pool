@@ -1,4 +1,142 @@
-/** Placeholders until WP-21 (WP-20 addendum): what can be worked out, what happens on failure, recent round times. */
-export const WorkedOut = () => <p>The page does not work out the bounds yet.</p>;
-export const IfSomethingFails = () => null;
-export const RecentRounds = () => null;
+// What can be worked out, what happens when something fails, and how long rounds take. Public reads only.
+import {
+  abis, formatDollars, inferences, RAW_PER_SHARE_UNIT, readPublicFacts, sharesToDollars, type Address, type Deployment, type Inference,
+} from "@float/core";
+import { useQueries } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { bundledRuns, useCast } from "../../app/cast";
+import { mainDeployment, pc, REPO } from "../../app/env";
+import { usePool, useRecentRounds } from "../../app/queries";
+import { useSigner } from "../../app/signer";
+import { SealedAmount } from "../../components/SealedAmount";
+import { Who } from "../../components/Who";
+import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
+import { useRoundTimes } from "./times";
+import "./safety.css";
+
+/**
+ * Everything these wallets turned public: cashed-out private dollars, and pool balance taken out alone. The second is
+ * on the share wrapper, in Venus deposit tokens; it is valued at today's Venus rate.
+ */
+function usePublicAmounts(d: Deployment | null, wallets: Address[], rate: bigint | undefined) {
+  const queries = useQueries({
+    queries: wallets.map((who) => ({
+      queryKey: ["public-amounts", d?.pool, who],
+      enabled: !!d,
+      refetchInterval: EVERY * 2,
+      queryFn: async () => {
+        const [facts, out] = await Promise.all([
+          readPublicFacts(pc, d!, who),
+          pc.readContract({ address: d!.shares, abi: abis.wrapper, functionName: "publicOut", args: [who] }) as Promise<bigint>,
+        ]);
+        return { ...facts, shareUnitsOut: out / RAW_PER_SHARE_UNIT };
+      },
+    })),
+  });
+  const found: { who: Address; madePrivate: bigint; madePublic: bigint; leftInPublic: bigint }[] = [];
+  wallets.forEach((who, i) => {
+    const f = queries[i]?.data;
+    if (!f || rate === undefined) return;
+    const leftInPublic = sharesToDollars(f.shareUnitsOut, rate);
+    found.push({ who, madePrivate: f.madePrivate, madePublic: f.madePublic + leftInPublic, leftInPublic });
+  });
+  return found;
+}
+
+export function WorkedOut() {
+  const d = mainDeployment();
+  const cast = useCast();
+  const { signer } = useSigner();
+  const pool = usePool(d).data;
+  const rounds = useRecentRounds(d, pool?.currentRound);
+  const known = useRoundKinds(d, rounds);
+  const seen = new Set<Address>([...(signer ? [signer.address] : []), ...rounds.flatMap((r) => r.members)]);
+  const house = houseOf(cast);
+  const wallets = [...seen].filter((w) => !house.includes(w));
+  const amounts = usePublicAmounts(d, wallets, pool?.exchangeRate);
+  if (!d) return <div data-testid="worked-out"><p>Nothing yet: there is no pool on the testnet.</p></div>;
+
+  const facts = Object.fromEntries(amounts.map((a) => [a.who, a]));
+  const all = inferences({ rounds: known, facts, house });
+  // The general statements are the same for every round: say them once, for the newest closed one.
+  const newest = Math.max(0, ...all.filter((i) => i.who !== "outsider").map((i) => i.round ?? 0));
+  const general = all.filter((i) => i.who !== "outsider" && i.round === newest);
+  const about = (who: Address) => all.filter((i): i is Inference & { subject: Address } => i.who === "outsider" && i.subject === who);
+
+  return (
+    <div className="worked-out" data-testid="worked-out">
+      <ul>
+        {general.length === 0 && (
+          <>
+            <li>A member of a three-person round will know the other two combined.</li>
+            <li>Whoever controls two of three seats will know the third exactly.</li>
+          </>
+        )}
+        {general.map((i) => <li key={i.text}>{i.text}</li>)}
+      </ul>
+      <ul className="about">
+        {amounts.map(({ who, leftInPublic }) => {
+          const lines: ReactNode[] = about(who).map((i) =>
+            i.round === undefined ? (
+              <span key="paid">was paid at least {formatDollars(i.lowDollarUnits!)}. How much more: <SealedAmount /></span>
+            ) : i.lowDollarUnits !== undefined ? (
+              <span key={i.round}>round {i.round}: an amount from {formatDollars(i.lowDollarUnits)} to {formatDollars(i.highDollarUnits!)}.</span>
+            ) : (
+              <span key={i.round}>{i.text}</span>
+            ),
+          );
+          if (leftInPublic > 0n) lines.push(<span key="alone">left alone, in public, with {formatDollars(leftInPublic)}.</span>);
+          return (
+            <li key={who}>
+              <Who address={who} you={who === signer?.address} />
+              {lines.length ? lines : <span>nothing yet.</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const code = (path: string) => `${REPO}/blob/main/${path}`;
+
+export function IfSomethingFails() {
+  const d = mainDeployment();
+  const rescue = bundledRuns.find((r) => r.name.startsWith("rescue"));
+  const out = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
+  return (
+    <div className="if-fails" data-testid="if-fails">
+      <h3>If something fails</h3>
+      <ul>
+        <li>
+          <b>Venus refuses the transfer.</b> The whole settlement fails and nothing moves. {out(code("test/safety/refusals.test.ts"), "The test")}
+        </li>
+        <li>
+          <b>Zama's network never answers.</b> After one hour anyone can rescue the round and every member gets their exact amount back.{" "}
+          {rescue ? <Link to={`/replay/${rescue.name}`}>The real run on this pool</Link> : <>{out(code("test/unit/rounds.test.ts"), "The test")} (a real run is not recorded yet)</>}
+        </li>
+        <li>
+          <b>The rate moves.</b> It is fixed when the round closes, and rounding favours the pool as a whole. {out(code("test/safety/holdings.test.ts"), "The test")}
+        </li>
+        <li>
+          <b>We disappear.</b> No owner, no upgrade, and our keeper has no special rights: anyone can press every button.{" "}
+          {d?.verified ? out(`https://repo.sourcify.dev/97/${d.pool}`, "The verified source") : out(code("contracts/src/FloatPool.sol"), "The source")}
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+export function RecentRounds() {
+  const times = useRoundTimes(mainDeployment());
+  if (!times) return null;
+  return (
+    <p className="recent-rounds" data-testid="recent-rounds">
+      {times.count === 0
+        ? "No round has been settled yet, so there is no usual time to show."
+        : `Recent rounds: median ${times.medianSeconds} s, worst ${times.worstSeconds} s (last ${times.count + times.unsettled}, read from chain).`}
+      {times.count > 0 && times.unsettled > 0 && ` ${times.unsettled} of them not settled.`}
+    </p>
+  );
+}
