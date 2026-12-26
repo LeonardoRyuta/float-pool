@@ -12,7 +12,7 @@ import { Fold } from "../../components/Fold";
 import { Pending } from "../../components/Pending";
 import { SealedAmount } from "../../components/SealedAmount";
 import { short } from "../../components/Who";
-import { askForFigures, isZero, useFigures } from "../actions/figures";
+import { askForFigures, houseOf, isZero, useFigures } from "../actions/figures";
 import { useRecord } from "../actions/member";
 import { useWaitingRounds } from "../round/next";
 
@@ -156,7 +156,8 @@ export function BalanceCard() {
       </div>
       {received && (
         <p className="received">
-          <span data-testid="received-amount">Received from {from}: <b>{formatDollars(received.dollarValueUnits)} U</b></span>{" "}
+          <span data-testid="received-amount">Received from {from}: <b>{formatDollars(received.dollarValueUnits)} U</b></span>
+          {houseOf(cast).some((h) => h.toLowerCase() === received.from.toLowerCase()) && <span data-testid="demo-payment">, a demo payment from our own wallet</span>}{" "}
           {received.hash && <button className="quiet" onClick={() => openCard(received.hash!)}>What the explorer shows</button>}
         </p>
       )}

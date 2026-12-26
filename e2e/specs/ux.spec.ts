@@ -82,6 +82,15 @@ test.describe("ux", () => {
     await expect(total).toHaveText("1050.00 U");
   });
 
+  test("money from a house wallet is said to be a demo payment of ours", async ({ page }) => {
+    await giveBalance(PAYER, 100n); // the house joins that round and is paid out with it
+    const key = generatePrivateKey();
+    await (await as(HOUSE[0])).pay(privateKeyToAccount(key).address, 4n * DOLLAR);
+    await visitor(page, useTestKey, key);
+    await page.getByTestId("show-balance").click();
+    await expect(page.locator(".received")).toContainText("Received from House 1: 4.00 U, a demo payment from our own wallet");
+  });
+
   test("a guest wallet is not an independent member and its amount is not called hidden", async ({ page }) => {
     const privateKey = generatePrivateKey();
     const { address } = privateKeyToAccount(privateKey);

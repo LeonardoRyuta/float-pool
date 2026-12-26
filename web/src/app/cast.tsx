@@ -26,7 +26,7 @@ export function recordedPosition(who: Address) {
 /** Ours, but visitors choose what they do with it. */
 export const GUEST_ROLE = "shared guest wallet";
 
-const FIXED = ["plain", "plainben", "fay", "gus", "hal", "house1", "house2"];
+const FIXED = ["plain", "plainben", "fay", "gus", "hal", "keeper", "house1", "house2"];
 
 function buildCast(guests: { address: string; label?: string }[]): CastInfo {
   const cast = castFromRuns(bundledRuns);
