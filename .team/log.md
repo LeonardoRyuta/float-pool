@@ -1091,3 +1091,49 @@ SDK: stable `@zama-fhe/sdk` 3.10.0. Deployer started with 0.040000 tBNB. Chain 9
 - Deployer after the step: 0.034287 tBNB.
 
 **Contract freeze.** Last commit that touches `contracts/src`: 6dd0df2. Since the second contract review (806fe8a, "freeze") only comments changed in deployed contracts, plus a test contract that is never deployed. That review's findings are written into `contracts/LIMITS.md`. `contracts/src` is frozen from here.
+## UX-1: first review of the running app (2026-12-26)
+
+Local mock chain only; nothing broadcast. No contract or ABI change. Outside `web/` and `e2e/`: the house ranges and `hasPermit` in `packages/core`, limits in `keeper/test` and `scripts/test/stage.test.ts` and a comment in `keeper/rules.ts` that follow the ranges, and the figures in `docs/`. Nothing installed.
+
+1. **Payee's number**: "Your hidden money" is pool balance plus private dollars, with the two parts under it. The parts are rounded to the cent and then added, so the sum on screen is always right. Money waiting in a round is in neither, and the page says so. After an action the balance is read again before "Sent" appears.
+2. **Interest**: whoever holds a pool balance sees that it grows at Venus's rate, with today's rate and what that is a day. "You earned" appears only when joins alone explain the balance. On the mock: "a mock Venus market that pays no interest".
+3. **Overclaims removed**: guest wallets are not independent members ("0 of 3") and their amounts are no longer called hidden; a round with only joins (or only exits) says that its net is that side's total and is public; the keeper's wallet is labelled as ours. The "Ana" in walkthrough pictures 30 and 31 was the test's own payer wallet, now "Payer".
+4. **Netted line**: the largest text of a settled round, first in its panel, 56 px at 1920. The receipt is a sheet at the side; a test checks that it does not reach the line at 1920, 1440 and 1024.
+5. **Next step**: a strip at the top that stays in view ("You are in round N. Next: finish it."), with the button.
+6. **`/app` length** (1440 x 900): after the netted round 5.4 screens before, 2.1 now; without a wallet 3.6 to 3.9 before, 1.9 now. One form at a time. Folded: who can read what, technical details, older rounds, activity and payments, the reasoning about house wallets. The recording layout (`?capture=1`) shows all of it at once, as `scripts/capture.ts` expects.
+7. **Home**: headline, one line, both buttons and both cards on the first screen at 1366 x 768 and 390 x 844.
+8. **Demand first**: three quotes with links (two checked word for word against the Hacker News API today, the third taken from `intel/pains.md`), and that we found no BNB user asking for private yield and have no outside users. All limits are on `/#/limits`, one click away: the 14 of before, two of them longer, and one new (one-sided rounds).
+
+Added after HOUSE-1 and SDK-1:
+
+- **a. Netted visitor rounds**: "One house wallet joined and one left, both sealed; Venus saw only the net. We can work out your amount, because both are ours." Read from the round's own members, so a round with two house joins says something else.
+- **b. Demo payment**: "Received from House 1: 4.00 U: a demo payment from our wallet, so you can see what being paid looks like."
+- **c. House ranges** are now equal, 40 to 120 for joins and exits. Before, the keeper had to lean on small exits and large joins in most rounds, so a guess was much better than the range on screen. Simulated over 100,000 rounds: it now leans in 7.7% of them, and half of the time the house's part of the net is between 21 out and 31 in, of a possible 80 either way. The page says that the range is certain and that some amounts in it are likelier. The house's pool balance can now wander up (1,499 U at most in the simulation, 600 before).
+- **d. Confirmations**: beside each button, for a connected wallet only: "Your wallet will ask 5 times: 3 transactions, 2 signatures (free) to open your own amounts." It counts the signatures this browser already holds. A test compares the promise with what the wallet was asked for, for six actions. Opening the Cash out tab no longer makes the wallet pop up unannounced.
+- **e. Fast clock**: "Your computer's clock is fast, so Zama's network refuses to open your amounts. Set the clock to automatic time, then try again." A declined signature is no longer asked for again by itself.
+- **f. engineering-8**: opening one's own amount now waits up to three minutes for the key network, like opening a net. Test: a mock that refuses every value for eight seconds, and a first "Add to the pool" from an own wallet that goes through at once with four transactions. The switch is `sessionStorage["float.mockKeys"]` and exists in the local build only.
+
+Each point has a test in `e2e/specs/ux.spec.ts`; the netted line is in `truth.spec.ts` (P1-2); e and f are in `hardening.spec.ts`.
+
+```
+pnpm e2e (fresh chain)                     73 passed, 10 skipped, 0 failed (10.7 min)
+  the 10 skipped are all of replay.spec.ts, which reads runs recorded on chain 97
+  run on cf2ed69; after it only tests changed: one added in hardening.spec.ts, a picture in ux.spec.ts,
+  and the capture layout's receipt lost its shadow, which reached under the face cam (shell and truth specs again: 24 passed)
+pnpm e2e hardening.spec.ts                 14 passed (with the declined-signature test)
+pnpm e2e ux.spec.ts                        11 passed
+pnpm walkthrough                           8 passed, 38 pictures, 6 MB
+pnpm proof, demo:stage, capture (--local)  exit 0, 9 clips, nothing under the face cam, demo-cut.mp4 121.4 s
+pnpm test 33, @float/core 38, keeper 11, scripts 15: all pass
+pnpm build (chain 97)                      ok; the mock's switch is not in the bundle
+pnpm check:commits                         OK
+```
+
+Known gaps
+- The sentence with the live rate and the amount a day has only been type-checked: the mock has no rate model and no pool is deployed on chain 97.
+- On the mock chain the keeper's stand-in (development account 7) is unlabelled, because `tools/local-house.json` lists the house only. On chain 97 it is labelled.
+- A phone still needs about 3 screens for the app.
+- The clock message and the slow key network were tested on a mock that repeats the relayer's measured words, not against the relayer.
+- One signature for all three contracts (`grantPermit` with a list) is measured in SDK-1 and not built.
+- The line with the number of confirmations appears a moment after the form, once the stored signatures are read.
+- "Only 220 was ever decrypted" is about the round. Members open their own amounts, and the line under it says so.

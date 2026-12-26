@@ -130,6 +130,7 @@ test.describe("ux", () => {
     });
     await page.getByTestId("add-to-pool-amount").fill("100");
     await kept(forms, "Your wallet will ask 5 times: 3 transactions, 2 signatures (free) to open your own amounts.", 5, async () => {
+      await shot(page, "asks");
       await page.getByTestId("add-to-pool").click();
       await expect(page.getByTestId("added")).toBeVisible();
     });
