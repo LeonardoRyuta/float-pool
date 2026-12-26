@@ -19,7 +19,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 - Making dollars private or public shows that amount.
 - The pool total and each round's net are public. With one team in the pool, the total is that team's cash.
 - Three members means three addresses. Whoever controls two seats of three can work out the third amount. On the live site two house wallets are ours.
-- A member can subtract what they know. In a round with two joiners and one leaver, a joiner who paid the leaver, and assumes that the leaver takes all of it out, works out the other joiner's amount exactly from their own and the public net. The recorded run `netted-01` is such a round: Ana knows her 200, the 80 she paid Ben and the net of 220, so she knows that Cy put in 100. With a fourth member she knows only what the two others put in together.
+- A member can subtract what they know. In a round with two joiners and one leaver, a joiner who paid the leaver, and assumes that the leaver takes all of it out, works out the other joiner's amount exactly from their own and the public net. The recorded run `netted-01` is such a round: Ana knows her 200, the 80 she paid Ben and the net of 220, so she knows that Cy put in 100. With a fourth member she knows only what the two others put in together: `netted-02` is such a round (Cy 60 and Dee 40).
 - Cashing out everything you were paid shows what you were paid.
 - Leaving alone shows the amount.
 - After a rescue the round's net stays public. Joining again with the same amount can give someone's amount away.

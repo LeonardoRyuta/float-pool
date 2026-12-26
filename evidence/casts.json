@@ -57,6 +57,31 @@
       "label": "Eli (test cast 2)",
       "team": "Team 2",
       "role": "member"
+    },
+    "0xed5A140f152Be63963843EAd651c3b33f24F1DDE": {
+      "label": "Ana (test cast 3)",
+      "team": "Team 1",
+      "role": "member"
+    },
+    "0x9DeC2e458412C2CCa5D78C6b4b15bAd1c54c5b95": {
+      "label": "Ben (test cast 3)",
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    },
+    "0xCF5d2444dE9Af0B607F0fE0313Ef483736B332AC": {
+      "label": "Cy (test cast 3)",
+      "team": "Team 1",
+      "role": "member"
+    },
+    "0x14CF98953Fed18FF1EA14C8DA815493D9AC9C551": {
+      "label": "Dee (test cast 3)",
+      "team": "Team 2",
+      "role": "member"
+    },
+    "0x5bEeE93FeE2e6eC538f9C6495A124447900F84aD": {
+      "label": "Eli (test cast 3)",
+      "team": "Team 2",
+      "role": "member"
     }
   },
   "disclosed": {
@@ -94,6 +119,25 @@
       },
       "exits": {
         "0x48570374E7B034440fa89a6C2e7F4f570E922E33": "80000000"
+      }
+    },
+    "0x11bc7cAC6fa5440e9791aAdB717497e89af7C1e0:20": {
+      "joins": {
+        "0xed5A140f152Be63963843EAd651c3b33f24F1DDE": "120000000",
+        "0xCF5d2444dE9Af0B607F0fE0313Ef483736B332AC": "90000000",
+        "0x14CF98953Fed18FF1EA14C8DA815493D9AC9C551": "200000000",
+        "0x5bEeE93FeE2e6eC538f9C6495A124447900F84aD": "140000000"
+      },
+      "exits": {}
+    },
+    "0x11bc7cAC6fa5440e9791aAdB717497e89af7C1e0:21": {
+      "joins": {
+        "0xCF5d2444dE9Af0B607F0fE0313Ef483736B332AC": "60000000",
+        "0x14CF98953Fed18FF1EA14C8DA815493D9AC9C551": "40000000",
+        "0xed5A140f152Be63963843EAd651c3b33f24F1DDE": "200000000"
+      },
+      "exits": {
+        "0x9DeC2e458412C2CCa5D78C6b4b15bAd1c54c5b95": "80000000"
       }
     }
   }

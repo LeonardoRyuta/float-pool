@@ -10,7 +10,7 @@ Float pools dollars into Venus, so members earn its interest and can pay each ot
 | Private dollars (cU) | [`0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5`](https://testnet.bscscan.com/address/0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5) | [exact match](https://repo.sourcify.dev/97/0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5) |
 | Pool shares (cvU) | [`0xe8c123a9261dcfad751a9fc935a9c167f8289ccf`](https://testnet.bscscan.com/address/0xe8c123a9261dcfad751a9fc935a9c167f8289ccf) | [exact match](https://repo.sourcify.dev/97/0xe8c123a9261dcfad751a9fc935a9c167f8289ccf) |
 
-**Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. All wallets in them are ours.
+**Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. [`netted-02.json`](evidence/runs/netted-02.json) is the same sum with four members, played through the page. All wallets in them are ours.
 
 **Live site:** none yet. The same site runs from this repository against BSC testnet, with no key and no setup (Node 22.12 or newer, pnpm 10):
 
@@ -19,10 +19,10 @@ pnpm install --frozen-lockfile
 pnpm build && pnpm preview    # leave VITE_FLOAT_CHAIN unset; opens on http://localhost:4173/
 ```
 
-- **Without a wallet:** http://localhost:4173/#/replay fetches every transaction of the nine recorded runs from the chain and compares it with the file. The home page and the pool figures are read live.
+- **Without a wallet:** http://localhost:4173/#/replay fetches every transaction of the twelve recorded runs from the chain and compares it with the file. The home page and the pool figures are read live.
 - **With your own wallet and a little test BNB** (our test visitor used about 0.0007 for a first join, a payment and a leave): http://localhost:4173/#/app. A round needs three members, and no keeper of ours runs around the clock yet. Until it does, a visitor who comes alone can join, take the money back or leave in public, but cannot complete a round.
 
-Measured in this build on BSC testnet, 2026-12-26: a closed round settles in 19 s (median of 7, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
+Measured in this build on BSC testnet, 2026-12-26: a closed round settles in 19 s (median of 8, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
 
 ### What is switched off, and what each needs
 
