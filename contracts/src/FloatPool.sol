@@ -119,7 +119,7 @@ contract FloatPool is ZamaMultiChainConfig, IFloatPool {
     function withdrawPending() external override {
         uint256 id = currentRound;
         Member storage m = _memberOf[id][msg.sender];
-        if (m.position == 0) return;
+        require(m.position != 0, NothingPending(id));
 
         _removeMember(id, m.position);
         m.position = 0;

@@ -42,6 +42,17 @@ export const poolAbi = [
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "round",
+        "type": "uint256"
+      }
+    ],
+    "name": "NothingPending",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "OnlyToken",
     "type": "error"

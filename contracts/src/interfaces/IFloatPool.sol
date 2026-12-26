@@ -10,7 +10,7 @@ import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/
 interface IFloatPool is IERC7984Receiver {
     struct Round {
         uint8 state; // 0 open, 1 closed (awaiting decryption), 2 settled
-        uint32 members; // addresses that took part: those with a pending join or exit while the round was open
+        uint32 members; // addresses with a pending join or exit while the round was open; the amount may be zero
         uint64 closedAt;
         uint64 deadline; // settle strictly before; rescue from this time on
         uint256 rateAtClose; // vToken.exchangeRateCurrent() read in close()
@@ -54,6 +54,8 @@ interface IFloatPool is IERC7984Receiver {
     error TooLate(uint256 round);
     error TooEarly(uint256 round);
     error OnlyToken();
+    /// @dev The caller has nothing in the open round: never joined, already taken back, or the round has just closed.
+    error NothingPending(uint256 round);
     error VenusError(uint256 code);
     /// @dev Venus returned less than the pinned rates promise to members (a fee, or a rate that fell). Same way out as
     /// RateMoved. In share units after a supply, dollar units after a redeem.
@@ -67,6 +69,8 @@ interface IFloatPool is IERC7984Receiver {
     function underlying() external view returns (address);
     function vToken() external view returns (address);
     /// @notice A round with fewer members cannot close.
+    /// @dev Counts addresses, not people or deposits. A seat can be taken with an encrypted zero, which the pool cannot
+    /// see, so this is not a guarantee that three real amounts are mixed.
     function minMembers() external view returns (uint32);
     /// @notice Seconds after close at which settling ends and rescue begins.
     function rescueDelay() external view returns (uint64);
@@ -90,6 +94,8 @@ interface IFloatPool is IERC7984Receiver {
 
     /// @notice Called by the two wrappers on `confidentialTransferAndCall`: private dollars join, pool shares leave.
     /// The pool counts the amount that really moved, which is an encrypted zero when the sender had less.
+    /// @dev The amount enters the round that is open when the transaction lands, which may be later than the one the
+    /// sender saw. Read the round from the Joined or Left event.
     function onConfidentialTransferReceived(
         address operator,
         address from,
@@ -98,13 +104,21 @@ interface IFloatPool is IERC7984Receiver {
     ) external returns (ebool);
 
     /// @notice Open round only: returns the caller's exact pending amounts and removes the caller from the round.
-    /// Does nothing if the caller has nothing pending.
+    /// Reverts NothingPending if the caller has nothing in the open round, so a take-back that lands after `close` fails
+    /// visibly; that amount is then paid by `claim`, or by `rescue` after the deadline.
     function withdrawPending() external;
 
     /// @notice Anyone: nets joins against exits under encryption, makes only the net decryptable, opens the next round.
+    /// @dev The net is public from here on, for good, whether or not the round is ever settled: settling needs the clear
+    /// net, and a ciphertext once marked publicly decryptable stays so. After a refused round, members who join again
+    /// with the same amounts let anyone work out what a newcomer added, by subtracting the two nets. Change the amount.
+    /// Anyone can close as soon as enough members are in, also while Zama's network cannot decrypt; the members then wait
+    /// for the deadline and are paid back by `rescue`.
     function close() external;
 
     /// @notice Anyone, before the deadline: moves exactly the decrypted net to or from Venus.
+    /// @dev When Venus itself refuses (its supply cap, or no cash) this reverts with VenusError or with Venus's own
+    /// `Error(string)`, and the round goes to rescue.
     /// @param decryptionProof Signatures of Zama's key network over the two net handles and these clear values.
     function settle(uint256 id, uint64 netSupply, uint64 netRedeem, bytes calldata decryptionProof) external;
 
@@ -112,6 +126,6 @@ interface IFloatPool is IERC7984Receiver {
     function claim(uint256 id, address member) external;
 
     /// @notice Anyone, after the deadline of a round that was not settled: returns `member`'s exact pending amounts.
-    /// Needs no decryption. Pays once.
+    /// Needs no decryption. Pays once. The round's net stays public; see `close`.
     function rescue(uint256 id, address member) external;
 }
