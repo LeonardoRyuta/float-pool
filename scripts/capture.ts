@@ -13,7 +13,7 @@ import { rpcUrls, setting } from "@float/core/node";
 import { recentHouseKeepers } from "../keeper/log.js";
 import { readStage, type CastName } from "../keeper/stage.js";
 import { args, DRY, env, fail, finish, LOCAL, outPath, preflight, reason, recordedRuns, ROOT, say, shown, start, writeText, zamaOf } from "./lib/common.js";
-import { cutBeat, joinCuts, LIMIT, lengthOf, seconds, segments, type Beat, type Wait } from "./lib/film.js";
+import { cutBeat, joinCuts, LIMIT, lengthOf, PANE, seconds, segments, type Beat, type Wait } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
 
 if (args.length) fail("usage: pnpm capture [--dry-run|--local]");
@@ -58,8 +58,8 @@ async function missing(): Promise<string[]> {
   const flag = LOCAL ? " --local" : "";
   if (recentHouseKeepers(env.CHAIN_ID, 60).length) out.push("a house keeper was active in the last minute: `pnpm demo:stage --fresh` stops it");
   const { members } = await readRound(env.pc, d, ROUND);
-  const staged = members.length === 1 && env.sameAddress(members[0]!, env.who(keyOf("cy")).address);
-  if (!staged) out.push(`round ${ROUND} should hold Cy's join and nothing else: run \`pnpm demo:stage --fresh${flag}\``);
+  const staged = members.length === 2 && (["cy", "dee"] as const).every((n) => members.some((m) => env.sameAddress(m, env.who(keyOf(n)).address)));
+  if (!staged) out.push(`round ${ROUND} should hold the joins of Cy and Dee and nothing else: run \`pnpm demo:stage --fresh${flag}\``);
   // An earlier recording that stopped after A2 leaves the round as it was, but Ana has paid.
   else if ((await inPool(keyOf("ana"))) < 119n * env.DOLLAR || (await inPool(keyOf("ben"))) > 0n)
     out.push(`Ana should hold 120 and Ben nothing, but this cast has been used: run \`pnpm demo:stage --fresh${flag}\``);
@@ -81,7 +81,7 @@ if (lacking.length) {
 }
 
 await preflight({
-  deployer: [], keeper: ["close", "settle", "claim", "claim", "claim"],
+  deployer: [], keeper: ["close", "settle", "claim", "claim", "claim", "claim"],
   [keyOf("ana")]: ["pay", "join"], [keyOf("ben")]: ["leave", "cashOutRequest", "cashOutFinalize"], [keyOf("dee")]: ["leave", "takeBack"],
 });
 if (!stage || !d) fail("no staged cast");
@@ -112,7 +112,7 @@ async function site(): Promise<string> {
 
 function keeper(): ChildProcess {
   const child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", "--no-house", "--max-seconds", "3000", ...(LOCAL ? ["--local"] : [])], {
-    cwd: ROOT, stdio: "ignore", windowsHide: true, env: { ...process.env, ...(LOCAL && { ROUND_MIN_SECONDS: "5" }) },
+    cwd: ROOT, stdio: "ignore", windowsHide: true, env: { ...process.env, ROUND_MIN_MEMBERS: "4", ...(LOCAL && { ROUND_MIN_SECONDS: "5" }) },
   });
   closers.push(() => child.kill());
   return child;
@@ -140,7 +140,10 @@ async function open(url: string, person: string | null, phone = false): Promise<
   if (phone) await page.setViewportSize(PHONE);
   page.setDefaultTimeout(TIMEOUT);
   await page.goto(`${base}?capture=1#${url}`);
-  if (person) await page.getByTestId("signer-address").filter({ hasText: env.who(person).address }).waitFor();
+  if (person) {
+    await page.getByTestId("signer-address").filter({ hasText: env.who(person).address }).waitFor();
+    await page.getByTestId("show-balance").waitFor(); // filming starts with the page full, not with "Reading"
+  }
   return { page, close: () => (paired ? page.close() : context.close()) };
 }
 
@@ -161,7 +164,7 @@ type Scene = {
   wait<T>(what: string, work: () => Promise<T>): Promise<T>;
   pane(person: string): Promise<any>;
   /** Takes the phone off the picture. */
-  paneOff(): void;
+  paneOff(): Promise<void>;
   show(locator: any): Promise<void>;
   note(text: string): void;
 };
@@ -184,9 +187,13 @@ async function beat(id: string, person: string | null, url: string, play: (s: Sc
     async pane(name) {
       const opened = await open("/app", name, true);
       pane = { ...(await film(opened, `${id}-phone.webm`, PHONE)), from: now() };
+      await main.page.evaluate(() => document.documentElement.classList.add("phone-up"));
       return opened.page;
     },
-    paneOff: () => void (pane!.to = now()),
+    async paneOff() {
+      await main.page.evaluate(() => document.documentElement.classList.remove("phone-up"));
+      pane!.to = now();
+    },
     show: (l) => l.evaluate((el: Element) => el.scrollIntoView({ block: "center", behavior: "smooth" })),
     note: (text) => (notes.push(text), say(`  ${id}: ${text}`)),
   };
@@ -236,7 +243,7 @@ async function screenshot(id: string, page: any, phone?: any): Promise<void> {
   const uri = async (p: any) => `data:image/png;base64,${(await p.screenshot()).toString("base64")}`;
   await canvas.setViewportSize(DESK);
   await canvas.setContent(box(`<img src="${await uri(page)}" style="position:absolute;left:0;top:0">
-    ${phone ? `<img src="${await uri(phone)}" style="position:absolute;left:60px;top:112px;border:6px solid #102a33">` : ""}
+    ${phone ? `<img src="${await uri(phone)}" width="${PANE.width}" style="position:absolute;left:${PANE.x}px;top:6px;border:6px solid #102a33">` : ""}
     <div style="position:absolute;box-sizing:border-box;left:${FACE.x}px;top:0;width:${FACE.width}px;height:${FACE.height}px;border:4px dashed #b3261e;color:#b3261e;display:grid;place-items:center">face cam</div>`));
   await canvas.screenshot({ path: join(OUT, `${id}.png`) });
 }
@@ -269,6 +276,12 @@ async function record(): Promise<void> {
   const card = (page: any) => page.getByTestId("explorer-card");
   const closeCard = (page: any) => card(page).getByRole("button", { name: "Close", exact: true }).click();
   const readCard = async (page: any) => (await card(page).waitFor(), await card(page).locator(".rows .row").first().waitFor());
+
+  const openFold = async (page: any, id: string) => {
+    const fold = page.getByTestId(id);
+    await fold.waitFor();
+    if (!(await fold.evaluate((e: HTMLDetailsElement) => e.open))) await fold.locator(":scope > summary").click();
+  };
 
   await beat("A1", null, "/", async (s) => {
     await s.page.getByTestId("plain-card").waitFor();
@@ -321,11 +334,13 @@ async function record(): Promise<void> {
     await s.hold(1.5);
     await s.wait("Ben leaves with everything", async () => {
       const b = await open("/app", ben, true);
+      await b.page.getByTestId("tab-leave").click();
       await b.page.getByTestId("leave-all").click();
       await b.page.getByTestId("leaving").waitFor();
       await b.close();
     });
-    keeperProcess = keeper(); // two members: it cannot close before Ana's join makes three
+    keeperProcess = keeper(); // ROUND_MIN_MEMBERS=4: it waits for Ana, although three would do for the pool
+    await p.getByTestId("tab-add").click();
     await p.getByTestId("add-to-pool-amount").evaluate((el: Element) => el.scrollIntoView({ block: "center" }));
     await p.getByTestId("add-to-pool-amount").pressSequentially("200", { delay: 120 });
     await s.wait("Ana joins", async () => {
@@ -378,6 +393,8 @@ async function record(): Promise<void> {
 
   await beat("A5", dee, "/app", async (s) => {
     const p = s.page;
+    await p.getByTestId("tab-leave").click();
+    await s.hold(0.5);
     await s.wait("Dee leaves", async () => {
       await p.getByTestId("leave-all").click();
       await p.getByTestId("leaving").waitFor();
@@ -400,6 +417,12 @@ async function record(): Promise<void> {
     const runs = p.getByTestId("replay-run").or(p.getByTestId("replay-empty"));
     await runs.first().waitFor();
     if (await p.getByTestId("replay-empty").count()) s.note("Eli's public exit is not recorded on the testnet yet: no inset");
+    else {
+      await s.hold(1.5);
+      const money = p.locator('[data-kind="publicExitRedeem"]').filter({ hasText: "140.00" });
+      await money.waitFor();
+      await s.show(money);
+    }
     await s.hold(3);
   });
 
@@ -412,6 +435,7 @@ async function record(): Promise<void> {
     await s.hold(4);
     await s.show(s.page.getByTestId("outsider-worked-out"));
     await s.hold(5);
+    await openFold(s.page, "who-reads");
     await s.show(s.page.getByTestId("decrypt-table"));
     await s.hold(4);
   });
@@ -453,15 +477,16 @@ async function record(): Promise<void> {
     await s.wait("the outsider panel catches up", () => worked.getByText("paid at least 30.00").first().waitFor());
     await s.show(worked);
     await s.hold(4);
-    s.paneOff();
+    await s.paneOff();
+    await openFold(s.page, "history");
     await s.show(mine);
     await s.hold(4);
   });
 
-  await beat("A9", null, "/app", async (s) => {
+  await beat("A9", null, "/limits", async (s) => {
     await s.show(s.page.getByTestId("if-fails").first());
     await s.hold(8);
-    await s.show(s.page.getByTestId("limits-panel"));
+    await s.show(s.page.getByTestId("limits-panel").locator(":scope > ul"));
     await s.hold(3);
     await s.page.goto(`${base}?capture=1#/`);
     const watch = s.page.getByTestId("watch-replay");
@@ -469,8 +494,16 @@ async function record(): Promise<void> {
     else await s.page.goto(`${base}?capture=1#/replay`);
     await s.page.getByTestId("replay-run").or(s.page.getByTestId("replay-empty")).first().waitFor();
     if (await s.page.getByTestId("replay-empty").count()) s.note("no run is recorded on the testnet yet, so the replay is empty");
-    else await s.page.getByTestId("replay-run").first().click();
-    await s.hold(8);
+    else {
+      await s.hold(2);
+      await s.show(s.page.getByTestId("story-result"));
+      await s.hold(3);
+      await openFold(s.page, "replay-evidence");
+      const ticks = s.page.getByTestId("replay-tick");
+      await ticks.first().waitFor();
+      for (let i = 0; i < (await ticks.count()); i += 2) await s.show(ticks.nth(i)), await s.hold(0.8);
+    }
+    await s.hold(3);
   });
 }
 let keeperProcess: ChildProcess | undefined;

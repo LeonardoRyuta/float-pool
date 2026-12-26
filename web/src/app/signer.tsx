@@ -18,6 +18,8 @@ type SignerApi = {
   connectInjected(): Promise<void>;
   useGuest(): void;
   createThrowaway(): void;
+  /** This page in another tab, signed in as one of the shared guest wallets. */
+  guestTab(address: Address): string | undefined;
   disconnect(): void;
   error: string | null;
 };
@@ -79,6 +81,16 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       ? `Your wallet is on another network (chain ${account.chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press Connect my wallet to be asked again.`
       : null;
 
+  // `?guest=0x...` before the hash: the other side of a payment between two guests. Only a published guest key is taken.
+  useEffect(() => {
+    const wanted = new URLSearchParams(location.search).get("guest")?.toLowerCase();
+    const guest = wanted && guests?.find((g) => g.address.toLowerCase() === wanted);
+    if (!guest) return;
+    for (const key of Object.values(STORE)) sessionStorage.removeItem(key);
+    sessionStorage.setItem(STORE.guest, guest.privateKey);
+    setOwn(fromKey("guest", guest.privateKey));
+  }, [guests]);
+
   const signer = useMemo<Signer | null>(() => {
     if (own) return own;
     if (!injectedClient || account.chainId !== CHAIN_ID) return null;
@@ -117,6 +129,8 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       sessionStorage.setItem(STORE.throwaway, key);
       setOwn(fromKey("throwaway", key));
     },
+    guestTab: (address) =>
+      guests?.some((g) => g.address.toLowerCase() === address.toLowerCase()) ? `?guest=${address}#/app` : undefined,
     disconnect() {
       clear();
       wagmiDisconnect();

@@ -9,6 +9,8 @@ export type Segment = { from: number; to: number; stamp?: number };
 
 export const LIMIT = 170;
 export const FPS = 25;
+/** The phone in the cut: 390 x 844, a quarter larger, in the middle of the left column. */
+export const PANE = { x: 200, width: 488, height: 1056 };
 /** What stays of a cut wait: its first and last moments, so the pending state is seen. */
 const HEAD = 1.2;
 const TAIL = 0.4;
@@ -66,8 +68,8 @@ export function cutBeat(dir: string, beat: Beat, stamps: Map<number, string>, ou
   let base = "base";
   if (beat.pane) {
     inputs.push("-i", join(dir, beat.pane.file));
-    chain.push(`[${next}:v]fps=${FPS},tpad=stop_mode=clone:stop_duration=5,setpts=PTS-STARTPTS+${n(beat.pane.from)}/TB,pad=iw+12:ih+12:6:6:color=0x102a33[pane]`);
-    chain.push(`[base][pane]overlay=x=60:y=(H-h)/2:eof_action=pass:enable='between(t,${n(beat.pane.from)},${n(beat.pane.to)})'[both]`);
+    chain.push(`[${next}:v]fps=${FPS},tpad=stop_mode=clone:stop_duration=5,setpts=PTS-STARTPTS+${n(beat.pane.from)}/TB,scale=${PANE.width}:${PANE.height}:flags=lanczos,pad=iw+12:ih+12:6:6:color=0x102a33[pane]`);
+    chain.push(`[base][pane]overlay=x=${PANE.x}:y=(H-h)/2:eof_action=pass:enable='between(t,${n(beat.pane.from)},${n(beat.pane.to)})'[both]`);
     base = "both";
     next += 1;
   }

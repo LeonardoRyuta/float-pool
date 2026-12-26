@@ -94,7 +94,7 @@ export function OutsiderPanel() {
           <h3>What can be worked out</h3>
           <WorkedOut />
         </section>
-        <Fold title="Who can read what"><DecryptTable /></Fold>
+        <Fold title="Who can read what" id="who-reads"><DecryptTable /></Fold>
         </div>
       </aside>
     </>

@@ -1,12 +1,12 @@
 // What a member can do: add to the pool, pay, leave, cash out, one form at a time. Paying, leaving and cashing out appear
-// once there is a balance to do it with. The recording shows every form at once.
+// once there is a balance to do it with.
 import { formatDollars, HOUSE_RANGES, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
 import { useState, type ReactNode } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
-import { captureMode, shownDeployment } from "../../app/env";
+import { shownDeployment } from "../../app/env";
 import { Fold } from "../../components/Fold";
 import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
@@ -98,6 +98,7 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
   const busy = !!useTask();
   const openCard = useOpenCard();
   const cast = useCast();
+  const { signer, guests, guestTab } = useSigner();
   const { payments } = useRecord(d.pool, me);
   const [to, setTo] = useState("");
   const [text, setText] = useState("");
@@ -132,6 +133,14 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
         <span>To</span>
         <input data-testid="pay-to" value={to} placeholder="0x…" autoComplete="off" spellCheck={false} onChange={(e) => setTo(e.target.value)} />
       </label>
+      {signer?.kind === "guest" && guests.length > 1 && (
+        <button
+          type="button" className="quiet" data-testid="pay-another-guest"
+          onClick={() => setTo(guests[(guests.findIndex((g) => g.address.toLowerCase() === me.toLowerCase()) + 1) % guests.length]!.address)}
+        >
+          Pay another guest wallet
+        </button>
+      )}
       <AmountField id="pay-amount" label="Amount" value={text} onChange={setText} />
       {badAddress && <p className="warn" role="alert">{badAddress}</p>}
       {tooMuch && <p className="warn" role="alert" data-testid="pay-refused">{tooMuch}</p>}
@@ -143,6 +152,7 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
           <span data-testid="sent-amount">Sent {formatDollars(BigInt(last.dollarUnits))} U to {cast.labels[last.to]?.label ?? short(last.to)}</span>.
           The amount is sealed on the explorer.{" "}
           <button type="button" className="quiet" onClick={() => openCard(last.hash)}>What the explorer shows</button>
+          {guestTab(last.to) && <>{" "}<a href={guestTab(last.to)} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a></>}
         </p>
       )}
     </Move>
@@ -183,12 +193,9 @@ function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
   );
 }
 
-/** `open`: its tab was pressed, so the form is there at once. */
-function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint; open: boolean }) {
+function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
   const run = useRun();
   const busy = !!useTask();
-  const [asked, setOpen] = useState(false);
-  const open = opened || asked;
   const [text, setText] = useState("");
   const [armed, setArmed] = useState<bigint | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -204,24 +211,6 @@ function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint;
     if (value) setDone(null);
   };
 
-  if (!open)
-    return (
-      <Move title="Cash out">
-        <p className="hint">Turns private dollars (hidden) into public dollars (visible to everyone) in your wallet.</p>
-        <button
-          type="button" className="button secondary" data-testid="cash-out" disabled={busy}
-          onClick={() => {
-            askForFigures(me); // the warnings need your own figures
-            setDone(null);
-            setOpen(true);
-          }}
-        >
-          Cash out
-        </button>
-        <Progress of="cash-out" />
-        {done && <p className="done" data-testid="cashed-out">{done} U arrived at your address, in public.</p>}
-      </Move>
-    );
   return (
     <Move
       title="Cash out"
@@ -231,7 +220,6 @@ function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint;
         if (await run("cash-out", "Checking your private dollars", (s) => cashOut(s, units))) {
           setDone(formatDollars(units));
           change("");
-          setOpen(false);
         }
       }}
     >
@@ -253,7 +241,6 @@ function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint;
         <button className="button secondary" data-testid="cash-out-confirm" disabled={!units || !!tooMuch || !risks || busy}>
           {units && !risks ? "Reading your balance…" : armed ? "Yes, show it and cash out" : flagged ? "Cash out anyway" : "Cash out"}
         </button>
-        {!opened && <button type="button" className="quiet" disabled={busy} onClick={() => setOpen(false)}>Not now</button>}
       </p>
       {armed && <p className="warn">Press once more to go ahead. This cannot be undone.</p>}
       <Progress of="cash-out" />
@@ -335,7 +322,8 @@ export function ActionsPanel() {
     ] : []),
     ...(!isZero(handles.dollar) ? [
       // The warnings need your own figures.
-      { id: "cash-out", label: "Cash out", form: <CashOut me={me} balance={balance} open={!captureMode()} />, // A connected wallet would open at once; there the form has a button for it.
+      { id: "cash-out", label: "Cash out", form: <CashOut me={me} balance={balance} />,
+        // A connected wallet would be asked at once; there the form has a button for it.
         onPick: () => signer.kind !== "injected" && askForFigures(me) },
     ] : []),
   ];
@@ -347,27 +335,21 @@ export function ActionsPanel() {
   return (
     <section className="panel actions" id="move-money" aria-label="Move money" key={me}>
       <Unfinished d={d} me={me} />
-      {captureMode() ? (
-        <div className="moves">{forms.map((f) => <div key={f.id}>{f.form}</div>)}</div>
-      ) : (
-        <>
-          <div className="tabs" role="tablist">
-            {forms.map((f) => (
-              <button
-                key={f.id} type="button" role="tab" id={`${f.id}-tab`} data-testid={f.id} aria-selected={f.id === shown} aria-controls={`${f.id}-form`}
-                onClick={() => {
-                  f.onPick?.();
-                  setPicked({ me, tab: f.id });
-                }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          {/* All stay mounted, so a half-typed amount or a result is still there after a look at another tab. */}
-          {forms.map((f) => <div key={f.id} role="tabpanel" id={`${f.id}-form`} aria-labelledby={`${f.id}-tab`} hidden={f.id !== shown}>{f.form}</div>)}
-        </>
-      )}
+      <div className="tabs" role="tablist">
+        {forms.map((f) => (
+          <button
+            key={f.id} type="button" role="tab" id={`${f.id}-tab`} data-testid={f.id} aria-selected={f.id === shown} aria-controls={`${f.id}-form`}
+            onClick={() => {
+              f.onPick?.();
+              setPicked({ me, tab: f.id });
+            }}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      {/* All stay mounted, so a half-typed amount or a result is still there after a look at another tab. */}
+      {forms.map((f) => <div key={f.id} role="tabpanel" id={`${f.id}-form`} aria-labelledby={`${f.id}-tab`} hidden={f.id !== shown}>{f.form}</div>)}
     </section>
   );
 }

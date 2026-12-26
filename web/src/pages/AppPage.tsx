@@ -3,7 +3,6 @@ import { formatDollars, type RoundView } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
-import { LimitsPanel } from "../components/LimitsPanel";
 import { Demand } from "../components/Demand";
 import { Fold } from "../components/Fold";
 import { LiveRate } from "../components/LiveRate";
@@ -14,7 +13,7 @@ import { hasReplay } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
-import { captureMode, CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
+import { CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
 import { useChainDown, usePool, usePublicFacts, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { useActivity } from "../app/stores";
@@ -75,8 +74,9 @@ export function AppPage() {
 
   const sent = useActivity(signer?.address).length;
   const handles = useHandles(d, signer?.address);
+  // Not before the balance is read: a wallet that has money must not flash them.
   // The three steps are for a wallet that has yet to put money in. Someone who was paid, or has joined, needs no beginning.
-  const beginner = !signer || !handles || isZero(handles.share);
+  const beginner = !signer || (!!handles && isZero(handles.share));
   const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
   const inRound = [current.data, previous.data].some(isIn);
   const step = !signer || !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;
@@ -140,14 +140,13 @@ export function AppPage() {
             <MyPayments />
           </Fold>
         )}
-        {!signer && !captureMode() && <Demand />}
+        {!signer && <Demand />}
         <LiveRate />
         <p className="limits-line" data-testid="limits-line">
           Testnet only, not audited. Wallets with a name are ours. Addresses, each round's net, and what you make private or public are
           public. Two seats of three can work out the third. If Zama's network stops, your money waits for it.{" "}
           <Link to="/limits" data-testid="limits-link">All limits, and what happens when something fails</Link>
         </p>
-        {captureMode() && <LimitsPanel />}
       </div>
       <OutsiderPanel />
     </main>
