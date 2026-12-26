@@ -146,7 +146,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 /* capture: the face cam sits over x >= 1440, y < 300 of a 1920 x 1080 frame. Nothing is drawn there, also after scrolling. */
 .capture .topbar, .capture .home, .capture .replay { max-width: 1420px; }
 .capture .topbar { border: 0; }
-.capture .app { grid-template-columns: minmax(0, 900px) minmax(0, 1fr); }
-.capture .outsider { position: sticky; top: 300px; height: calc(100vh - 300px); overflow: auto; align-self: start; }
+.capture .app { grid-template-columns: minmax(0, 900px); }
+.capture .outsider { position: fixed; top: 300px; right: 0; bottom: 0; width: calc(100vw - 920px); overflow: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

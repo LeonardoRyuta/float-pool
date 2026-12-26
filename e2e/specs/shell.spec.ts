@@ -1,0 +1,142 @@
+// WP-20: the shell. Home, the two columns, the explorer card, phone width, the capture layout and the signers.
+import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { expect, installInjectedWallet, LOCAL, RPC, test, useTestKey } from "../fixtures";
+
+const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
+const TX = `0x${"5e".repeat(32)}`;
+
+/** Serves the recorded (simulated) settlement receipt for TX; every other call goes to the real RPC. */
+async function stubSettlement(page: Page) {
+  await page.addInitScript((d) => sessionStorage.setItem("float.fixtureDeployment", d), JSON.stringify(settle.deployment));
+  const block = "0x8fa0000";
+  const receipt = {
+    transactionHash: TX, transactionIndex: "0x0", blockHash: `0x${"11".repeat(32)}`, blockNumber: block, status: "0x1", type: "0x0",
+    from: settle.people.ana, to: settle.deployment.pool, contractAddress: null, logsBloom: `0x${"0".repeat(512)}`,
+    gasUsed: "0x1", cumulativeGasUsed: "0x1", effectiveGasPrice: "0x1",
+    logs: settle.logs.map((log: object, i: number) => ({
+      ...log, logIndex: `0x${i.toString(16)}`, blockNumber: block, blockHash: `0x${"11".repeat(32)}`, transactionHash: TX,
+      transactionIndex: "0x0", removed: false,
+    })),
+  };
+  await page.route(`${new URL(RPC).origin}/**`, async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.method === "eth_getTransactionReceipt" && body.params[0] === TX)
+      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: receipt } });
+    return route.continue();
+  });
+}
+
+const noSidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Text, controls and surfaces that reach into the face-cam rectangle (x 1440 to 1920, y 0 to 300 of the frame). */
+const underFaceCam = (page: Page) =>
+  page.evaluate(() => {
+    const hits: string[] = [];
+    const inBox = (r: DOMRect) => r.width > 0 && r.height > 0 && r.right > 1440 && r.left < 1920 && r.top < 300 && r.bottom > 0;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || !node.parentElement?.checkVisibility()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some(inBox)) hits.push(node.textContent.trim().slice(0, 60));
+    }
+    const boxes = "button, a.button, img, svg, input, table, .panel, .pay-card, .outsider, .card-dialog, .topbar .badge, .seal";
+    for (const el of document.querySelectorAll(boxes))
+      if (el.checkVisibility() && inBox(el.getBoundingClientRect())) hits.push(el.className.toString() || el.tagName);
+    return hits;
+  });
+
+test.describe("shell", () => {
+  test("home: headline and both cards with numbers", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("headline")).toContainText("Venus sees one deposit");
+    await expect(page.getByTestId("subline")).toContainText("only ever sees the difference");
+    await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2} U/);
+    await expect(page.getByTestId("float-card").getByTestId("sealed-amount")).toBeVisible();
+    // The live numbers come from the chain, not from the page.
+    if (!LOCAL) await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2}% a year/);
+    else await expect(page.getByTestId("float-card")).toContainText(/\d+\.\d{2} U/);
+    await expect(page.getByTestId("watch-replay")).toBeVisible();
+    await expect(page.getByTestId("try-it")).toBeVisible();
+    await expect(page.getByTestId("user-quote")).toContainText("they'd know my salary");
+    if (LOCAL) await expect(page.getByTestId("local-mock-badge")).toBeVisible();
+    else await expect(page.getByTestId("local-mock-badge")).toHaveCount(0);
+  });
+
+  test("app: two columns, outsider panel, who can read what, limits", async ({ page }) => {
+    await page.goto("/#/app");
+    await expect(page.getByTestId("outsider-panel")).toBeVisible();
+    await expect(page.getByTestId("outsider-public")).toContainText("Public");
+    await expect(page.getByTestId("outsider-hidden")).toContainText("Every payment amount");
+    await expect(page.getByTestId("decrypt-table").locator("tr")).toHaveCount(4);
+    await expect(page.getByTestId("limits-panel")).toContainText("Testnet only");
+    await expect(page.getByTestId("proof-links")).toContainText("README");
+    await expect(page.getByTestId("live-rate")).toBeVisible();
+    for (const n of [1, 2, 3]) await expect(page.getByTestId(`rail-step-${n}`)).toBeVisible();
+  });
+
+  test("explorer card: a settlement is one Venus row and 3 internal moves", async ({ page }) => {
+    await stubSettlement(page);
+    await page.goto(`/#/app?tx=${TX}`);
+    const card = page.getByTestId("explorer-card");
+    await expect(card.getByTestId("explorer-venus-row")).toHaveCount(1);
+    await expect(card.getByTestId("explorer-venus-row")).toContainText(/Venus: \d+\.\d{2} U supplied/);
+    await expect(card.getByTestId("explorer-internal")).toHaveText("3 internal moves");
+    await card.getByTestId("explorer-internal").click();
+    await expect(card.locator(".rows-internal li")).toHaveCount(3);
+    await expect(card).toContainText("not a real transaction");
+    await page.screenshot({ path: test.info().outputPath("card.png") });
+  });
+
+  test("390 px: no horizontal scroll, the outsider view is a drawer", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubSettlement(page);
+    for (const path of ["/#/", "/#/app", "/#/replay"]) {
+      await page.goto(path);
+      await expect(page.locator("main")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      expect(await noSidewaysScroll(page), path).toBeLessThanOrEqual(0);
+    }
+    await page.goto("/#/app");
+    await expect(page.getByTestId("outsider-panel")).toBeHidden();
+    await page.getByRole("button", { name: "What an outsider sees" }).click();
+    await expect(page.getByTestId("outsider-hidden")).toBeVisible();
+    expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+    await page.goto(`/#/app?tx=${TX}`);
+    await expect(page.getByTestId("explorer-venus-row")).toBeVisible();
+    expect(await noSidewaysScroll(page), "card").toBeLessThanOrEqual(0);
+  });
+
+  test("capture: nothing under the face cam, also after scrolling", async ({ page }) => {
+    await stubSettlement(page);
+    for (const path of ["/?capture=1#/", "/?capture=1#/app", `/?capture=1#/app?tx=${TX}`, "/?capture=1#/replay"]) {
+      await page.goto(path);
+      await expect(page.locator("main")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      expect(await underFaceCam(page), path).toEqual([]);
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(300);
+      // The top bar and the home column scroll, but stay left of the rectangle.
+      expect(await underFaceCam(page), `${path} scrolled`).toEqual([]);
+    }
+  });
+
+  test("signers: the test key and an injected wallet", async ({ page, browser, baseURL }) => {
+    const key = generatePrivateKey();
+    await useTestKey(page, key);
+    await page.goto("/#/app");
+    await expect(page.getByTestId("signer-address")).toHaveText(privateKeyToAccount(key).address);
+    await expect(page.getByTestId("no-gas-note").or(page.getByText("The pool is not on the testnet yet"))).toBeVisible();
+
+    const other = generatePrivateKey();
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
+    const second = await context.newPage();
+    await installInjectedWallet(second, other);
+    await second.goto("/#/app");
+    await expect(second.getByTestId("signer-address")).toHaveText(privateKeyToAccount(other).address);
+    await context.close();
+  });
+});

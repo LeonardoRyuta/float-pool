@@ -7,11 +7,23 @@ import { useSigner } from "./signer";
 
 const clients = new WeakMap<WalletClient, Promise<ZamaClient>>();
 
+/**
+ * Local chain only. A decryption permit starts "now", and the mock verifier compares that with the latest block's time,
+ * so on an idle chain every user decryption is "in the future". One empty block fixes it.
+ */
+const mineBeforeDecrypt = (zama: ZamaClient): ZamaClient => ({
+  ...zama,
+  async userDecrypt(handle, contract) {
+    await pc.request({ method: "evm_mine", params: [] } as never);
+    return zama.userDecrypt(handle, contract);
+  },
+});
+
 export function zamaFor(wc: WalletClient): Promise<ZamaClient> {
   let client = clients.get(wc);
   if (!client) {
     client = LOCAL
-      ? import("@float/core/local").then((m) => m.createLocalZama(wc, { rpcUrl: RPC_URL }))
+      ? import("@float/core/local").then((m) => m.createLocalZama(wc, { rpcUrl: RPC_URL })).then(mineBeforeDecrypt)
       : import("@float/core/web").then((m) => m.createWebZama(wc, { rpcUrl: RPC_URL }));
     client.catch(() => clients.delete(wc));
     clients.set(wc, client);

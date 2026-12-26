@@ -1,0 +1,63 @@
+// Shared e2e set-up: our test-key signer, an injected EIP-1193 wallet backed by a viem account, and the staged cast.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test as base, type Page } from "@playwright/test";
+import { createWalletClient, http, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { bscTestnet, hardhat } from "viem/chains";
+
+export const LOCAL = process.env.VITE_FLOAT_CHAIN === "local";
+export const RPC = process.env.VITE_FLOAT_RPC_URL || (LOCAL ? "http://127.0.0.1:8545" : "https://bsc-testnet-dataseed.bnbchain.org");
+const chain = LOCAL ? hardhat : bscTestnet;
+
+/** The signer the app reads from sessionStorage (C6). Never a key with value: tests use fresh or public dev keys. */
+export async function useTestKey(page: Page, key: Hex) {
+  await page.addInitScript((k) => sessionStorage.setItem("float.testKey", k), key);
+}
+
+/** `window.ethereum` for one account. Signing happens here in Node; the page only sees the provider. */
+export async function installInjectedWallet(page: Page, key: Hex) {
+  const account = privateKeyToAccount(key);
+  const wc = createWalletClient({ account, chain, transport: http(RPC) });
+  await page.exposeFunction("floatWalletRpc", async (method: string, params: any[] = []) => {
+    switch (method) {
+      case "eth_accounts":
+      case "eth_requestAccounts":
+        return [account.address];
+      case "eth_chainId":
+        return `0x${chain.id.toString(16)}`;
+      case "wallet_switchEthereumChain":
+      case "wallet_requestPermissions":
+        return null;
+      case "personal_sign":
+        return account.signMessage({ message: { raw: params[0] } });
+      case "eth_signTypedData_v4":
+        return account.signTypedData(typeof params[1] === "string" ? JSON.parse(params[1]) : params[1]);
+      case "eth_sendTransaction": {
+        const { to, data, value, gas } = params[0];
+        return wc.sendTransaction({ to, data, value: value ? BigInt(value) : undefined, gas: gas ? BigInt(gas) : undefined });
+      }
+      default:
+        return wc.request({ method, params } as never);
+    }
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("wagmi.injected.connected", "true"); // as after an earlier "Connect"
+    (window as any).ethereum = {
+      request: ({ method, params }: { method: string; params?: unknown[] }) => (window as any).floatWalletRpc(method, params),
+      on() {},
+      removeListener() {},
+    };
+  });
+}
+
+/** A freshly staged cast lives outside the repository; hand it to the page when it is there. */
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const file = process.env.FLOAT_KEYS_DIR && join(process.env.FLOAT_KEYS_DIR, "stage.json");
+    if (file && existsSync(file))
+      await page.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), readFileSync(file, "utf8"));
+    await use(page);
+  },
+});
+export { expect } from "@playwright/test";

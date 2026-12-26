@@ -9,9 +9,7 @@ export function Who({ address, you }: { address: Address; you?: boolean }) {
   const info = useLabel(address);
   return (
     <span className="who">
-      <strong>{info?.label ?? short(address)}</strong>
-      {you && <span className="tag tag-you">you</span>}
-      <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>
+      {info && <strong>{info.label}</strong>}
       {LOCAL ? (
         <code>{short(address)}</code>
       ) : (
@@ -19,6 +17,8 @@ export function Who({ address, you }: { address: Address; you?: boolean }) {
           <code>{short(address)}</code>
         </a>
       )}
+      {you && <span className="tag tag-you">you</span>}
+      <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>
     </span>
   );
 }

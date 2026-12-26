@@ -5,7 +5,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { createWalletClient, getAddress, http, type Address, type Hex, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWalletClient } from "wagmi";
-import { injected } from "wagmi/connectors";
 import { CHAIN_ID, chain, RPC_URL } from "./env";
 
 export type SignerKind = "injected" | "guest" | "throwaway" | "test";
@@ -56,7 +55,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const guests = useGuestWallets();
   const account = useAccount();
   const { data: injectedClient } = useWalletClient();
-  const { connectAsync } = useConnect();
+  const { connectAsync, connectors } = useConnect();
   const { disconnect: wagmiDisconnect } = useDisconnect();
   const { switchChainAsync } = useSwitchChain();
 
@@ -84,7 +83,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     async connectInjected() {
       clear();
       try {
-        await connectAsync({ connector: injected(), chainId: CHAIN_ID });
+        await connectAsync({ connector: connectors[0]!, chainId: CHAIN_ID });
       } catch (e) {
         setError(e instanceof Error ? e.message.split("\n")[0]! : String(e));
       }

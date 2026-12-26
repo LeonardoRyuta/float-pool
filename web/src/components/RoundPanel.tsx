@@ -109,8 +109,11 @@ export function RoundPanel({ d, round, pool }: { d: Deployment; round: RoundView
         <h2 data-testid="round-id">Round {round.id}</h2>
         <span className={`state state-${round.state}`} data-testid="round-state">{round.state}</span>
         <span data-testid="round-members">
-          {round.members.length} of {pool.minMembers}
-          {round.members.length < pool.minMembers ? " members needed to close" : " needed; it can close"}
+          {round.state !== "open"
+            ? `${round.members.length} members`
+            : round.members.length < pool.minMembers
+              ? `${round.members.length} of ${pool.minMembers} members needed to close`
+              : `${round.members.length} members; it can close`}
         </span>
       </div>
       {round.state === "open" && house > 0 && (
