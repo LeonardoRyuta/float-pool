@@ -47,7 +47,7 @@ pnpm keeper --loop --house
 
 Open http://localhost:4173/#/app, paste the printed `sessionStorage.setItem(...)` line into the browser console and reload. Enter an amount under 1000 and add it to the pool (press "Get test dollars" first if the app offers it). The round closes once it is about 45 seconds old and then settles; a few seconds later "Show my balance" shows your position.
 
-The stand-in house wallets are not the addresses the app knows as ours, so on this setup it lists them as ordinary members. They are run by your keeper.
+The two house members are run by your keeper from stand-in keys. The local app labels them House 1 and House 2 and says they are ours, as on testnet ([`tools/local-house.json`](tools/local-house.json)).
 
 ### 4. Stage the demo scene
 

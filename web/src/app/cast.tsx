@@ -4,7 +4,8 @@ import { castFromRuns, positionFromRun, validateRun, type Address, type CastInfo
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAddress } from "viem";
 import fixedWallets from "../../../evidence/wallets.json";
-import { mainDeployment } from "./env";
+import localHouse from "../../../tools/local-house.json";
+import { LOCAL, mainDeployment } from "./env";
 import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
@@ -28,8 +29,14 @@ const FIXED = ["plain", "plainben", "fay", "gus", "hal", "house1", "house2"];
 
 function buildCast(guests: { address: string; label?: string }[]): CastInfo {
   const cast = castFromRuns(bundledRuns);
-  for (const w of fixedWallets as { name: string; label: string; address: string; team?: string; role?: string }[])
-    if (FIXED.includes(w.name)) cast.labels[getAddress(w.address)] = { label: w.label, team: w.team, role: w.role };
+  for (const w of fixedWallets as { name: string; label: string; address: string; team?: string; role?: string }[]) {
+    if (!FIXED.includes(w.name)) continue;
+    const info = { label: w.label, team: w.team, role: w.role };
+    cast.labels[getAddress(w.address)] = info;
+    // On the local mock chain the keeper runs the house from stand-in keys (tools/local-keys.mjs): just as much ours.
+    const standIn = LOCAL && localHouse.find((h) => h.name === w.name);
+    if (standIn) cast.labels[getAddress(standIn.address)] = info;
+  }
   guests.forEach((g, i) => (cast.labels[getAddress(g.address)] = { label: g.label ?? `Guest ${i + 1}`, role: GUEST_ROLE }));
   try {
     const staged = JSON.parse(sessionStorage.getItem("float.cast") ?? "null") as Partial<CastInfo> | null;

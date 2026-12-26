@@ -4,7 +4,7 @@ import { disclosedKey, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, RPC, test, useTestKey } from "../fixtures";
 import {
-  addToPool, as, d, dev, DOLLAR, emptyRound, finish, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc,
+  addToPool, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc,
   seatHouse, shot, visitor,
 } from "../local";
 
@@ -55,6 +55,23 @@ test.describe("truth", () => {
     await show(second);
     await expect(second.getByTestId("position-card")).toContainText("Put in: 150.00 U. Now: 150.00 U");
     await context.close();
+  });
+
+  test("the keeper's stand-in house wallets are labelled as ours without any staging file", async ({ page }) => {
+    await seatHouse(); // HOUSE is what tools/local-keys.mjs gives the keeper
+    const key = generatePrivateKey();
+    await gas(privateKeyToAccount(key).address);
+    await useTestKey(page, key); // no float.cast: only what the local build itself knows
+    await page.goto("/#/app");
+    const rows = page.locator(".round").first().getByTestId("member-row");
+    await expect(rows).toHaveCount(2);
+    for (const [i, name] of ["House 1", "House 2"].entries()) {
+      await expect(rows.nth(i)).toContainText(name);
+      await expect(rows.nth(i).locator(".tag")).toContainText(["ours"]);
+      await expect(rows.nth(i)).toContainText(HOUSE[i]!.address.slice(0, 6));
+    }
+    await expect(page.getByTestId("house-note")).toContainText("2 house members (ours) are in this round.");
+    await expect(page.getByTestId("house-truth")).toContainText("Two of these members are house wallets run by us.");
   });
 
   test("P0-2: 'all wallets are ours' only while no other wallet is on screen", async ({ page, browser, baseURL }) => {

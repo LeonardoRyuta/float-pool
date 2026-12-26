@@ -9,7 +9,7 @@ import { hardhat } from "viem/chains";
 import { testDollarAbi } from "../packages/core/src/abi/index.ts";
 import { deployFloat, PARAMS, type Mocks } from "./lib/deploy.ts";
 
-const PORT = 8545;
+const PORT = Number(process.env.FLOAT_LOCAL_PORT || 8545); // another port for a second chain beside the first
 const URL_ = `http://127.0.0.1:${PORT}`;
 const FUND = 1000n * 10n ** 18n;
 
