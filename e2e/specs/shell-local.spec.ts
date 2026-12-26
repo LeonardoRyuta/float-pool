@@ -19,7 +19,7 @@ test("shell local: a real round shows in the panels and the settlement card", as
   const pc = createPublicClient({ chain: hardhat, transport: http(RPC), pollingInterval: 100 }) as PublicClient;
   const member = async (i: number) => {
     const wc = createWalletClient({ account: account(i), chain: hardhat, transport: http(RPC), pollingInterval: 100 });
-    const zama = await createLocalZama(wc);
+    const zama = await createLocalZama(wc, { rpcUrl: RPC });
     // The mock verifier rejects a permit newer than the latest block, so mine one before each user decryption.
     const userDecrypt: typeof zama.userDecrypt = async (handle, contract) => {
       await pc.request({ method: "evm_mine", params: [] } as never);

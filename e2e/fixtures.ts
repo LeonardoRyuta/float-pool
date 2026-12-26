@@ -15,8 +15,12 @@ export async function useTestKey(page: Page, key: Hex) {
   await page.addInitScript((k) => sessionStorage.setItem("float.testKey", k), key);
 }
 
-/** `window.ethereum` for one account. Signing happens here in Node; the page only sees the provider. */
-export async function installInjectedWallet(page: Page, key: Hex) {
+/**
+ * `window.ethereum` for one account. Signing happens here in Node; the page only sees the provider.
+ * `elsewhere`: the wallet starts on that chain and refuses to switch, until the test sets window.floatSwitch to "ignore"
+ * (say yes, stay there) or "accept".
+ */
+export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: Hex) {
   const account = privateKeyToAccount(key);
   const wc = createWalletClient({ account, chain, transport: http(RPC) });
   await page.exposeFunction("floatWalletRpc", async (method: string, params: any[] = []) => {
@@ -41,14 +45,28 @@ export async function installInjectedWallet(page: Page, key: Hex) {
         return wc.request({ method, params } as never);
     }
   });
-  await page.addInitScript(() => {
+  await page.addInitScript((start) => {
     localStorage.setItem("wagmi.injected.connected", "true"); // as after an earlier "Connect"
+    let away: string | undefined = start;
+    const listeners: [string, (value: unknown) => void][] = [];
     (window as any).ethereum = {
-      request: ({ method, params }: { method: string; params?: unknown[] }) => (window as any).floatWalletRpc(method, params),
-      on() {},
+      async request({ method, params }: { method: string; params?: unknown[] }) {
+        if (away && method === "eth_chainId") return away;
+        if (away && method === "wallet_switchEthereumChain") {
+          const mood = (window as any).floatSwitch;
+          if (mood === "ignore") return null;
+          if (mood !== "accept") throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+          away = undefined;
+          const now = (params as { chainId: string }[])[0]!.chainId;
+          listeners.forEach(([event, f]) => event === "chainChanged" && f(now));
+          return null;
+        }
+        return (window as any).floatWalletRpc(method, params);
+      },
+      on: (event: string, f: (value: unknown) => void) => void listeners.push([event, f]),
       removeListener() {},
     };
-  });
+  }, elsewhere);
 }
 
 /** A freshly staged cast lives outside the repository; hand it to the page when it is there. */

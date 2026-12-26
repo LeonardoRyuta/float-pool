@@ -1,122 +1,14 @@
-// WP-21: everything a member can do, on the local mock chain (`pnpm local` running, VITE_FLOAT_CHAIN=local). Other
-// people (house wallets, a payer, the keeper) are Hardhat's published development accounts driven through the core
-// library; the member under test is a fresh key and acts only through the page.
+// WP-21: everything a member can do, on the local mock chain (`pnpm local` running, VITE_FLOAT_CHAIN=local). The member
+// under test is a fresh key and acts only through the page.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
-import { abis, actions, getDeployment, readRound, registerDeployments, type Address, type Deployment } from "@float/core";
-import { createLocalZama } from "@float/core/local";
-import { createPublicClient, createWalletClient, http, parseEther, toHex, zeroAddress, type Account, type Hex, type PublicClient } from "viem";
-import { generatePrivateKey, mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
-import { hardhat } from "viem/chains";
-import { expect, installInjectedWallet, LOCAL, RPC, test, useTestKey } from "../fixtures";
-
-const pc = createPublicClient({ chain: hardhat, transport: http(RPC), pollingInterval: 100 }) as PublicClient;
-const dev = (i: number) => mnemonicToAccount("test test test test test test test test test test test junk", { addressIndex: i });
-const HOUSE = [dev(8), dev(9)] as const;
-const PAYER = dev(7);
-const DOLLAR = 1_000_000n;
-const SHOTS = process.env.FLOAT_SHOTS_DIR;
-let d: Deployment;
-
-async function as(account: Account) {
-  const wc = createWalletClient({ account, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
-  const zama = await createLocalZama(wc, { rpcUrl: RPC });
-  // The mock verifier rejects a permit newer than the latest block, so mine one before each user decryption.
-  const userDecrypt: typeof zama.userDecrypt = async (handle, contract) => {
-    await pc.request({ method: "evm_mine", params: [] } as never);
-    return zama.userDecrypt(handle, contract);
-  };
-  return actions({ pc, wc, d, zama: { ...zama, userDecrypt } });
-}
-const gas = (who: Address) => pc.request({ method: "hardhat_setBalance", params: [who, toHex(parseEther("1"))] } as never);
-const openRound = async () => readRound(pc, d, Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })));
-
-async function joinAs(account: Account, dollars: bigint) {
-  const a = await as(account);
-  const held = (await pc.readContract({ address: d.underlying, abi: abis.erc20, functionName: "balanceOf", args: [account.address] })) as bigint;
-  if (held < parseEther("1000")) await a.getTestDollars();
-  await a.addToPool(dollars * DOLLAR);
-}
-
-/** Finishes whatever an earlier test left behind, so the open round has no members. */
-async function emptyRound() {
-  const keeper = await as(PAYER);
-  await keeper.finishRound().catch(() => []); // a leftover closed round
-  let round = await openRound();
-  if (!round.members.length) return;
-  for (const account of [PAYER, ...HOUSE])
-    if ((await openRound()).members.length < d.minMembers && !round.members.includes(account.address)) await joinAs(account, 25n);
-  await keeper.finishRound();
-  round = await openRound();
-  if (round.members.length) throw new Error("the open round is not empty");
-}
-
-/** Two house joins of 60 and 40 in an otherwise empty round. */
-async function seatHouse() {
-  await emptyRound();
-  await joinAs(HOUSE[0], 60n);
-  await joinAs(HOUSE[1], 40n);
-}
-
-/** Gives an account a pool balance without the page: a round with both house wallets, finished by the keeper. */
-async function giveBalance(account: Account, dollars: bigint) {
-  await gas(account.address);
-  await seatHouse();
-  await joinAs(account, dollars);
-  await (await as(PAYER)).finishRound();
-}
-
-async function visitor(page: Page, signIn: (page: Page, key: Hex) => Promise<void> = useTestKey, key = generatePrivateKey()) {
-  const account = privateKeyToAccount(key);
-  await gas(account.address);
-  await page.addInitScript(
-    (cast) => sessionStorage.setItem("float.cast", cast),
-    JSON.stringify({
-      labels: {
-        [HOUSE[0].address]: { label: "House 1", team: "house (ours)" },
-        [HOUSE[1].address]: { label: "House 2", team: "house (ours)" },
-        [PAYER.address]: { label: "Ana", team: "Team 1" },
-      },
-    }),
-  );
-  await signIn(page, key);
-  await page.goto("/#/app");
-  await expect(page.getByTestId("signer-address")).toHaveText(account.address);
-  return account;
-}
-
-const shot = async (page: Page, name: string, target?: Locator) => {
-  if (!SHOTS) return;
-  if (target) await target.screenshot({ path: join(SHOTS, `wp21-${name}.png`) });
-  else await page.screenshot({ path: join(SHOTS, `wp21-${name}.png`), fullPage: true });
-};
-
-async function addToPool(page: Page, amount: string) {
-  await expect(page.getByTestId("get-test-dollars").or(page.getByTestId("add-to-pool-amount")).first()).toBeVisible();
-  if (await page.getByTestId("get-test-dollars").isVisible()) {
-    await page.getByTestId("get-test-dollars").click();
-    await expect(page.getByTestId("bal-public-dollars")).toHaveText("1000.00");
-  }
-  await page.getByTestId("add-to-pool-amount").fill(amount);
-  await page.getByTestId("add-to-pool").click();
-  await expect(ownRow(page)).toContainText(`Your ${amount} in`);
-}
-
-/** Your amount in the round that is open or waiting; an earlier settled round may be on screen below it. */
-const ownRow = (page: Page) => page.locator(".round").first().getByTestId("own-pending");
-// `last`: right after a close the page can show the round twice for a moment (the "current" slot keeps old data).
-const panelOf = (page: Page, id: number) =>
-  page.locator(".round", { has: page.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${id}$`) }) }).last();
-
-/** Presses "Finish this round" and waits until the round is settled and everyone in it is paid. */
-async function finish(page: Page) {
-  const { id } = await openRound();
-  await page.getByTestId("finish-round").first().click();
-  await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
-  await expect(page.getByTestId("finish-round")).toHaveCount(0);
-  await expect(page.getByTestId("pending-state")).toHaveCount(0);
-}
+import type { Page } from "@playwright/test";
+import { abis, readRound } from "@float/core";
+import { parseEther, zeroAddress } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { expect, installInjectedWallet, RPC, test, useTestKey } from "../fixtures";
+import {
+  addToPool, as, d, dev, DOLLAR, emptyRound, finish, giveBalance, HOUSE, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, visitor,
+} from "../local";
 
 async function wholeWay(page: Page) {
   await page.getByTestId("get-test-dollars").waitFor();
@@ -152,12 +44,7 @@ async function wholeWay(page: Page) {
 }
 
 test.describe("actions", () => {
-  test.skip(!LOCAL, "needs `pnpm local` and VITE_FLOAT_CHAIN=local");
-  test.setTimeout(300_000);
-  test.beforeAll(() => {
-    registerDeployments(JSON.parse(readFileSync(new URL("../../packages/core/deployments/31337.json", import.meta.url), "utf8")));
-    d = getDeployment("main", 31337);
-  });
+  onLocalChain();
 
   test("a fresh key goes the whole way with two house wallets and nobody else", async ({ page }) => {
     await visitor(page);
@@ -316,12 +203,12 @@ test.describe("actions", () => {
     await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
     await expect(page.getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
     await expect(page.getByTestId("outsider-bound")).toContainText("Once round");
-    expect((await page.locator("body").innerText()).toLowerCase()).not.toContain("only you can see");
+    await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());
     await finish(page);
     // 200 net; the house put in 40 to 180 together.
     await expect(page.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 20.00 and 160.00.");
-    expect((await page.locator("body").innerText()).toLowerCase()).not.toContain("only you can see");
+    await noFalseClaims(page);
   });
 
   test("slow state: the message and the rescue time after two minutes, and a refresh resumes", async ({ page }) => {
@@ -410,7 +297,7 @@ test.describe("actions", () => {
       }));
     await disclose("60000000");
     await page.goto("/#/app");
-    await expect(page.getByTestId("moved-vs-seen")).toContainText("200.00 in, 0.00 out, both sealed");
+    await expect(page.getByTestId("moved-vs-seen")).toContainText("200 in, 0 out, each person's amount sealed");
     await expect(page.getByTestId("moved-vs-seen").getByTestId("disclosed-label")).toBeVisible();
     await disclose("61000000");
     await page.reload();

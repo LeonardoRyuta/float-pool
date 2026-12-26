@@ -54,7 +54,7 @@ const underFaceCam = (page: Page) =>
 test.describe("shell", () => {
   test("home: headline and both cards with numbers", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("headline")).toContainText("Pay each other from money that keeps earning");
+    await expect(page.getByTestId("headline")).toHaveText("Pay each other from money that keeps earning on Venus. BscScan shows no amounts for what each person holds or pays.");
     await expect(page.getByTestId("trust-line")).toContainText("Unaudited");
     await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
     // No netted run is bundled yet, or it is: the line and its label always come together.
@@ -110,6 +110,8 @@ test.describe("shell", () => {
     await expect(page.getByTestId("decrypt-table").locator("tr")).toHaveCount(5);
     for (const sentence of ["Testnet only", "three addresses, not three independent people", "shows what you were paid", "it can be stuck", "including the person being paid", "Venus's own risks apply"])
       await expect(page.getByTestId("limits-panel")).toContainText(sentence);
+    await expect(page.getByTestId("decrypt-table")).toContainText("A member alone on a side can publish that side's total");
+    await expect(page.getByTestId("decrypt-table")).not.toContainText(/nobody/i);
     await expect(page.getByTestId("outsider-panel")).toContainText("What can be worked out");
     await expect(page.getByTestId("proof-links")).toContainText("README");
     await expect(page.getByTestId("live-rate")).toBeVisible();
@@ -160,6 +162,48 @@ test.describe("shell", () => {
       // The top bar and the home column scroll, but stay left of the rectangle.
       expect(await underFaceCam(page), `${path} scrolled`).toEqual([]);
     }
+  });
+
+  test("no page error where service workers are blocked, as they are in this browser", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/");
+    await expect(page.getByTestId("headline")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(errors).toEqual([]);
+  });
+
+  test("signers: no wallet in this browser is said in plain words", async ({ page }) => {
+    await page.goto("/#/app");
+    await page.getByTestId("wallet-connect").click();
+    await expect(page.getByRole("alert").filter({ hasText: "No wallet found in this browser" })).toBeVisible();
+  });
+
+  test("signers: a wallet on another network gets a way on", async ({ page }) => {
+    const key = generatePrivateKey();
+    await installInjectedWallet(page, key, "0x1");
+    await page.goto("/#/app");
+    const notice = page.getByRole("alert").filter({ hasText: "Your wallet is on another network (chain 1)" });
+    await expect(notice).toBeVisible(); // it refused the switch asked for on load
+    await page.getByTestId("wallet-connect").click();
+    await expect(page.locator("main")).not.toContainText("already connected");
+    await expect(notice).toBeVisible();
+    // Accepted without moving, as some wallets do: still not silent.
+    await page.evaluate(() => ((window as any).floatSwitch = "ignore"));
+    await page.getByTestId("wallet-connect").click();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => ((window as any).floatSwitch = "accept"));
+    await page.getByTestId("wallet-connect").click();
+    await expect(page.getByTestId("signer-address")).toHaveText(privateKeyToAccount(key).address);
+    await expect(notice).toHaveCount(0);
+  });
+
+  test("the chain does not answer: the page says so", async ({ page }) => {
+    await page.route(`${new URL(RPC).origin}/**`, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByTestId("chain-silent").first()).toBeVisible({ timeout: 15_000 });
+    await page.goto("/#/app");
+    if (LOCAL) await expect(page.locator(".you").getByTestId("chain-silent")).toBeVisible({ timeout: 15_000 });
   });
 
   test("signers: the test key and an injected wallet", async ({ page, browser, baseURL }) => {
