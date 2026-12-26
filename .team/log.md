@@ -679,3 +679,5 @@ $ node --import tsx --test keeper/test/keeper.test.ts
 # pass 6  # fail 0
 $ tsc -p tsconfig.json                  exit 0
 ```
+
+WP-23, re-run after rebasing on e8927f2 (fresh mock chain): `keeper/acceptance.ts` 4 passes (round settled and claimed in 29.0 s); `demo:actors visitor` 38 s; `demo:stage --fresh` twice exit 0 (550.00 U staged, open round empty before it, 201 U and under in Venus; no Fay round seeded this time); `demo:actors netted` 220.00 U; `refusal` 1 of 3; `demo:stage --resume` "house seated".
