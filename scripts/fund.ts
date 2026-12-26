@@ -1,8 +1,9 @@
 // pnpm fund <name...> [--amount 0.0015] [--dry-run]
 // Tops the named wallets up to `amount` test BNB from the deployer. Running it twice sends nothing twice.
+import { loadKey } from "@float/core/node";
 import { createWalletClient, formatEther, parseEther } from "viem";
 import { bscTestnet } from "viem/chains";
-import { loadAccount, readWallets, testnetClient, testnetTransport } from "./wallets.js";
+import { readWallets, testnetClient, testnetTransport } from "./wallets.js";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");
 let amount = "0.0015";
@@ -40,7 +41,7 @@ console.log(`needs ${formatEther(need)} tBNB including gas; deployer has ${forma
 if (dryRun) process.exit(0);
 if (balance < need) fail("the deployer does not have enough test BNB; nothing sent");
 
-const account = loadAccount("deployer");
+const account = loadKey("deployer");
 if (account.address !== from.address) fail("deployer.key does not match evidence/wallets.json");
 const wc = createWalletClient({ account, chain: bscTestnet, transport: testnetTransport() });
 for (const p of plan) {

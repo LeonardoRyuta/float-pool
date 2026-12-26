@@ -3,8 +3,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { keysDir, loadKey, rpcUrls, setting } from "@float/core/node";
 import { createPublicClient, fallback, http } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -39,40 +40,8 @@ const ROSTER: Omit<Wallet, "address" | "ours">[] = [
   { name: "house2", label: "House 2", role: "house member (ours), seated by the keeper" },
 ];
 
-/** A setting from the environment, or else from the git-ignored .env. */
-export function setting(name: string): string {
-  if (process.env[name]) return process.env[name]!;
-  const env = join(ROOT, ".env");
-  if (!existsSync(env)) return "";
-  const line = new RegExp(`^${name}=(.*)$`, "m").exec(readFileSync(env, "utf8"));
-  return line ? line[1].trim().replace(/^["']|["']$/g, "") : "";
-}
-
-export function keysDir(): string {
-  const dir = setting("FLOAT_KEYS_DIR");
-  if (!dir) throw new Error("FLOAT_KEYS_DIR is not set (see .env.example)");
-  const full = resolve(dir);
-  if ((full + "/").replace(/\\/g, "/").toLowerCase().startsWith(ROOT.replace(/\\/g, "/").toLowerCase() + "/"))
-    throw new Error("FLOAT_KEYS_DIR must be outside the repository");
-  return full;
-}
-
-/** Reads a key. Errors never include the file's contents. */
-export function loadAccount(name: string) {
-  const file = join(keysDir(), `${name}.key`);
-  const text = readFileSync(file, "utf8").trim();
-  if (!/^0x[0-9a-fA-F]{64}$/.test(text)) throw new Error(`${name}.key is not a 32-byte hex key`);
-  return privateKeyToAccount(text as `0x${string}`);
-}
-
 export function readWallets(): Wallet[] {
   return JSON.parse(readFileSync(WALLETS_FILE, "utf8"));
-}
-
-export function rpcUrls(): string[] {
-  const main = setting("FLOAT_RPC_URL") || "https://bsc-testnet-dataseed.bnbchain.org";
-  const rest = setting("FLOAT_RPC_FALLBACKS") || "https://data-seed-prebsc-1-s1.bnbchain.org:8545,https://data-seed-prebsc-2-s1.bnbchain.org:8545";
-  return [main, ...rest.split(",").map((s) => s.trim()).filter(Boolean)];
 }
 
 export function testnetTransport() {
@@ -107,7 +76,7 @@ function main() {
       writeFileSync(file, key, { flag: "wx", mode: 0o600 });
       created++;
     }
-    const { address } = loadAccount(w.name);
+    const { address } = loadKey(w.name);
     if (w.name === "deployer" && address !== DEPLOYER) throw new Error(`deployer.key gives ${address}, expected ${DEPLOYER}`);
     const { name, label, team, role, persistent } = w;
     return { name, label, address, ...(team && { team }), role, ours: true, ...(persistent && { persistent }) };
