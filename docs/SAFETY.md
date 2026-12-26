@@ -27,6 +27,7 @@ Leaving never depends on other members: `publicExit` unwraps the pool share to V
 
 The arithmetic is encrypted, but the net is public and people can subtract. The app computes these statements from public data (`inferences` in [`packages/core/src/inference.ts`](../packages/core/src/inference.ts)).
 
+- **Names, times and wrapped amounts are public.** Who joined, left, took back and was paid, who paid whom and in which block are all visible, and so are the exact dollars each address wrapped and cashed out. A new address that wraps 140 and joins right away has probably joined with 140, so do not join with the whole amount you wrapped.
 - **Three members means three addresses, not three independent people.** An address can also take a seat with an encrypted zero, which the contract cannot see.
 - **Any member** of a round knows what the others put in or took out together: the net less their own amount.
 - **Two seats of three work out the third**, exactly. In general, whoever holds all seats but one knows the last amount. Safety test "two seats work out the third".
@@ -39,7 +40,9 @@ More limits, each tied to a simulation case: [`contracts/LIMITS.md`](../contract
 
 ## What stays sealed
 
-`totalsOf(round)` returns the handles of the encrypted join total and exit total. In Zama's access control list both are allowed to the pool contract only and neither is marked publicly decryptable; the two net handles are. `readSealProof` asks that list live. Tests: "round totals are allowed to the pool only…" in `test/safety/` and, against Zama's real list on BSC testnet, in the simulation.
+`totalsOf(round)` returns the handles of the encrypted join total and exit total. The pool never allows either to anyone else and never marks one publicly decryptable; it does that only to the two net handles. `readSealProof` asks Zama's access control list live. Tests: "round totals are allowed to the pool only…" in `test/safety/` and, against Zama's real list on BSC testnet, in the simulation.
+
+One exception is outside the pool's control. A member who is alone on a side can publish that total, or let others read it, by computing the same ciphertext in the same block; a member that is a contract can do it in the joining transaction. The value published is that member's own amount. The next join or leave on that side makes a new total, but if nobody else uses that side the mark stays through `close`, and a live check of that round then reports the total as public. Simulation case: "a contract that is a side's only member can publish that total, which is its own amount".
 
 This holds for the ciphertext, not for the arithmetic: if only one person leaves in a round, the exit total is that person's amount, which that person knows.
 

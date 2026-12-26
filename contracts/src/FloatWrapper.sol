@@ -25,7 +25,7 @@ contract FloatWrapper is ZamaMultiChainConfig, ERC7984ERC20Wrapper, IFloatWrappe
         bytes32 amountHandle;
     }
 
-    /// @dev 1,000,000 whole tokens. Filling the 64-bit supply by honest wraps then takes over 18 million transactions.
+    /// @dev 1,000,000 whole tokens. Filling the 64-bit supply by honest wraps then takes over 18 million wraps.
     uint256 private constant MAX_WRAP = 1_000_000 * 1e6;
 
     address private immutable _deployer;

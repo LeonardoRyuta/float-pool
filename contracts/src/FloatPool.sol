@@ -52,7 +52,8 @@ contract FloatPool is ZamaMultiChainConfig, IFloatPool {
     mapping(uint256 round => Round) private _rounds;
     mapping(uint256 round => address[]) private _members;
     mapping(uint256 round => mapping(address => Member)) private _memberOf;
-    // Encrypted. A member may decrypt their own pending amounts; nobody may decrypt a total.
+    // Encrypted. A member may decrypt their own pending amounts; the pool lets nobody decrypt a total. A member alone on a
+    // side can still publish it, which is their own amount: see IFloatPool.totalsOf.
     mapping(uint256 round => mapping(address => euint64)) private _pendingJoin;
     mapping(uint256 round => mapping(address => euint64)) private _pendingExit;
     mapping(uint256 round => euint64) private _joinTotal;
@@ -277,7 +278,7 @@ contract FloatPool is ZamaMultiChainConfig, IFloatPool {
     }
 
     /// @dev Joins pay leavers first. The larger side sends only its excess to Venus; the other candidate is zero.
-    /// Both candidates become publicly decryptable, the totals never do.
+    /// Both candidates become publicly decryptable; the pool never does that to a total (see IFloatPool.totalsOf).
     function _net(Round storage r, euint64 joins, euint64 exits) private {
         euint64 zero = FHE.asEuint64(0);
         euint64 owedToLeavers = _convert(exits, r.dollarsPerShare);

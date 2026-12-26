@@ -56,7 +56,7 @@ mkdirSync(join(here, "out"), { recursive: true });
 const byName = {};
 for (const file of Object.values(output.contracts))
   for (const [name, c] of Object.entries(file)) byName[name] = c;
-for (const name of [...DEPLOYED, "YesKMS"]) {
+for (const name of [...DEPLOYED, "YesKMS", "LoneMember"]) {
   const c = byName[name];
   writeFileSync(
     join(here, "out", `${name}.json`),

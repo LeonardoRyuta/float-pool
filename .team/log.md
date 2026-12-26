@@ -562,3 +562,25 @@ exit=0
 $ pnpm check:commits
 check:commits OK
 ```
+
+## FIX-02: the five P2 findings of contract review 2 (wording before the freeze)
+
+N1 round totals: "never public" replaced by the exact statement (the pool never allows or publishes a total; a member alone on a side can publish it, which is its own amount) in IFloatPool and FloatPool comments, SAFETY.md, LIMITS.md 8; shown on live chain 97 state by a new sim case with contracts/src/testing/LoneMember.sol. N2 public names, blocks and wrapped amounts: SAFETY.md bullet, LIMITS.md 9. N3 "18 million wraps". N4 limit of 25 stated in LIMITS.md 6. N5 private transfers in LIMITS.md 7.
+
+For web/ (not done here): explain a public total on a one-member side in the seal panel instead of an alarm; suggest not joining with the whole wrapped amount; refuse known Float, U and Venus addresses in the pay form. Test titles under test/ still say "never public" (not this package's files).
+
+```
+$ pnpm compile
+OK FloatWrapper  runtime 12421 bytes
+OK FloatPool  runtime 12783 bytes
+$ node fix2-bytecode.cjs   (origin/main sources against these, same compiler input)
+FloatWrapper code without metadata identical: true | with metadata identical: false | ABI identical: true
+FloatPool code without metadata identical: true | with metadata identical: false | ABI identical: true
+$ pnpm sim
+PASS  round totals are allowed to the pool only and the pool publishes none, even when one member is a whole side  [2.1s]
+PASS  a contract that is a side's only member can publish that total, which is its own amount  [0.9s]
+34 of 34 cases passed
+$ pnpm test
+33 passing (33 nodejs)
+exit=0
+```

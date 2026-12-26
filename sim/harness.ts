@@ -59,6 +59,7 @@ const wallet = privateKeyToAccount(generatePrivateKey()); // the SDK wants a sig
 const deployer = wallet.address;
 const created = (nonce: bigint) => getContractAddress({ from: deployer, nonce });
 export const [dollars, shares, pool] = [created(0n), created(1n), created(2n)];
+const loneMember = created(5n); // after the three contracts and the two setPool calls
 
 // ---------------------------------------------------------------- clients and encrypted inputs
 
@@ -143,7 +144,13 @@ export class Session {
     const { abi, bytecode } = artifact(name);
     return this.push(new Call(`deploy ${name}`, deployer, undefined, encodeDeployData({ abi, bytecode, args })));
   }
+  /** Test-only member contract, for the one case where a member publishes a round total. Call once, after open. */
+  deployLoneMember() {
+    this.deploy("LoneMember", []);
+    return loneMember;
+  }
   private static abiOf(to: Hex): Abi {
+    if (to === loneMember) return artifact("LoneMember").abi;
     return (to === pool ? poolAbi : to === U ? testDollarAbi : to === VU ? vTokenAbi : to === ACL ? aclAbi : to === KMS ? kmsAbi : wrapperAbi) as Abi;
   }
   tx(from: Hex, to: Hex, fn: string, args: readonly unknown[], label = fn) {

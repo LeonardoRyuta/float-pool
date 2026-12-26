@@ -23,6 +23,21 @@ Items marked "sim" are reproduced by a named case in `sim/sim.ts`.
    deployer, then fixed", not "immutable", and link both `PoolSet` transactions. A deploy script must check that
    `dollars.pool() == shares.pool() == pool`, `pool.dollars() == dollars` and `pool.shares() == shares` before use.
 6. **Incoming payments can be padded with empty ones (sim).** Anyone can send an encrypted zero, which adds an entry to
-   `receivedAt`. Entries are never erased. The app decrypts its own entries, newest first, and hides zeros.
-7. **Public tokens sent straight to a contract are lost.** A plain transfer of U or vU to a wrapper or to the pool is
-   credited to nobody and cannot be recovered.
+   `receivedAt`. Entries are never erased. The app decrypts its own entries, newest first, hides zeros and gives up
+   after 25 entries, so 25 or more empty payments hide an earlier real one from the "Received from" line. The list on
+   chain is complete and the balance is right; nothing is lost.
+7. **Tokens sent straight to the wrong contract are lost.** A plain transfer of U or vU to a wrapper or to the pool is
+   credited to nobody and cannot be recovered. The same holds for private transfers: each wrapper refuses only itself and
+   the pool, so cU or cvU sent to the other wrapper, to U, to Venus or to any contract that cannot send it on stays there.
+   *For the app:* refuse the known Float, U and Venus addresses in the pay form.
+8. **A member alone on a side can publish that round total (sim).** The pool never allows a total to anyone or publishes
+   it. But a member who is the whole of a side can compute the same ciphertext in the same block (a member that is a
+   contract can do it in the joining transaction) and mark it publicly decryptable or allow others to read it. The value
+   is that member's own amount, and the next join or leave on that side makes a new total. If nobody else uses that side,
+   the mark stays through `close`. Say "the pool never publishes a total", not "a total is never public".
+   *For the app:* when the live seal check finds a public total on a side with one member, explain this instead of
+   raising an alarm.
+9. **Who, when and how much was wrapped are public.** Every join, leave, take-back, claim, rescue and private payment
+   shows its addresses and block, and `publicIn` and `publicOut` show the exact dollars each address wrapped and cashed
+   out. Only the amounts inside Float are encrypted. A new address that wraps 140 and joins right away has probably joined
+   with 140. *For the app:* suggest not joining with the whole amount wrapped.

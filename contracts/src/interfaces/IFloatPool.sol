@@ -84,8 +84,12 @@ interface IFloatPool is IERC7984Receiver {
     /// Only the member can decrypt them.
     function pendingOf(uint256 id, address member) external view returns (bytes32 joinHandle, bytes32 exitHandle);
     /// @notice Ciphertext handles of a round's join total (dollar units) and exit total (share units). Zero when none.
-    /// Allowed to this contract only and never marked publicly decryptable: check it in Zama's access control list with
-    /// `isAllowedForDecryption(handle)` and `persistAllowed(handle, account)`.
+    /// This contract never allows a total to anyone else and never marks one publicly decryptable: check it in Zama's
+    /// access control list with `isAllowedForDecryption(handle)` and `persistAllowed(handle, account)`.
+    /// @dev One exception, outside this contract's control: a member that is alone on a side can publish that total, or
+    /// let others read it, by computing the same ciphertext in the same block (a member that is a contract can do it in
+    /// the joining transaction). The value is that member's own amount. The next join or leave on that side makes a new
+    /// handle, which the member cannot reach.
     function totalsOf(uint256 id) external view returns (bytes32 joinTotalHandle, bytes32 exitTotalHandle);
     /// @notice Breadcrumbs of one member in one round.
     /// @return kinds Bit 0 joined, bit 1 left. Kept after claim and rescue, cleared by a take-back.
@@ -112,7 +116,8 @@ interface IFloatPool is IERC7984Receiver {
     /// visibly; that amount is then paid by `claim`, or by `rescue` after the deadline.
     function withdrawPending() external;
 
-    /// @notice Anyone: nets joins against exits under encryption, makes only the net decryptable, opens the next round.
+    /// @notice Anyone: nets joins against exits under encryption, makes the net (and no total) decryptable, opens the next
+    /// round.
     /// @dev The net is public from here on, for good, whether or not the round is ever settled: settling needs the clear
     /// net, and a ciphertext once marked publicly decryptable stays so. After a refused round, members who join again
     /// with the same amounts let anyone work out what a newcomer added, by subtracting the two nets. Change the amount.

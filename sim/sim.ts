@@ -567,7 +567,7 @@ test("who can read what: only the member reads a pending amount, everyone reads 
   assert.deepEqual(reads.map((r) => r.value), [true, false, false, true, true]);
 });
 
-test("round totals are allowed to the pool only and never public, even when one member is a whole side", async () => {
+test("round totals are allowed to the pool only and the pool publishes none, even when one member is a whole side", async () => {
   const { s } = await withPayment();
   s.nextBlock(5);
   await leaveAll(s, ben); // the only leaver: the exit total is Ben's amount, but not his handle
@@ -591,6 +591,40 @@ test("round totals are allowed to the pool only and never public, even when one 
   assert.ok(toOthers.every((r) => r.value === false));
   assert.deepEqual(nets.map((r) => r.value), [true, true]);
   return `asked Zama's access control list; only the net ${usd(net.supply)} is public`;
+});
+
+test("a contract that is a side's only member can publish that total, which is its own amount", async () => {
+  const s = await Session.open([ana]);
+  s.nextBlock(5);
+  const lone = s.deployLoneMember();
+  s.tx(ana, U, "faucet", [50n * DOLLAR * DOLLAR_RAW], "");
+  s.tx(ana, U, "approve", [dollars, 50n * DOLLAR * DOLLAR_RAW], "");
+  s.tx(ana, dollars, "wrap", [lone, 50n * DOLLAR * DOLLAR_RAW], "");
+  s.nextBlock(5);
+  const join = s.tx(ana, lone, "join", [dollars, pool], "");
+  await s.run();
+  const own = s.event(join, "ConfidentialTransfer").amount as Hex; // contract to pool, the first transfer of the join
+  s.tx(ana, lone, "publish", [own, stranger], ""); // same block as the join
+  const totals = s.read(pool, "totalsOf", [1n]);
+  await s.run();
+  const [total] = totals.value as [Hex, Hex];
+  const seal = (h: Hex) => [s.read(ACL, "isAllowedForDecryption", [h]), s.read(ACL, "persistAllowed", [h, stranger])];
+  const open = seal(total);
+  await s.run();
+  assert.deepEqual(open.map((r) => r.value), [true, true]);
+  assert.equal(s.value(total), 50n * DOLLAR);
+  // The next join on that side makes a new total, which is sealed again.
+  s.nextBlock(5);
+  await s.join(ana, 120n * DOLLAR);
+  const after = s.read(pool, "totalsOf", [1n]);
+  await s.run();
+  const [next] = after.value as [Hex, Hex];
+  const sealed = seal(next);
+  await s.run();
+  assert.notEqual(next, total);
+  assert.deepEqual(sealed.map((r) => r.value), [false, false]);
+  assert.equal(s.value(next), 170n * DOLLAR);
+  return `its own ${usd(s.value(total))} became public; the total after the next join is sealed`;
 });
 
 test("close costs the same gas for 3, 5 and 10 members", async () => {
