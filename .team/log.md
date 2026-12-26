@@ -994,3 +994,85 @@ pnpm test                          33 passing
 ```
 
 Known gap: on the demo pool "Finish this round" settles at once, so a visitor alone cannot produce an unsettled round there; the test closes it with a script. No `rescue-demo` pool exists on chain 97: `pnpm deploy:testnet --purpose rescue-demo` is still to be run.
+
+## HOUSE-1: netted visitor rounds, a demo payment to the visitor, keeper gas, confirmation counts (2026-12-26)
+
+Local mock chain only; nothing broadcast. No contract, ABI, `packages/core` or `web/` change. Hosted keeper, Actions secrets and guest keys stay off.
+
+1. **Every visitor round is netted** (product-14, zama-protocol). `houseMoves` (`keeper/rules.ts`): one house wallet joins, the other leaves with part of its position; the one with more in the pool leaves, so they take turns. Amounts stay inside `HOUSE_RANGES`. On a new pool, or after a staging, neither can leave: the keeper takes the third seat with 1.00 and closes that round at once. A visitor who gets into that one round has a one-sided round.
+2. **Demo payment** (product-12). `pnpm keeper --loop --house --pay-visitors`: once the round of someone who joined beside the house is settled and claimed, a house wallet pays them 2 to 6 U, sealed. At most one in 24 hours per address, read from the chain, and 24 a day in all. Never to a wallet in `evidence/wallets.json` (Fay, Gus, Hal, ...) or to the staged cast. `demo:stage --resume` turns it on.
+3. **Gas** (engineering-7). Each pass refills keeper, house1 and house2 when they are under four rounds of gas, up to twelve, from the deployer; at most 0.02 test BNB a day (`KEEPER_TOPUP_DAILY_CAP` can only lower it). Without the deployer's key the house is filled from the keeper. Out of gas, or 40 failed passes in a row: `KEEPER STOPPED ...` and exit 2; a failed `--once` exits 1. Status in `FLOAT_KEYS_DIR/keeper-status-<chain>.json` (addresses, balances, times), read by `pnpm health`, which exits 1 when the keeper has stopped. Guests are not topped up while the keeper itself is low. `pnpm balance` names wallets that are low.
+4. engineering-9: `pnpm scenario redeemfirst`, a small join and full leave of three, to run straight after `pnpm proof`. engineering-8 is in `web/src/features/actions/session.ts` and `test/`: not done here.
+5. Confirmations per action: table in `docs/NUMBERS.md`, from `scripts/signatures.ts`. The main steps were counted in the browser too, with a temporary spec that is not committed.
+6. The keeper's log no longer prints what the house joins with. The hosted log is public, and with that figure anybody could have worked out a lone visitor's amount.
+
+**For the web builder**
+- After the visitor's round: "One house wallet joined and one left, both sealed. Venus saw only the net. Both are ours, so we can work out your amount." Take it from `useRoundKinds`, not from a constant: the first round on a new pool can have two joins.
+- After the demo payment: `lastReceived()` returns it with `from` = a house wallet. Say "Received N U from House 1: a demo payment from our wallet, so you can see what being paid looks like." It lands some seconds after the claim, so the pool balance is 2 to 6 U above what was joined. `e2e/specs/visitor.spec.ts` expects the exact amount and does not pass `--pay-visitors`; a test of this needs that flag.
+- Label the wallet `keeper` as ours in `web/src/app/cast.tsx` (`FIXED`): it sits in the first round of a new pool and would count as an independent member.
+- Is the house there? Read it from the chain: both house addresses in the open round. The status file is local and is not served.
+- Three signatures on a first visit, one per contract. The SDK's `permits.grantPermit([dollars, shares, pool])` should make them one; documented, not tried here.
+
+**For the tech lead**
+- `HOUSE_RANGES` (20 to 90, 60 to 140) forces lopsided draws, so a good guess at a lone visitor's amount is narrower than the range on screen (`docs/PRIVACY.md` says so). Equal ranges, 40 to 120 as product-14 proposed, would fix it; that is `packages/core` and its test.
+- `.github/workflows/keeper.yml` needs `--pay-visitors` before hosting. There the house is refilled from the keeper's balance and nothing refills the keeper.
+- The 0.02 a day also covers what the keeper hands to guests (up to 0.01).
+- The net equals one of the totals only if the amounts happen to fit exactly. The keeper cannot rule that out without knowing the visitor's amount.
+- `visitor.spec.ts` run on its own fails its first test when no earlier spec has made the stand-in keys. From reading the code that was so before this change too; not run on the old commit.
+- One browser run of mine used port 8545 by mistake for about a minute (12:46 to 12:48) and sent mock transactions to the chain of `wt-sdk-alpha` during its golden-path run. A failure there in that minute may be mine.
+
+```
+Acceptance, local mock chain:
+
+```
+$ KEEPER_ROUNDS=20 node --import tsx --test --test-name-pattern keeper scripts/test/stage.test.ts
+# round 2: 175.68 in, 61.48 out; Venus saw 114.20 in
+# round 3: 183.68 in, 92.43 out; Venus saw 91.25 in
+# round 4: 185.55 in, 60.29 out; Venus saw 125.26 in
+# round 5: 192.57 in, 76.64 out; Venus saw 115.93 in
+# round 6: 190.47 in, 65.25 out; Venus saw 125.22 in
+# round 7: 195.09 in, 83.93 out; Venus saw 111.16 in
+# round 8: 179.39 in, 61.33 out; Venus saw 118.06 in
+# round 9: 192.89 in, 60.03 out; Venus saw 132.86 in
+# round 10: 181.67 in, 67.73 out; Venus saw 113.94 in
+# round 11: 196.47 in, 68.68 out; Venus saw 127.79 in
+# round 12: 198.80 in, 74.77 out; Venus saw 124.03 in
+# round 13: 193.80 in, 72.68 out; Venus saw 121.12 in
+# round 14: 200.72 in, 68.95 out; Venus saw 131.77 in
+# round 15: 197.04 in, 60.91 out; Venus saw 136.13 in
+# round 16: 199.73 in, 68.80 out; Venus saw 130.93 in
+# round 17: 199.96 in, 60.37 out; Venus saw 139.59 in
+# round 18: 189.17 in, 65.55 out; Venus saw 123.62 in
+# round 19: 207.00 in, 76.48 out; Venus saw 130.52 in
+# round 20: 194.22 in, 63.59 out; Venus saw 130.63 in
+# round 21: 207.90 in, 69.47 out; Venus saw 138.43 in
+# keeper faucet           1 times, mock gas 50855 each, GAS.md 51000
+# keeper approve          1 times, mock gas 46678 each, GAS.md 47000
+# keeper wrap             1 times, mock gas 649434 each, GAS.md 407000
+# keeper join             1 times, mock gas 2071184 each, GAS.md 1224000
+# house faucet            2 times, mock gas 50855 each, GAS.md 51000
+# house approve           2 times, mock gas 46678 each, GAS.md 47000
+# house wrap              2 times, mock gas 752488 each, GAS.md 407000
+# house join             23 times, mock gas 2089851 each, GAS.md 1224000
+# keeper close           21 times, mock gas 1167205 each, GAS.md 627000
+# keeper settle          21 times, mock gas 1610620 each, GAS.md 1250000
+# keeper claim           63 times, mock gas 973547 each, GAS.md 499000
+# house leave            21 times, mock gas 2095284 each, GAS.md 1045000
+# house pay              18 times, mock gas 1039286 each, GAS.md 653000
+# 20 visitor rounds, 9 top-ups; at the figures of contracts/GAS.md 6772200 gas a visitor round, first rounds included
+ok 1 - keeper: 20 rounds with one visitor each are netted, paid and refuelled; empty, it exits 2
+# pass 1
+# fail 0
+  (in that test: keeper, house1 and house2 start with 0 gas; the deployer drained: exit 2, status "stopped", health exits 1;
+   the day's cap used up: exit 2; only house1 empty: exit 2)
+$ node --import tsx --test keeper/test/keeper.test.ts            # pass 11  # fail 0
+$ node --import tsx --test scripts/test/*.test.ts                # pass 15  # fail 0
+$ pnpm e2e                                                       60 passed, 10 skipped (all in replay.spec.ts)
+$ pnpm proof --local; pnpm scenario redeemfirst staged --local   ok   the round redeemed from Venus: 29930559 share units
+$ pnpm demo:stage --fresh; pnpm demo:stage --resume              house seated: one house wallet joins and the other leaves
+$ pnpm demo:actors visitor                                       claimed: round 8 closed, settled and claimed 38 s after the join
+$ tsx keeper/acceptance.ts                                       4 PASS lines, round 9 in 34.4 s
+$ tsx scripts/signatures.ts --local                              the table in docs/NUMBERS.md
+```
+
+Chain 97 estimate at 0.1 gwei, not receipts: 6,296,000 gas (0.00063 test BNB) a visitor round, 474,000 (0.000047) more than before; twenty rounds a day 0.0126, 0.00095 more than before. Source: `docs/NUMBERS.md`.
