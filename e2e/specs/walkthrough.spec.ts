@@ -180,7 +180,7 @@ test.describe("walkthrough", () => {
       const mine = roundPanel(page, id);
       await expect(mine.getByTestId("own-pending")).toContainText("Your 100.00 in", SLOW);
       await expect(page.getByTestId("added")).toBeVisible(SLOW);
-      await shot(page, beat, "joined", "Presses Add to the pool", [page.getByTestId("next-step"), page.getByTestId("added"), mine.getByTestId("independent-members"), mine.getByTestId("one-sided")]);
+      await shot(page, beat, "joined", "Presses Add to the pool", [page.getByTestId("next-step"), page.getByTestId("added"), mine.locator(".house > p").first(), mine.getByTestId("independent-members")]);
       await mine.getByTestId("finish-round").click({ timeout: 20_000 }).catch(() => {}); // the keeper may be faster
       await expect(mine.getByTestId("round-state")).toHaveText("settled", SLOW);
       await expect(page.getByTestId("pending-state")).toHaveCount(0, SLOW);
