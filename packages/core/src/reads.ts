@@ -11,7 +11,10 @@ const ZERO_HANDLE = `0x${"0".repeat(64)}`;
 export type RoundView = {
   id: number;
   state: "open" | "closed" | "settled";
+  /** Closed and past its deadline, so anyone may return the members' money (or already has, see `rescued`). */
   rescueOpen: boolean;
+  /** Every member got their exact amount back. The contract keeps such a round "closed" forever. */
+  rescued?: boolean;
   members: Address[];
   closedAt?: number;
   deadline?: number;
@@ -116,7 +119,13 @@ export async function readRound(pc: PublicClient, d: Deployment, id: number): Pr
     dollarsPerShare: r.dollarsPerShare,
   });
   if (state === "settled") Object.assign(view, { netSupply: r.netSupply, netRedeem: r.netRedeem, settledBlock: Number(r.settledBlock) });
-  else view.rescueOpen = (await pc.getBlock()).timestamp >= r.deadline;
+  else if ((await pc.getBlock()).timestamp >= r.deadline) {
+    view.rescueOpen = true;
+    const pending = await Promise.all(
+      members.map((m) => pc.readContract({ address: d.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(id), m] })),
+    );
+    view.rescued = pending.every((handles) => handles.every(isZeroHandle));
+  }
   return view;
 }
 
