@@ -90,7 +90,7 @@ export const titleOf = (run: EvidenceRun) => (kindOf(run) === "proof" ? "Our fir
 const STORIES: Record<string, string> = {
   proof: "Three wallets of ours add dollars in one round. Then one of them pays another, sealed.",
   staged: "Four people add dollars in one round. Then Ana pays Ben, who never put anything in: sealed.",
-  netted: "In one round Ana and Cy add dollars and Ben leaves with what he was paid. The pool sets one side against the other while all three amounts stay sealed.",
+  netted: "In one round Ana and others add dollars and Ben leaves with what he was paid. The pool sets one side against the other while every amount stays sealed.",
   held: "Dee leaves when nobody else is in the round. Closing it would publish her amount, so the pool refuses, and she takes it back.",
   rescue: "Nobody submits the decrypted difference for an hour. Then anyone may send every member's money back.",
   redeem: "Everyone leaves in one round, so the money comes out of Venus in one withdrawal.",

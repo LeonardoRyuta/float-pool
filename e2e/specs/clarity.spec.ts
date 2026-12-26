@@ -207,7 +207,7 @@ test.describe("clarity on recorded runs", () => {
     expect(await page.getByTestId("story-result").evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), "in the first screen").toBe(true);
     await expect(page.getByTestId("replay-step").first()).toBeHidden();
     await expect(page.getByTestId("replay-tally")).toContainText("0 contradict");
-    await expect(page.getByTestId("replay-run").filter({ visible: true })).toHaveCount(3);
+    await expect(page.getByTestId("replay-run").filter({ visible: true })).toHaveCount(runs.filter((r) => /^(netted|held|rescue)-/.test(r.name)).length);
     await page.getByTestId("story-2").getByRole("button").click();
     await expect(page.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
   });

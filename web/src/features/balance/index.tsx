@@ -79,7 +79,7 @@ function waitingForACent(principal: bigint, now: bigint, apr: number | undefined
   const perDay = apr === undefined ? 0 : (Number(now) * apr) / 100 / 365;
   const days = perDay > 0 ? Number(principal + CENT - now) / perDay : undefined;
   const when = days === undefined ? "" : days < 1 ? "in less than a day" : days < 730 ? `in about ${Math.ceil(days)} ${Math.ceil(days) === 1 ? "day" : "days"}` : "in more than two years";
-  return `No interest to show yet. ${first}.${when && ` At today's Venus rate (${apr!.toFixed(1)}% a year) the first +0.01 U shows ${when}.`}`;
+  return `No interest to show yet. ${first}.${when && ` At today's Venus rate (${apr!.toFixed(1)}% a year; our own deposits lower it) the first +0.01 U shows ${when}.`}`;
 }
 
 function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Address; shareUnits: bigint; handle: Hash; rate: bigint }) {
