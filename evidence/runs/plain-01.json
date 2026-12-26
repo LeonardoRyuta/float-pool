@@ -1,0 +1,114 @@
+{
+  "schema": "float.evidence/1",
+  "name": "plain-01",
+  "title": "Paying from Venus, in public",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-26T13:51:23.928Z",
+  "finishedAt": "2026-12-26T13:52:33.268Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Plain Co.",
+      "address": "0xCc31eD158a656B27aDecEB6d99151d3Bc5c6B8Ef",
+      "ours": true,
+      "role": "the public \"before\" payer"
+    },
+    {
+      "label": "Plain Ben",
+      "address": "0xdD76296bea4A76384353aA118b1bb20df09Ef38A",
+      "ours": true,
+      "role": "the public \"before\" payee"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T13:52:20.076Z",
+      "expectStatus": "success",
+      "public": {
+        "suppliedDollarUnits": "200000000"
+      },
+      "hidden": [],
+      "kind": "plainSupply",
+      "actor": "Plain Co.",
+      "tx": "0xf4a95b61cbadce6c8d1d7ddfc44a1a22c001550970c528db429aaedf8ad7a4a9",
+      "block": 150737969,
+      "gasUsed": "232684",
+      "ms": 5483,
+      "note": "test dollars from 0x82262cddd79066ee4f7f6e96bc5608118593d6f6bf478a9aa6fb61227da39398, approval in 0xa2ea215643250486f2b530fbffb0a41db2f23da11b7fb3d84a128ee27c869a19",
+      "n": 1
+    },
+    {
+      "at": "2026-12-26T13:52:26.902Z",
+      "expectStatus": "success",
+      "public": {
+        "redeemedDollarUnits": "80000000"
+      },
+      "hidden": [],
+      "kind": "plainRedeem",
+      "actor": "Plain Co.",
+      "tx": "0x62781b5b157589916da8de2aa1cc85094332362fab7e99c196118d71e0f50392",
+      "block": 150737982,
+      "gasUsed": "208810",
+      "ms": 1509,
+      "n": 2
+    },
+    {
+      "at": "2026-12-26T13:52:33.029Z",
+      "expectStatus": "success",
+      "public": {
+        "to": "Plain Ben",
+        "paidDollarUnits": "80000000"
+      },
+      "hidden": [],
+      "kind": "plainPay",
+      "actor": "Plain Co.",
+      "tx": "0xd7e94340e53e6fa4c4bb94b192b9838a732967ad3a5de3f9aba8f4e89f9baf8e",
+      "block": 150737996,
+      "gasUsed": "51477",
+      "ms": 1194,
+      "n": 3
+    }
+  ],
+  "rounds": [],
+  "checks": [
+    {
+      "name": "anyone can read the payment",
+      "pass": true,
+      "detail": "the receipt shows 80 U to Plain Ben"
+    },
+    {
+      "name": "Venus paid at least 80",
+      "pass": true,
+      "detail": "80.00000010607505 U"
+    },
+    {
+      "name": "Plain Ben has it",
+      "pass": true,
+      "detail": "80 U more than before"
+    }
+  ],
+  "notes": "Nothing here is private: this is what Float is compared with."
+}
