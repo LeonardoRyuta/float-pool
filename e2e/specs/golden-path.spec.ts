@@ -40,7 +40,7 @@ test.describe("golden path", () => {
   test.use({ actionTimeout: 60_000 });
   test.afterEach(({}, info) => {
     const beat = /^A\d/.exec(info.title)?.[0];
-    if (beat && info.status !== "skipped") record(`beat ${beat}, whole test`, info.duration / 1000, info.status === "passed");
+    if (beat && info.status !== "skipped" && info.expectedStatus !== "failed") record(`beat ${beat}, whole test`, info.duration / 1000, info.status === "passed");
   });
 
   test("A1 the same payment, in public and in Float", async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe("golden path", () => {
 
     if (LOCAL) {
       // No recorded run exists for a mock chain, and the page has to say so instead of showing one.
-      await expect(plain).toContainText("The real public payment is not recorded yet.");
+      await expect(plain).toContainText("An example amount, not a recorded payment.");
       await expect(page.getByTestId("net-line")).toHaveCount(0);
       return notChecked("the public payment's explorer card, and the 300 / 80 / 220 line: both come from recorded testnet runs");
     }

@@ -937,3 +937,36 @@ pnpm e2e --grep "shell|replay" (97)    20 passed, 3 skipped
 proof, demo:stage --fresh, capture --local    exit 0, nine clips, demo-cut.mp4 124.4 s
 capture --local again                  exit 1 at once: "round 4 should hold Cy's join and nothing else: run `pnpm demo:stage --fresh --local`"
 ```
+
+## GOLDEN-E2E: golden path, judge path, lone visitor, rescue, hard edges, docs, e2e in CI
+
+Everything below ran on the LOCAL MOCK CHAIN. Nothing was broadcast to a public chain. No feature is met on chain 97 by this package: there is no deployment.
+
+Built: `e2e/stage.ts` (stages a cast, replays earlier beats when one runs alone), `e2e/timings.ts`, specs `golden-path`, `visitor`, `hardening`; `demo:actors round1`; docs PRIVACY, ARCHITECTURE, LIMITS, NUMBERS, FINDINGS; CI job `e2e` with the whole suite. The unused address-only guard in `keeper/env.ts` is gone; its test now checks `scripts/lib/persistent.ts`.
+
+```
+demo:stage --fresh; pnpm e2e --grep "A[1-9]"   three times in a row: 13 passed, 13 passed, 13 passed (about 1 min each)
+pnpm e2e --grep "A8" alone                     exit 0
+full suite, before the last wording fixes       55 passed, 3 failed (A1, A5: old wording in my spec; A6: knock-on of A5), 11 skipped, 9 min 48 s
+demo:actors round1, keeper --loop --no-house    round 25: 1 close, 1 settle, 5 claims in 28 s, none sent by a member
+chain-97 build, new specs                       all skipped, each with its reason
+```
+
+The grep `A[1-9]` also matches three tests titled "QA2 ..."; they count in the 13.
+
+**Product bugs, left failing on purpose (`test.fail`: the test turns red once the bug is fixed)**
+1. F-R2-A9: the proof links have no privacy page. Open `/#/app`, look under Limits: CI, verification, pool, README, source, but not `docs/PRIVACY.md` (it exists now). Fix in `web/src/components/LimitsPanel.tsx`.
+2. F-S3-hard-edges: with the RPC cut off, Pay says only "HTTP request failed.": not what failed in plain words, nor what to do. Enter an address and 10, block the RPC, press Pay. Fix in `explain`, `web/src/features/actions/session.ts`.
+3. F-S3-rescue-button, `test.fixme`: the app shows only the `main` deployment, so it cannot open the short-delay `rescue-demo` pool. The button itself is tested on the main pool past its deadline.
+
+Read in the code, not tested: the recorded-position card has no label saying it proves that interest accrues (F-R2-A7). The A7 test asks for it on chain 97 only.
+
+**Feature list against the product**
+- F-A1 to F-A8, F-B-judge-path and F-M2-keeper-local are marked `cut`. Their greps now find tests, but those follow the current script; the old amounts (600 U, 500 U) cannot be met.
+- F-R2-A4 says `close()` contains `FHE.select`. It is in `_net()`, which `close()` calls. The test follows the call.
+- Not checked on the mock chain, printed by name in the run: BscScan pages, the recorded public payment, Eli's recorded exit, the interest on the aged position.
+- F-M2-recent-rounds stays unmet: `evidence/timings.md` needs 20 real testnet runs over two days. Local times go to `out/local-mock/`, which git ignores.
+- F-M2-min-docs: README (not this package's file) still lacks the live link, quote, diagram, Zama section, what-is-new table, netted-round line and links to the new docs.
+- F-S2-docs: `NUMBERS.md` gives a source for each figure, but the settings, the gas and the close() cost come from code and simulation, not from `evidence/` or `deployments/97.json`, because nothing is deployed.
+
+Sources of the numbers in docs: `test/lib/deploy.ts` (3 members, 3,600 s, 20 ppm), `packages/core/src/inference.ts` (house ranges), `keeper/rules.ts` (45 s), `scripts/lib/run.ts` (1,000 U), `evidence/rate-log.jsonl` (Venus market), `contracts/GAS.md` (gas, compute units), `e2e/specs/visitor.spec.ts` (transactions sent).
