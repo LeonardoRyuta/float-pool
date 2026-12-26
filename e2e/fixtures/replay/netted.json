@@ -1,0 +1,204 @@
+{
+  "schema": "float.evidence/1",
+  "fixture": true,
+  "simulated": true,
+  "chainId": 97,
+  "name": "fixture-netted",
+  "title": "Fixture: a netted round (invented data)",
+  "startedAt": "2026-12-26T00:00:00.000Z",
+  "finishedAt": "2026-12-26T00:01:00.000Z",
+  "deployment": {
+    "generation": 0,
+    "purpose": "main",
+    "label": "fixture deployment, no contract",
+    "pool": "0x9999999999999999999999999999999999999999",
+    "dollars": "0x8888888888888888888888888888888888888888",
+    "shares": "0x7777777777777777777777777777777777777777",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 0,
+    "deployedAt": "2026-12-26T00:00:00.000Z",
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": false
+  },
+  "wallets": [
+    {
+      "label": "Ana",
+      "address": "0x1111111111111111111111111111111111111111",
+      "team": "Team 1",
+      "ours": true
+    },
+    {
+      "label": "Cy",
+      "address": "0x2222222222222222222222222222222222222222",
+      "team": "Team 1",
+      "ours": true
+    },
+    {
+      "label": "Ben",
+      "address": "0x3333333333333333333333333333333333333333",
+      "team": "Team 1",
+      "ours": true
+    },
+    {
+      "label": "Keeper",
+      "address": "0x4444444444444444444444444444444444444444",
+      "ours": true
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "kind": "join",
+      "actor": "Ana",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000001",
+      "block": 1001,
+      "at": "2026-12-26T00:00:01.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "disclosedByUs": {
+        "joinDollarUnits": "200000000"
+      }
+    },
+    {
+      "n": 2,
+      "kind": "join",
+      "actor": "Cy",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000002",
+      "block": 1002,
+      "at": "2026-12-26T00:00:02.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "disclosedByUs": {
+        "joinDollarUnits": "100000000"
+      }
+    },
+    {
+      "n": 3,
+      "kind": "revertedClose",
+      "actor": "Cy",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000003",
+      "block": 1003,
+      "at": "2026-12-26T00:00:03.000Z",
+      "expectStatus": "reverted",
+      "public": {},
+      "hidden": [],
+      "note": "Two members: the pool refused to close."
+    },
+    {
+      "n": 4,
+      "kind": "leave",
+      "actor": "Ben",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000004",
+      "block": 1004,
+      "at": "2026-12-26T00:00:04.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount taken out"
+      ],
+      "disclosedByUs": {
+        "exitDollarUnits": "80000000"
+      }
+    },
+    {
+      "n": 5,
+      "kind": "close",
+      "actor": "Keeper",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000005",
+      "block": 1005,
+      "at": "2026-12-26T00:00:05.000Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "3"
+      },
+      "hidden": []
+    },
+    {
+      "n": 6,
+      "kind": "decrypt",
+      "actor": "Keeper",
+      "round": 2,
+      "at": "2026-12-26T00:00:06.000Z",
+      "expectStatus": "success",
+      "public": {
+        "netSupplyDollarUnits": "220000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 7,
+      "kind": "settle",
+      "actor": "Keeper",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000007",
+      "block": 1007,
+      "at": "2026-12-26T00:00:07.000Z",
+      "expectStatus": "success",
+      "public": {
+        "netSupplyDollarUnits": "220000000"
+      },
+      "hidden": [
+        "join total",
+        "exit total"
+      ]
+    },
+    {
+      "n": 8,
+      "kind": "claim",
+      "actor": "Keeper",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000008",
+      "block": 1008,
+      "at": "2026-12-26T00:00:08.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "shares paid out"
+      ]
+    },
+    {
+      "n": 9,
+      "kind": "cashOutFinalize",
+      "actor": "Ben",
+      "round": 2,
+      "tx": "0xf100000000000000000000000000000000000000000000000000000000000009",
+      "block": 1009,
+      "at": "2026-12-26T00:00:09.000Z",
+      "expectStatus": "success",
+      "public": {
+        "amountDollarUnits": "30000000"
+      },
+      "hidden": []
+    }
+  ],
+  "rounds": [
+    {
+      "id": 2,
+      "members": [
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222",
+        "0x3333333333333333333333333333333333333333"
+      ],
+      "direction": "supply",
+      "net": "220000000",
+      "unit": "dollar",
+      "settleTx": "0xf100000000000000000000000000000000000000000000000000000000000007"
+    }
+  ],
+  "checks": [],
+  "notes": "Invented test data for the replay page's tests. No transaction was sent."
+}

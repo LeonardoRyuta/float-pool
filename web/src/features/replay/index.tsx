@@ -1,9 +1,103 @@
-import { bundledRuns } from "../../app/cast";
+// /replay: recorded real runs, each step re-checked against the chain. No wallet, no signer.
+import { txUrl } from "@float/core";
+import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { LOCAL } from "../../app/env";
+import { FIXTURE_LABEL, replays, type Replay } from "./data";
+import { Observer } from "./Observer";
+import { Step, stepQuery } from "./Step";
+import { Sums } from "./Sums";
+import { Technical } from "./Technical";
+import "./replay.css";
 
-/** Placeholder until WP-22. */
-export const ReplayPage = () => (
-  <main className="replay">
-    <h1>Replay a real round</h1>
-    <p>{bundledRuns.length === 0 ? "No run has been recorded on the testnet yet, so there is nothing to replay." : "The replay view is not built yet."}</p>
-  </main>
-);
+function Tally({ replay }: { replay: Replay }) {
+  const sent = replay.run.steps.filter((s) => s.tx);
+  const checks = useQueries({ queries: sent.map((s) => stepQuery(replay, s)) });
+  const count = (r: string) => checks.filter((c) => c.data?.result === r).length;
+  const waiting = checks.filter((c) => !c.data && !c.isError).length;
+  return (
+    <p className="tally" data-testid="replay-tally">
+      {sent.length} recorded transactions: {count("pass")} agree with {replay.fixture ? "the test stub" : "the chain"}, {count("fail")} contradict the file,{" "}
+      {count("not-rechecked") + checks.filter((c) => c.isError).length} not re-checked
+      {waiting > 0 && `, ${waiting} still being fetched`}.
+    </p>
+  );
+}
+
+function Run({ replay }: { replay: Replay }) {
+  const { run, fixture } = replay;
+  const [disclosed, setDisclosed] = useState(false);
+  return (
+    <>
+      <h2 className="run-title">{run.title}</h2>
+      <p data-testid="ours-label">All wallets in this run are ours (test wallets).</p>
+      <p className="empty">
+        Recorded {run.startedAt.slice(0, 10)} on {fixture ? "no chain: invented test data" : "BSC testnet"}. Pool{" "}
+        <code>{run.deployment.pool}</code> ({run.deployment.label}).
+      </p>
+      {run.notes && <p className="step-note">{run.notes}</p>}
+      <Tally replay={replay} />
+      <Sums replay={replay} on={disclosed} toggle={() => setDisclosed(!disclosed)} />
+      <ol className="replay-steps">
+        {run.steps.map((s) => <Step key={s.n} replay={replay} step={s} disclosed={disclosed} />)}
+      </ol>
+      {run.checks.length > 0 && (
+        <section className="panel">
+          <h2>What the script checked when it ran</h2>
+          <ul>
+            {run.checks.map((c) => <li key={c.name}>{c.pass ? "Passed" : "FAILED"}: {c.name}. {c.detail}</li>)}
+          </ul>
+        </section>
+      )}
+      <Observer replay={replay} />
+      <Technical replay={replay} />
+      {!fixture && !LOCAL && run.rounds.map((r) => r.settleTx && (
+        <p key={r.id}><a href={txUrl(r.settleTx)} target="_blank" rel="noreferrer">Round {r.id} settlement on BscScan</a></p>
+      ))}
+    </>
+  );
+}
+
+export function ReplayPage() {
+  const { name } = useParams();
+  const all = replays();
+  // The netted round is the one to see first; a fixture is never chosen over a real run.
+  const real = all.filter((r) => !r.fixture);
+  const chosen = name ? all.find((r) => r.run.name === name) : (real.find((r) => r.run.name.startsWith("netted")) ?? real[0] ?? all[0]);
+  return (
+    <main className="replay">
+      {chosen?.fixture && (
+        <p className="fixture-banner" role="note" data-testid="replay-fixture-label">
+          {FIXTURE_LABEL}. Invented test data: no transaction was sent, and the ticks below come from the test harness.
+        </p>
+      )}
+      <h1>{chosen?.fixture ? "Replay a test fixture" : "Replay a real round"}</h1>
+      <p>
+        {chosen?.fixture
+          ? "No wallet needed. These transactions never happened: the test harness answers in place of the chain."
+          : "No wallet needed. Each recorded transaction is fetched from the chain now and compared with the file."}
+      </p>
+      {all.length === 0 && (
+        <p data-testid="replay-empty">No run has been recorded on the testnet yet, so there is nothing to replay.</p>
+      )}
+      {all.length > 0 && (
+        <nav className="run-list" aria-label="Recorded runs">
+          {all.map(({ run, fixture }) => (
+            <Link
+              key={`${fixture}-${run.name}`}
+              data-testid="replay-run"
+              aria-current={chosen?.run.name === run.name && chosen.fixture === fixture ? "page" : undefined}
+              to={`/replay/${encodeURIComponent(run.name)}`}
+            >
+              {run.title}
+              {fixture && <span className="fixture-tag">{FIXTURE_LABEL}</span>}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {name && !chosen && <p>There is no recorded run called {name}.</p>}
+      {chosen && <Run key={`${chosen.fixture}-${chosen.run.name}`} replay={chosen} />}
+    </main>
+  );
+}

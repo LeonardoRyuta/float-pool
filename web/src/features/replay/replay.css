@@ -1,0 +1,30 @@
+/* /replay only. Colours and type come from the app's variables. */
+.replay { display: grid; gap: 18px; align-content: start; max-width: 1100px; grid-template-columns: minmax(0, 1fr); }
+.replay h1 { font-size: 34px; }
+.replay h4 { font-size: 15px; color: var(--soft); margin: 0; }
+.fixture-banner { position: sticky; top: 0; z-index: 4; background: #ffe3a3; color: #4a2c00; border: 3px solid var(--warn); border-radius: 6px; padding: 12px 18px; font-weight: 750; }
+.fixture-tag { display: block; font-size: 14px; font-weight: 750; color: var(--warn); }
+.run-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.run-list a { border: 2px solid var(--line); border-radius: 6px; padding: 8px 14px; text-decoration: none; background: var(--paper); }
+.run-list a[aria-current="page"] { border-color: var(--seal); font-weight: 700; }
+.tally { font-weight: 650; }
+.replay-steps { display: grid; gap: 14px; }
+.replay-step { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; display: grid; gap: 10px; justify-items: start; grid-template-columns: minmax(0, 1fr); }
+.step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.step-head h3 { font-size: 20px; }
+.step-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; }
+.step-columns > div { display: grid; gap: 4px; align-content: start; }
+.step-note { color: var(--warn); }
+.mark-pass { color: var(--earn); font-weight: 650; }
+.mark-fail { color: #a3142b; font-weight: 750; }
+.mark-skip, .mark-off { color: var(--soft); }
+.replay-card { width: 100%; border-top: 6px solid var(--seal); background: var(--mist); border-radius: 8px; padding: 12px 16px; display: grid; gap: 8px; }
+.replay-card .venus-line { font-size: 40px; }
+.toggle { display: flex; gap: 10px; align-items: center; font-weight: 650; }
+.sums, .findings { display: grid; gap: 8px; }
+.ours-amount { font-weight: 650; }
+@media (max-width: 900px) {
+  .step-columns { grid-template-columns: minmax(0, 1fr); }
+  .replay-step { padding: 14px; }
+  .replay-card .venus-line { font-size: 30px; }
+}
