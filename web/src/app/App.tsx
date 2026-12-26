@@ -6,6 +6,7 @@ import { TopBar } from "../components/TopBar";
 import { ReplayPage } from "../features/replay";
 import { AppPage } from "../pages/AppPage";
 import { Home } from "../pages/Home";
+import { LimitsPage } from "../pages/Limits";
 import { Selftest } from "../pages/Selftest";
 import { CardProvider } from "./card";
 import { CastProvider } from "./cast";
@@ -28,6 +29,7 @@ export function App() {
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/app" element={<AppPage />} />
+                  <Route path="/limits" element={<LimitsPage />} />
                   <Route path="/replay" element={<ReplayPage />} />
                   <Route path="/replay/:name" element={<ReplayPage />} />
                   <Route path="/selftest" element={<Selftest />} />

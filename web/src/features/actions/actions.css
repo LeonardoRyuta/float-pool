@@ -1,4 +1,13 @@
 .moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 2px solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 0; margin-bottom: -2px; padding: 8px 14px; color: var(--soft); font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--seal); }
+.tabs button:hover { color: var(--ink); }
+/* the tab already says it */
+[role="tabpanel"] .move { border-top: 0; padding-top: 0; }
+[role="tabpanel"] .move:first-child > h3 { display: none; }
+[role="tabpanel"] .move + .move { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+[role="tabpanel"] .field { max-width: 560px; }
 .move { display: grid; gap: 12px; align-content: start; justify-items: start; border-top: 3px solid var(--ink); padding-top: 12px; }
 .move > * { max-width: 100%; }
 .field { display: grid; gap: 4px; width: 100%; font-weight: 600; font-size: 16px; }
@@ -19,7 +28,8 @@
 
 .balance-line { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
 .received { font-size: 21px; }
-.position { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
+.split { display: flex; flex-wrap: wrap; gap: 4px 32px; }
+.position { display: grid; justify-items: start; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
 
 @media (max-width: 900px) { .moves { grid-template-columns: minmax(0, 1fr); } }
 .amount-hint { color: var(--warn); font-weight: 400; }

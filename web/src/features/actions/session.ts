@@ -150,6 +150,8 @@ export function useRun() {
       try {
         session = await openSession(signer, d, show);
         await work(session);
+        // "Sent" must not stand beside the old total without a word: with the new handles read, the balance says it is updating.
+        await Promise.race([queries.invalidateQueries({ queryKey: ["handles"] }), new Promise((done) => setTimeout(done, 3_000))]);
         return true;
       } catch (error) {
         console.warn(`${key} failed`, error);

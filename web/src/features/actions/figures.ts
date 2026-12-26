@@ -100,5 +100,12 @@ export function useRoundKinds(d: Deployment | null, rounds: RoundView[]): Public
   });
 }
 
+/** Seen from the public list of who joined and who left: the side nobody is on. Then the net is the other side's total. */
+export function emptySide(round: PublicRound | undefined): "join" | "exit" | null {
+  const kinds = Object.values(round?.kinds ?? {});
+  if (!kinds.length) return null;
+  return !kinds.some((k) => k.left) ? "exit" : !kinds.some((k) => k.joined) ? "join" : null;
+}
+
 export const houseOf = (cast: CastInfo) =>
   (Object.entries(cast.labels) as [Address, { label: string }][]).filter(([, i]) => i.label.toLowerCase().startsWith("house")).map(([a]) => a);

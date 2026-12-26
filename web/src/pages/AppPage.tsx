@@ -1,8 +1,11 @@
 // Two columns: what you see (left), what an outsider sees (right).
 import { formatDollars, type RoundView } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
 import { LimitsPanel } from "../components/LimitsPanel";
+import { Demand } from "../components/Demand";
+import { Fold } from "../components/Fold";
 import { LiveRate } from "../components/LiveRate";
 import { OutsiderPanel } from "../components/OutsiderPanel";
 import { PositionCard } from "../components/PositionCard";
@@ -11,12 +14,15 @@ import { hasReplay } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
-import { CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
+import { captureMode, CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
 import { useChainDown, usePool, usePublicFacts, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
+import { useActivity } from "../app/stores";
 import { ActionsPanel } from "../features/actions";
+import { isZero, useHandles } from "../features/actions/figures";
 import { BalanceCard } from "../features/balance";
 import { MyPayments } from "../features/payments";
+import { NextStep } from "../features/round/next";
 import { WalletChooser } from "../features/wallets";
 
 const KIND = { injected: "your wallet", guest: "shared guest wallet, not private: other visitors use it too", throwaway: "throwaway wallet in this tab", test: "test wallet" };
@@ -67,12 +73,18 @@ export function AppPage() {
   const previous = useRound(d, pool.data && pool.data.currentRound > 1 ? pool.data.currentRound - 1 : undefined);
   const facts = usePublicFacts(d, signer?.address).data;
 
-  const inRound = [current.data, previous.data].some((r) => r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase()));
+  const sent = useActivity(signer?.address).length;
+  const handles = useHandles(d, signer?.address);
+  // The three steps are for a wallet that has yet to put money in. Someone who was paid, or has joined, needs no beginning.
+  const beginner = !signer || !handles || isZero(handles.share);
+  const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
+  const inRound = [current.data, previous.data].some(isIn);
   const step = !signer || !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;
-  // A closed round still waiting for settlement matters more than the new, empty one. Right after a close the answer for
-  // it may still say "open"; it is waiting all the same.
+  // First whatever concerns you or still waits: a closed round before the new one, and a settled one while the new one is
+  // empty or you are only in the old one. Right after a close the answer for it may still say "open"; it is waiting.
   const over = previous.data?.state === "settled" || previous.data?.rescued;
-  const rounds = (over ? [current.data, previous.data] : [previous.data, current.data]).filter((r): r is RoundView => !!r);
+  const newFirst = over && !!current.data?.members.length && (isIn(current.data) || !isIn(previous.data));
+  const rounds = (newFirst ? [current.data, previous.data] : [previous.data, current.data]).filter((r): r is RoundView => !!r);
   const cast = useCast();
   useSeen(signer ? Boolean(cast.labels[signer.address]) : undefined);
 
@@ -82,11 +94,16 @@ export function AppPage() {
         <h1>What you see</h1>
         {down && <ChainDown retry={() => void queries.refetchQueries({ type: "active", predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) })} />}
         {onRescueDemo() && <RescueDemoNote />}
-        <Rail current={step} />
+        {beginner && <Rail current={step} />}
         {signer ? (
           <p className="signer">
             <span data-testid="signer-address">{signer.address}</span> <span className="tag">{KIND[signer.kind]}</span>{" "}
             <button className="quiet" onClick={disconnect}>Disconnect</button>
+            {facts && (
+              <span className="public-dollars">
+                Public dollars (visible to everyone): <b data-testid="bal-public-dollars">{formatDollars(facts.publicDollars)}</b>
+              </span>
+            )}
           </p>
         ) : (
           <WalletChooser />
@@ -101,11 +118,7 @@ export function AppPage() {
             {hasReplay && <>{" "}Or <span data-testid="replay-button"><a href="#/replay">watch a real round</a></span>.</>}
           </p>
         )}
-        {facts && (
-          <p className="public-dollars">
-            Public dollars (visible to everyone) in this wallet: <b data-testid="bal-public-dollars">{formatDollars(facts.publicDollars)}</b>
-          </p>
-        )}
+        {d && signer && <NextStep d={d} />}
         <BalanceCard />
         <ActionsPanel />
         {!d && !onRescueDemo() && (
@@ -119,12 +132,22 @@ export function AppPage() {
           </section>
         )}
         {d && !pool.data && <p><Reading /></p>}
-        {d && pool.data && rounds.map((r) => <RoundPanel key={r.id} d={d} round={r} pool={pool.data} />)}
-        <LiveRate />
+        {d && pool.data && rounds.map((r) => <RoundPanel key={r.id} d={d} round={r} pool={pool.data} aside={newFirst && r === previous.data} />)}
         <PositionCard />
-        <ActivityList />
-        <MyPayments />
-        <LimitsPanel />
+        {signer && sent > 0 && (
+          <Fold title={`Your activity and payments (${sent})`} id="history">
+            <ActivityList />
+            <MyPayments />
+          </Fold>
+        )}
+        {!signer && !captureMode() && <Demand />}
+        <LiveRate />
+        <p className="limits-line" data-testid="limits-line">
+          Testnet only, not audited. Wallets with a name are ours. Addresses, each round's net, and what you make private or public are
+          public. Two seats of three can work out the third. If Zama's network stops, your money waits for it.{" "}
+          <Link to="/limits" data-testid="limits-link">All limits, and what happens when something fails</Link>
+        </p>
+        {captureMode() && <LimitsPanel />}
       </div>
       <OutsiderPanel />
     </main>

@@ -1,0 +1,107 @@
+// The one thing to do next about your own round, always in view at the top of the page: joining puts you into a round that
+// somebody has to finish, and the round itself may be a screen further down.
+import type { Address, Deployment, RoundView } from "@float/core";
+import { useQuery } from "@tanstack/react-query";
+import { usePool, useRound } from "../../app/queries";
+import { useSigner } from "../../app/signer";
+import { askForFigures, EVERY, useFigures } from "../actions/figures";
+import { Progress } from "../actions/parts";
+import { useRun, useTask } from "../actions/session";
+import { useRoundTimes } from "../safety/times";
+import { finishRound, unpaidMembers } from "./finish";
+
+const has = (round: RoundView | undefined, who: Address | undefined) => !!who && !!round?.members.some((m) => m.toLowerCase() === who.toLowerCase());
+
+/** Members of a closed round still waiting for their money. */
+export const useUnpaid = (d: Deployment | null, round: RoundView | undefined) =>
+  useQuery({
+    queryKey: ["unpaid", d?.pool, round?.id, round?.state],
+    enabled: !!d && !!round && round.state !== "open",
+    // Once everyone is paid nothing can change.
+    refetchInterval: (q) => (q.state.data?.length === 0 ? false : EVERY),
+    queryFn: () => unpaidMembers(d!, round!.id, round!.members),
+  }).data;
+
+export const canFinish = (round: RoundView, minMembers: number, unpaid: Address[] | undefined) =>
+  round.state === "open" ? round.members.length >= minMembers : !round.rescued && (round.state === "closed" || !!unpaid?.length);
+
+function useLastTwo(d: Deployment | null) {
+  const id = usePool(d).data?.currentRound;
+  const current = useRound(d, id).data;
+  const previous = useRound(d, id && id > 1 ? id - 1 : undefined).data;
+  return { current, previous, unpaid: useUnpaid(d, previous) };
+}
+
+/** The rounds that hold money of this wallet right now: it is in neither of its two balances. */
+export function useWaitingRounds(d: Deployment | null, who: Address | undefined): number[] {
+  const { current, previous, unpaid } = useLastTwo(d);
+  const waits = previous && (previous.state === "open" ? has(previous, who) : !!who && !!unpaid?.some((m) => m.toLowerCase() === who.toLowerCase()));
+  return [...(waits ? [previous.id] : []), ...(has(current, who) ? [current!.id] : [])];
+}
+
+type Next = { kind: "finish" | "wait" | "show"; round: RoundView };
+
+export function useNext(d: Deployment | null): Next | null {
+  const { signer } = useSigner();
+  const min = usePool(d).data?.minMembers ?? 3;
+  const { current, previous, unpaid } = useLastTwo(d);
+  const { wanted, handles } = useFigures();
+  const me = signer?.address;
+  if (previous && has(previous, me) && canFinish(previous, min, unpaid)) return { kind: "finish", round: previous };
+  if (current && has(current, me)) return { kind: canFinish(current, min, undefined) ? "finish" : "wait", round: current };
+  if (previous && has(previous, me) && previous.state === "settled" && !wanted && handles) return { kind: "show", round: previous };
+  return null;
+}
+
+export function NextStep({ d }: { d: Deployment }) {
+  const next = useNext(d);
+  const { signer } = useSigner();
+  const min = usePool(d).data?.minMembers ?? 3;
+  const times = useRoundTimes(d);
+  const run = useRun();
+  const task = useTask();
+  if (!next || !signer) return null;
+  const { kind, round } = next;
+  const key = `round-${round.id}`;
+  const missing = min - round.members.length;
+  const usual = times?.count ? `${times.medianSeconds} s, the median of recent rounds` : undefined;
+  return (
+    <section className="next" data-testid="next-step" aria-live="polite">
+      <p>
+        {kind === "show" ? (
+          <><b>Round {round.id} is settled and paid out.</b> See what you hold now.</>
+        ) : kind === "wait" ? (
+          <><b>You are in round {round.id}.</b> It needs {missing} more {missing === 1 ? "member" : "members"} to close.</>
+        ) : round.state === "open" ? (
+          <><b>You are in round {round.id}. Next: finish it.</b> It has {round.members.length} members, so it can close.</>
+        ) : round.rescueOpen ? (
+          <><b>Round {round.id} was not settled in time.</b> Rescue returns every member's exact amount.</>
+        ) : (
+          <><b>Round {round.id} is closed. Next: finish it.</b> Then everyone in it is paid out.</>
+        )}
+      </p>
+      {kind === "finish" && (
+        <button className="button" data-testid="next-finish" disabled={!!task} onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}>
+          {round.rescueOpen ? `Rescue round ${round.id}` : "Finish this round"}
+        </button>
+      )}
+      {kind === "wait" && (
+        <button className="button secondary" data-testid="next-see" onClick={() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+          See the round
+        </button>
+      )}
+      {kind === "show" && (
+        <button
+          className="button" data-testid="next-balance"
+          onClick={() => {
+            askForFigures(signer.address);
+            document.getElementById("balance")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }}
+        >
+          Open my balance
+        </button>
+      )}
+      <Progress of={key} />
+    </section>
+  );
+}

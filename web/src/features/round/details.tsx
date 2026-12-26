@@ -4,7 +4,7 @@ import { abis, disclosedKey, formatDollars, movedVersusSeen, readSealProof, type
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { GUEST_ROLE, useCast } from "../../app/cast";
-import { pc, REPO } from "../../app/env";
+import { LOCAL, pc, REPO } from "../../app/env";
 import { useSigner } from "../../app/signer";
 import { useOwnAmounts } from "../../app/stores";
 import { short } from "../../components/Who";
@@ -55,10 +55,16 @@ export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView 
     : `amounts read by this browser's own wallets${read < round.members.length ? ", the rest disclosed by us" : ""} ${sealed}`;
   return (
     <p className="moved" data-testid="moved-vs-seen">
-      <b>{plain(came)}</b> in, <b>{plain(went)}</b> out,{" "}
-      {came > 0n && went > 0n ? "both sealed" : "each person's amount sealed"}{" "}
-      <span className="disclosed" data-testid="disclosed-label">({label})</span>. Only <b>{plain(seen.seenDollarUnits)}</b>
-      {came > 0n && went > 0n ? " was ever decrypted." : ", the sum, was ever decrypted."}
+      <span className="moved-line">
+        <b>{plain(came)}</b> in, <b>{plain(went)}</b> out, {came > 0n && went > 0n ? "both sealed." : "each person's amount sealed."}
+      </span>{" "}
+      <span className="moved-line">
+        Only <b className="moved-net">{plain(seen.seenDollarUnits)}</b>
+        {came > 0n && went > 0n ? " was ever decrypted." : ", the sum, was ever decrypted."}
+      </span>{" "}
+      <span className="disclosed" data-testid="disclosed-label">
+        {plain(came)} and {plain(went)} are {label}. Neither total was opened; each member can open their own amount.
+      </span>
     </p>
   );
 }
@@ -124,7 +130,11 @@ export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView
                     Net: {round.state === "open" ? "does not exist until the round closes." : p.net.publiclyDecryptable ? "publicly decryptable, on purpose." : "not publicly decryptable."}
                   </li>
                 </ul>
-                <p className="hint">Asked Zama's access control contract for the pool, every member and the public: checked on chain at {p.at.toLocaleTimeString("en-GB")}.</p>
+                <p className="hint" data-testid="totals-note">
+                  The pool never publishes the two totals. If only one member is on a side, that member can make that side's total public;
+                  it shows their own amount and nobody else's. If a side is empty, the net is the other side's total.
+                </p>
+                <p className="hint">Asked {LOCAL ? "the mock chain's stand-in for Zama's" : "Zama's"} access control contract for the pool, every member and the public: checked on chain at {p.at.toLocaleTimeString("en-GB")}.</p>
               </>
             ) : (
               <p>{proof.isError ? "The chain did not answer." : "Asking Zama's access control contract…"}</p>

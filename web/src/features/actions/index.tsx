@@ -1,12 +1,13 @@
-// What a member can do: get test dollars, add to the pool, pay, leave, cash out. Paying, leaving and cashing out
-// appear once there is a balance to do it with.
+// What a member can do: add to the pool, pay, leave, cash out, one form at a time. Paying, leaving and cashing out appear
+// once there is a balance to do it with. The recording shows every form at once.
 import { formatDollars, HOUSE_RANGES, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
-import { shownDeployment } from "../../app/env";
+import { captureMode, shownDeployment } from "../../app/env";
+import { Fold } from "../../components/Fold";
 import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { short } from "../../components/Who";
@@ -24,6 +25,7 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
   const run = useRun();
   const busy = !!useTask();
   const cast = useCast();
+  const guest = useSigner().signer?.kind === "guest";
   const facts = usePublicFacts(d, me).data!;
   const { figures } = useFigures();
   const [text, setText] = useState("");
@@ -79,8 +81,10 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
       <Progress of="add" />
       {done && waits && (
         <p className="done" data-testid="added">
-          Your {done.amount} is hidden from outsiders.
-          {houseThere > 0 && ` We run the house wallets in this round${houseThere === joined.members.length - 1 ? ", so we can work it out" : ""}; see the round below.`}
+          {guest
+            ? `Your ${done.amount} is sealed on the explorer, but this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount.`
+            : `Your ${done.amount} is hidden from outsiders.`}
+          {houseThere > 0 && ` We run the house wallets in this round${houseThere === joined.members.length - 1 ? ", so we can work it out" : ""}.`}
         </p>
       )}
     </Move>
@@ -170,15 +174,17 @@ function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
       <Progress of="leave" />
       {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. Your private dollars arrive when it is finished.</p>}
       <p className="hint">No need to wait for other members or us: alone it is public. {LEAVING_NEEDS}</p>
-      <LeaveInPublic amount={units} disabled={unclear || !!tooMuch || empty} />
+      <LeaveInPublic quiet amount={units} disabled={unclear || !!tooMuch || empty} />
     </Move>
   );
 }
 
-function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
+/** `open`: its tab was pressed, so the form is there at once. */
+function CashOut({ me, balance, open: opened }: { me: Address; balance?: bigint; open: boolean }) {
   const run = useRun();
   const busy = !!useTask();
-  const [open, setOpen] = useState(false);
+  const [asked, setOpen] = useState(false);
+  const open = opened || asked;
   const [text, setText] = useState("");
   const [armed, setArmed] = useState<bigint | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -190,6 +196,7 @@ function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
   const change = (value: string) => {
     setText(value);
     setArmed(null);
+    if (value) setDone(null);
   };
 
   if (!open)
@@ -233,10 +240,12 @@ function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
         <button className="button secondary" data-testid="cash-out-confirm" disabled={!units || !!tooMuch || !risks || busy}>
           {units && !risks ? "Reading your balance…" : armed ? "Yes, show it and cash out" : flagged ? "Cash out anyway" : "Cash out"}
         </button>
-        <button type="button" className="quiet" disabled={busy} onClick={() => setOpen(false)}>Not now</button>
+        {!opened && <button type="button" className="quiet" disabled={busy} onClick={() => setOpen(false)}>Not now</button>}
       </p>
       {armed && <p className="warn">Press once more to go ahead. This cannot be undone.</p>}
       <Progress of="cash-out" />
+      {done && <p className="done" data-testid="cashed-out">{done} U arrived at your address, in public.</p>}
+      <p className="hint">Private dollars become public dollars in your wallet. Everything you take out is public, and it adds up.</p>
     </Move>
   );
 }
@@ -265,6 +274,7 @@ export function ActionsPanel() {
   const facts = usePublicFacts(d, signer?.address).data;
   const rate = usePool(d).data?.exchangeRate;
   const { handles, figures, updating } = useFigures();
+  const [picked, setPicked] = useState<{ me: Address; tab: string } | null>(null);
   const round = useRound(d, usePool(d).data?.currentRound).data;
   const run = useRun();
   const busy = !!useTask();
@@ -282,7 +292,7 @@ export function ActionsPanel() {
     <Move title="Get test dollars">
       <p className="hint">1,000 public dollars from the test faucet. They are worth nothing.</p>
       <button
-        type="button" className={`button ${needsDollars && !hasPool ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}
+        type="button" className={`button ${needsDollars ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}
         onClick={() =>
           run("dollars", signer.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending", async (s) =>
             s.record((await s.a.getTestDollars()).hash, "Got test dollars", "1000.00"))
@@ -293,19 +303,55 @@ export function ActionsPanel() {
       <Progress of="dollars" />
     </Move>
   );
+  const moreDollars = facts.publicDollars < WRAP && signer.kind !== "guest";
+  const forms: { id: string; label: string; form: ReactNode; onPick?(): void }[] = [
+    {
+      id: "tab-add", label: needsDollars ? "Get test dollars" : "Add to the pool",
+      form: (
+        <>
+          {!needsDollars && <Add d={d} me={me} primary={!hasPool} />}
+          {needsDollars ? faucet : moreDollars && <Fold title="More test dollars">{faucet}</Fold>}
+        </>
+      ),
+    },
+    ...(hasPool ? [
+      { id: "tab-pay", label: "Pay someone", form: <Pay d={d} me={me} worth={worth} /> },
+      { id: "tab-leave", label: "Leave the pool", form: <Leave worth={worth} waiting={waiting} /> },
+    ] : []),
+    ...(!isZero(handles.dollar) ? [
+      // The warnings need your own figures.
+      { id: "cash-out", label: "Cash out", form: <CashOut me={me} balance={balance} open={!captureMode()} />, onPick: () => askForFigures(me) },
+    ] : []),
+  ];
+  // Paying is what the pool is for, so it comes first once there is something to pay with.
+  const usual = hasPool ? "tab-pay" : "tab-add";
+  const shown = picked?.me === me && forms.some((f) => f.id === picked.tab) ? picked.tab : usual;
+  if (hasPool) forms.unshift(...forms.splice(1, 1));
   // A new wallet gets fresh state in every form.
   return (
-    <section className="panel actions" key={me}>
-      <h2>{hasPool ? "Move money" : "Start here"}</h2>
+    <section className="panel actions" id="move-money" aria-label="Move money" key={me}>
       <Unfinished d={d} me={me} />
-      <div className="moves">
-        {!hasPool && facts.publicDollars < WRAP && faucet}
-        {!needsDollars && <Add d={d} me={me} primary={!hasPool} />}
-        {hasPool && <Pay d={d} me={me} worth={worth} />}
-        {hasPool && <Leave worth={worth} waiting={waiting} />}
-        {!isZero(handles.dollar) && <CashOut me={me} balance={balance} />}
-        {hasPool && facts.publicDollars < WRAP && faucet}
-      </div>
+      {captureMode() ? (
+        <div className="moves">{forms.map((f) => <div key={f.id}>{f.form}</div>)}</div>
+      ) : (
+        <>
+          <div className="tabs" role="tablist">
+            {forms.map((f) => (
+              <button
+                key={f.id} type="button" role="tab" id={`${f.id}-tab`} data-testid={f.id} aria-selected={f.id === shown} aria-controls={`${f.id}-form`}
+                onClick={() => {
+                  f.onPick?.();
+                  setPicked({ me, tab: f.id });
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          {/* All stay mounted, so a half-typed amount or a result is still there after a look at another tab. */}
+          {forms.map((f) => <div key={f.id} role="tabpanel" id={`${f.id}-form`} aria-labelledby={`${f.id}-tab`} hidden={f.id !== shown}>{f.form}</div>)}
+        </>
+      )}
     </section>
   );
 }

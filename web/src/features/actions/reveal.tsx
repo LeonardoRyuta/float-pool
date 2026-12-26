@@ -52,7 +52,7 @@ const ID = "leave-public";
  * "Leave now, in public": no round and no other member. `amount` is what will become public (null: everything), or the
  * amount waiting in the open round `fromRound`.
  */
-export function LeaveInPublic({ amount, fromRound, disabled }: { amount: bigint | null; fromRound?: number; disabled?: boolean }) {
+export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: bigint | null; fromRound?: number; disabled?: boolean; quiet?: boolean }) {
   const run = useRun();
   const task = useTask();
   const { signer } = useSigner();
@@ -70,7 +70,7 @@ export function LeaveInPublic({ amount, fromRound, disabled }: { amount: bigint 
   return (
     <div className="leave-public">
       {!asking ? (
-        <button type="button" className="button secondary" data-testid="leave-public" disabled={disabled || !!task} onClick={() => setAsking(true)}>
+        <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || !!task} onClick={() => setAsking(true)}>
           Leave now, in public
         </button>
       ) : (

@@ -3,13 +3,16 @@
 import { formatDollars, sharesToDollars, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
 import { useOpenCard } from "../app/card";
-import { useCast } from "../app/cast";
+import { LOCAL } from "../app/env";
 import { useMember, useRoundTxs } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { setOwnPending, useOwnPending } from "../app/stores";
 import { useFloatActions } from "../app/zama";
+import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
+import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
 import { RecentRounds } from "../features/safety";
+import { Fold } from "./Fold";
 import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
@@ -94,56 +97,82 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   );
 }
 
+const OPENED_BY = LOCAL ? "opened by the mock that stands in for Zama's key network" : "decrypted by Zama's key network, checked on chain";
+
 function netText(round: RoundView) {
-  if (round.state === "open") return "Net: nothing is decrypted until the round closes.";
+  if (round.state === "open") return "Nothing is decrypted until the round closes.";
   if (round.rescued) return "Net: nothing went to Venus, and every member got their exact amount back. The net itself stays publicly readable.";
   if (round.rescueOpen) return "Net: not settled in time, so nothing goes to Venus.";
   if (round.state === "closed") return "Net: waiting for Zama's key network.";
   const redeem = (round.netRedeem ?? 0n) > 0n;
   const dollars = redeem ? (round.netRedeem! * (round.dollarsPerShare ?? 0n)) / 1_000_000_000n : (round.netSupply ?? 0n);
-  return `Net ${formatDollars(dollars)} U ${redeem ? "out of" : "into"} Venus: decrypted by Zama's key network, checked on chain.`;
+  return <><strong>Net {formatDollars(dollars)} U {redeem ? "out of" : "into"} Venus</strong>: {OPENED_BY}.</>;
 }
 
-export function RoundPanel({ d, round, pool }: { d: Deployment; round: RoundView; pool: PoolView }) {
-  const cast = useCast();
-  const house = round.members.filter((m) => cast.labels[m]?.label.toLowerCase().startsWith("house")).length;
+/** What becomes of the two totals. With one side empty the net is the other side's total, and saying "sealed" would be false. */
+function Totals({ d, round }: { d: Deployment; round: RoundView }) {
+  const [known] = useRoundKinds(d, [round]);
+  if (!known) return null; // who joined and who left is not read yet
+  const empty = emptySide(known);
+  const open = round.state === "open";
+  if (empty)
+    return (
+      <li data-testid="one-sided">
+        {empty === "exit" ? (open ? "Nobody is leaving in this round so far" : "Nobody left in this round") : open ? "Nobody is joining in this round so far" : "Nobody joined in this round"}
+        , so the net {open ? "would be" : "is"} the {empty === "exit" ? "join" : "exit"} total: public{open && " once it closes"}. Each person's own amount stays sealed.
+      </li>
+    );
+  if (open) return null;
   return (
-    <section className="panel round">
-      <div className="panel-head">
-        <h2 data-testid="round-id">Round {round.id}</h2>
-        <span className={`state state-${round.state}`} data-testid="round-state">{round.rescued ? "rescued" : round.state}</span>
-        <span data-testid="round-members">
-          {round.state !== "open"
-            ? `${round.members.length} members`
-            : round.members.length < pool.minMembers
-              ? `${round.members.length} of ${pool.minMembers} members needed to close`
-              : `${round.members.length} members; it can close`}
-        </span>
-      </div>
-      {round.state === "open" && house > 0 && (
-        <p className="note" data-testid="house-note">
-          {house} house {house === 1 ? "member (ours) is" : "members (ours) are"} in this round.
-        </p>
-      )}
-      {round.members.length === 0 ? (
-        <p className="empty">Nobody is in this round yet. Add to the pool to be its first member.</p>
-      ) : (
-        <ul className="members">
-          {round.members.map((m) => (
-            <MemberRow key={m} d={d} round={round} member={m} exchangeRate={pool.exchangeRate} />
-          ))}
-        </ul>
-      )}
-      <Stepper d={d} round={round} />
+    <>
+      <li>Join total: sealed. The pool never publishes it.</li>
+      <li>Exit total: sealed. The pool never publishes it.</li>
+    </>
+  );
+}
+
+/** `aside`: a finished round under a busier one. Its result stays in view and the rest folds away. */
+export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: RoundView; pool: PoolView; aside?: boolean }) {
+  const count = round.members.length;
+  const head = (
+    <div className="panel-head">
+      <h2 data-testid="round-id">Round {round.id}</h2>
+      <span className={`state state-${round.state}`} data-testid="round-state">{round.rescued ? "rescued" : round.state}</span>
+      <span data-testid="round-members">
+        {round.state !== "open"
+          ? `${count} members`
+          : count < pool.minMembers
+            ? `${count} of ${pool.minMembers} members needed to close`
+            : `${count} members; it can close`}
+      </span>
+    </div>
+  );
+  if (round.state === "open" && count === 0) return <section className="panel round round-empty" id={`round-${round.id}`}>{head}</section>;
+  const members = (
+    <>
+      <ul className="members">
+        {round.members.map((m) => (
+          <MemberRow key={m} d={d} round={round} member={m} exchangeRate={pool.exchangeRate} />
+        ))}
+      </ul>
+      {round.state !== "open" && <Stepper d={d} round={round} />}
+    </>
+  );
+  const settled = round.state === "settled";
+  return (
+    <section className={`panel round ${settled ? "round-settled" : ""}`} id={`round-${round.id}`}>
+      {head}
+      {settled && <MovedVersusSeen d={d} round={round} />}
       <ul className="lines" data-testid="round-lines">
-        <li>Join total: sealed. The pool never publishes it.</li>
-        <li>Exit total: sealed. The pool never publishes it.</li>
+        <Totals d={d} round={round} />
         <li className="net" data-testid="round-net">{netText(round)}</li>
       </ul>
+      {aside ? <Fold title={`Who was in round ${round.id}, and its receipts`} id="round-rest">{members}</Fold> : members}
       {round.state === "closed" && !round.rescueOpen && (
         <ReplayHint after="while this one settles." />
       )}
       <RoundControls deployment={d} round={round} />
+      <TechnicalDetails d={d} round={round} />
       <RecentRounds />
     </section>
   );

@@ -3,20 +3,21 @@
 import { formatDollars, inferences, sharesToDollars, type Address, type Deployment, type RoundView } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useCast } from "../../app/cast";
+import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
 import { pc } from "../../app/env";
 import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useOwnPending } from "../../app/stores";
+import { Fold } from "../../components/Fold";
 import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
 import { takeBack } from "../actions/money";
 import { Progress } from "../actions/parts";
 import { LeaveInPublic } from "../actions/reveal";
 import { useRun, useTask } from "../actions/session";
 import { useRoundTimes } from "../safety/times";
-import { MovedVersusSeen, TechnicalDetails } from "./details";
-import { finishRound, unpaidMembers } from "./finish";
+import { finishRound } from "./finish";
+import { canFinish, useNext, useUnpaid } from "./next";
 import "./round.css";
 
 const same = (a?: string, b?: string) => !!a && a.toLowerCase() === b?.toLowerCase();
@@ -37,29 +38,43 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const whose = you ? "your amount" : "the other member's amount";
   const open = round.state === "open";
   const because = `because we know what our ${seated === 1 ? "wallet" : "wallets"} moved`;
+  // A guest wallet is ours as well, and so is everybody else with a name here.
+  const independent = others.filter((m) => !cast.labels[m]).length;
+  const guest = others.some((m) => cast.labels[m]?.role === GUEST_ROLE);
   return (
     <div className="house">
-      <p data-testid="house-truth">
-        {seated === 1 ? "One of these members is a house wallet run by us." : `${seated === 2 ? "Two" : seated} of these members are house wallets run by us.`}
-        {open && ` ${seated === 1 ? "It takes a seat" : "They take seats"} so that you need ${seated >= needed - 1 ? "no" : "fewer"} other people.`}{" "}
-        {open ? "When the round closes, its net becomes public" : "The round is closed and its net is public"}: what went in less what
-        went out, as one figure.{" "}
-        {others.length > 1
-          ? `We can work out from it what everyone else moved together, ${because}.`
-          : others.length === 1
-            ? `We can work out ${whose} from it, ${because}.`
-            : `If nobody else joins, we can work out your amount from it, ${because}.`}
+      <p>
+        <span data-testid="house-note">
+          {seated} house {seated === 1 ? "member (ours) is" : "members (ours) are"} in this round.
+        </span>{" "}
+        {others.length === 0
+          ? "If you alone join them, we can work out your amount."
+          : `We can work out ${others.length === 1 ? whose : "what everyone else moved together"}.`}
       </p>
       <p data-testid="independent-members">
-        Independent members: {others.length} of {Math.max(needed, round.members.length)}
+        Independent members: {independent} of {Math.max(needed, round.members.length)}
+        {guest && ". Guest wallets do not count: they are ours and we hand their keys to visitors, so anyone with the key can open that amount."}
       </p>
-      {bound && (
-        <p data-testid="outsider-bound">
-          {low !== undefined && high !== undefined
-            ? `An outsider can place ${whose} between ${formatDollars(low)} and ${formatDollars(high)}.`
-            : `Anyone else ${open ? "will get" : "gets"} a range, not the exact figure: ${whose} is ${bound.rule}.`}
+      <Fold title="Why this matters">
+        <p data-testid="house-truth">
+          {seated === 1 ? "One of these members is a house wallet run by us." : `${seated === 2 ? "Two" : seated} of these members are house wallets run by us.`}
+          {open && ` ${seated === 1 ? "It takes a seat" : "They take seats"} so that you need ${seated >= needed - 1 ? "no" : "fewer"} other people.`}{" "}
+          {open ? "When the round closes, its net becomes public" : "The round is closed and its net is public"}: what went in less what
+          went out, as one figure.{" "}
+          {others.length > 1
+            ? `We can work out from it what everyone else moved together, ${because}.`
+            : others.length === 1
+              ? `We can work out ${whose} from it, ${because}.`
+              : `If nobody else joins, we can work out your amount from it, ${because}.`}
         </p>
-      )}
+        {bound && (
+          <p data-testid="outsider-bound">
+            {low !== undefined && high !== undefined
+              ? `An outsider${guest ? " without the guest key" : ""} can place ${whose} between ${formatDollars(low)} and ${formatDollars(high)}.`
+              : `Anyone else${guest ? " without the guest key" : ""} ${open ? "will get" : "gets"} a range, not the exact figure: ${whose} is ${bound.rule}.`}
+          </p>
+        )}
+      </Fold>
     </div>
   );
 }
@@ -130,13 +145,9 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
   const pool = usePool(d).data;
   const times = useRoundTimes(d);
   const [refused, setRefused] = useState(false);
-  const unpaid = useQuery({
-    queryKey: ["unpaid", d.pool, round.id, round.state],
-    enabled: round.state !== "open",
-    // Once everyone is paid nothing can change.
-    refetchInterval: (q) => (q.state.data?.length === 0 ? false : EVERY),
-    queryFn: () => unpaidMembers(d, round.id, round.members),
-  }).data;
+  const unpaid = useUnpaid(d, round);
+  // The strip at the top already shows the button and its progress for your own round.
+  const inStrip = useNext(d)?.round.id === round.id;
   const mine = round.members.some((m) => same(m, signer?.address));
   useEffect(() => setRefused(false), [round.id, mine]);
   const held = round.state === "open" && round.members.length < (pool?.minMembers ?? 3);
@@ -149,15 +160,10 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
       if (answer.ok) return finishRound(s, round.id, usual); // someone joined in the meantime
       setRefused(true);
     });
-  const finishable = round.state === "open" ? !held : !round.rescued && (round.state === "closed" || !!unpaid?.length);
+  const finishable = canFinish(round, pool?.minMembers ?? 3, unpaid);
 
   return (
     <>
-      <p className="hint" data-testid="totals-note">
-        The pool never publishes the two totals. If only one member is on a side, that member can make that side's total public; it shows
-        their own amount and nobody else's.
-      </p>
-      {round.state === "settled" && <MovedVersusSeen d={d} round={round} />}
       {(round.state === "open" || mine) && <HouseTruth d={d} round={round} />}
       {round.state === "closed" && <Slow round={round} />}
       {round.rescued && (
@@ -177,7 +183,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
           )}
           {finishable && (
             <button
-              className="button" data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
+              className={`button ${inStrip ? "secondary" : ""}`} data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
               onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}
             >
               {round.rescueOpen ? "Rescue this round" : round.state === "settled" ? "Pay out this round" : "Finish this round"}
@@ -187,8 +193,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
         </div>
       )}
       {!signer && finishable && <p className="hint">Anyone can finish this round. Choose a wallet to press the button.</p>}
-      <Progress of={key} />
-      <TechnicalDetails d={d} round={round} />
+      {!inStrip && <Progress of={key} />}
     </>
   );
 }

@@ -1,5 +1,6 @@
-// Your money: sealed until you ask, then opened with one signature and kept current. Also what you put in and what it
-// earned, when nothing but joins has touched the balance.
+// Your money: sealed until you ask, then opened with one signature and kept current. The figure on top is everything this
+// wallet holds hidden, pool balance and private dollars together. What it put in and earned is shown only when nothing but
+// joins has touched the balance; that it earns, and at what rate, always.
 import { abis, formatDollars, readRound, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useOpenCard } from "../../app/card";
@@ -7,11 +8,13 @@ import { recordedPosition, useCast, useSeen } from "../../app/cast";
 import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
 import { useChainDown, useLiveRate, usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
+import { Fold } from "../../components/Fold";
 import { Pending } from "../../components/Pending";
 import { SealedAmount } from "../../components/SealedAmount";
 import { short } from "../../components/Who";
 import { askForFigures, isZero, useFigures } from "../actions/figures";
 import { useRecord } from "../actions/member";
+import { useWaitingRounds } from "../round/next";
 
 type Own = { principal: bigint; since: number; joinTx?: Hash };
 
@@ -81,14 +84,16 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
   );
   if (!position)
     return (
-      <div className="position" data-testid="position-mixed">
-        <p>{value}</p>
-        <p className="hint">
-          This is not only what you added in this browser: money was paid to you or by you, taken out, or added elsewhere. We
-          cannot tell interest apart from that here, so no interest is shown.
-        </p>
-        {cost}
-      </div>
+      <Fold title="How this is worked out">
+        <div className="position" data-testid="position-mixed">
+          <p>{value}</p>
+          <p className="hint">
+            Whatever it has earned is in that figure. How much of it is interest we cannot tell: money was also paid to you or by you,
+            taken out, or added elsewhere.
+          </p>
+          {cost}
+        </div>
+      </Fold>
     );
   const days = Math.max(0, Math.floor((Date.now() - position.since) / 86_400_000));
   const earned = now > position.principal ? now - position.principal : 0n;
@@ -106,6 +111,24 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
   );
 }
 
+/** That the pool balance grows, and how fast: shares x Venus's rate, whoever paid them in. Never "you earned". */
+function Earning({ d, poolUnits }: { d: Deployment; poolUnits: bigint }) {
+  const apr = useLiveRate(d).data;
+  const perDay = apr === undefined ? 0 : (Number(poolUnits) / 1e6) * (apr / 100 / 365);
+  return (
+    <p className="earning" data-testid="earning">
+      {LOCAL
+        ? "In the pool, on a mock Venus market that pays no interest. On the real one it grows at Venus's rate."
+        : apr === undefined
+          ? "Your pool balance grows at Venus's rate."
+          : `Your pool balance grows at Venus's rate: ${apr.toFixed(2)}% a year today, ${perDay >= 0.0001 ? `about ${perDay.toFixed(4)}` : "less than 0.0001"} U a day while the rate holds.`}
+    </p>
+  );
+}
+
+/** As the parts are shown, to the cent, so that the total is always their sum on screen. */
+const cents = (units: bigint) => ((units + 5_000n) / 10_000n) * 10_000n;
+
 export function BalanceCard() {
   const d = shownDeployment();
   const { signer } = useSigner();
@@ -114,33 +137,46 @@ export function BalanceCard() {
   const cast = useCast();
   const openCard = useOpenCard();
   const { wanted, handles, figures, updating, failed, retry, received } = useFigures();
+  const waiting = useWaitingRounds(d, signer?.address);
   useSeen(received ? Boolean(cast.labels[received.from]) : undefined);
   if (!d || !signer || !handles || (isZero(handles.share) && isZero(handles.dollar))) return null;
   const open = figures && rate !== undefined;
   const state = wanted && !failed ? "decrypting" : "sealed";
   const from = received && (cast.labels[received.from]?.label ?? short(received.from));
+  const inPool = open ? sharesToDollars(figures.shareUnits, rate) : 0n;
 
   return (
-    <section className="panel balance">
-      <h2>Your pool balance</h2>
+    <section className="panel balance" id="balance">
+      <h2>Your hidden money</h2>
+      <div className="balance-line">
+        <span className="figure" data-testid="bal-total">
+          {open ? `${formatDollars(cents(inPool) + cents(figures.privateDollarUnits))} U` : <SealedAmount state={state} size="large" />}
+        </span>
+        {!wanted && <button className="button" data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
+      </div>
       {received && (
         <p className="received">
           <span data-testid="received-amount">Received from {from}: <b>{formatDollars(received.dollarValueUnits)} U</b></span>{" "}
           {received.hash && <button className="quiet" onClick={() => openCard(received.hash!)}>What the explorer shows</button>}
         </p>
       )}
-      <div className="balance-line">
-        <span className="figure" data-testid="bal-pool">
-          {open ? `${formatDollars(sharesToDollars(figures.shareUnits, rate))} U` : <SealedAmount state={state} size="large" />}
-        </span>
-        {!wanted && <button className="button" data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
-      </div>
-      {open && figures.shareUnits > 0n && <p className="earning">{LOCAL ? "In the pool. The mock market pays no interest." : "Still earning."}</p>}
+      {open && (
+        <ul className="split">
+          <li>In the pool, on Venus: <b data-testid="bal-pool">{formatDollars(inPool)} U</b></li>
+          <li className="private-line">Private dollars, not on Venus: <b data-testid="bal-private-dollars">{formatDollars(figures.privateDollarUnits)}</b></li>
+        </ul>
+      )}
+      {waiting.length > 0 && (
+        <p className="hint" data-testid="bal-waiting">Not counted here: what you have waiting in round {waiting.join(" and ")}.</p>
+      )}
+      {signer.kind === "guest" && (
+        <p className="warn" data-testid="guest-note">
+          This guest wallet is ours and we hand its key to every visitor, so anyone can open these amounts. Use your own wallet for amounts of your own.
+        </p>
+      )}
+      {open && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
       {open && !updating && <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />}
-      <p className="private-line">
-        Private dollars (hidden): <b data-testid="bal-private-dollars">{open ? formatDollars(figures.privateDollarUnits) : <SealedAmount state={state} />}</b>
-      </p>
-      {wanted && updating && !failed && <Pending step={figures ? "Your balance changed; opening the new one" : "Zama's network is opening your balance for you"} />}
+      {wanted && updating && !failed && <Pending step={figures ? "Your balance changed; opening the new one" : `${LOCAL ? "The mock" : "Zama's network"} is opening your balance for you`} />}
       {failed && (
         <p className="warn" role="alert">
           {down ? `Your balance cannot be opened while this page cannot reach ${CHAIN_NAME}.` : "Zama's network did not open your balance."} Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>

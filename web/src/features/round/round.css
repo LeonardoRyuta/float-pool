@@ -1,7 +1,14 @@
-.house { display: grid; gap: 4px; border-left: 4px solid var(--line); padding-left: 14px; color: var(--soft); }
+.house { display: grid; gap: 4px; color: var(--soft); font-size: 16px; }
+.house .fold { border: 0; padding: 0; }
 .held { display: grid; gap: 12px; justify-items: start; background: #fff3dc; border-left: 5px solid #d88a00; border-radius: 6px; padding: 16px 18px; }
 .round-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-.moved { font-size: 21px; }
+/* The centre of a settled round, and of the video: readable when a 1080p recording is shown at half size. */
+.round { container-type: inline-size; }
+.moved { display: grid; gap: 4px; padding: 18px 22px; border-radius: 10px; background: #e3f2ea; }
+.moved-line { font-size: clamp(27px, 5.5cqi, 56px); line-height: 1.12; font-weight: 600; font-stretch: 100%; letter-spacing: -.01em; }
+.moved-line b { font-weight: 850; font-stretch: 112%; }
+.moved-net { color: var(--earn); }
+.moved .disclosed { margin-top: 6px; }
 .technical > summary { cursor: pointer; font-weight: 600; color: var(--seal); }
 .technical[open] { display: grid; gap: 14px; }
 .technical ul { display: grid; gap: 4px; }

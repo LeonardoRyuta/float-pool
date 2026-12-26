@@ -1,4 +1,4 @@
-const STEPS = ["Get test dollars", "Add to the pool", "Watch it earn"];
+const STEPS = ["Get test dollars", "Add to the pool", "Finish the round"];
 
 /** `current` is the next thing to do (1 to 3); 0 while there is no wallet. */
 export function Rail({ current }: { current: number }) {

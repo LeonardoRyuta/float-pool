@@ -6,6 +6,7 @@ import { LOCAL, shownDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
 import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
+import { Fold } from "./Fold";
 import { Reading } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
@@ -33,26 +34,31 @@ function net(r: RoundView) {
   return `${formatDollars(r.netSupply ?? 0n)} U into Venus`;
 }
 
+const Net = ({ r }: { r: RoundView }) => (
+  <li>
+    <span>Round {r.id}: {r.members.length} {r.members.length === 1 ? "member" : "members"}</span>
+    <b>{net(r)}</b>
+  </li>
+);
+
 function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
   const rounds = useRecentRounds(d, pool.currentRound);
   const busy = rounds.find((r) => r.members.length > 0);
   return (
     <>
       <p className="figure">{formatDollars(pool.poolValueDollarUnits)} U</p>
-      <p>in Venus for the whole pool, read from the chain.</p>
+      <p>in Venus for the whole pool.</p>
       {busy && (
         <ul className="outside-wallets">
           {busy.members.map((m) => <Wallet key={m} d={d} round={busy.id} member={m} />)}
         </ul>
       )}
-      <ul className="nets">
-        {rounds.map((r) => (
-          <li key={r.id}>
-            <span>Round {r.id}: {r.members.length} {r.members.length === 1 ? "member" : "members"}</span>
-            <b>{net(r)}</b>
-          </li>
-        ))}
-      </ul>
+      <ul className="nets">{rounds.slice(0, 3).map((r) => <Net key={r.id} r={r} />)}</ul>
+      {rounds.length > 3 && (
+        <Fold title="Earlier rounds">
+          <ul className="nets">{rounds.slice(3).map((r) => <Net key={r.id} r={r} />)}</ul>
+        </Fold>
+      )}
     </>
   );
 }
@@ -67,10 +73,11 @@ export function OutsiderPanel() {
         {open ? "Back to what you see" : "What an outsider sees"}
       </button>
       <aside className={`outsider ${open ? "outsider-open" : ""}`} data-testid="outsider-panel">
+        <div className="outsider-in">
         <h2>What an outsider sees</h2>
         <section data-testid="outsider-public">
           <h3>Public</h3>
-          <p>Every address, who joined or left each round, what was made private or public, each round's net, and the pool total.</p>
+          <p>Every address, who joined or left, what was made private or public, each round's net, the pool total.</p>
           {!d && <p className="empty">{LOCAL ? "There is no pool on this local chain yet" : "The Float pool is not deployed on the testnet yet"}, so there is nothing to list.</p>}
           {d && !pool.data && <p><Reading /></p>}
           {d && pool.data && <Public d={d} pool={pool.data} />}
@@ -79,7 +86,7 @@ export function OutsiderPanel() {
           <h3>Hidden</h3>
           <ul className="hidden-list">
             <li><span>Each member's amount, unless they leave alone or cash out</span><SealedAmount /></li>
-            <li><span>Each round's join total and exit total: the pool never publishes them</span><SealedAmount /></li>
+            <li><span>The join total and exit total of a round that has both. With only one, the net is that total</span><SealedAmount /></li>
             <li><span>Every payment amount</span><SealedAmount /></li>
           </ul>
         </section>
@@ -87,7 +94,8 @@ export function OutsiderPanel() {
           <h3>What can be worked out</h3>
           <WorkedOut />
         </section>
-        <DecryptTable />
+        <Fold title="Who can read what"><DecryptTable /></Fold>
+        </div>
       </aside>
     </>
   );

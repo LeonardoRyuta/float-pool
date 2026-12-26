@@ -10,6 +10,7 @@ import { LOCAL, onRescueDemo, pc, REPO, rescueWait, shownDeployment } from "../.
 import { usePool, useRecentRounds } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { SealedAmount } from "../../components/SealedAmount";
+import { Fold } from "../../components/Fold";
 import { Who } from "../../components/Who";
 import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
 import { useRoundTimes } from "./times";
@@ -65,6 +66,25 @@ export function WorkedOut() {
   const open = (id: number) => rounds.some((r) => r.id === id && r.state === "open");
   const about = (who: Address) => all.filter((i): i is Inference & { subject: Address } => i.who === "outsider" && i.subject === who);
 
+  const rows = amounts.map(({ who, leftInPublic }) => {
+    const lines: ReactNode[] = about(who).map((i) =>
+      i.round === undefined ? (
+        <span key="paid">was paid at least {formatDollars(i.lowDollarUnits!)}. How much more: <SealedAmount /></span>
+      ) : i.lowDollarUnits !== undefined ? (
+        <span key={i.round}>round {i.round}: an amount from {formatDollars(i.lowDollarUnits)} to {formatDollars(i.highDollarUnits!)}.</span>
+      ) : (
+        <span key={i.round}>round {i.round}: an amount {i.rule}{open(i.round!) && ", once it closes"}.</span>
+      ),
+    );
+    if (leftInPublic > 0n) lines.push(<span key="alone">left alone, in public, with {formatDollars(leftInPublic)}.</span>);
+    const you = who === signer?.address;
+    return {
+      first: you || lines.length > 0,
+      row: <li key={who}><Who address={who} you={you} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
+    };
+  });
+  const rest = rows.filter((r) => !r.first);
+
   return (
     <div className="worked-out" data-testid="worked-out">
       <ul>
@@ -76,26 +96,12 @@ export function WorkedOut() {
         )}
         {general.map((i) => <li key={i.text}>{i.text}</li>)}
       </ul>
-      <ul className="about">
-        {amounts.map(({ who, leftInPublic }) => {
-          const lines: ReactNode[] = about(who).map((i) =>
-            i.round === undefined ? (
-              <span key="paid">was paid at least {formatDollars(i.lowDollarUnits!)}. How much more: <SealedAmount /></span>
-            ) : i.lowDollarUnits !== undefined ? (
-              <span key={i.round}>round {i.round}: an amount from {formatDollars(i.lowDollarUnits)} to {formatDollars(i.highDollarUnits!)}.</span>
-            ) : (
-              <span key={i.round}>round {i.round}: an amount {i.rule}{open(i.round!) && ", once it closes"}.</span>
-            ),
-          );
-          if (leftInPublic > 0n) lines.push(<span key="alone">left alone, in public, with {formatDollars(leftInPublic)}.</span>);
-          return (
-            <li key={who}>
-              <Who address={who} you={who === signer?.address} />
-              {lines.length ? lines : <span>nothing yet.</span>}
-            </li>
-          );
-        })}
-      </ul>
+      <ul className="about">{rows.filter((r) => r.first).map((r) => r.row)}</ul>
+      {rest.length > 0 && (
+        <Fold title={`${rest.length} other ${rest.length === 1 ? "wallet" : "wallets"}: nothing yet`} id="nothing-yet">
+          <ul className="about">{rest.map((r) => r.row)}</ul>
+        </Fold>
+      )}
     </div>
   );
 }
