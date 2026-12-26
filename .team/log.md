@@ -260,3 +260,83 @@ root typecheck OK
 checked 12 commits, 76 tracked files, 14 key files
 check:commits OK
 ```
+
+## WP-04: local mock stack and unit tests (2026-12-26)
+
+Built: `test/` (Hardhat 3 with Zama's official plugin `@fhevm/hardhat-plugin-v3` 0.14.1, the versions Zama's Hardhat template resolves for `@fhevm/solidity` 0.14.9), `test/mocks/MockVToken.sol` (mock U and vU with adjustable rate, failure code and fee), 24 tests, `pnpm local`, CI job `test`. The fallback was not needed. No contract bug found. Nothing broadcast.
+
+The tests deploy the bytecode in `contracts/out` (what `pnpm compile` produces), decrypt and prove with the mock stack's KMS signers, and settle against the real verifier contract of that stack (no stub). Three temporary mutations of `FloatPool.sol` were each caught: member count not lowered on take-back (1 failing), RateMoved check removed (1), pending join not cleared (9).
+
+**Open, for the owner of `packages/core` (not changed here):** `createLocalZama` cannot encrypt against `pnpm local` ("... is not in the list of coprocessor signers"). The SDK's `hardhat` preset has another gateway domain than the stack of `@fhevm/host-contracts-cleartext` 0.14.1. Fix in `packages/core/src/local.ts`: add to the chain object
+`gatewayChainId: 100733346448153, verifyingContractAddressDecryption: "0xEaaA2FC6BC259dF015Aa7Dc8e59e0B67df622721", verifyingContractAddressInputVerification: "0x6189F6c0c3E40B4a3c72ec86262295D78d845297"`.
+With these three values, `@zama-fhe/sdk` 3.10.0 encrypt, join, user-decrypt, close, public decrypt, settle and claim all worked against `pnpm local`.
+
+Notes: the plugin declares Node >=22.23.4; everything here ran on 22.17.0 (install warns only). Node 22.17 ignores the grep pattern Hardhat's runner passes, so `test/hh.mjs` hands `--grep` to Node as `--test-name-pattern`. `pnpm local` uses port 8545, also gives the wallets of `evidence/wallets.json` 10 local BNB, and the mock vToken's rate moves only through `setExchangeRate`. On Windows stop it by its listening PID. Known design limit, not a bug: `minMembers` counts addresses, so one person with several wallets (or zero-amount joins) can fill a round.
+
+Acceptance, run fresh after rebasing on c87ecf4:
+
+```
+$ pnpm test
+Running node:test tests
+
+  open round
+    ✔ close below three members reverts RoundHeld (512ms)
+    ✔ take back lowers the member count: three join, two take back, close reverts RoundHeld(1,3) (746ms)
+    ✔ take back pays a pending amount once: the second take back moves nothing (98ms)
+    ✔ take back returns both a pending join and a pending exit, exactly (629ms)
+    ✔ a member who joins again after a take back, twice, or also leaves is counted once (371ms)
+    ✔ a join above the balance counts as zero (242ms)
+    ✔ only the two wrappers can report a transfer to the pool: OnlyToken for anyone else
+
+  paid once, never both
+    ✔ a pending amount is claimed once; claim before settle, settle twice and rescue after settle revert WrongState (421ms)
+    ✔ rescue only after the deadline: TooEarly before it, one payment after it, and no settle or claim (348ms)
+
+  who can do and read what
+    ✔ release can be called only by the pool, and the pool is set once, by the deployer
+    ✔ only the member can user-decrypt a pending amount, round totals are never public and only the net is (414ms)
+    ✔ sender and receiver can decrypt a payment, a third member cannot, and the pool is untouched (1474ms)
+    ✔ breadcrumbs hold block numbers and kinds, survive the claim, and pool transfers never overwrite a payment (1229ms)
+    ✔ cash out is a two-step unwrap with a proof, and the public counters record both directions (337ms)
+
+  netted rounds
+    ✔ supply round: Venus receives exactly the decrypted net, proven to the real KMS verifier (1428ms)
+    ✔ netted round to a supply: only the difference between joins and the leaver reaches Venus (815ms)
+    ✔ netted round to a redeem: only the excess of the leavers is redeemed from Venus (746ms)
+    ✔ solvency: both wrappers and the pool cover what they owe after every round, before and after every claim (1455ms)
+    ✔ settle needs a valid proof: wrong values, an empty proof and another round's proof are rejected (1214ms)
+    ✔ settle happens only before the deadline: TooLate afterwards (908ms)
+    ✔ RateMoved: settle refuses a Venus rate above the buffer and rescue returns the exact amounts (2567ms)
+    ✔ RateMoved boundary: a rise equal to the buffer still settles and stays solvent (529ms)
+    ✔ Venus paying less than the pinned rate reverts VenusShortfall, so members are never short (349ms)
+    ✔ a Venus error code reverts settle with VenusError and the round can still be rescued (365ms)
+
+
+24 passing (24 nodejs)
+
+$ pnpm test -- --grep "RateMoved|take back"
+6 passing (6 nodejs)
+$ pnpm local
+Local mock chain (31337) on http://127.0.0.1:8545
+  pool       0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+  dollars    0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
+  shares     0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9
+  underlying 0x5FbDB2315678afecb367f032d93F642f64180aa3
+  vToken     0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
+Ten test accounts, 1000 mock U each:
+  0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+  0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+  0x90F79bf6EB2c4f870365E785982E1f101E93b906
+  0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
+  0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc
+  0x976EA74026E726554dB657fA54763abd0C3a0aa9
+  0x14dC79964da2C08b23698B3D3cc7Ca32193d9955
+  0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f
+  0xa0Ee7A142d267C1f36714E4a8F75612F20a79720
+Written packages/core/deployments/31337.json. Ctrl+C to stop.
+D:\hack-scratch\bnb\build\wt-wp04\test:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @float/test@0.1.0 local: `node ../contracts/compile.mjs && node hh.mjs run local.ts`
+Exit status 1
+(listening on 127.0.0.1:8545; stopped by PID afterwards)
+```
