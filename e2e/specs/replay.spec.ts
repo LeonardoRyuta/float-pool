@@ -136,7 +136,7 @@ test.describe("replay", () => {
   test("replay: ticks when the RPC agrees, and the fixture label is on screen", async ({ page }) => {
     await open(page);
     await expect(page.getByTestId("replay-fixture-label")).toContainText("Fixture, not a real run");
-    await expect(page.getByTestId("replay-run")).toContainText("Fixture, not a real run");
+    await expect(page.getByTestId("replay-run").last()).toContainText("Fixture, not a real run");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Replay a test fixture");
     await expect(page.locator("main")).not.toContainText("The chain agrees");
     await expect(page.getByTestId("replay-step")).toHaveCount(FIXTURE.steps.length);

@@ -1117,7 +1117,7 @@ Each point has a test in `e2e/specs/ux.spec.ts`; the netted line is in `truth.sp
 
 ```
 pnpm e2e (fresh chain)                     73 passed, 10 skipped, 0 failed (10.7 min)
-  the 10 skipped are all of replay.spec.ts, which reads runs recorded on chain 97
+  the 10 skipped are all of replay.spec.ts, which needs the chain 97 build: there 10 passed
   run on cf2ed69; after it only tests changed: one added in hardening.spec.ts, a picture in ux.spec.ts,
   and the capture layout's receipt lost its shadow, which reached under the face cam (shell and truth specs again: 24 passed)
 pnpm e2e hardening.spec.ts                 14 passed (with the declined-signature test)
@@ -1130,7 +1130,8 @@ pnpm check:commits                         OK
 ```
 
 Known gaps
-- The sentence with the live rate and the amount a day has only been type-checked: the mock has no rate model and no pool is deployed on chain 97.
+- Looked at on BSC testnet without a wallet only (after rebasing on the frozen pool): the rate reads 2.00% a year, `/app` is 2.0 screens, the replay specs pass with the recorded runs (one test expected no recorded runs and was corrected). The balance card's sentence with the amount a day needs a member's wallet and has not been seen there.
+- The new house ranges are in the keeper's next start. No recorded run on the frozen pool has a house wallet in it; had there been rounds with the old ranges, the page would show wrong ranges for them.
 - On the mock chain the keeper's stand-in (development account 7) is unlabelled, because `tools/local-house.json` lists the house only. On chain 97 it is labelled.
 - A phone still needs about 3 screens for the app.
 - The clock message and the slow key network were tested on a mock that repeats the relayer's measured words, not against the relayer.
