@@ -297,3 +297,65 @@ test("verifyRun: pass, fail only on a contradiction, not re-checked without a re
   assert.equal(bad.steps[0]!.result, "fail");
   assert.ok(!bad.pass);
 });
+
+// ---------------------------------------------------------------- finishRound
+
+/** A pool state machine behind just enough of the two viem clients. */
+function fakePool(now: bigint) {
+  const members = [addr(0xa), addr(0xb), addr(0xc)];
+  const pending = new Set(members);
+  const rounds = new Map([[1, 0]]); // id -> state
+  let current = 1;
+  const calls: string[] = [];
+  const round = (id: number) => ({
+    state: rounds.get(id) ?? 0, members: 3, closedAt: 100n, deadline: 3700n, sharesPerDollar: 1n, dollarsPerShare: 1n,
+    netSupplyHandle: hash(1), netRedeemHandle: hash(2), netSupply: 5n, netRedeem: 0n, closedBlock: 2n, settledBlock: 3n,
+  });
+  const pc = {
+    readContract: async ({ functionName, args }: any) => {
+      if (functionName === "currentRound") return BigInt(current);
+      if (functionName === "rounds") return round(Number(args[0]));
+      if (functionName === "membersOf") return Number(args[0]) === 1 ? members : [];
+      if (functionName === "pendingOf") return [pending.has(args[1]) ? hash(5) : hash(0), hash(0)];
+      throw new Error(functionName);
+    },
+    getBlock: async () => ({ timestamp: now }),
+    simulateContract: async () => ({}),
+    estimateContractGas: async () => 100n,
+    getTransactionReceipt: async () => ({ logs: [] }),
+    waitForTransactionReceipt: async () => ({ status: "success", blockNumber: 1n, gasUsed: 1n }),
+  } as unknown as PublicClient;
+  const wc = {
+    account: { address: addr(9) }, chain: bscTestnet,
+    writeContract: async ({ functionName, args }: any) => {
+      calls.push(functionName);
+      if (functionName === "close") (rounds.set(1, 1), (current = 2));
+      if (functionName === "settle") rounds.set(1, 2);
+      if (functionName === "claim" || functionName === "rescue") pending.delete(args[1]);
+      return hash(calls.length);
+    },
+  } as any;
+  const zama = { publicDecrypt: async () => ({ values: [5n, 0n], encoded: "0x", proof: "0x01", ms: 1 }) } as unknown as ZamaClient;
+  return { calls, rounds, pending, members, run: () => actions({ pc, wc, zama, d: D }).finishRound(), open: () => (current = 2) };
+}
+
+test("finishRound closes, settles and claims; a second call does nothing", async () => {
+  const s = fakePool(200n);
+  assert.equal((await s.run()).length, 5);
+  assert.deepEqual(s.calls, ["close", "settle", "claim", "claim", "claim"]);
+  assert.deepEqual(await s.run(), []);
+});
+
+test("finishRound resumes a half-claimed round and rescues one past its deadline", async () => {
+  const half = fakePool(200n);
+  half.rounds.set(1, 2);
+  half.open();
+  half.pending.delete(half.members[0]!);
+  await half.run();
+  assert.deepEqual(half.calls, ["claim", "claim"]);
+  const late = fakePool(4000n);
+  late.rounds.set(1, 1);
+  late.open();
+  await late.run();
+  assert.deepEqual(late.calls, ["rescue", "rescue", "rescue"]);
+});
