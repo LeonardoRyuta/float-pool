@@ -5,7 +5,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, RPC, test, useTestKey } from "../fixtures";
 import {
   addToPool, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc,
-  seatHouse, shot, visitor,
+  seatHouse, shot, tab, visitor,
 } from "../local";
 
 const advance = async (seconds: number) => {
@@ -27,7 +27,7 @@ test.describe("truth", () => {
     await finish(page);
     await show(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("90.00 U");
-    await expect(page.getByTestId("position-mixed")).toContainText("no interest is shown");
+    await expect(page.getByTestId("position-mixed")).toContainText("How much of it is interest we cannot tell");
     await expect(page.locator(".balance")).not.toContainText("Interest:");
     await expect(page.locator(".balance")).not.toContainText("Put in");
     await shot(page, "p0-1", page.locator(".balance"));
@@ -44,7 +44,7 @@ test.describe("truth", () => {
     await finish(page);
     await show(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("150.00 U");
-    await expect(page.getByTestId("position-mixed")).toBeVisible();
+    await expect(page.getByTestId("position-mixed")).toBeAttached();
     await expect(page.locator(".balance")).not.toContainText("Put in");
 
     const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
@@ -70,7 +70,7 @@ test.describe("truth", () => {
       await expect(rows.nth(i).locator(".tag")).toContainText(["ours"]);
       await expect(rows.nth(i)).toContainText(HOUSE[i]!.address.slice(0, 6));
     }
-    await expect(page.getByTestId("house-note")).toContainText("2 house members (ours) are in this round.");
+    await expect(page.getByTestId("house-note")).toHaveText("2 house members (ours) are in this round.");
     await expect(page.getByTestId("house-truth")).toContainText("Two of these members are house wallets run by us.");
   });
 
@@ -100,7 +100,7 @@ test.describe("truth", () => {
     await seatHouse();
     await addToPool(page, "100.00");
     await expect(ownRow(page)).toContainText("opened for you; sealed on the explorer");
-    await expect(page.locator(".round").first().getByTestId("round-lines")).toContainText("Exit total: sealed. The pool never publishes it.");
+    await expect(page.locator(".round").first().getByTestId("one-sided")).toContainText("Nobody is leaving in this round so far, so the net would be the join total");
     await expect(page.getByTestId("decrypt-table")).toContainText("A member alone on a side can publish that side's total");
     await expect(page.getByTestId("added")).toContainText("so we can work it out");
     await noFalseClaims(page);
@@ -128,6 +128,7 @@ test.describe("truth", () => {
       disclosed: { [disclosedKey(d.pool, id)]: { joins: { [who.cy]: "100000000" }, exits: {} } },
     };
     await visitor(page, useTestKey, ana, more);
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(who.ben);
     await page.getByTestId("pay-amount").fill("80");
     await page.getByTestId("pay").click();
@@ -135,6 +136,7 @@ test.describe("truth", () => {
 
     const phone = await context.newPage(); // Ben, in another tab of the same browser
     await visitor(phone, useTestKey, ben, more);
+    await tab(phone, "leave");
     await phone.getByTestId("leave-all").click();
     await expect(ownRow(phone)).toContainText("Your 80.00 out");
     await page.bringToFront();
@@ -146,6 +148,20 @@ test.describe("truth", () => {
     await expect(caption).toContainText("Only 220 was ever decrypted.");
     await expect(caption.getByTestId("disclosed-label")).toContainText("amounts we chose (not readable on chain); 2 of 3 read by this browser's own wallets");
     await shot(page, "p1-2", panelOf(page, id));
+    // design-6: large enough for a 1080p recording shown at half size, the largest words of the round, and the receipt beside it.
+    const size = (sel: string) => panelOf(page, id).locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    expect(await size(".moved-line")).toBeGreaterThanOrEqual(48);
+    expect(await size(".moved-line")).toBeGreaterThan(await size(".net strong"));
+    await panelOf(page, id).getByRole("button", { name: /^Sent to Venus/ }).click();
+    const receipt = page.getByTestId("explorer-card");
+    await expect(receipt.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
+    for (const width of [1920, 1440, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [words, sheet] = [(await caption.boundingBox())!, (await receipt.boundingBox())!];
+      expect(words.x + words.width, `the receipt leaves the line readable at ${width}`).toBeLessThanOrEqual(sheet.x);
+    }
+    await receipt.getByRole("button", { name: "Close", exact: true }).click();
 
     // Another browser does not know Ana's and Ben's amounts, and does not guess them.
     const other = await browser.newContext({ baseURL, serviceWorkers: "block" });
@@ -203,6 +219,7 @@ test.describe("truth", () => {
     await page.getByTestId("pay-amount").fill("5.5");
     await expect(page.getByTestId("amount-hint")).toHaveCount(0);
     const good = HOUSE[0].address;
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(good.replace(/[a-f]/, (c) => c.toUpperCase()));
     await expect(page.locator(".actions")).toContainText("This address has a typo");
     await page.getByTestId("pay-to").fill(good.slice(0, -1));

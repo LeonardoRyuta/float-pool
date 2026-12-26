@@ -7,7 +7,7 @@ import { parseEther, zeroAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, installInjectedWallet, RPC, test, useTestKey } from "../fixtures";
 import {
-  addToPool, as, d, dev, DOLLAR, emptyRound, finish, giveBalance, HOUSE, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, visitor,
+  addToPool, as, d, dev, DOLLAR, emptyRound, finish, giveBalance, HOUSE, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, openHistory, visitor,
 } from "../local";
 
 async function wholeWay(page: Page) {
@@ -21,6 +21,7 @@ async function wholeWay(page: Page) {
   await expect(page.getByTestId("bal-private-dollars")).toHaveText("900.00");
   await expect(page.getByTestId("position-card")).toContainText("Put in: 100.00 U. Now: 100.00 U =");
 
+  await tab(page, "pay");
   await page.getByTestId("pay-to").fill(dev(5).address);
   await page.getByTestId("pay-amount").fill("10");
   await page.getByTestId("pay").click();
@@ -28,6 +29,7 @@ async function wholeWay(page: Page) {
   await expect(page.getByTestId("bal-pool")).toHaveText("90.00 U");
 
   await seatHouse();
+  await tab(page, "leave");
   await page.getByTestId("leave-all").click();
   await expect(ownRow(page)).toContainText("Your 90.00 out");
   await finish(page);
@@ -68,6 +70,7 @@ test.describe("actions", () => {
     const sent = () => pc.getTransactionCount({ address: me.address });
     const before = await sent();
     // First without having opened the balance: the check decrypts it.
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("150");
     await page.getByTestId("pay").click();
@@ -76,20 +79,24 @@ test.describe("actions", () => {
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("pay-refused")).toContainText("Your pool balance is 100.00");
     await expect(page.getByTestId("pay")).toBeDisabled();
+    await tab(page, "add");
     await page.getByTestId("add-to-pool-amount").fill("900");
     await expect(page.getByTestId("whole-amount-warning")).toBeVisible();
     await page.getByTestId("add-to-pool-amount").fill("950");
     await expect(page.getByTestId("add-refused")).toContainText("You have 900.00 private dollars");
     expect(await sent()).toBe(before);
 
+    await tab(page, "pay");
     await page.getByTestId("pay-amount").fill("10");
     for (const notAWallet of [d.pool, d.dollars, d.shares, d.vToken, d.underlying, zeroAddress]) {
       await page.getByTestId("pay-to").fill(dev(5).address);
       await expect(page.getByTestId("pay")).toBeEnabled();
+      await tab(page, "pay");
       await page.getByTestId("pay-to").fill(notAWallet);
       await expect(page.locator(".actions")).toContainText("That is not a person's wallet");
       await expect(page.getByTestId("pay")).toBeDisabled();
     }
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay").click();
     await expect(page.getByTestId("sent-amount")).toContainText("Sent 10.00");
@@ -119,9 +126,10 @@ test.describe("actions", () => {
     await (await as(PAYER)).pay(privateKeyToAccount(key).address, 80n * DOLLAR);
     const ben = await visitor(page, useTestKey, key);
     await page.getByTestId("show-balance").click();
-    await expect(page.getByTestId("received-amount")).toHaveText("Received from Ana: 80.00 U");
+    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer: 80.00 U");
     await expect(page.locator(".worked-out .about li").first()).toContainText("nothing yet");
     await seatHouse();
+    await tab(page, "leave");
     await page.getByTestId("leave-all").click();
     await expect(ownRow(page)).toContainText("Your 80.00 out");
     await finish(page);
@@ -154,6 +162,7 @@ test.describe("actions", () => {
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
 
     // Part of it straight from the pool balance.
+    await tab(page, "leave");
     await page.getByTestId("leave-amount").fill("40");
     await page.getByTestId("leave-public").click();
     await expect(page.getByTestId("leave-public-warning")).toContainText("you took out 40.00 U");
@@ -195,6 +204,7 @@ test.describe("actions", () => {
     await seatHouse();
     await expect(page.getByTestId("house-truth")).toContainText("Two of these members are house wallets run by us.");
     await page.getByTestId("get-test-dollars").click();
+    await tab(page, "add");
     await page.getByTestId("add-to-pool-amount").fill("1000");
     await expect(page.getByTestId("add-refused")).toContainText("Joining with all of it would show anyone your amount");
     await expect(page.getByTestId("add-to-pool")).toBeDisabled();
@@ -251,16 +261,18 @@ test.describe("actions", () => {
     const key = generatePrivateKey();
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(PAYER.address);
     await page.getByTestId("pay-amount").fill("12.50");
     await page.getByTestId("pay").click();
     const list = page.getByTestId("my-payments");
     await expect(list).toContainText("Sent 12.50");
-    await expect(list).toContainText("Ana");
+    await expect(list).toContainText("Payer");
+    await openHistory(page);
     const waiting = page.waitForEvent("download");
     await page.getByTestId("download-csv").click();
     const file = readFileSync(await (await waiting).path(), "utf8");
-    expect(file).toContain(`"Ana","${PAYER.address}","12.50","0x`);
+    expect(file).toContain(`"Payer","${PAYER.address}","12.50","0x`);
     expect(file.trim().split("\r\n")).toHaveLength(2);
     await page.reload();
     await expect(list).toContainText("Sent 12.50");
@@ -272,11 +284,11 @@ test.describe("actions", () => {
     await (await as(PAYER)).pay(privateKeyToAccount(key).address, 25n * DOLLAR);
     await visitor(page, useTestKey, key);
     await page.getByTestId("show-balance").click();
-    await expect(page.getByTestId("received-amount")).toHaveText("Received from Ana: 25.00 U");
+    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer: 25.00 U");
     await page.locator(".received").getByRole("button").click();
     const card = page.getByTestId("explorer-card");
     await expect(card).toContainText("Payment");
-    await expect(card).toContainText("Ana");
+    await expect(card).toContainText("Payer");
     await expect(card.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await card.getByRole("button", { name: "Close" }).click();
     // The round was closed and settled by the keeper stand-in, not from this page.
@@ -284,10 +296,11 @@ test.describe("actions", () => {
     await expect(card.getByTestId("explorer-venus-row")).toContainText("Venus: 200.00 U supplied");
     await card.getByRole("button", { name: "Close" }).click();
     // Technical details: Zama's (mock) access control list is asked live.
-    await page.locator(".round").last().locator("summary").click();
+    const settled = panelOf(page, (await openRound()).id - 1);
+    await settled.locator("details.technical summary").click();
     await expect(page.getByTestId("seal-proof")).toContainText(/Join total 0x.*not publicly decryptable, readable only by the pool contract/);
     await expect(page.getByTestId("seal-proof")).toContainText("checked on chain at");
-    await expect(page.locator(".round").last().getByTestId("totals-note")).toContainText("that member can make that side's total public; it shows their own amount");
+    await expect(settled.getByTestId("totals-note")).toContainText("that member can make that side's total public; it shows their own amount");
     await expect(page.getByTestId("delta-table").locator("tr")).toHaveCount(3);
   });
 
@@ -305,7 +318,7 @@ test.describe("actions", () => {
     await expect(page.getByTestId("moved-vs-seen").getByTestId("disclosed-label")).toBeVisible();
     await disclose("61000000");
     await page.reload();
-    await expect(page.locator(".round").last().getByTestId("round-state")).toHaveText("settled");
+    await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
     await expect(page.getByTestId("moved-vs-seen")).toHaveCount(0);
   });
 

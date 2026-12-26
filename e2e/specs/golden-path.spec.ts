@@ -9,9 +9,9 @@ import type { Locator, Page } from "@playwright/test";
 import { abis, formatDollars, readMember, readPool, readPublicFacts, readRound, readRoundTxs, txUrl } from "@float/core";
 import { encodeAbiParameters, parseAbi, parseEventLogs } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { HEADLINE, LEAVING_NEEDS, TRUST_LINE } from "../../web/src/app/copy";
+import { HEADLINE, LEAVING_NEEDS, SUBHEAD, TRUST_LINE } from "../../web/src/app/copy";
 import { LOCAL } from "../fixtures";
-import { as, noFalseClaims } from "../local";
+import { as, noFalseClaims, openHistory, tab } from "../local";
 import {
   chain, expect, keyOf, nettedRound, onEitherChain, openBalance, payBen, pendingSeen, pool, ROOT, roundPanel, script, SLOW, test,
 } from "../stage";
@@ -46,6 +46,7 @@ test.describe("golden path", () => {
   test("A1 the same payment, in public and in Float", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("headline")).toHaveText(HEADLINE);
+    await expect(page.getByTestId("subhead")).toHaveText(SUBHEAD);
     await expect(page.getByTestId("trust-line")).toHaveText(TRUST_LINE);
     for (const id of ["headline", "trust-line"])
       expect(await page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), `${id} is above the fold`).toBe(true);
@@ -58,16 +59,16 @@ test.describe("golden path", () => {
     await expect(plain).toContainText("Anyone can read this.");
     await expect(plain).not.toContainText(/earning/i);
     await expect(float.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
-    await expect(float).toContainText("sealed. Still earning.");
+    await expect(float).toContainText(LOCAL ? "sealed. Still on Venus." : "sealed. Still earning.");
     // First the replay, second "Try it". While no round is recorded the replay button comes last, says so and is disabled.
     const choices = page.locator(".cta").locator("a, button");
     await expect(choices).toHaveText(LOCAL ? ["Try it", "No real rounds on the mock chain"] : ["Watch a real round (no wallet)", "Try it"]);
     if (LOCAL) await expect(choices.last()).toBeDisabled();
-    await expect(page.getByTestId("user-quote").getByRole("link")).toHaveAttribute("href", /news\.ycombinator\.com/);
+    await expect(page.getByTestId("user-quote").first().getByRole("link")).toHaveAttribute("href", /news\.ycombinator\.com/);
 
     if (LOCAL) {
       // No recorded run exists for a mock chain, and the page has to say so instead of showing one.
-      await expect(plain).toContainText("An example amount, not a recorded payment.");
+      await expect(plain).toContainText("An example, not a recorded payment.");
       await expect(page.getByTestId("net-line")).toHaveCount(0);
       return notChecked("the public payment's explorer card, and the 300 / 80 / 220 line: both come from recorded testnet runs");
     }
@@ -103,7 +104,7 @@ test.describe("golden path", () => {
     await expect(phone.getByTestId("received-amount")).toHaveText("Received from Ana: 80.00 U", SLOW);
     const readable = Date.now();
     expect(await openBalance(phone)).toBeCloseTo(80, 1);
-    await expect(phone.locator(".balance .earning")).toHaveText(LOCAL ? /In the pool/ : "Still earning.");
+    await expect(phone.getByTestId("earning")).toContainText(LOCAL ? "a mock Venus market that pays no interest" : "grows at Venus's rate");
     await noSidewaysScroll(phone);
     // Ben did not send that transaction and never put anything in, and still has its card.
     await readCard(phone, phone.locator(".received").getByRole("button"));
@@ -130,7 +131,7 @@ test.describe("golden path", () => {
     const lines = round.getByTestId("round-lines").locator("li");
     await expect(lines.nth(0)).toHaveText("Join total: sealed. The pool never publishes it.");
     await expect(lines.nth(1)).toHaveText("Exit total: sealed. The pool never publishes it.");
-    await expect(lines.nth(2)).toHaveText("Net 220.00 U into Venus: decrypted by Zama's key network, checked on chain.");
+    await expect(lines.nth(2)).toHaveText(LOCAL ? "Net 220.00 U into Venus: opened by the mock that stands in for Zama's key network." : "Net 220.00 U into Venus: decrypted by Zama's key network, checked on chain.");
     const caption = round.getByTestId("moved-vs-seen");
     await expect(caption).toContainText("300 in, 80 out, both sealed", SLOW);
     await expect(caption).toContainText("Only 220 was ever decrypted.");
@@ -214,6 +215,7 @@ test.describe("golden path", () => {
     const open = await current();
     const nonce = () => chain.getTransactionCount({ address: g.address("dee") });
     const sent = await nonce();
+    await tab(dee, "leave");
     await dee.getByTestId("leave-all").click();
     await expect(dee.getByTestId("leaving")).toBeVisible(SLOW);
     await dee.getByTestId("close-round").first().click();
@@ -229,8 +231,10 @@ test.describe("golden path", () => {
     await expect(held).toHaveCount(0, SLOW);
     await expect.poll(async () => (await readRound(chain, pool(), Number(open))).members.length, SLOW).toBe(0);
     await expect(dee.getByTestId("bal-pool")).toHaveText(`${before.toFixed(2)} U`, SLOW);
+    await dee.getByTestId("limits-link").click();
     await expect(dee.getByTestId("limits-panel")).toContainText("whoever controls two seats in a round of three can work out the third amount, and on this site two house wallets are ours");
     await noFalseClaims(dee);
+    await dee.goBack();
     if (LOCAL) return notChecked("the inset with Eli's recorded public exit");
     await dee.goto("/#/replay/publicexit-01");
     await expect(dee.locator("main")).toContainText("140.00", SLOW);
@@ -322,6 +326,7 @@ test.describe("golden path", () => {
     expect((await readPublicFacts(chain, pool(), ben)).publicDollars - publicBefore).toBe(30_000_000n);
     await expect(phone.getByTestId("bal-private-dollars")).toHaveText(/^(49\.9\d|50\.00)$/, SLOW);
     await noSidewaysScroll(phone);
+    await openHistory(phone);
     await readCard(phone, phone.getByTestId("activity-row").filter({ hasText: "Cashed out" }).getByRole("button"));
     await expect(card(phone)).toContainText("Ben");
     await expect(card(phone)).toContainText("30.00 U");
@@ -337,6 +342,7 @@ test.describe("golden path", () => {
     await stranger.context().close();
 
     const ana = await g.open("ana");
+    await openHistory(ana);
     const mine = ana.getByTestId("my-payments").locator("li").filter({ hasText: "Ben" });
     await expect(mine).toHaveCount(1);
     await expect(mine).toContainText("Sent 80.00");
@@ -349,6 +355,7 @@ test.describe("golden path", () => {
 
   test("A9 if something fails, the limits, and the replay link", async ({ page }) => {
     await page.goto("/#/app");
+    await page.getByTestId("limits-link").click();
     const fails = page.getByTestId("if-fails");
     await expect(fails.locator("li")).toHaveCount(4);
     for (const [i, line] of [/Venus refuses/, /Zama's network never answers/, /rate.*fixed when the round closes.*favours the pool as a whole/, /No owner, no upgrade.*no special rights/].entries())
@@ -385,7 +392,7 @@ test.describe("golden path", () => {
   });
 
   test("A9 the proof links include the privacy page", async ({ page }) => {
-    await page.goto("/#/app");
+    await page.goto("/#/limits");
     const link = page.getByTestId("proof-links").getByTestId("privacy-link");
     await expect(link).toContainText("Privacy: who can read what");
     const file = /\/blob\/main\/(.+)$/.exec((await link.getAttribute("href"))!)![1]!;

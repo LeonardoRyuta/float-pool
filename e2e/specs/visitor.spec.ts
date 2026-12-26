@@ -9,7 +9,7 @@ import { createWalletClient, http, parseEther } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { LOCAL, RPC } from "../fixtures";
-import { gas, noFalseClaims } from "../local";
+import { gas, noFalseClaims, openHistory, tab } from "../local";
 import { chain, expect, keyFile, keyOf, onEitherChain, openBalance, pendingSeen, pool, roundPanel, script, SLOW, test, withKeeper } from "../stage";
 import { record } from "../timings";
 
@@ -32,11 +32,12 @@ async function watchPending(page: Page) {
 
 /** Two house wallets wait in the open round, put there by the keeper. */
 async function houseSeated(page: Page) {
-  await expect(page.locator(".round").first().getByTestId("house-note"), "no house in the open round: is the house keeper running?").toContainText("2 house members (ours)", SLOW);
+  await expect(page.getByTestId("house-note").first(), "no house in the open round: is the house keeper running?").toContainText("2 house members (ours)", SLOW);
 }
 
 /** The card behind the newest line of the activity list. */
 async function newestCard(page: Page, title: RegExp) {
+  await openHistory(page);
   await page.getByTestId("activity-row").filter({ hasText: title }).first().getByRole("button").click();
   await expect(card(page).locator(".rows .row").first()).toBeVisible(SLOW);
   if (!LOCAL) await expect(page.getByTestId("explorer-open-bscscan")).toBeVisible();
@@ -47,6 +48,7 @@ async function newestCard(page: Page, title: RegExp) {
 
 async function add(page: Page, amount: string): Promise<number> {
   const id = await currentRound();
+  await tab(page, "add");
   await page.getByTestId("add-to-pool-amount").fill(amount);
   await page.getByTestId("add-to-pool").click();
   await expect(roundPanel(page, id).getByTestId("own-pending")).toContainText(`Your ${amount} in`, SLOW);
@@ -63,6 +65,7 @@ async function finish(page: Page, id: number, who: Address) {
 }
 
 async function payAnyone(page: Page) {
+  await tab(page, "pay");
   await page.getByTestId("pay-to").fill(ANYONE);
   await page.getByTestId("pay-amount").fill("10");
   await page.getByTestId("pay").click();
@@ -74,6 +77,7 @@ async function payAnyone(page: Page) {
 async function leaveWithEverything(page: Page): Promise<number> {
   await houseSeated(page);
   const id = await currentRound();
+  await tab(page, "leave");
   await page.getByTestId("leave-all").click();
   await expect(roundPanel(page, id).getByTestId("own-pending")).toContainText(/Your \d+\.\d\d out/, SLOW);
   return id;
@@ -163,7 +167,7 @@ async function loneVisitor(page: Page): Promise<number> {
   const me = (await page.getByTestId("signer-address").innerText()) as Address;
 
   await houseSeated(page); // B4, before B3: what is on screen when the visitor arrives
-  const round = page.locator(".round").first();
+  const round = page.locator(".round", { has: page.getByTestId("house-note") }).first();
   await expect(round.getByTestId("house-truth")).toContainText("house wallets run by us");
   await expect(round.getByTestId("house-truth")).toContainText(/we can work out/i);
   await expect(page.getByTestId("recent-rounds").first()).toContainText(/Recent rounds: median \d+ s, worst \d+ s|No round has been settled yet/);
@@ -171,8 +175,8 @@ async function loneVisitor(page: Page): Promise<number> {
   const held = await page.getByTestId("show-balance").or(page.getByTestId("add-to-pool")).first().waitFor(SLOW).then(async () => ((await page.getByTestId("show-balance").isVisible()) ? openBalance(page) : 0));
 
   const id = await add(page, "100.00"); // B3
-  await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
-  await expect(roundPanel(page, id).getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
+  await expect(page.getByTestId("added")).toContainText("Your 100.00 is sealed on the explorer, but this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount. We run the house wallets in this round");
+  await expect(roundPanel(page, id).getByTestId("independent-members")).toContainText("Independent members: 0 of 3. Guest wallets do not count: they are ours");
   await expect(roundPanel(page, id).getByTestId("outsider-bound")).toContainText("between");
   await noFalseClaims(page);
   await finish(page, id, me); // B5

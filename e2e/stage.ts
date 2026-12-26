@@ -17,7 +17,7 @@ import { createPublicClient, http, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { test as base, expect, LOCAL, RPC } from "./fixtures";
-import { emptyRound, giveBalance, onLocalChain, openRound } from "./local";
+import { emptyRound, giveBalance, onLocalChain, openRound, tab } from "./local";
 
 export const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LOCAL_FILE = join(ROOT, "packages/core/deployments/31337.json");
@@ -273,6 +273,7 @@ export async function openBalance(page: Page): Promise<number> {
 
 /** Beat A2, Ana's side. Returns the time of the click and of "Sent". */
 export async function payBen(g: Golden, ana: Page): Promise<{ clicked: number; sent: number }> {
+  await tab(ana, "pay");
   await ana.getByTestId("pay-to").fill(g.address("ben"));
   await ana.getByTestId("pay-amount").fill("80");
   const clicked = Date.now();
@@ -284,9 +285,11 @@ export async function payBen(g: Golden, ana: Page): Promise<{ clicked: number; s
 /** Beat A3: Ben leaves with everything, Ana joins 200 beside Cy's 100, the keeper does the rest. */
 export async function nettedRound(g: Golden, ana: Page, ben: Page): Promise<void> {
   const id = g.rounds.netted;
+  await tab(ben, "leave");
   await ben.getByTestId("leave-all").click();
   await expect(roundPanel(ben, id).getByTestId("own-pending")).toContainText("Your 80.00 out", SLOW);
   await ana.bringToFront();
+  await tab(ana, "add");
   await ana.getByTestId("add-to-pool-amount").fill("200");
   await ana.getByTestId("add-to-pool").click();
   await expect(roundPanel(ana, id).getByTestId("own-pending")).toContainText("Your 200.00 in", SLOW);

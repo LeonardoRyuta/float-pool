@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { abis, getDeployment, readRound, type Address } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
-import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, visitor } from "../local";
+import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, tab, visitor } from "../local";
 import { expect, test } from "../fixtures";
 
 const origin = `${new URL(RPC).origin}/**`;
@@ -83,12 +83,14 @@ test.describe("hardening", () => {
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
     await seatHouse();
+    await tab(page, "leave");
     await page.getByTestId("leave-all").click();
     await expect(page.getByTestId("leaving")).toBeVisible();
     await finish(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
     const before = await nonce(me.address);
     await expect(page.getByTestId("leave-all")).toBeDisabled();
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("1");
     await expect(page.getByTestId("pay-refused")).toContainText("Your pool balance is 0.00. Nothing was sent.");
@@ -137,6 +139,7 @@ test.describe("hardening", () => {
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
     const before = await nonce(address);
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
     await page.getByTestId("pay").dblclick();
@@ -157,6 +160,7 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
     const before = await nonce(address);
     await page.route(origin, (route) => route.abort());
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
     await page.getByTestId("pay").click();
@@ -175,6 +179,7 @@ test.describe("hardening", () => {
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
     const before = await nonce(address);
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
     await expect(page.getByTestId("chain-down")).toHaveCount(0);
@@ -206,6 +211,7 @@ test.describe("hardening", () => {
       gone = (route.request().postData() ?? "").includes("eth_sendRawTransaction");
       return route.continue();
     });
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
     await page.getByTestId("pay").click();
@@ -247,13 +253,15 @@ test.describe("hardening", () => {
   test("rescue button: on the short-delay demo pool, which the page names as such", async ({ page }) => {
     const demo = getDeployment("rescue-demo", 31337);
     const me = await visitor(page);
-    await page.goto("/#/app");
+    await page.goto("/#/limits");
     await page.getByTestId("rescue-demo-link").click();
     const note = page.getByTestId("rescue-demo-note");
     await expect(note).toContainText("The short-delay demo deployment");
     await expect(note).toContainText("a rescue deadline of two minutes instead of one hour");
     await expect(page.getByTestId("rescue-demo-badge")).toBeVisible();
+    await page.getByTestId("limits-link").click();
     await expect(page.getByTestId("if-fails")).toContainText("After two minutes anyone can rescue the round");
+    await page.goBack();
     const id = Number(await pc.readContract({ address: demo.pool, abi: abis.pool, functionName: "currentRound" }));
     await joinAs(dev(5), 60n, demo);
     await joinAs(dev(6), 40n, demo);

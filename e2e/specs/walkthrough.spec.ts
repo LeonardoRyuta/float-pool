@@ -6,7 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 import { abis, getDeployment, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
-import { addToPool, as, dev, finish, gas, giveBalance, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, visitor } from "../local";
+import { addToPool, as, dev, finish, gas, giveBalance, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, openHistory, tab, visitor } from "../local";
 import { expect, keyFile, nettedRound, openBalance, payBen, roundPanel, script, SLOW, test, withKeeper } from "../stage";
 
 const DIR = process.env.FLOAT_WALKTHROUGH_DIR!;
@@ -28,10 +28,11 @@ async function shot(page: Page, beat: string, name: string, did: string, says: L
     words.push((await part.first().innerText()).replace(/\s*\n\s*/g, " / ").replace(/\s+/g, " ").trim());
   }
   await expect(page.getByTestId("local-mock-badge")).toBeVisible();
-  await page.evaluate(() => scrollTo(0, 0));
+  const cardOpen = await card(page).isVisible();
+  if (!cardOpen) await page.evaluate(() => scrollTo(0, 0));
   const file = `${String(lines.length + 1).padStart(2, "0")}-${beat.replace(/\W+/g, "-")}-${name}.png`;
   // A card is a dialog over the window, so it is photographed as the window shows it.
-  await page.screenshot({ path: join(DIR, file), fullPage: !(await card(page).isVisible()), animations: "disabled" });
+  await page.screenshot({ path: join(DIR, file), fullPage: !cardOpen, animations: "disabled" });
   lines.push(`${lines.length + 1}. [${file}](${file}) | **${beat}** | ${did} | ${words.map((w) => `"${w}"`).join(" · ")}`);
   writeFileSync(
     join(DIR, "index.md"),
@@ -60,8 +61,8 @@ test.describe("walkthrough", () => {
   test("golden path, A1 to A9", async ({ page, golden }) => {
     test.setTimeout(900_000);
     await page.goto("/");
-    await expect(page.getByTestId("float-card")).toContainText(/\d U/, SLOW);
-    await shot(page, "A1", "home", "Opens the site", [page.getByTestId("headline"), page.getByTestId("trust-line"), page.getByTestId("plain-card"), page.getByTestId("float-card")]);
+    await expect(page.getByTestId("live-numbers")).toContainText(/\d U/, SLOW);
+    await shot(page, "A1", "home", "Opens the site", [page.getByTestId("headline"), page.getByTestId("subhead"), page.getByTestId("trust-line"), page.getByTestId("plain-card"), page.getByTestId("float-card")]);
 
     const g = await golden.at("staged");
     const { staged, netted } = g.rounds;
@@ -73,7 +74,7 @@ test.describe("walkthrough", () => {
     const ana = await desk("ana");
     await openBalance(ana);
     await expect(roundPanel(ana, netted)).toBeVisible(SLOW);
-    await shot(ana, "A2", "ana-balance", "Ana presses Show my balance", [ana.getByTestId("bal-pool"), roundPanel(ana, staged).getByTestId("round-net")]);
+    await shot(ana, "A2", "ana-balance", "Ana presses Show my balance", [ana.getByTestId("bal-total"), ana.locator(".split"), roundPanel(ana, staged).getByTestId("round-lines")]);
     await payBen(g, ana);
     await shot(ana, "A2", "ana-paid", "Ana pays Ben 80", [ana.locator("p.done", { has: ana.getByTestId("sent-amount") })]);
     await openCard(ana, ana.locator("p.done", { has: ana.getByTestId("sent-amount") }).getByRole("button"));
@@ -81,7 +82,7 @@ test.describe("walkthrough", () => {
     await closeCard(ana);
     const ben = await g.open("ben", true);
     await openBalance(ben);
-    await shot(ben, "A2", "ben-phone", "Ben, on his phone, presses Show my balance", [ben.getByTestId("received-amount"), ben.getByTestId("bal-pool")]);
+    await shot(ben, "A2", "ben-phone", "Ben, on his phone, presses Show my balance", [ben.getByTestId("bal-total"), ben.getByTestId("received-amount"), ben.getByTestId("earning")]);
 
     await shot(ana, "A3", "before", "Nothing yet: Cy's join waits in the open round", [roundPanel(ana, netted).getByTestId("round-members")]);
     await nettedRound(g, ana, ben);
@@ -103,6 +104,7 @@ test.describe("walkthrough", () => {
     await round.locator("details.technical summary").click();
 
     const dee = await desk("dee");
+    await tab(dee, "leave");
     await dee.getByTestId("leave-all").click();
     await expect(dee.getByTestId("leaving")).toBeVisible(SLOW);
     await dee.getByTestId("close-round").first().click();
@@ -111,7 +113,8 @@ test.describe("walkthrough", () => {
     await held.getByTestId("take-back").click();
     await expect(held).toHaveCount(0, SLOW);
     await expect(dee.getByTestId("pending-state")).toHaveCount(0, SLOW);
-    await shot(dee, "A5", "taken-back", "Dee presses Take it back", [dee.getByTestId("round-members"), dee.getByTestId("activity-row")]);
+    await openHistory(dee);
+    await shot(dee, "A5", "taken-back", "Dee presses Take it back", [dee.locator(".round-empty"), dee.getByTestId("activity-row")]);
 
     await openBalance(ana);
     await expect(ana.getByTestId("outsider-worked-out").locator(".about li").filter({ hasText: "Ben" })).toContainText("nothing yet", SLOW);
@@ -134,12 +137,14 @@ test.describe("walkthrough", () => {
     await ben.getByTestId("cash-out-confirm").click();
     await expect(ben.getByTestId("cashed-out")).toBeVisible(SLOW);
     await expect(ben.getByTestId("bal-private-dollars")).toHaveText(/^(49\.9\d|50\.00)$/, SLOW);
-    await shot(ben, "A8", "cashed-out", "Ben confirms", [ben.getByTestId("cashed-out"), ben.locator(".private-line")]);
+    await shot(ben, "A8", "cashed-out", "Ben confirms", [ben.getByTestId("cashed-out"), ben.getByTestId("bal-total"), ben.locator(".split")]);
     const about = ana.getByTestId("worked-out").locator(".about li").filter({ hasText: "Ben" });
     await expect(about).toContainText("was paid at least 30.00", SLOW);
+    await openHistory(ana);
     await shot(ana, "A8", "worked-out-and-payments", "Ana looks at the outsider column and at My payments", [about, ana.getByTestId("my-payments")]);
 
-    await shot(ana, "A9", "limits", "Ana scrolls to If something fails and the limits", [ana.getByTestId("if-fails"), ana.getByTestId("limits-panel").locator(":scope > ul"), ana.getByTestId("proof-links")]);
+    await ana.getByTestId("limits-link").click();
+    await shot(ana, "A9", "limits", "Ana opens All limits", [ana.getByTestId("if-fails"), ana.getByTestId("limits-panel").locator(":scope > ul"), ana.getByTestId("proof-links")]);
     await page.goto("/#/replay");
     await shot(page, "A9", "replay", "Opens the replay page; no run is recorded before the testnet deployment", [page.getByTestId("replay-empty")]);
   });
@@ -163,30 +168,34 @@ test.describe("walkthrough", () => {
       await expect(page.getByTestId("wallet-guest")).toBeEnabled();
       await shot(page, beat, "choose-wallet", "Presses Try it on the home page", [page.locator(".wallets")]);
       await page.getByTestId("wallet-guest").click();
-      const top = page.locator(".round").first();
+      const top = page.locator(".round", { has: page.getByTestId("house-note") }).first();
       await expect(top.getByTestId("house-note")).toContainText("2 house members", SLOW);
       await expect(page.getByTestId("add-to-pool")).toBeVisible(SLOW);
       const { id } = await openRound();
+      await tab(page, "add");
       await page.getByTestId("add-to-pool-amount").fill("100.00");
-      await shot(page, beat, "guest-in", "Takes a guest wallet and types 100", [top.getByTestId("house-note"), top.getByTestId("house-truth")]);
+      await shot(page, beat, "guest-in", "Takes a guest wallet and types 100", [page.getByTestId("guest-note"), top.locator(".house > p").first(), top.getByTestId("independent-members")]);
       await page.getByTestId("add-to-pool").click();
       const mine = roundPanel(page, id);
       await expect(mine.getByTestId("own-pending")).toContainText("Your 100.00 in", SLOW);
       await expect(page.getByTestId("added")).toBeVisible(SLOW);
-      await shot(page, beat, "joined", "Presses Add to the pool", [page.getByTestId("added"), mine.getByTestId("independent-members"), mine.getByTestId("outsider-bound")]);
+      await shot(page, beat, "joined", "Presses Add to the pool", [page.getByTestId("next-step"), page.getByTestId("added"), mine.getByTestId("independent-members"), mine.getByTestId("one-sided")]);
       await mine.getByTestId("finish-round").click({ timeout: 20_000 }).catch(() => {}); // the keeper may be faster
       await expect(mine.getByTestId("round-state")).toHaveText("settled", SLOW);
       await expect(page.getByTestId("pending-state")).toHaveCount(0, SLOW);
-      await expect(page.getByTestId("pay")).toBeVisible(SLOW);
+      await expect(page.getByTestId("tab-pay")).toBeVisible(SLOW);
       await expect.poll(() => openBalance(page), SLOW).toBeGreaterThan(99);
       await expect(page.getByTestId("pending-state")).toHaveCount(0, SLOW);
-      await shot(page, beat, "settled", "Presses Finish this round, then Show my balance", [page.getByTestId("bal-pool"), mine.getByTestId("round-net")]);
+      await shot(page, beat, "settled", "Presses Finish this round, then Show my balance", [page.getByTestId("bal-total"), page.locator(".split"), mine.getByTestId("round-lines")]);
+      await tab(page, "pay");
       await page.getByTestId("pay-to").fill(privateKeyToAccount(generatePrivateKey()).address);
       await page.getByTestId("pay-amount").fill("10");
+      const before = await page.getByTestId("bal-total").innerText();
       await page.getByTestId("pay").click();
       await expect(page.getByTestId("sent-amount")).toBeVisible(SLOW);
+      await expect(page.getByTestId("bal-total")).not.toHaveText(before, SLOW);
       await expect(page.getByTestId("pending-state")).toHaveCount(0, SLOW);
-      await shot(page, beat, "paid", "Pays a new address 10", [page.locator("p.done", { has: page.getByTestId("sent-amount") }), page.getByTestId("my-payments")]);
+      await shot(page, beat, "paid", "Pays a new address 10", [page.locator("p.done", { has: page.getByTestId("sent-amount") }), page.getByTestId("bal-total")]);
       await page.getByTestId("cash-out").click();
       await page.getByTestId("cash-out-amount").fill("25");
       await expect(page.getByTestId("cash-out-confirm")).toBeEnabled(SLOW);
@@ -219,6 +228,7 @@ test.describe("walkthrough", () => {
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
     await openBalance(page);
+    await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
     await page.route(`${new URL(RPC).origin}/**`, (route) => route.abort());
@@ -235,7 +245,7 @@ test.describe("walkthrough", () => {
   test("phone width, 390 px", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/");
-    await expect(page.getByTestId("float-card")).toContainText(/\d U/);
+    await expect(page.getByTestId("live-numbers")).toContainText(/\d U/);
     const narrow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     expect(await narrow()).toBe(true);
     await shot(page, "Phone 390 px", "home", "Opens the site on a phone", [page.getByTestId("headline")]);
@@ -276,12 +286,14 @@ test.describe("walkthrough", () => {
     await addToPool(page, "100.00");
     await finish(page);
     await openBalance(page);
+    await tab(page, "leave");
     await page.getByTestId("leave-amount").fill("40");
     await page.getByTestId("leave-public").click();
     await expect(page.getByTestId("leave-public-confirm")).toBeEnabled(SLOW);
     await shot(page, "Edge public exit", "warning", "Types 40 and presses Leave now, in public", [page.getByTestId("leave-public-warning")]);
     await page.getByTestId("leave-public-confirm").click();
-    await expect(page.getByTestId("activity-row").filter({ hasText: "Left in public" })).toBeVisible(SLOW);
+    await expect(page.getByTestId("activity-row").filter({ hasText: "Left in public" })).toBeAttached(SLOW);
+    await openHistory(page);
     const about = page.getByTestId("worked-out").locator(".about li", { has: page.locator(".tag-you") });
     await expect(about).toContainText("left alone, in public", SLOW);
     await expect(page.getByTestId("pending-state")).toHaveCount(0);

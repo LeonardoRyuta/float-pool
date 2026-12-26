@@ -1,0 +1,174 @@
+// The first review of the running app (design-6 to 9, product-12 to 15): one test for each thing it asked for.
+import type { Locator, Page } from "@playwright/test";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { useTestKey } from "../fixtures";
+import { addToPool, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, seatHouse, shot, tab, visitor, emptyRound } from "../local";
+import { expect, test } from "../fixtures";
+
+const money = async (l: Locator) => parseFloat(await l.innerText());
+const screens = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+/** Wholly inside the window without scrolling. */
+const inView = (l: Locator) => l.evaluate((e) => {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+});
+
+test.describe("home", () => {
+  for (const [width, height] of [[1366, 768], [390, 844]] as const)
+    test(`ux: headline, line under it, both cards and the buttons share the first screen at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      for (const id of ["headline", "subhead", "plain-card", "float-card", "try-it", "watch-replay"]) expect(await inView(page.getByTestId(id)), id).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+  test("ux: the app opens on who needs this, with sources, and every limit is one click away", async ({ page }) => {
+    await page.goto("/#/app");
+    const quotes = page.getByTestId("user-quote");
+    await expect(quotes).toHaveCount(3);
+    for (const [i, source] of [/ycombinator\.com\/item\?id=32816517/, /ycombinator\.com\/item\?id=34926521/, /cointelegraph\.com\/news\/cz-privacy/].entries())
+      await expect(quotes.nth(i).getByRole("link")).toHaveAttribute("href", source);
+    await expect(page.getByTestId("demand")).toContainText("we found no BNB user asking for private yield, and Float has no outside users yet");
+    await expect(page.getByTestId("limits-panel")).toHaveCount(0);
+    await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
+    await page.getByTestId("limits-link").click();
+    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(15);
+    await expect(page.getByTestId("if-fails").locator("li")).toHaveCount(4);
+  });
+});
+
+test.describe("ux", () => {
+  onLocalChain();
+
+  test("the figure on top is everything the wallet holds hidden, before and after it leaves the pool, and says how it earns", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const key = generatePrivateKey();
+    await (await as(PAYER)).pay(privateKeyToAccount(key).address, 80n * DOLLAR);
+    await visitor(page, useTestKey, key);
+    await page.getByTestId("show-balance").click();
+    const total = page.getByTestId("bal-total");
+    await expect(total).toHaveText("80.00 U");
+    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer: 80.00 U");
+    // Paid, never joined: the page still says that it earns and where, and claims no interest figure.
+    await expect(page.getByTestId("earning")).toContainText("a mock Venus market that pays no interest. On the real one it grows at Venus's rate.");
+    await expect(page.locator(".balance")).not.toContainText("Interest:");
+    await expect(page.getByTestId("rail-step-1"), "no first steps for somebody who was paid").toHaveCount(0);
+
+    // A payment is off the total as soon as the page says "Sent", or the page says that it is catching up.
+    await tab(page, "pay");
+    await page.getByTestId("pay-to").fill(PAYER.address);
+    await page.getByTestId("pay-amount").fill("30");
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("sent-amount")).toBeVisible();
+    expect(await page.locator(".balance").innerText()).toMatch(/50\.00 U|opening the new one/);
+    await expect(total).toHaveText("50.00 U");
+
+    await seatHouse();
+    await tab(page, "leave");
+    await page.getByTestId("leave-all").click();
+    await expect(page.getByTestId("bal-waiting")).toContainText(`Not counted here: what you have waiting in round ${(await openRound()).id}.`);
+    await finish(page);
+    await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
+    await expect(total).toHaveText("50.00 U");
+    await expect(page.getByTestId("bal-waiting")).toHaveCount(0);
+    await expect(page.getByTestId("earning")).toHaveCount(0);
+
+    await seatHouse();
+    await addToPool(page, "100.00");
+    await finish(page);
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    expect(Math.round(100 * (await money(total)))).toBe(Math.round(100 * ((await money(page.getByTestId("bal-pool"))) + (await money(page.getByTestId("bal-private-dollars"))))));
+    await expect(total).toHaveText("1050.00 U");
+  });
+
+  test("a guest wallet is not an independent member and its amount is not called hidden", async ({ page }) => {
+    const privateKey = generatePrivateKey();
+    const { address } = privateKeyToAccount(privateKey);
+    await gas(address);
+    await seatHouse();
+    await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: [{ address, privateKey, label: "Guest 1" }] }));
+    await page.goto("/#/app");
+    await page.getByTestId("wallet-guest").click();
+    await expect(page.getByTestId("signer-address")).toHaveText(address);
+    await addToPool(page, "100.00");
+    await expect(page.getByTestId("added")).toContainText("this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount");
+    await expect(page.getByTestId("added")).not.toContainText("hidden from outsiders");
+    await expect(page.getByTestId("independent-members")).toContainText("Independent members: 0 of 3");
+    await expect(page.getByTestId("guest-note")).toContainText("anyone can open these amounts");
+    await noFalseClaims(page);
+    await finish(page);
+  });
+
+  test("a round with only joins, or only exits, does not call its public total sealed", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const joins = await openRound();
+    await finish(page);
+    const lines = panelOf(page, joins.id).getByTestId("round-lines");
+    await expect(lines).toContainText("Nobody left in this round, so the net is the join total: public. Each person's own amount stays sealed.");
+    await expect(lines).toContainText("Net 200.00 U into Venus");
+    await expect(lines).not.toContainText("total: sealed");
+    await expect(page.getByTestId("outsider-hidden")).toContainText("With only one, the net is that total");
+    await shot(page, "ux-one-sided", panelOf(page, joins.id));
+
+    await emptyRound();
+    for (const who of HOUSE) await (await as(who)).leave(20n * DOLLAR);
+    await tab(page, "leave");
+    await page.getByTestId("leave-all").click();
+    await expect(page.getByTestId("leaving")).toBeVisible();
+    const exits = await openRound();
+    await finish(page);
+    await expect(panelOf(page, exits.id).getByTestId("one-sided")).toContainText("Nobody joined in this round, so the net is the exit total: public.");
+
+    // Both sides taken: now, and only now, both totals are sealed.
+    await emptyRound();
+    await joinAs(HOUSE[0], 60n);
+    await (await as(HOUSE[1])).leave(5n * DOLLAR);
+    await addToPool(page, "50.00");
+    const both = await openRound();
+    await finish(page);
+    await expect(panelOf(page, both.id).getByTestId("round-lines")).toContainText("Join total: sealed. The pool never publishes it.");
+    await expect(panelOf(page, both.id).getByTestId("one-sided")).toHaveCount(0);
+  });
+
+  test("after joining, the next step is in view and does it", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const next = page.getByTestId("next-step");
+    await expect(next).toContainText(`You are in round ${id}. Next: finish it.`);
+    expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);
+    await page.evaluate(() => scrollTo(0, 500));
+    expect(await inView(page.getByTestId("next-finish")), "also further down").toBe(true);
+    await shot(page, "ux-next");
+    await page.getByTestId("next-finish").click();
+    await expect(next).toContainText(`Round ${id} is settled and paid out.`);
+    await page.getByTestId("next-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    await expect(next).toHaveCount(0);
+  });
+
+  test("the app is about two screens long, with and without a wallet", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/#/app");
+    await expect(page.getByTestId("round-id").first()).toBeVisible();
+    await shot(page, "ux-app-0");
+    const before = await screens(page);
+    await page.goto("about:blank"); // so that the wallet below is there from the first load on
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    await finish(page);
+    await page.getByTestId("show-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    await shot(page, "ux-app-1");
+    const after = await screens(page);
+    console.log(`      /app at 1440 x 900: ${before.toFixed(2)} screens without a wallet, ${after.toFixed(2)} after a settled round`);
+    expect(before).toBeLessThanOrEqual(2.2);
+    expect(after).toBeLessThanOrEqual(2.2);
+  });
+});

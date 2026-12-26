@@ -85,7 +85,7 @@ export async function visitor(page: Page, signIn: (page: Page, key: Hex) => Prom
       labels: {
         [HOUSE[0].address]: { label: "House 1", team: "house (ours)" },
         [HOUSE[1].address]: { label: "House 2", team: "house (ours)" },
-        [PAYER.address]: { label: "Ana", team: "Team 1" },
+        [PAYER.address]: { label: "Payer", team: "test wallet" },
         ...more.labels,
       },
       disclosed: more.disclosed ?? {},
@@ -103,7 +103,17 @@ export const shot = async (page: Page, name: string, target?: Locator) => {
   else await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 };
 
+/** One form is open at a time. */
+export const tab = (page: Page, name: "add" | "pay" | "leave") => page.getByTestId(`tab-${name}`).click();
+/** The list of what this browser sent is folded away. */
+export async function openHistory(page: Page) {
+  const fold = page.getByTestId("history");
+  await expect(fold).toBeVisible();
+  if (!(await fold.evaluate((e) => (e as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+}
+
 export async function addToPool(page: Page, amount: string) {
+  await tab(page, "add");
   await expect(page.getByTestId("get-test-dollars").or(page.getByTestId("add-to-pool-amount")).first()).toBeVisible();
   if (await page.getByTestId("get-test-dollars").isVisible()) {
     await page.getByTestId("get-test-dollars").click();

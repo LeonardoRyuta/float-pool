@@ -54,24 +54,24 @@ const underFaceCam = (page: Page) =>
 test.describe("shell", () => {
   test("home: headline and both cards with numbers", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("headline")).toHaveText("Pay each other from money that keeps earning on Venus. BscScan shows no amounts for what each person holds or pays inside the pool.");
+    await expect(page.getByTestId("headline")).toHaveText("Pay each other from money that keeps earning on Venus.");
+    await expect(page.getByTestId("subhead")).toHaveText("BscScan shows no amounts for what each person holds or pays inside the pool.");
     await expect(page.getByTestId("trust-line")).toHaveText("Testnet only. Not real money. Unaudited. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.");
     await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
     // No netted run is bundled yet, or it is: the line and its label always come together.
     expect(await page.getByTestId("net-line-label").count()).toBe(await page.getByTestId("net-line").count());
-    await expect(page.getByTestId("subline")).toContainText("In a round, Venus only sees the difference.");
     await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2} U/);
     await expect(page.getByTestId("float-card").getByTestId("sealed-amount")).toBeVisible();
     // The live numbers come from the chain, not from the page.
-    if (!LOCAL) await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2}% a year/);
-    else await expect(page.getByTestId("float-card")).toContainText(/\d+\.\d{2} U/);
+    if (!LOCAL) await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year/);
+    else await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2} U/);
     await expect(page.getByTestId("watch-replay")).toBeVisible();
     // The first button never leads to an empty page: while no round is recorded it says so and does nothing.
     const watch = page.getByTestId("watch-replay");
     if (await watch.isEnabled()) await expect(watch).toHaveText("Watch a real round (no wallet)");
     else await expect(watch).toHaveText(LOCAL ? "No real rounds on the mock chain" : "No real round recorded yet");
     await expect(page.getByTestId("try-it")).toBeVisible();
-    await expect(page.getByTestId("user-quote")).toContainText("they'd know my salary");
+    await expect(page.getByTestId("user-quote").first()).toContainText("they'd know my salary");
     if (LOCAL) await expect(page.getByTestId("local-mock-badge")).toBeVisible();
     else await expect(page.getByTestId("local-mock-badge")).toHaveCount(0);
   });
@@ -111,13 +111,16 @@ test.describe("shell", () => {
     await expect(page.getByTestId("outsider-panel")).toBeVisible();
     await expect(page.getByTestId("outsider-public")).toContainText("Public");
     await expect(page.getByTestId("outsider-hidden")).toContainText("Every payment amount");
+    await expect(page.getByTestId("outsider-panel")).toContainText("What can be worked out");
     await expect(page.getByTestId("decrypt-table").locator("tr")).toHaveCount(5);
+    await page.getByTestId("limits-link").click();
+    await expect(page.getByTestId("decrypt-table")).toBeVisible();
     for (const sentence of ["Testnet only", "three addresses, not three independent people", "shows what you were paid", "it can be stuck", "including the person being paid", "Venus's own risks apply"])
       await expect(page.getByTestId("limits-panel")).toContainText(sentence);
     await expect(page.getByTestId("decrypt-table")).toContainText("A member alone on a side can publish that side's total");
     await expect(page.getByTestId("decrypt-table")).not.toContainText(/nobody/i);
-    await expect(page.getByTestId("outsider-panel")).toContainText("What can be worked out");
     await expect(page.getByTestId("proof-links")).toContainText("README");
+    await page.goto("/#/app");
     await expect(page.getByTestId("live-rate")).toBeVisible();
     for (const n of [1, 2, 3]) await expect(page.getByTestId(`rail-step-${n}`)).toBeVisible();
   });
@@ -153,7 +156,7 @@ test.describe("shell", () => {
   test("390 px: no horizontal scroll, the outsider view is a drawer", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubSettlement(page);
-    for (const path of ["/#/", "/#/app", "/#/replay"]) {
+    for (const path of ["/#/", "/#/app", "/#/limits", "/#/replay"]) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       await page.waitForLoadState("networkidle");

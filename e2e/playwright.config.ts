@@ -16,6 +16,7 @@ export default defineConfig({
   outputDir: "../test-results",
   use: {
     ...devices["Desktop Chrome"],
+    actionTimeout: 60_000, // a button that never comes fails here, not after the whole test's time
     viewport: { width: 1920, height: 1080 },
     baseURL: site || `http://localhost:${port}/`,
     // The isolation shim reloads the page once and would hide requests from page.route.
