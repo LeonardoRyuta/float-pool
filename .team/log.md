@@ -752,3 +752,87 @@ check:commits OK
 ```
 
 Screenshots (team machine, outside the repo): `D:\hack-scratch\bnb\build\shots\wp21-whole-way.png`, `wp21-reveal-warning.png`, `wp21-round-held.png`, `wp21-house-truth.png`, `wp21-slow-state.png`, `wp21-phone.png`.
+
+## FIX-QA1-WEB (QA round 1 findings on screen)
+
+Fixed in web/, e2e/ and two reads in packages/core: P0-1 to P0-4, P1-1, P1-2, P1-5, P1-8, P2-1 to P2-6, P2-9, P2-11. No contract or ABI change.
+
+- Interest is shown only when every pool share the wallet holds is explained, to the unit, by joins this browser knows (or we disclosed).
+- The "300 in, 80 out" caption adds up what the wallets used in this browser decrypted, plus amounts we disclosed. It needs every member, the net on chain and an unopened pair of totals. For the video, Ana and Ben must be two tabs of one browser context (they share local storage); two contexts show no caption.
+- `readRound` has a `rescued` flag, and core `finishRound` no longer stops for good at a rescued round.
+- P2-9: 239.99 is right (each join and leave costs about 0.002%). The page explains it; the script's 240.00 has to change.
+
+The nine tests in e2e/specs/truth.spec.ts were also run against the web build from before these fixes: 9 failed, each on a reported fault. Known gaps: all of this ran on the local mock chain only; nothing was sent to a public chain. `scripts/demo-stage.ts` `retire()` still refuses to stage while the previous round is "closed", which a rescued round is forever until another round follows it (not this package's file).
+
+Private mock chain on port 8645 and preview on 4197, fresh chain and builds:
+
+```
+$ npx tsc (web, core, e2e)
+web exit=0
+packages/core exit=0
+e2e exit=0
+# tests 36
+# pass 36
+# fail 0
+pnpm build (local) exit=0
+pnpm e2e (local build) exit=0
+  ok  1 specs\actions.spec.ts:49:3 › actions › a fresh key goes the whole way with two house wallets and nobody else (8.6s)
+  ok  2 specs\actions.spec.ts:55:3 › actions › the whole way through an injected wallet (5.5s)
+  ok  3 specs\actions.spec.ts:60:3 › actions › own pending: your row is opened, too much is refused before sending (4.5s)
+  ok  4 specs\actions.spec.ts:98:3 › actions › cash out: the warning, both steps, and public dollars arrive (2.5s)
+  ok  5 specs\actions.spec.ts:116:3 › actions › reveal guard: Ben is stopped from giving his pay away (4.4s)
+  ok  6 specs\actions.spec.ts:148:3 › actions › public exit: a lone leaver needs nobody (6.4s)
+  ok  7 specs\actions.spec.ts:191:3 › actions › house truth: the page says what we can work out (5.4s)
+  ok  8 specs\actions.spec.ts:214:3 › actions › slow state: the message and the rescue time after two minutes, and a refresh resumes (2.1m)
+  ok  9 specs\actions.spec.ts:246:3 › actions › my payments: the list and the CSV (3.2s)
+  ok 10 specs\actions.spec.ts:265:3 › actions › found tx: a payment and a settlement this wallet did not send (2.7s)
+  ok 11 specs\actions.spec.ts:290:3 › actions › moved versus seen: only for amounts we disclosed that match the chain (1.8s)
+  ok 12 specs\actions.spec.ts:308:3 › actions › 390 px and capture: the forms fit (2.3s)
+  ok 23 specs\shell-local.spec.ts:16:1 › shell local: a real round shows in the panels and the settlement card (2.8s)
+  ok 24 specs\shell.spec.ts:55:3 › shell › home: headline and both cards with numbers (371ms)
+  ok 25 specs\shell.spec.ts:75:3 › shell › home: the proof line is built from a netted run and its round on chain (349ms)
+  ok 26 specs\shell.spec.ts:105:3 › shell › app: two columns, outsider panel, who can read what, limits (711ms)
+  ok 27 specs\shell.spec.ts:121:3 › shell › explorer card: a settlement is one Venus row and 3 internal moves (1.1s)
+  ok 28 specs\shell.spec.ts:134:3 › shell › 390 px: no horizontal scroll, the outsider view is a drawer (1.6s)
+  ok 29 specs\shell.spec.ts:153:3 › shell › capture: nothing under the face cam, also after scrolling (2.5s)
+  ok 30 specs\shell.spec.ts:167:3 › shell › no page error where service workers are blocked, as they are in this browser (849ms)
+  ok 31 specs\shell.spec.ts:176:3 › shell › signers: no wallet in this browser is said in plain words (615ms)
+  ok 32 specs\shell.spec.ts:182:3 › shell › signers: a wallet on another network gets a way on (1.7s)
+  ok 33 specs\shell.spec.ts:201:3 › shell › the chain does not answer: the page says so (16.4s)
+  ok 34 specs\shell.spec.ts:209:3 › shell › signers: the test key and an injected wallet (1.0s)
+  ok 35 specs\truth.spec.ts:20:3 › truth › P0-1: money you were paid is never shown as interest (5.4s)
+  ok 36 specs\truth.spec.ts:36:3 › truth › P0-1: a join from outside this browser is not interest either, unless we disclosed it (5.8s)
+  ok 37 specs\truth.spec.ts:60:3 › truth › P0-2: 'all wallets are ours' only while no other wallet is on screen (1.6s)
+  ok 38 specs\truth.spec.ts:81:3 › truth › P0-3, P0-4, P2-5: no 'only you', no 'never decrypted', and the join note goes when the money does (5.2s)
+  ok 39 specs\truth.spec.ts:102:3 › truth › P1-2: the caption appears on a round made in the page, from this browser's own wallets (10.5s)
+  ok 40 specs\truth.spec.ts:143:3 › truth › P1-5: with a slow connection a round that closes is never shown twice (5.5s)
+  ok 41 specs\truth.spec.ts:171:3 › truth › P2-1: a wallet short of gas is told so (909ms)
+  ok 42 specs\truth.spec.ts:178:3 › truth › P2-4: an amount or address the form refuses is explained (1.6s)
+  ok 43 specs\truth.spec.ts:198:3 › truth › P1-1: a rescued round says so and offers no button (7.4s)
+  10 skipped
+  33 passed (4.3m)
+pnpm build (chain 97) exit=0
+pnpm e2e (chain 97 build) exit=0
+  ok 13 specs\replay.spec.ts:120:3 › replay › replay fixtures are not run files and are not presented without the test hook (386ms)
+  ok 14 specs\replay.spec.ts:132:3 › replay › replay: ticks when the RPC agrees, and the fixture label is on screen (375ms)
+  ok 15 specs\replay.spec.ts:154:3 › replay › replay: no receipt is not re-checked, never a failure (365ms)
+  ok 16 specs\replay.spec.ts:161:3 › replay › replay: a failure mark only where the receipt contradicts the file (331ms)
+  ok 17 specs\replay.spec.ts:169:3 › replay › replay: the amounts we chose are behind a toggle and sum to the public net (380ms)
+  ok 18 specs\replay.spec.ts:181:3 › replay › replay: amounts that do not add up are said so (351ms)
+  ok 19 specs\replay.spec.ts:188:3 › replay › replay: observer view and technical panel (576ms)
+  ok 20 specs\replay.spec.ts:204:3 › replay › replay: phone width and the capture layout (747ms)
+  ok 24 specs\shell.spec.ts:55:3 › shell › home: headline and both cards with numbers (1.2s)
+  ok 25 specs\shell.spec.ts:75:3 › shell › home: the proof line is built from a netted run and its round on chain (299ms)
+  ok 26 specs\shell.spec.ts:105:3 › shell › app: two columns, outsider panel, who can read what, limits (289ms)
+  ok 27 specs\shell.spec.ts:121:3 › shell › explorer card: a settlement is one Venus row and 3 internal moves (417ms)
+  ok 28 specs\shell.spec.ts:134:3 › shell › 390 px: no horizontal scroll, the outsider view is a drawer (1.5s)
+  ok 29 specs\shell.spec.ts:153:3 › shell › capture: nothing under the face cam, also after scrolling (2.8s)
+  ok 30 specs\shell.spec.ts:167:3 › shell › no page error where service workers are blocked, as they are in this browser (1.5s)
+  ok 31 specs\shell.spec.ts:176:3 › shell › signers: no wallet in this browser is said in plain words (301ms)
+  ok 32 specs\shell.spec.ts:182:3 › shell › signers: a wallet on another network gets a way on (1.4s)
+  ok 33 specs\shell.spec.ts:201:3 › shell › the chain does not answer: the page says so (8.4s)
+  ok 34 specs\shell.spec.ts:209:3 › shell › signers: the test key and an injected wallet (611ms)
+  24 skipped
+  19 passed (29.0s)
+check:commits OK
+```

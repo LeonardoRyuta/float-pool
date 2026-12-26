@@ -20,3 +20,4 @@ Spike and simulation code written by this team's agents since 2026-12-25 (inside
 - WP-22 (replay): AI-generated /replay page (web/src/features/replay/), the prebuild check on evidence/runs, e2e/specs/replay.spec.ts and one invented fixture run in e2e/fixtures/replay/ (not a real run; labelled as a fixture wherever it is shown). Nothing new installed.
 - WP-23 (keeper): AI-generated keeper/ (one-pass keeper, house members, guest top-ups, hosted stop and start, their tests and the local acceptance script), scripts/guests.ts, scripts/demo-stage.ts, scripts/demo-actors.ts and .github/workflows/keeper.yml (switched off). Nothing new installed.
 - WP-21 (web actions, `web/src/features/`, `e2e/specs/actions.spec.ts`): written by Claude and tested on the local mock chain.
+- QA round 1 web fixes (`web/`, `e2e/`, two reads in `packages/core`): AI-generated, tested on the local mock chain. Nothing new installed.
