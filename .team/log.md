@@ -196,3 +196,67 @@ contracts/GAS.md
 ```
 
 Known gaps: settlement with a real proof of our own handles is WP-05. GAS.md figures are simulated and exclude signature checking in settle and finalize.
+
+## WP-03: core library (2026-12-26)
+
+Built `packages/core`: deployments registry and `deployments/97.json` (empty), pool/round/member reads, `findTx` with the one-block log fallback, explorer card, cast and position maths, `actions()`, evidence recorder and `verifyRun`, Zama clients (node, web, local). WP-01 scripts now use `loadKey`; `FLOAT_DEPLOYER_SOURCE` added to `.env.example`. Nothing was broadcast.
+
+Choices inside C3/C4, needed by later packages:
+- Run files: a join step carries `disclosedByUs.joinDollarUnits`, a leave step `disclosedByUs.exitDollarUnits` (integer strings, dollar units); `actor` is the wallet label; `withdrawPending` removes that wallet's amounts from the round. `stage.json` disclosed keys are `"<checksummed pool>:<roundId>"`.
+- `movedVersusSeen` matches within 0.05 dollars and only if every round member has a disclosed amount.
+- Amounts from `readPublicFacts` and `PoolView.venusCash` are dollar units; `testBnb` is wei. `oursInVenusDollarUnits` counts the vU in the share wrappers of all registered deployments, not vU a wallet holds directly (Plain Co.).
+- `RoundView` also has `sharesPerDollar` and `dollarsPerShare`.
+- `deployments/31337.json` is registered automatically by `@float/core/node`; the web app must call `registerDeployments(file)` for `VITE_FLOAT_CHAIN=local`.
+- `finishRound` returns `[]` when there is nothing to finish (empty open round); a held round throws `RoundHeld`, so call `canClose` first.
+- Vite bundles `.`, `./web` and `./local` for the browser.
+
+Known gaps: `actions()` and the Zama `userDecrypt` path have not run against any chain (no 97 deployment, and `pnpm local` was not merged yet); `finishRound` and `canClose` are tested against stubs only. `health()` checks public decryption on the newest public handle found on chain; user decryption only if the wallet has a balance handle. The settlement receipt fixture is from `eth_simulateV1`, not a real transaction.
+
+Acceptance, run fresh:
+
+```
+$ pnpm --filter @float/core test
+ok 1 - formatDollars rounds half up to two decimals
+ok 2 - share maths matches the pool's rate definition and never rounds up
+ok 3 - explorer links and missing deployments
+ok 4 - explainTx: a settlement is one Venus row and three internal moves
+ok 5 - explainTx: a join is sealed, and the encrypted zero handed back is internal
+ok 6 - explainTx: claim and payment
+ok 7 - explainTx: null without a receipt, and a reverted transaction says so
+ok 8 - findTx picks a transaction of a real block by target, sender and selector
+ok 9 - findTx skips a reverted candidate and matches calldata arguments
+ok 10 - findTx falls back to a one-block eth_getLogs when the block is not served
+ok 11 - readMember and readRoundTxs follow the breadcrumbs
+ok 12 - canClose decodes RoundHeld into the member counts
+ok 13 - canClose passes any other revert on
+ok 14 - movedVersusSeen: 380 moved, 220 seen, and it matches the chain
+ok 15 - movedVersusSeen: an altered amount or an undisclosed member does not match; nothing disclosed is null
+ok 16 - movedVersusSeen converts a redeem net to dollars at the pinned rate
+ok 17 - positionFromRun: principal, date and join link; a take-back and a leave undo it
+ok 18 - evidence schema: a recorded run is valid and saves; broken ones are refused
+ok 19 - verifyRun: pass, fail only on a contradiction, not re-checked without a receipt
+ok 20 - finishRound closes, settles and claims; a second call does nothing
+ok 21 - finishRound resumes a half-claimed round and rescues one past its deadline
+# tests 21
+# pass 21
+# fail 0
+$ pnpm --filter @float/core smoke
+
+> @float/core@0.1.0 smoke D:\hack-scratch\bnb\build\wt-wp03\packages\core
+> tsx scripts/smoke.ts
+
+block 144892390, 30.0 days old: https://bsc-testnet-dataseed.bnbchain.org served it with 2 transactions
+findTx on it: 0x5c9899b11ec56df886dba56e83824c76491552a98a8e943aea6a1f1a72bc7011 (found)
+one-block eth_getLogs on https://bsc-prebsc-dataseed.bnbchain.org for the same block: 4 logs
+1 vU = 1.0012376571470439670629952605 U, supply 2.56% a year
+encrypted 42 in Node: handle 0x04e0abe2f4a758da462e2b4b985df85b846b9126880000000000000000610500, proof 230 bytes, 9125 ms
+health: ok=true; public decryption of a handle 99 blocks old took 2606 ms; this wallet has no balance handle, so user decryption was not checked
+$ typecheck (package, root) and pnpm check:commits
+
+> @float/core@0.1.0 typecheck D:\hack-scratch\bnb\build\wt-wp03\packages\core
+> tsc -p tsconfig.json
+
+root typecheck OK
+checked 12 commits, 76 tracked files, 14 key files
+check:commits OK
+```
