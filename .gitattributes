@@ -1,0 +1,5 @@
+* text=auto eol=lf
+AI_USAGE.md merge=union
+.team/log.md merge=union
+evidence/*.jsonl merge=union
+*.png binary

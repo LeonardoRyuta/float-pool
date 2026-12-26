@@ -1,0 +1,50 @@
+{
+  "name": "float",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@10.21.0",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "compile": "pnpm --filter ./contracts --fail-if-no-match run compile",
+    "sim": "pnpm --filter ./sim --fail-if-no-match run sim",
+    "test": "pnpm --filter ./test --fail-if-no-match run test",
+    "local": "pnpm --filter ./test --fail-if-no-match run local",
+    "wallets": "tsx scripts/wallets.ts",
+    "balance": "tsx scripts/balance.ts",
+    "fund": "tsx scripts/fund.ts",
+    "health": "tsx scripts/health.ts",
+    "first-proofs": "tsx scripts/first-proofs.ts",
+    "deploy:testnet": "tsx scripts/deploy.ts",
+    "verify:contracts": "tsx scripts/verify-contracts.ts",
+    "proof": "tsx scripts/proof-round.ts",
+    "verify:run": "tsx scripts/verify-run.ts",
+    "plain": "tsx scripts/plain-venus.ts",
+    "position": "tsx scripts/position.ts",
+    "rate:log": "tsx scripts/rate-log.ts",
+    "scenario": "tsx scripts/scenario.ts",
+    "keeper": "tsx keeper/index.ts",
+    "guests": "tsx scripts/guests.ts",
+    "demo:stage": "tsx scripts/demo-stage.ts",
+    "demo:actors": "tsx scripts/demo-actors.ts",
+    "dev": "pnpm --filter ./web --fail-if-no-match run dev",
+    "build": "pnpm --filter ./web --fail-if-no-match run build",
+    "preview": "pnpm --filter ./web --fail-if-no-match run preview",
+    "e2e": "pnpm --filter ./e2e --fail-if-no-match run e2e",
+    "capture": "tsx scripts/capture.ts",
+    "check:commits": "node tools/check-commits.mjs"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.10.0",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "~22.20.0",
+    "tsx": "~4.23.0",
+    "typescript": "~5.9.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}

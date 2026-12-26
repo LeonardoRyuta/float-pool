@@ -1,0 +1,15 @@
+node_modules/
+dist/
+out/
+artifacts/
+cache/
+typechain-types/
+*.key
+.env
+.env.local
+packages/core/deployments/31337.json
+test-results/
+playwright-report/
+*.log
+!evidence/**/*.log
+!.team/log.md

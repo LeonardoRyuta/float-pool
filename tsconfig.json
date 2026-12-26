@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@float/core": ["packages/core/src/index.ts"],
+      "@float/core/*": ["packages/core/src/*"]
+    }
+  },
+  "include": ["scripts", "keeper"]
+}

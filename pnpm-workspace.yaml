@@ -1,0 +1,8 @@
+packages:
+  - contracts
+  - packages/*
+  - sim
+  - test
+  - web
+  - e2e
+  - keeper
