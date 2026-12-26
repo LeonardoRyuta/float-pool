@@ -117,7 +117,7 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
       <p>Put in: <b>{formatDollars(position.principal)} U</b>. {value}</p>
       {earned >= CENT ? (
         <p className="earned" data-testid="interest">
-          Interest earned: <b>+{formatDollars(earned)} U</b> in {days} {days === 1 ? "day" : "days"}
+          Interest earned: <b>+{formatDollars(earned)} U</b> in {days < 1 ? "less than a day" : days === 1 ? "1 day" : `${days} days`}
           {!LOCAL && apr !== undefined && <> at the live Venus rate ({apr.toFixed(1)}% a year today; our own deposits lower it)</>}.
           {!LOCAL && recorded && " This is our proof that interest accrues."}
         </p>

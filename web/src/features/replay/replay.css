@@ -13,6 +13,7 @@
 .story { display: grid; gap: 14px; }
 .story-part h2 { display: flex; align-items: baseline; gap: 12px; font-size: 24px; }
 .story-part .moved-line { font-size: clamp(26px, 3.4vw, 44px); }
+.story-part .moved-net { white-space: nowrap; }
 .story-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 26px; }
 .tally { font-weight: 650; }
 .replay-steps { display: grid; gap: 14px; }

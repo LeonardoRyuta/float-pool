@@ -113,7 +113,7 @@ export function ReplayPage() {
           {chosen?.fixture
             ? "No wallet needed. These transactions never happened: the test harness answers in place of the chain."
             : story
-              ? "Three transactions that wallets of ours sent on BSC testnet. No wallet needed: everything below is read from the chain now."
+              ? "Three transactions that wallets of ours sent on BSC testnet. No wallet needed. The round in the middle is read from the chain now."
               : "No wallet needed. Each recorded transaction is fetched from the chain now and compared with the file."}
         </p>
       )}

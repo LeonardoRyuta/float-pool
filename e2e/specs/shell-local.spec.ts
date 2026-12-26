@@ -48,6 +48,7 @@ test("shell local: a real round shows in the panels and the settlement card", as
 
   const settled = page.locator(".round").nth(1);
   await expect(settled.getByTestId("member-row")).toHaveCount(3);
+  await settled.getByTestId("round-rest").locator(":scope > summary").click();
   await settled.getByRole("button", { name: /Sent to Venus/ }).click();
   const card = page.getByTestId("explorer-card");
   await expect(card.getByTestId("explorer-venus-row")).toContainText(`Venus: ${formatDollars((await readRound(pc, d, id)).netSupply!)} U supplied`);

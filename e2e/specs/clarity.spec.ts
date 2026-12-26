@@ -99,7 +99,7 @@ test.describe("clarity", () => {
     const move = async (to: bigint) => pc.waitForTransactionReceipt({ hash: await wc.writeContract({ ...market, functionName: "setExchangeRate", args: [to] }) });
     await move((rate * 1005n) / 1000n);
     try {
-      await expect(card.getByTestId("interest")).toHaveText(/^Interest earned: \+0\.(49|50) U in 0 days\.$/);
+      await expect(card.getByTestId("interest")).toHaveText(/^Interest earned: \+0\.(49|50) U in less than a day\.$/);
       await expect(card.getByTestId("interest-waiting")).toHaveCount(0);
       await shot(page, "interest", page.locator(".balance"));
     } finally {

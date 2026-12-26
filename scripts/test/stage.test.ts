@@ -2,7 +2,7 @@
 //   KEEPER_ROUNDS=20 node --import tsx --test --test-name-pattern keeper scripts/test/stage.test.ts   the long run
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { abis, formatDollars, HOUSE_RANGES, readRound, type Address, type Hash } from "@float/core";
@@ -204,4 +204,41 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
     }
     console.log(`${ROUNDS} visitor rounds, ${topUps} top-ups; at the figures of contracts/GAS.md ${Math.round(expected / ROUNDS)} gas a visitor round, first rounds included`);
   }
+});
+
+test("keeper: a guest can pay at once from a sealed balance of ours; ROUND_MIN_MEMBERS=4 leaves a round of three open", { timeout: 240_000 }, async (t) => {
+  const { d, pc, rpc, act, keys, env } = await mockChain(t);
+  const guestKey = generatePrivateKey();
+  const guest = privateKeyToAccount(guestKey);
+  mkdirSync(join(keys, "guests"), { recursive: true });
+  writeFileSync(join(keys, "guests", "guest-wallets.json"), JSON.stringify([{ address: guest.address, privateKey: guestKey, label: "Guest 1" }]));
+  const child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", "--house", "--guests"], { cwd: ROOT, env: { ...env, ROUND_MIN_SECONDS: "1", ROUND_MIN_MEMBERS: "4" } });
+  t.after(() => void child.kill());
+  let text = "";
+  for (const out of [child.stdout, child.stderr]) out.on("data", (c) => (text += c));
+  const until = async (what: string, done: () => Promise<boolean>) => {
+    for (const started = Date.now(); !(await done()); await new Promise((r) => setTimeout(r, 300)))
+      assert.ok(child.exitCode === null && Date.now() - started < 90_000, `${what}\n${text.slice(-3000)}`);
+  };
+  const passes = () => text.split("\n").filter((l) => l.includes('"event":"pass"')).length;
+
+  await until("the guest has a pool balance", async () => text.includes('"event":"guest pool balance"'));
+  await rpc("hardhat_setBalance", [guest.address, toHex(parseEther("1"))]);
+  const asGuest = await act(guest);
+  const has = (await asGuest.balances()).poolBalanceDollarUnits;
+  assert.ok(has >= 49_990_000n && has <= 50_000_000n, formatDollars(has));
+  await asGuest.pay(dev(5).address, 20_000_000n); // without joining any round first
+  assert.ok(!text.split("\n").some((l) => l.includes("guest pool balance") && l.includes("Units")), "the log does not say the amount");
+
+  // Three are enough for the pool, not for this keeper; the fourth is.
+  const open = Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
+  await until("the house is seated", async () => (await readRound(pc, d, open)).members.length === 2);
+  await (await act(dev(1))).addToPool(10_000_000n);
+  const at = passes();
+  await until("three more passes", async () => passes() >= at + 3);
+  const three = await readRound(pc, d, open);
+  assert.deepEqual([three.state, three.members.length], ["open", 3]);
+  await (await act(dev(2))).addToPool(10_000_000n);
+  await until("four are closed and settled", async () => (await readRound(pc, d, open)).state === "settled");
+  assert.equal(text.split("\n").filter((l) => l.includes('"event":"guest pool balance"')).length, 1, "30 U left is not low");
 });

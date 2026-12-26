@@ -145,10 +145,10 @@ The two house members are run by your keeper from stand-in keys. The local app l
 Stop the keeper (Ctrl+C), wait one minute, then in the same terminal:
 
 ```bash
-pnpm demo:stage --fresh       # fresh cast, a settled four-member round, one member waiting in the next
+pnpm demo:stage --fresh       # fresh cast, a settled four-member round, two members waiting in the next
 ```
 
-To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, "Show my balance" opens her 120.00 U; the round panel names Cy, waiting alone with a sealed amount, and the settled round below shows its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
+To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, "Show my balance" opens her 120.00 U; the round panel names Cy and Dee, each waiting with a sealed amount, and the settled round below shows its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
 
 When you have seen it:
 
@@ -157,6 +157,8 @@ pnpm demo:stage --resume      # starts a house keeper in the background and wait
 ```
 
 `--resume` prints the process id of the keeper it starts. Stop that process when you are done, or let the next `--fresh` do it.
+
+The filmed round has four members (Ana and Ben come to Cy and Dee), so that nobody in it can work out one other person's amount. Three are enough for the pool, so run the keeper of that recording with `ROUND_MIN_MEMBERS=4`; `pnpm capture` does.
 
 ### 5. Browser tests
 

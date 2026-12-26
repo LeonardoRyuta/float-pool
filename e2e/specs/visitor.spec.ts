@@ -188,7 +188,11 @@ async function loneVisitor(page: Page): Promise<number> {
   await expect(roundPanel(page, id).getByTestId("outsider-bound")).toContainText("between");
   await noFalseClaims(page);
   await finish(page, id, me); // B5
-  await expect.poll(async () => Math.abs((await openBalance(page)) - held - 100), SLOW).toBeLessThanOrEqual(0.011); // B6
+  // B6. The keeper may have filled this guest wallet's pool balance meanwhile, up to 50.
+  await expect.poll(async () => {
+    const more = (await openBalance(page)) - held - 100;
+    return Math.abs(more) <= 0.011 || (held < 50 && Math.abs(more + held - 50) <= 0.021);
+  }, SLOW).toBe(true);
   const seconds = (Date.now() - loaded) / 1000;
   console.log(`      page load to the visitor's own decrypted balance: ${seconds.toFixed(1)} s`);
   expect(seconds).toBeLessThanOrEqual(180);
@@ -199,7 +203,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await payAnyone(page); // B7
   const second = await leaveWithEverything(page); // B8
   await finish(page, second, me);
-  await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U", SLOW);
+  await expect(page.getByTestId("bal-pool"), "empty, or filled again for the next visitor").toHaveText(/^(0\.00|49\.99|50\.00) U$/, SLOW);
 
   const before = parseFloat(await page.getByTestId("bal-public-dollars").innerText()); // B9
   await page.getByTestId("cash-out").click();
