@@ -1,0 +1,299 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import {
+  createPublicClient, createWalletClient, custom, encodeErrorResult, encodeEventTopics, encodeAbiParameters,
+  encodeFunctionData, pad, toHex, TransactionReceiptNotFoundError, type PublicClient, type TransactionReceipt,
+} from "viem";
+import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
+import { bscTestnet } from "viem/chains";
+import {
+  abis, actions, castFromRuns, disclosedKey, dollarsToShares, explainTx, findTx, formatDollars, getDeployment,
+  movedVersusSeen, positionFromRun, readMember, readRoundTxs, sharesToDollars, startRun, txUrl, validateRun, verifyRun,
+  type Address, type Deployment, type EvidenceRun, type EvidenceWallet, type Hash, type RoundView, type ZamaClient,
+} from "../src/index.js";
+
+const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8"));
+const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
+const hash = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as Hash;
+const D: Deployment = {
+  generation: 1, purpose: "main", label: "test", pool: addr(0x100), dollars: addr(0x200), shares: addr(0x300),
+  underlying: addr(0x400), vToken: addr(0x500), deployBlock: 1, deployedAt: "2027-01-01T00:00:00Z",
+  minMembers: 3, rescueDelay: 3600, bufferPpm: 20, verified: false,
+};
+
+// ---------------------------------------------------------------- maths
+
+test("formatDollars rounds half up to two decimals", () => {
+  assert.equal(formatDollars(119_997_600n), "120.00");
+  assert.equal(formatDollars(129_999_000n), "130.00");
+  assert.equal(formatDollars(119_994_999n), "119.99");
+  assert.equal(formatDollars(5_000n), "0.01");
+  assert.equal(formatDollars(4_999n), "0.00");
+  assert.equal(formatDollars(0n), "0.00");
+  assert.equal(formatDollars(-1_500_000n), "-1.50");
+  assert.equal(formatDollars(-1n), "0.00");
+});
+
+test("share maths matches the pool's rate definition and never rounds up", () => {
+  const rate = 10n ** 28n; // 1 share unit = 1 dollar unit
+  assert.equal(sharesToDollars(80_000_000n, rate), 80_000_000n);
+  assert.equal(dollarsToShares(80_000_000n, rate), 80_000_000n);
+  const real = 200_000_000_000_000_000_000_000_000n; // raw U per raw vU, 1e18 scaled, as on a young market
+  const shares = dollarsToShares(100_000_000n, real);
+  assert.ok(sharesToDollars(shares, real) <= 100_000_000n);
+  assert.ok(sharesToDollars(shares + 1n, real) >= 100_000_000n);
+});
+
+test("explorer links and missing deployments", () => {
+  assert.equal(txUrl(hash(1)), `https://testnet.bscscan.com/tx/${hash(1)}`);
+  assert.throws(() => getDeployment("rescue-demo", 31337), /no "rescue-demo" deployment/);
+});
+
+// ---------------------------------------------------------------- explorer cards
+
+const f = fixture("settle-receipt");
+const receiptOf = (logs: unknown[], status = "success") =>
+  ({ status, transactionHash: hash(7), blockNumber: BigInt(f.blockNumber), logs }) as unknown as TransactionReceipt;
+const receiptClient = (logs: unknown[]) => ({ getTransactionReceipt: async () => receiptOf(logs) }) as unknown as PublicClient;
+
+test("explainTx: a settlement is one Venus row and three internal moves", async () => {
+  const card = (await explainTx(receiptClient(f.logs), f.deployment, hash(7)))!;
+  assert.equal(card.title, "Settlement of round 1");
+  assert.equal(card.rows.length, 4);
+  const venus = card.rows.filter((r) => r.role === "venus");
+  assert.deepEqual(venus, [{ from: "Float pool", to: "Venus", amount: { kind: "clear", text: "550.00 U" }, role: "venus" }]);
+  assert.equal(card.internalCount, 3);
+});
+
+test("explainTx: a join is sealed, and the encrypted zero handed back is internal", async () => {
+  const card = (await explainTx(receiptClient(f.join), f.deployment, hash(7), { [f.people.ana]: "Ana" }))!;
+  assert.equal(card.title, "Joined round 1");
+  assert.deepEqual(card.rows.map((r) => [r.from, r.to, r.amount.kind, r.role]), [
+    ["Ana", "Float pool", "sealed", "join"],
+    ["Float pool", "Ana", "sealed", "internal"],
+  ]);
+});
+
+test("explainTx: claim and payment", async () => {
+  const claim = (await explainTx(receiptClient(f.claim), f.deployment, hash(7), { [f.people.ana]: "Ana" }))!;
+  assert.equal(claim.title, "Paid out from round 1");
+  assert.deepEqual(claim.rows.map((r) => [r.to, r.role, r.amount.kind]), [["Ana", "join", "sealed"]]);
+  const pay = (await explainTx(receiptClient(f.pay), f.deployment, hash(7), { [f.people.ana]: "Ana", [f.people.cy]: "Cy" }))!;
+  assert.equal(pay.title, "Payment");
+  assert.deepEqual(pay.rows, [{ from: "Ana", to: "Cy", amount: { kind: "sealed" }, role: "payment" }]);
+});
+
+test("explainTx: null without a receipt, and a reverted transaction says so", async () => {
+  const missing = { getTransactionReceipt: async () => { throw new TransactionReceiptNotFoundError({ hash: hash(1) }); } } as unknown as PublicClient;
+  assert.equal(await explainTx(missing, D, hash(1)), null);
+  const reverted = { getTransactionReceipt: async () => receiptOf([], "reverted") } as unknown as PublicClient;
+  assert.equal((await explainTx(reverted, D, hash(1)))!.title, "Reverted: nothing changed");
+});
+
+// ---------------------------------------------------------------- findTx and breadcrumbs
+
+const blockFixture = fixture("block");
+const blockClient = (transactions: unknown[]) =>
+  ({
+    getBlock: async () => ({ transactions }),
+    getTransactionReceipt: async ({ hash: h }: { hash: Hash }) => ({ status: h === hash(2) ? "reverted" : "success" }),
+  }) as unknown as PublicClient;
+
+test("findTx picks a transaction of a real block by target, sender and selector", async () => {
+  const pc = blockClient(blockFixture.transactions);
+  const n = Number(blockFixture.number);
+  for (const t of blockFixture.transactions) {
+    const found = await findTx(pc, n, { to: t.to, from: t.from, selector: t.input.slice(0, 10) });
+    const same = blockFixture.transactions.filter((x: any) => x.to === t.to && x.from === t.from && x.input.slice(0, 10) === t.input.slice(0, 10));
+    assert.equal(found, same.at(-1).hash);
+  }
+  assert.equal(await findTx(pc, n, { to: addr(1) }), null);
+});
+
+test("findTx skips a reverted candidate and matches calldata arguments", async () => {
+  const data = encodeFunctionData({ abi: abis.pool, functionName: "close" });
+  const txs = [
+    { hash: hash(1), from: addr(9), to: D.pool, input: data },
+    { hash: hash(2), from: addr(9), to: D.pool, input: data },
+  ];
+  assert.equal(await findTx(blockClient(txs), 5, { to: D.pool, data }), hash(1));
+  assert.equal(await findTx(blockClient(txs), 5, { to: D.pool, includes: [pad(addr(3))] }), null);
+});
+
+test("findTx falls back to a one-block eth_getLogs when the block is not served", async () => {
+  const pc = { getBlock: async () => { throw new Error("pruned"); }, getTransactionReceipt: async () => ({ status: "success" }) } as unknown as PublicClient;
+  const logsClient = {
+    getLogs: async (q: any) => (assert.equal(q.fromBlock, q.toBlock), [{ transactionHash: hash(4) }, { transactionHash: hash(4) }]),
+    getTransaction: async () => ({ hash: hash(4), from: addr(9), to: D.pool, input: "0x12345678" }),
+  } as unknown as PublicClient;
+  assert.equal(await findTx(pc, 5, { to: D.pool, selector: "0x12345678" }, { logsClient }), hash(4));
+});
+
+test("readMember and readRoundTxs follow the breadcrumbs", async () => {
+  const me = addr(0xa);
+  const join_ = encodeFunctionData({
+    abi: abis.wrapper, functionName: "confidentialTransferAndCall", args: [D.pool, hash(1), "0x1234", "0x"],
+  });
+  const claim = encodeFunctionData({ abi: abis.pool, functionName: "claim", args: [1n, me] });
+  const close = encodeFunctionData({ abi: abis.pool, functionName: "close" });
+  const settle = encodeFunctionData({ abi: abis.pool, functionName: "settle", args: [1n, 5n, 0n, "0x01"] });
+  const blocks: Record<string, unknown[]> = {
+    "10": [{ hash: hash(10), from: me, to: D.dollars, input: join_ }],
+    "20": [{ hash: hash(20), from: addr(2), to: D.pool, input: close }],
+    "30": [{ hash: hash(30), from: addr(2), to: D.pool, input: settle }],
+    "40": [{ hash: hash(40), from: addr(2), to: D.pool, input: claim }],
+  };
+  const round = {
+    state: 2, members: 3, closedAt: 100n, deadline: 3700n, rateAtClose: 1n, sharesPerDollar: 1n, dollarsPerShare: 1n,
+    netSupplyHandle: hash(1), netRedeemHandle: hash(2), netSupply: 5n, netRedeem: 0n, closedBlock: 20n, settledBlock: 30n,
+  };
+  const pc = {
+    readContract: async ({ functionName }: { functionName: string }) =>
+      functionName === "memberInfo" ? [1, 10n, 40n] : functionName === "rounds" ? round : [me],
+    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({ transactions: blocks[String(blockNumber)] }),
+  } as unknown as PublicClient;
+  assert.deepEqual(await readMember(pc, D, 1, me), { joined: true, left: false, actionTx: hash(10), claimTx: hash(40) });
+  assert.deepEqual(await readRoundTxs(pc, D, 1), { closeTx: hash(20), settleTx: hash(30) });
+});
+
+// ---------------------------------------------------------------- canClose
+
+function closingClient(revertData: `0x${string}` | null) {
+  const transport = custom({
+    async request({ method }) {
+      if (method === "eth_call") {
+        if (!revertData) return "0x";
+        throw Object.assign(new Error("execution reverted"), { code: 3, data: revertData });
+      }
+      return toHex(97);
+    },
+  }, { retryCount: 0 });
+  const account = privateKeyToAccount(generatePrivateKey()); // signs nothing here
+  const pc = createPublicClient({ chain: bscTestnet, transport }) as PublicClient;
+  const wc = createWalletClient({ account, chain: bscTestnet, transport });
+  return actions({ pc, wc, zama: {} as ZamaClient, d: D });
+}
+
+test("canClose decodes RoundHeld into the member counts", async () => {
+  const held = encodeErrorResult({ abi: abis.pool, errorName: "RoundHeld", args: [1n, 3n] });
+  assert.deepEqual(await closingClient(held).canClose(), { ok: false, members: 1, minMembers: 3 });
+  assert.deepEqual(await closingClient(null).canClose(), { ok: true });
+});
+
+test("canClose passes any other revert on", async () => {
+  const other = encodeErrorResult({ abi: abis.pool, errorName: "OnlyToken" });
+  await assert.rejects(closingClient(other).canClose(), /OnlyToken/);
+});
+
+// ---------------------------------------------------------------- evidence
+
+const WALLETS: EvidenceWallet[] = [
+  { label: "Ana", address: addr(0xa), team: "Team 1", ours: true },
+  { label: "Cy", address: addr(0xc), ours: true },
+  { label: "Ben", address: addr(0xb), ours: true },
+];
+
+function nettedRun(): EvidenceRun {
+  const rec = startRun("netted-test", "fixture", D, WALLETS);
+  const usd = (n: number) => String(BigInt(n) * 1_000_000n);
+  rec.step({ kind: "join", actor: "Ana", round: 2, tx: hash(1), disclosedByUs: { joinDollarUnits: usd(200) } });
+  rec.step({ kind: "join", actor: "Cy", round: 2, tx: hash(2), disclosedByUs: { joinDollarUnits: usd(100) } });
+  rec.step({ kind: "leave", actor: "Ben", round: 2, tx: hash(3), disclosedByUs: { exitDollarUnits: usd(80) } });
+  return rec.run();
+}
+const settledRound: RoundView = {
+  id: 2, state: "settled", rescueOpen: false, members: [addr(0xb), addr(0xa), addr(0xc)],
+  netSupply: 220_000_000n, netRedeem: 0n, dollarsPerShare: 1_000_000_000n,
+};
+
+test("movedVersusSeen: 380 moved, 220 seen, and it matches the chain", () => {
+  const cast = castFromRuns([nettedRun()]);
+  assert.equal(cast.labels[Object.keys(cast.labels)[0] as Address]!.label, "Ana");
+  assert.deepEqual(movedVersusSeen(cast, D, settledRound), {
+    movedDollarUnits: 380_000_000n, seenDollarUnits: 220_000_000n, matchesChain: true,
+  });
+});
+
+test("movedVersusSeen: an altered amount or an undisclosed member does not match; nothing disclosed is null", () => {
+  const cast = castFromRuns([nettedRun()]);
+  const key = disclosedKey(D.pool, 2);
+  const [first] = Object.keys(cast.disclosed[key]!.joins) as Address[];
+  cast.disclosed[key]!.joins[first!] = "210000000";
+  assert.equal(movedVersusSeen(cast, D, settledRound)!.matchesChain, false);
+  const whole = castFromRuns([nettedRun()]);
+  assert.equal(movedVersusSeen(whole, D, { ...settledRound, members: [...settledRound.members, addr(0xd)] })!.matchesChain, false);
+  assert.equal(movedVersusSeen(whole, D, { ...settledRound, id: 3 }), null);
+  assert.equal(movedVersusSeen(whole, D, { ...settledRound, state: "closed" }), null);
+});
+
+test("movedVersusSeen converts a redeem net to dollars at the pinned rate", () => {
+  const rec = startRun("redeem", "fixture", D, WALLETS);
+  rec.step({ kind: "leave", actor: "Ana", round: 2, disclosedByUs: { exitDollarUnits: "300000000" } });
+  rec.step({ kind: "join", actor: "Cy", round: 2, disclosedByUs: { joinDollarUnits: "100000000" } });
+  const got = movedVersusSeen(castFromRuns([rec.run()]), D, {
+    ...settledRound, members: [addr(0xa), addr(0xc)], netSupply: 0n, netRedeem: 160_000_000n, dollarsPerShare: 1_250_000_000n,
+  });
+  assert.deepEqual(got, { movedDollarUnits: 400_000_000n, seenDollarUnits: 200_000_000n, matchesChain: true });
+});
+
+test("positionFromRun: principal, date and join link; a take-back and a leave undo it", () => {
+  const run = nettedRun();
+  assert.deepEqual(positionFromRun(run, "Ana"), { principalDollarUnits: 200_000_000n, joinedAt: run.steps[0]!.at, joinTx: hash(1) });
+  assert.equal(positionFromRun(run, "Ben"), null);
+  run.steps.push({ ...run.steps[0]!, n: 4, round: 3, tx: hash(9) });
+  run.steps.push({ ...run.steps[0]!, n: 5, round: 3, kind: "withdrawPending" });
+  assert.equal(positionFromRun(run, "Ana")!.principalDollarUnits, 200_000_000n);
+});
+
+test("evidence schema: a recorded run is valid and saves; broken ones are refused", async () => {
+  const run = nettedRun();
+  assert.deepEqual(validateRun(run), []);
+  assert.ok(validateRun({ ...run, chainId: 31337 }).length);
+  assert.ok(validateRun({ ...run, simulated: true }).length);
+  assert.ok(validateRun({ ...run, steps: [{ ...run.steps[0], actor: "Mallory" }] }).length);
+  const dir = await mkdtemp(join(tmpdir(), "float-run-"));
+  const rec = startRun("x", "t", D, WALLETS);
+  rec.step({ kind: "faucet", actor: "Ana", tx: hash(1) });
+  await rec.save(join(dir, "x.json"));
+  assert.deepEqual(validateRun(JSON.parse(await readFile(join(dir, "x.json"), "utf8"))), []);
+  rec.step({ kind: "faucet", actor: "Mallory" });
+  await assert.rejects(rec.save(join(dir, "y.json")), /not saved/);
+  await rm(dir, { recursive: true });
+});
+
+test("verifyRun: pass, fail only on a contradiction, not re-checked without a receipt", async () => {
+  const transferTopics = (from: Address, to: Address) => encodeEventTopics({ abi: abis.erc20, eventName: "Transfer", args: { from, to } });
+  const amount = (v: bigint) => encodeAbiParameters([{ type: "uint256" }], [v]);
+  const settledLogs = (received: bigint) => [
+    { address: D.underlying, topics: transferTopics(D.pool, D.vToken), data: amount(received) },
+    {
+      address: D.pool,
+      topics: encodeEventTopics({ abi: abis.pool, eventName: "RoundSettled", args: { round: 2n } }),
+      data: encodeAbiParameters([{ type: "uint64" }, { type: "uint64" }, { type: "uint256" }, { type: "uint256" }], [220n, 0n, 1n, 0n]),
+    },
+  ];
+  const rec = startRun("v", "t", D, WALLETS);
+  rec.step({ kind: "settle", actor: "Ana", round: 2, tx: hash(1) });
+  rec.step({ kind: "decrypt", actor: "Ana" });
+  rec.step({ kind: "close", actor: "Ana", tx: hash(2) });
+  const client = (received: bigint) =>
+    ({
+      getChainId: async () => 97,
+      getTransaction: async () => ({ from: addr(0xa), to: D.pool }),
+      getTransactionReceipt: async ({ hash: h }: { hash: Hash }) => {
+        if (h === hash(2)) throw new TransactionReceiptNotFoundError({ hash: h });
+        return { status: "success", logs: settledLogs(received) };
+      },
+    }) as unknown as PublicClient;
+  const good = await verifyRun(client(220n * 10n ** 12n), rec.run());
+  assert.deepEqual(good.steps.map((s) => s.result), ["pass", "not-rechecked", "not-rechecked"]);
+  assert.equal(good.steps[0]!.detail, "Venus received exactly the decrypted net");
+  assert.ok(good.pass);
+  const bad = await verifyRun(client(219n * 10n ** 12n), rec.run());
+  assert.equal(bad.steps[0]!.result, "fail");
+  assert.ok(!bad.pass);
+});
