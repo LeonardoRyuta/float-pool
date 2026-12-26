@@ -6,6 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { createPublicClient, encodeAbiParameters, http, parseAbi, type Hex } from "viem";
 import { bscTestnet } from "viem/chains";
+import { decryptWithProof } from "../packages/core/src/zama.js";
 import { ACL, pc, sdk, stop } from "./harness.js";
 
 // The default RPC refuses eth_getLogs; this official host serves it.
@@ -19,7 +20,7 @@ for (let to = head - 2000n; handles.length < 2 && to > head - 100_000n; to -= 20
   for (const l of await logs.getContractEvents({ address: ACL, abi, eventName: "AllowedForDecryption", fromBlock: to - 1999n, toBlock: to }))
     for (const h of l.args.handlesList ?? []) if (isUint64(h) && !handles.includes(h)) handles.push(h);
 const pair = handles.slice(0, 2) as [Hex, Hex];
-const r = await sdk.decryption.decryptPublicValues(pair);
+const r = await decryptWithProof(sdk, pair);
 const values = pair.map((h) => BigInt((r.clearValues as Record<Hex, bigint>)[h]!)) as [bigint, bigint];
 const ours = encodeAbiParameters([{ type: "uint64" }, { type: "uint64" }], values);
 console.log("handles", pair, "values", values);

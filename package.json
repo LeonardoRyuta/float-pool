@@ -46,6 +46,7 @@
     "typescript": "~5.9.0"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": ["esbuild"],
+    "overrides": { "@zama-fhe/sdk": "4.0.0-alpha.25" }
   }
 }

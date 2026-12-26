@@ -18,10 +18,19 @@ const HEALTH_LIMIT_MS = 60_000;
 const ZERO_HANDLE = /^0x0{64}$/;
 const decryptable = parseAbiItem("event AllowedForDecryption(address indexed caller, bytes32[] handlesList)");
 
+type PublicProof = { clearValues: Record<string, unknown>; abiEncodedClearValues: string; decryptionProof: string };
+
+/** The one call that differs between the SDK lines: 4.x renamed the variant that returns the KMS proof. */
+export function decryptWithProof(sdk: ZamaSDK, handles: Hash[]): Promise<PublicProof> {
+  const d = sdk.decryption as unknown as Partial<Record<"decryptPublicValuesWithProof" | "decryptPublicValues", (h: Hash[]) => Promise<PublicProof>>>;
+  const call = d.decryptPublicValuesWithProof ?? d.decryptPublicValues!;
+  return call.call(d, handles);
+}
+
 export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl: Address, logs?: PublicClient): ZamaClient {
   const publicDecrypt: ZamaClient["publicDecrypt"] = async (handles) => {
     const started = Date.now();
-    const result = await sdk.decryption.decryptPublicValues(handles);
+    const result = await decryptWithProof(sdk, handles);
     const clear = new Map(Object.entries(result.clearValues).map(([h, v]) => [h.toLowerCase(), v]));
     const values = handles.map((h) => {
       const v = clear.get(h.toLowerCase());
