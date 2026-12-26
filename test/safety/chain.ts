@@ -23,6 +23,9 @@ for (const account of accounts) {
   const hash = await wc.writeContract({ address: d.underlying, abi: parseAbi(["function faucet(uint256)"]), functionName: "faucet", args: [1000n * 10n ** 18n] });
   await pc.waitForTransactionReceipt({ hash });
 }
+// A block every second even when nobody sends anything. Decryption permits start at the wall clock and the mock ACL
+// compares them with the latest block, so on an idle chain every user decryption would be refused.
+await pc.request({ method: "evm_setIntervalMining", params: [1000] } as never);
 const deployment = {
   generation: 1, purpose: "main", label: "Test chain", pool: d.pool, dollars: d.dollars, shares: d.shares, underlying: d.underlying,
   vToken: d.vToken, deployBlock: d.deployBlock, deployedAt: new Date().toISOString(), ...PARAMS, verified: false,

@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "allowImportingTsExtensions": true },
-  "include": ["*.ts", "lib/*.ts", "unit/*.ts"]
+  "include": ["*.ts", "lib/*.ts", "unit/*.ts", "safety/*.ts"]
 }

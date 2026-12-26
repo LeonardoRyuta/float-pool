@@ -40,6 +40,10 @@ const fixed = JSON.parse(readFileSync(new URL("../evidence/wallets.json", import
 for (const w of (Array.isArray(fixed) ? fixed : fixed.wallets) as { address: string }[])
   await rpc("hardhat_setBalance", [w.address, toHex(parseEther("10"))]);
 
+// A block every second even when nobody sends anything. Decryption permits start at the wall clock and the mock ACL
+// compares them with the latest block, so on an idle chain every user decryption would be refused.
+await rpc("evm_setIntervalMining", [1000]);
+
 const file = new URL("../packages/core/deployments/31337.json", import.meta.url);
 mkdirSync(new URL("./", file), { recursive: true });
 const deployment = {
