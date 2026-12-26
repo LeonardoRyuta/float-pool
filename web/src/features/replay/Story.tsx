@@ -1,0 +1,74 @@
+// The first thing behind "Watch a real round": three recorded transactions told as one story, with the result first. The
+// figures come from the run files and the chain; the amounts of the first two parts are ours to tell, and say so.
+import { castFromRuns, formatDollars, movedVersusSeen, readRound, type EvidenceStep, type Hash } from "@float/core";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useOpenCard } from "../../app/card";
+import { pc } from "../../app/env";
+import { SealedAmount } from "../../components/SealedAmount";
+import type { Replay } from "./data";
+
+type Found = { replay: Replay; step: EvidenceStep };
+const CHOSEN = "an amount we chose (not readable on chain)";
+const usd = (units: string | bigint) => `${formatDollars(BigInt(units))} U`;
+
+/** The three parts, or null while one of them has no recorded run. */
+export function findStory(all: Replay[]) {
+  const real = all.filter((r) => !r.fixture);
+  const find = (test: (s: EvidenceStep) => boolean): Found | undefined => {
+    for (const replay of real) for (const step of replay.run.steps) if (step.tx && step.expectStatus === "success" && test(step)) return { replay, step };
+  };
+  const pay = find((s) => s.kind === "pay" && s.public.to === "Ben" && !!s.disclosedByUs?.payDollarUnits);
+  const netted = real.find((r) => r.run.name.startsWith("netted") && r.run.rounds[0]?.settleTx);
+  const cash = find((s) => s.kind === "cashOutFinalize" && s.actor === "Ben" && !!s.public.cashOutDollarUnits);
+  return pay && netted && cash ? { pay, netted, cash } : null;
+}
+
+function Part(p: { n: number; title: string; children: ReactNode; tx: Hash; run: string }) {
+  const openCard = useOpenCard();
+  return (
+    <li className="panel story-part" data-testid={`story-${p.n}`}>
+      <h2><span className="num">{p.n}</span> {p.title}</h2>
+      {p.children}
+      <p className="buttons">
+        <button className="quiet" onClick={() => openCard(p.tx)}>What the explorer shows</button>
+        <Link to={`/replay/${p.run}`}>The full run</Link>
+      </p>
+    </li>
+  );
+}
+
+export function Story({ story: { pay, netted, cash } }: { story: NonNullable<ReturnType<typeof findStory>> }) {
+  const { run } = netted;
+  const { id, settleTx } = run.rounds[0]!;
+  const cast = castFromRuns([run]);
+  const ours = Object.entries(cast.disclosed).find(([k]) => k.toLowerCase() === `${run.deployment.pool}:${id}`.toLowerCase())?.[1];
+  const sum = (side: Record<string, string> | undefined) => formatDollars(Object.values(side ?? {}).reduce((t, v) => t + BigInt(v), 0n));
+  const seen = useQuery({
+    queryKey: ["story-round", run.name, id],
+    queryFn: async () => movedVersusSeen(cast, run.deployment, await readRound(pc, run.deployment, id)),
+  });
+  return (
+    <ol className="story" data-testid="replay-story">
+      <Part n={1} title={`${pay.step.actor} paid ${pay.step.public.to}`} tx={pay.step.tx as Hash} run={pay.replay.run.name}>
+        <p className="story-line"><SealedAmount /> <span>on the explorer</span></p>
+        <p>It was <b>{usd(pay.step.disclosedByUs!.payDollarUnits!)}</b>, <span className="disclosed">{CHOSEN}</span>. The money stayed in Venus.</p>
+      </Part>
+      <Part n={2} title="One round, one deposit" tx={settleTx as Hash} run={run.name}>
+        <p className="moved-line" data-testid="story-result">
+          {sum(ours?.joins)} in, {sum(ours?.exits)} out, all sealed. <b className="moved-net">Venus saw {seen.data ? formatDollars(seen.data.seenDollarUnits) : formatDollars(BigInt(run.rounds[0]!.net))}.</b>
+        </p>
+        <p>
+          {pay.step.public.to} left with what he was paid while two others added dollars. In and out are{" "}
+          <span className="disclosed">amounts we chose (not readable on chain)</span>.{" "}
+          {seen.isError ? "The round could not be read from the chain just now." : !seen.data ? "Reading the round from the chain…" : seen.data.matchesChain ? "They add up to the net that the chain shows." : "They do NOT add up to the net that the chain shows."}
+        </p>
+      </Part>
+      <Part n={3} title={`${cash.step.actor} cashed out part`} tx={cash.step.tx as Hash} run={cash.replay.run.name}>
+        <p className="moved-line">{usd(cash.step.public.cashOutDollarUnits!)}, in public</p>
+        <p>What somebody cashes out, anyone can read. The rest stays sealed.</p>
+      </Part>
+    </ol>
+  );
+}

@@ -7,6 +7,13 @@
 .run-list { display: flex; flex-wrap: wrap; gap: 10px; }
 .run-list a { border: 2px solid var(--line); border-radius: 6px; padding: 8px 14px; text-decoration: none; background: var(--paper); }
 .run-list a[aria-current="page"] { border-color: var(--seal); font-weight: 700; }
+.run-result { font-size: clamp(26px, 3vw, 42px); line-height: 1.15; font-weight: 800; font-stretch: 110%; color: var(--earn); }
+.run-story { font-size: 21px; max-width: 60ch; }
+.runs { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+.story { display: grid; gap: 14px; }
+.story-part h2 { display: flex; align-items: baseline; gap: 12px; font-size: 24px; }
+.story-part .moved-line { font-size: clamp(26px, 3.4vw, 44px); }
+.story-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 26px; }
 .tally { font-weight: 650; }
 .replay-steps { display: grid; gap: 14px; }
 .replay-step { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; display: grid; gap: 10px; justify-items: start; grid-template-columns: minmax(0, 1fr); }

@@ -50,11 +50,73 @@ export const STEP_TITLES: Record<StepKind, string> = {
   publicExitRedeem: "Leaving alone, in public: redeemed at Venus",
 };
 
-/** "joinDollarUnits": "120000000" reads "join: 120.00 U"; any other entry is shown as written. */
+/** The files name their figures for the scripts that read them. This is what each one is called on screen. */
+const FIGURES: Record<string, string> = {
+  joinDollarUnits: "Put in", exitDollarUnits: "Left with", payDollarUnits: "Paid", paidDollarUnits: "Paid", amountDollarUnits: "Amount",
+  netSupplyDollarUnits: "Net into Venus", netRedeemShareUnits: "Net out of Venus", suppliedDollarUnits: "Put into Venus",
+  redeemedDollarUnits: "Taken out of Venus", faucetDollarUnits: "Test dollars received", wrappedDollarUnits: "Made private",
+  cashOutDollarUnits: "Arrived in public", poolBalanceDollarUnits: "In the pool", privateDollarUnits: "Private dollars",
+  members: "Members in the round", needed: "Members needed", member: "To", to: "To",
+  secondsFromFirstClick: "Time from the first click", intendedDisclosure: "Shown on purpose",
+};
+const inWords = (key: string) => {
+  const words = key.replace(/(Dollar|Share)Units$/, "").replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+const poolShares = (units: string) => `${(Number(units) / 1e6).toFixed(6)} pool shares`;
+
+/** "joinDollarUnits": "120000000" reads "Put in: 120.00 U". */
 export function entry(key: string, value: string) {
-  return key.endsWith("DollarUnits") && /^\d+$/.test(value)
-    ? `${key.slice(0, -"DollarUnits".length)}: ${formatDollars(BigInt(value))} U`
-    : `${key}: ${value}`;
+  const number = /^\d+$/.test(value);
+  const says = !number ? value : key.endsWith("DollarUnits") ? `${formatDollars(BigInt(value))} U` : key.endsWith("ShareUnits") ? poolShares(value) : key.startsWith("seconds") ? `${value} s` : value;
+  return `${FIGURES[key] ?? inWords(key)}: ${says}`;
+}
+
+/** A script's own note or check detail, without its code names, raw units and 64-digit hashes. Nothing is left out: the file has them. */
+export const plainWords = (text: string) =>
+  text
+    .replace(/\beverythingYouWerePaid\b/g, "it is everything he was paid")
+    .replace(/\bequalsIncomingPayment\b/g, "it equals a payment he received")
+    .replace(/\b(\d+) share units\b/g, (_, units: string) => poolShares(units))
+    .replace(/0x[0-9a-fA-F]{40,64}\b/g, (hash) => `${hash.slice(0, 8)}…${hash.slice(-4)}`);
+
+/** The runs that carry the product: netting, refusing and rescuing. The rest stay a click away. */
+export const MAIN_RUNS = ["netted", "held", "rescue"];
+const kindOf = (run: EvidenceRun) => run.name.replace(/-\d+$/, "");
+export const isMain = ({ run, fixture }: Replay) => fixture || MAIN_RUNS.includes(kindOf(run));
+export const titleOf = (run: EvidenceRun) => (kindOf(run) === "proof" ? "Our first round" : run.title);
+
+/** What happened, in one line. No figure is written here: those come from the run file, below. */
+const STORIES: Record<string, string> = {
+  proof: "Three wallets of ours add dollars in one round. Then one of them pays another, sealed.",
+  staged: "Four people add dollars in one round. Then Ana pays Ben, who never put anything in: sealed.",
+  netted: "In one round Ana and Cy add dollars and Ben leaves with what he was paid. The pool sets one side against the other while all three amounts stay sealed.",
+  held: "Dee leaves when nobody else is in the round. Closing it would publish her amount, so the pool refuses, and she takes it back.",
+  rescue: "Nobody submits the decrypted difference for an hour. Then anyone may send every member's money back.",
+  redeem: "Everyone leaves in one round, so the money comes out of Venus in one withdrawal.",
+  cashout: "Ben turns part of his private dollars into public ones and keeps the rest sealed.",
+  publicexit: "Eli leaves without waiting for anybody. Alone, his amount is public.",
+  plain: "The same payment without Float: every amount can be read by anyone.",
+};
+export const storyOf = (run: EvidenceRun): string | undefined => STORIES[kindOf(run)];
+
+/** The outcome, from the run's own public figures. The steps below it are checked against the chain. */
+export function resultOf(run: EvidenceRun): string | undefined {
+  const step = (kind: StepKind) => run.steps.find((s) => s.kind === kind)?.public;
+  const usd = (units: string | undefined) => `${formatDollars(BigInt(units ?? "0"))} U`;
+  const round = run.rounds[0];
+  if (round?.venusAmountRaw) {
+    const amount = formatDollars(BigInt(round.venusAmountRaw) / 10n ** 12n);
+    return `Venus saw one ${round.direction === "supply" ? "deposit" : "withdrawal"} of ${amount} U.`;
+  }
+  const refused = step("revertedClose");
+  if (refused && refused.needed) return `Refused: ${refused.members} of ${refused.needed} members. No amount was published.`;
+  const rescued = run.steps.filter((s) => s.kind === "rescue").length;
+  if (rescued) return `${rescued} of ${step("close")?.members ?? rescued} members got their exact amount back, still sealed.`;
+  const [cashed, alone, plain] = [step("cashOutFinalize"), step("publicExitRedeem"), step("plainPay")];
+  if (cashed?.cashOutDollarUnits) return `Everyone can see ${usd(cashed.cashOutDollarUnits)} arrive. The rest stays sealed.`;
+  if (alone) return `${usd(alone.exitDollarUnits)} arrived in public, ${alone.secondsFromFirstClick} s after the first click.`;
+  return plain && `Anyone can read it: ${usd(plain.paidDollarUnits)} to ${plain.to}.`;
 }
 
 export const walletOf = (run: EvidenceRun, label: string) => run.wallets.find((w) => w.label === label);

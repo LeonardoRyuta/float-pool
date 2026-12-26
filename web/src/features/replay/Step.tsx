@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LOCAL, pc } from "../../app/env";
 import { Pending } from "../../components/Pending";
 import { SealedAmount } from "../../components/SealedAmount";
-import { entry, FIXTURE_LABEL, labelsOf, STEP_TITLES, walletOf, type Replay } from "./data";
+import { entry, FIXTURE_LABEL, labelsOf, plainWords, STEP_TITLES, walletOf, type Replay } from "./data";
 
 /** The same check as `pnpm verify:run`, one step at a time so ticks appear as receipts arrive. */
 export const stepQuery = ({ run, fixture }: Replay, step: EvidenceStep) => ({
@@ -115,7 +115,7 @@ export function Step({ replay, step, disclosed }: { replay: Replay; step: Eviden
           ))}
         </div>
       </div>
-      {step.note && <p className="step-note">{step.note}</p>}
+      {step.note && <p className="step-note">{plainWords(step.note)}</p>}
       {step.expectStatus === "reverted" && <p className="step-note">Recorded as a reverted transaction: nothing changed.</p>}
       <Mark step={step} result={check.data} failed={check.isError} fixture={fixture} />
       {step.tx && (
