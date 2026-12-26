@@ -1,9 +1,9 @@
-// pnpm demo:actors <netted|refusal|visitor> [--skip <name>]...
+// pnpm demo:actors <round1|netted|refusal|visitor> [--skip <name>]...
 // Scripted cast actions. `--skip ana|ben|cy|dee` leaves that person's actions to the human on camera; `--skip close`
 // leaves closing to the keeper. The amounts chosen for the round driven are appended to stage.json.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { abis, formatDollars, readRound } from "@float/core";
+import { abis, formatDollars, readMember, readRound, readRoundTxs } from "@float/core";
 import { keysDir, setting } from "@float/core/node";
 import { parseEventLogs } from "viem";
 import { generatePrivateKey } from "viem/accounts";
@@ -17,10 +17,10 @@ const skip = new Set<string>();
 while (args.length) {
   const flag = args.shift();
   const name = args.shift();
-  if (flag !== "--skip" || !name || !["ana", "ben", "cy", "dee", "close"].includes(name)) fail(usage());
+  if (scene === "round1" || flag !== "--skip" || !name || !["ana", "ben", "cy", "dee", "close"].includes(name)) fail(usage());
   skip.add(name);
 }
-if (scene !== "netted" && scene !== "refusal" && scene !== "visitor") fail(usage());
+if (scene !== "round1" && scene !== "netted" && scene !== "refusal" && scene !== "visitor") fail(usage());
 
 await env.assertChain();
 const d = env.deployment();
@@ -31,14 +31,15 @@ const say = (message: string) => console.log(message);
 const log = (event: string, extra: Record<string, unknown> = {}) =>
   say(`  ${event} ${Object.entries(extra).map(([k, v]) => `${k}=${v}`).join(" ")}`);
 
-if (scene === "netted") await netted(need(stage));
+if (scene === "round1") await round1(need(stage));
+else if (scene === "netted") await netted(need(stage));
 else if (scene === "refusal") await refusal(need(stage));
 else await visitor();
 env.closeZama();
 process.exit(0);
 
 function usage(): string {
-  return "usage: pnpm demo:actors <netted|refusal|visitor> [--skip ana|ben|cy|dee|close]";
+  return "usage: pnpm demo:actors <round1 | netted|refusal|visitor [--skip ana|ben|cy|dee|close]>";
 }
 function fail(message: string): never {
   console.error(message);
@@ -46,6 +47,54 @@ function fail(message: string): never {
 }
 function need(s: Stage | null): Stage {
   return s ?? fail("no staged cast for this deployment: run `pnpm demo:stage --fresh` first");
+}
+
+/**
+ * The keeper finishes a round of five on its own. Straight after `demo:stage --fresh`, with `pnpm keeper --loop --no-house`
+ * running: Ana pays Ben, then Ben leaves and Ana, Dee and Eli join beside Cy. Nobody here closes, settles or claims; the
+ * script waits and then checks on chain who sent each of those transactions.
+ */
+async function round1(s: Stage): Promise<void> {
+  const names = ["ana", "ben", "cy", "dee", "eli"] as const;
+  const cast = Object.fromEntries(names.map((n) => [n, env.who(s.keys[n])])) as Record<CastName, env.Who>;
+  const round = await env.currentRound();
+  const waiting = (await readRound(env.pc, d, round)).members;
+  if (waiting.length !== 1 || !env.sameAddress(waiting[0]!, cast.cy.address))
+    fail(`round ${round} should hold Cy's join and nothing else: run \`pnpm demo:stage --fresh\` first. Nothing sent`);
+  await (await cast.ana.act()).pay(cast.ben.address, 80n * env.DOLLAR);
+  say("ana: paid ben 80.00 (amount sealed on chain)");
+
+  // At the same time: with three members in, the keeper may close at its next pass.
+  const joins = { ana: 200n, dee: 50n, eli: 30n } as const;
+  await Promise.all([
+    (async () => (await cast.ben.act()).leave("all"))(),
+    ...(Object.keys(joins) as (keyof typeof joins)[]).map(async (n) => (await cast[n].act()).join(joins[n] * env.DOLLAR)),
+  ]);
+  const started = Date.now();
+  const kinds = await Promise.all(names.map((n) => env.memberKinds(round, cast[n].address)));
+  const late = names.filter((_, i) => kinds[i] === 0);
+  if (kinds[1] !== 0) disclose(s, round, cast.ben.address, "exits", 80n * env.DOLLAR);
+  for (const n of ["ana", "dee", "eli"] as const) if (!late.includes(n)) disclose(s, round, cast[n].address, "joins", joins[n] * env.DOLLAR);
+  writeStage(s);
+  if (late.length) fail(`the keeper closed round ${round} before ${late.join(" and ")} got in: stage a fresh cast and run again`);
+  say(`round ${round} has five members; nobody here sends anything more`);
+
+  const paidIn = async (n: CastName) => (await env.poolRead<readonly [number, bigint, bigint]>("memberInfo", [BigInt(round), cast[n].address]))[2];
+  while ((await Promise.all(names.map(paidIn))).some((block) => block === 0n)) {
+    if (Date.now() - started > 180_000) fail("not finished after 180 s: is `pnpm keeper --loop --no-house` running?");
+    await env.sleep(2000);
+  }
+  const seconds = Math.round((Date.now() - started) / 1000);
+  const { closeTx, settleTx } = await readRoundTxs(env.pc, d, round);
+  const claims = await Promise.all(names.map(async (n) => (await readMember(env.pc, d, round, cast[n].address)).claimTx));
+  if (!closeTx || !settleTx || claims.some((c) => !c)) fail(`round ${round} is finished, but this node does not serve all of its transactions`);
+  const senders = await Promise.all([closeTx, settleTx, ...claims].map(async (hash) => (await env.pc.getTransaction({ hash: hash! })).from));
+  const own = senders.filter((from) => names.some((n) => env.sameAddress(from, cast[n].address)));
+  if (own.length) fail(`${own.length} of the close, settle and claim transactions came from a member, not from the keeper`);
+  say(`close  ${closeTx}\nsettle ${settleTx}`);
+  names.forEach((n, i) => say(`claim  ${claims[i]}  (${n})`));
+  const net = (await readRound(env.pc, d, round)).netSupply ?? 0n;
+  say(`round ${round}: closed, settled (${formatDollars(net)} U supplied) and five claims in ${seconds} s, none sent by a member`);
 }
 
 /** Beats A2 and A3: Ana pays Ben 80; Ben leaves with it, Ana joins 200, Cy's 100 is in: Venus sees 220. */
