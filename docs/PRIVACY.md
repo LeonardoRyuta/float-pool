@@ -37,6 +37,14 @@ Encryption hides the numbers, not the arithmetic around them. The app computes t
 
 Three members means three addresses, not three independent people.
 
+### What the house wallets do
+
+`houseMoves` in [`rules.ts`](../keeper/rules.ts) decides it, and it is published so that nobody has to guess. In every round one house wallet joins and the other leaves with part of its position, so a round with one visitor in it has money on both sides and Venus sees only the difference. The one with more in the pool leaves. Amounts are drawn from the ranges above; while the two hold less than 400 U together, small leaves and large joins are more likely. On a new pool neither has anything to leave with: the two house wallets and the keeper first run one round of their own.
+
+This is netting among our own wallets and one visitor. It shows how a round works; it does not hide a lone visitor from us.
+
+A visitor who joined beside the house gets a payment of 2 to 6 U from a house wallet once the round has settled, at most once in 24 hours for each address. It is a demo payment of ours, so that a judge alone sees what being paid looks like. That it was made is public, like every payment; its amount is sealed.
+
 ## What the app does about it
 
 - It warns before a cash-out or a public exit that would give a payment, a join or an exit away, suggests a smaller amount and asks for a second click ([`reveal.ts`](../packages/core/src/reveal.ts)).

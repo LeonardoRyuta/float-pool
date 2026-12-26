@@ -1,6 +1,7 @@
-// pnpm scenario <staged|netted|held|cashout|publicexit|rescue|cleanup>... [--again] [--take-back] [--dry-run|--local]
+// pnpm scenario <redeemfirst|staged|netted|held|cashout|publicexit|rescue|cleanup>... [--again] [--take-back] [--dry-run|--local]
 // The recorded runs on the frozen pool, each to runs/<name>-01.json (cleanup writes redeem-01.json). They build on each
-// other, in that order. Several names run one after the other; the first problem stops everything.
+// other, in that order; redeemfirst goes straight after `pnpm proof`, so that a redeem Venus refuses shows up before any
+// other run is recorded, and not in the cleanup at the very end. Several names run one after the other; the first problem stops everything.
 // --take-back first undoes what this cast left pending in the open round when an earlier run stopped half way.
 import {
   abis, castFromRuns, formatDollars, inferences, movedVersusSeen, readPool, readRound, revealRisk, type Deployment,
@@ -59,6 +60,23 @@ async function localRevert(error: unknown) {
 }
 
 const SCENARIOS: Record<string, Scenario> = {
+  redeemfirst: {
+    file: "redeemfirst", title: "Three people join with 10 each and leave again: the first redeem from Venus", cast: ["deployer", "ana", "cy", "dee"],
+    plan: { deployer: [...finishing(3), ...finishing(3)], ana: [...joiner, "leave"], cy: [...joiner, "leave"], dee: [...joiner, "leave"] },
+    async run(r) {
+      const three = ["ana", "cy", "dee"];
+      for (const n of three) await r.makePrivate(n);
+      for (const n of three) await r.join(n, 10n);
+      await r.settleAndClaim(await r.close());
+      for (const n of three) await r.leaveAll(n);
+      const id = await r.close();
+      const net = await r.settleAndClaim(id);
+      r.check("the round redeemed from Venus", net.netRedeem > 0n && net.netSupply === 0n, `${net.netRedeem} share units`);
+      await checkSums(r, id);
+      for (const n of three) r.check(`${n} has left`, (await r.balances(n)).shareUnits === 0n, "0 shares");
+    },
+  },
+
   staged: {
     file: "staged", title: "Four people join, then a sealed payment", cast: ["deployer", "ana", "cy", "dee", "eli", "ben"],
     plan: { deployer: finishing(4), ana: [...joiner, "pay"], cy: [...joiner], dee: [...joiner], eli: [...joiner], ben: ["leave"] },

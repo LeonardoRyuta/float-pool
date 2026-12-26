@@ -4,7 +4,11 @@ export const ROUND_MIN_SECONDS = 45;
 export const GUEST_BNB_TARGET = 2_000_000_000_000_000n; // 0.002
 export const GUEST_BNB_DAILY_CAP = 10_000_000_000_000_000n; // 0.01
 export const GUEST_PRIVATE_TARGET = 300_000_000n; // 300 private dollars
-export const HOUSE_LEAVE_ABOVE = 150_000_000n; // pool balance, dollar units
+/** Below this much pool balance in both house wallets together, joins are drawn high and exits low (dollar units). */
+export const HOUSE_TARGET = 400_000_000n;
+/** The demo payment to a visitor whose first round has settled, dollar units: drawn from this range, sealed on chain. */
+export const VISITOR_PAY = { min: 2_000_000n, max: 6_000_000n };
+export const VISITOR_PAY_DAILY = 24; // payments, over all visitors
 
 type Ranges = { joinMin: bigint; joinMax: bigint; leaveMin: bigint; leaveMax: bigint };
 
@@ -15,12 +19,43 @@ export function draw(min: bigint, max: bigint, random: number): bigint {
   return min + BigInt(Math.floor(random * Number(steps + 1n))) * cent;
 }
 
-/** A house wallet holding more than 150 of pool balance leaves; otherwise it joins. Amounts from the published ranges. */
-export function houseMove(poolDollarUnits: bigint, ranges: Ranges, random: number): { kind: "join" | "leave"; dollarUnits: bigint } {
-  return poolDollarUnits > HOUSE_LEAVE_ABOVE
-    ? { kind: "leave", dollarUnits: draw(ranges.leaveMin, ranges.leaveMax, random) }
-    : { kind: "join", dollarUnits: draw(ranges.joinMin, ranges.joinMax, random) };
+export type Move = { kind: "join" | "leave"; dollarUnits: bigint };
+/** `held`: free pool balance in dollar units. `seated`: what the wallet already has pending in the open round. */
+export type HouseWallet = { held: bigint; seated: "join" | "leave" | null };
+
+/** How many draws the better one is taken from while the house's pool balance is below HOUSE_TARGET. */
+const LEAN = 7;
+
+/**
+ * What each house wallet does in the open round: one joins and the other leaves with part of its position, so that a round
+ * with one visitor in it has money on both sides and Venus sees only the difference. The wallet with more in the pool
+ * leaves, which makes them take turns. Amounts are whole cents from the published ranges; a leave is also at most what
+ * the wallet holds. Uniform draws take out more than they put in, so below HOUSE_TARGET the join is the highest of seven
+ * draws and the leave the lowest of seven. If neither wallet can leave (a new pool), both join.
+ */
+export function houseMoves(house: readonly HouseWallet[], ranges: Ranges, random: () => number): (Move | null)[] {
+  const canLeave = (w: HouseWallet) => w.held >= ranges.leaveMin;
+  const lean = house.reduce((sum, w) => sum + w.held, 0n) < HOUSE_TARGET;
+  const draws = () => Array.from({ length: lean ? LEAN : 1 }, random);
+  let leaver = -1;
+  if (!house.some((w) => w.seated === "leave"))
+    house.forEach((w, i) => {
+      if (!w.seated && canLeave(w) && (leaver < 0 || w.held > house[leaver]!.held)) leaver = i;
+    });
+  return house.map((w, i) => {
+    if (w.seated) return null;
+    if (i !== leaver) return { kind: "join", dollarUnits: draw(ranges.joinMin, ranges.joinMax, Math.max(...draws())) };
+    const most = w.held < ranges.leaveMax ? w.held : ranges.leaveMax;
+    return { kind: "leave", dollarUnits: draw(ranges.leaveMin, most, Math.min(...draws())) };
+  });
 }
+
+/**
+ * Whether the house still owes this address the demo payment for a round: not if a house wallet paid it after that round
+ * closed, nor within the last 24 hours. Times are block timestamps, so this survives a lost state file.
+ */
+export const owesVisitor = (i: { lastPaidAt: number | null; closedAt: number; now: number }): boolean =>
+  i.lastPaidAt === null || (i.lastPaidAt < i.closedAt && i.now - i.lastPaidAt >= 24 * 3600);
 
 /** Enough members, at least one who is not a house wallet, and the round has been open long enough. */
 export function readyToClose(i: { members: string[]; house: string[]; minMembers: number; ageSeconds: number; minSeconds?: number }): boolean {

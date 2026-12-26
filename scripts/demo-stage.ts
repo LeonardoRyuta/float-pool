@@ -12,6 +12,7 @@ import { finishRound } from "../keeper/finish.js";
 import { hostedApproved, startHosted, stopHosted } from "../keeper/hosted.js";
 import { recentHouseKeepers } from "../keeper/log.js";
 import { runPass } from "../keeper/pass.js";
+import { readStatus } from "../keeper/status.js";
 import { rawKey } from "./lib/key.js";
 import { refusePersistent } from "./lib/persistent.js";
 import { CAST, disclose, readStage, writeStage, type CastName, type Stage } from "../keeper/stage.js";
@@ -63,13 +64,14 @@ async function stopSeating(): Promise<void> {
   const others = recentHouseKeepers(env.CHAIN_ID, 60).filter((pid) => pid !== stopped);
   if (others.length)
     fail(`a local house keeper logged a pass in the last 60 s (process ${others.join(", ")}): stop it, wait a minute, run again`);
-  await runPass({ house: false, guests: false }); // finishes any closed round
+  const { stopped: noGas } = await runPass({ house: false, guests: false }); // finishes any closed round
+  if (noGas) fail(noGas);
   const round = await env.currentRound();
   for (const name of HOUSE) {
     const house = env.who(name);
     if (!(await env.hasPending(round, house.address))) continue;
     await (await house.act()).withdrawPending();
-    say(`took back ${name}'s pending join in round ${round}`);
+    say(`took back what ${name} had pending in round ${round}`);
   }
 }
 
@@ -260,15 +262,16 @@ async function fresh(): Promise<void> {
 
 // ---------------------------------------------------------------- resume
 
+/** Both house wallets are in the open round and one of them is leaving. Straight after a staging that takes a round of ours. */
 async function seated(): Promise<boolean> {
   const round = await env.currentRound();
-  for (const name of HOUSE) if ((await env.memberKinds(round, env.who(name).address)) === 0) return false;
-  return true;
+  const kinds = await Promise.all(HOUSE.map((name) => env.memberKinds(round, env.who(name).address)));
+  return kinds.every((k) => k !== 0) && kinds.some((k) => (k & 2) !== 0);
 }
 
 function startLocalKeeper(): void {
   const out = openSync(join(env.stateDir(), `keeper-local-${env.CHAIN_ID}.log`), "a");
-  const child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", "--house", ...(env.LOCAL ? ["--local"] : [])], {
+  const child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", "--house", "--pay-visitors", ...(env.LOCAL ? ["--local"] : [])], {
     cwd: ROOT,
     detached: true,
     stdio: ["ignore", out, out],
@@ -280,6 +283,7 @@ function startLocalKeeper(): void {
 }
 
 async function resume(): Promise<void> {
+  const started = Date.now();
   if (!env.LOCAL && hostedApproved()) {
     startHosted();
     say("hosted keeper enabled and started");
@@ -288,12 +292,13 @@ async function resume(): Promise<void> {
     if (!env.LOCAL) say("the hosted keeper is not approved (repository variable KEEPER_APPROVED): using this machine");
     startLocalKeeper();
   }
-  const until = Date.now() + 300_000;
   while (!(await seated())) {
-    if (Date.now() > until) fail("the house was not seated within 5 minutes");
+    const status = readStatus();
+    if (status?.state === "stopped" && Date.parse(status.at) > started) fail(`the keeper stopped: ${status.line}`);
+    if (Date.now() > started + 600_000) fail("the house was not seated within 10 minutes");
     await env.sleep(2000);
   }
-  say("house seated");
+  say("house seated: one house wallet joins and the other leaves");
 }
 
 // ---------------------------------------------------------------- run (last, so every declaration above exists)

@@ -1,78 +1,23 @@
-// demo:stage against the local mock chain: a node on a free port, started and stopped here. It needs the test/ package
-// and `pnpm compile`. packages/core/deployments/31337.json is what the scripts read, so it is borrowed and put back.
+// demo:stage and the house keeper against a local mock chain started here (lib.ts).
+//   KEEPER_ROUNDS=20 node --import tsx --test --test-name-pattern keeper scripts/test/stage.test.ts   the long run
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { abis, actions, readRound, type Deployment } from "@float/core";
-import { createLocalZama } from "@float/core/local";
-import { createPublicClient, createWalletClient, http, type Hex, type PublicClient } from "viem";
-import { mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
-import { hardhat } from "viem/chains";
-
-const ROOT = resolve(import.meta.dirname, "../..");
-const LOCAL_FILE = join(ROOT, "packages/core/deployments/31337.json");
-const dev = (i: number) => mnemonicToAccount("test test test test test test test test test test test junk", { addressIndex: i });
-
-async function freePort() {
-  const s = createServer().listen(0, "127.0.0.1");
-  await once(s, "listening");
-  const { port } = s.address() as AddressInfo;
-  s.close();
-  await once(s, "close");
-  return port;
-}
-
-function chain(port: number): Promise<{ node: ChildProcess; deployment: Deployment }> {
-  const node = spawn(process.execPath, ["hh.mjs", "run", "safety/chain.ts"], { cwd: join(ROOT, "test"), env: { ...process.env, FLOAT_TEST_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
-  return new Promise((done, fail) => {
-    let output = "";
-    const read = (chunk: Buffer) => {
-      output += chunk;
-      const line = /^READY (.*)$/m.exec(output);
-      if (line && output.indexOf("\n", line.index) !== -1) done({ node, deployment: JSON.parse(line[1]!).deployment });
-    };
-    node.stdout!.on("data", read);
-    node.stderr!.on("data", read);
-    node.on("exit", () => fail(new Error(`the local chain stopped:\n${output}`)));
-  });
-}
+import { abis, formatDollars, readRound, type Address, type Hash } from "@float/core";
+import { decodeFunctionData, parseEther, toHex, type Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { GAS } from "../lib/gas.js";
+import { dev, mockChain, ROOT } from "./lib.js";
 
 test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000 }, async (t) => {
-  const port = await freePort();
-  const rpcUrl = `http://127.0.0.1:${port}`;
-  const { node, deployment: d } = await chain(port);
-  const keys = mkdtempSync(join(tmpdir(), "float-stage-keys-"));
-  const before = existsSync(LOCAL_FILE) ? readFileSync(LOCAL_FILE) : null;
-  t.after(() => {
-    node.kill();
-    rmSync(keys, { recursive: true, force: true });
-    if (before) writeFileSync(LOCAL_FILE, before);
-    else rmSync(LOCAL_FILE, { force: true });
-  });
-  writeFileSync(`${LOCAL_FILE}.tmp`, JSON.stringify({ chainId: 31337, deployments: [d] }));
-  renameSync(`${LOCAL_FILE}.tmp`, LOCAL_FILE);
-  const env = { ...process.env, FLOAT_KEYS_DIR: keys, FLOAT_LOCAL_RPC: rpcUrl, VITE_FLOAT_CHAIN: "local", KEEPER_PAUSED: "" };
-  assert.equal(spawnSync(process.execPath, ["tools/local-keys.mjs"], { cwd: ROOT, env }).status, 0);
+  const { d, pc, rpc, act: actAs, run } = await mockChain(t);
 
   // A round of three is closed, nobody settles it, and after the deadline everyone is rescued.
-  const pc = createPublicClient({ chain: hardhat, transport: http(rpcUrl), pollingInterval: 100 }) as PublicClient;
-  const rpc = (method: string, params: unknown[]) => pc.request({ method, params } as never);
   const members = [];
   for (const i of [1, 2, 3]) {
-    const wc = createWalletClient({ account: dev(i), chain: hardhat, transport: http(rpcUrl), pollingInterval: 100 });
-    const zama = await createLocalZama(wc, { rpcUrl });
-    t.after(() => zama.close());
-    // The mock verifier rejects a permit newer than the latest block, so mine one before each user decryption.
-    const userDecrypt: typeof zama.userDecrypt = async (handle, contract) => {
-      await rpc("evm_mine", []);
-      return zama.userDecrypt(handle, contract);
-    };
-    const act = actions({ pc, wc, d, zama: { ...zama, userDecrypt } });
+    const act = await actAs(dev(i));
     await act.addToPool(10_000_000n);
     members.push({ act, address: dev(i).address });
   }
@@ -83,15 +28,7 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
   const rescued = await readRound(pc, d, 1);
   assert.deepEqual([rescued.state, rescued.rescued], ["closed", true]);
 
-  const run = async (...args: string[]) => {
-    const child = spawn(process.execPath, ["--import", "tsx", ...args, "--local"], { cwd: ROOT, env });
-    let text = "";
-    child.stdout.on("data", (c) => (text += c));
-    child.stderr.on("data", (c) => (text += c));
-    const [code] = await once(child, "close");
-    return { code, text };
-  };
-  const { code, text } = await run("scripts/demo-stage.ts", "--fresh");
+  const { code, text } = await run(["scripts/demo-stage.ts", "--fresh"]);
   assert.equal(code, 0, text);
   assert.match(text, /staged\. Run/);
   const open = Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
@@ -107,7 +44,7 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
 
   // capture says at once what is missing (Fay's position), instead of waiting for it in the seventh beat.
   const started = Date.now();
-  const capture = await run("scripts/capture.ts");
+  const capture = await run(["scripts/capture.ts"]);
   assert.equal(capture.code, 1, capture.text);
   assert.match(capture.text, /capture cannot start:[\s\S]*Fay has no pool balance[\s\S]*pnpm proof --local[\s\S]*Nothing sent/);
   assert.doesNotMatch(capture.text, /should hold/, "the staged cast itself is fine");
@@ -119,10 +56,151 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
   t.after(() => (kept ? writeFileSync(log, kept) : rmSync(log, { force: true })));
   const size = () => (existsSync(log) ? readFileSync(log).length : 0);
   const at = size();
-  const dry = await run("scripts/rate-log.ts", "--dry-run");
+  const dry = await run(["scripts/rate-log.ts", "--dry-run"]);
   assert.equal(dry.code, 0, dry.text);
   assert.match(dry.text, /nothing written/);
   assert.equal(size(), at);
-  assert.equal((await run("scripts/rate-log.ts")).code, 0);
+  assert.equal((await run(["scripts/rate-log.ts"])).code, 0);
   assert.ok(size() > at);
+});
+
+const ROUNDS = Number(process.env.KEEPER_ROUNDS || 3);
+
+test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuelled; empty, it exits 2`, { timeout: 120_000 + ROUNDS * 90_000 }, async (t) => {
+  const { d, pc, rpc, act, run, keys, env } = await mockChain(t);
+  const [house1, house2, keeper, deployer] = [dev(8), dev(9), dev(7), dev(6)];
+  const HOUSE = [house1, house2];
+  const isHouse = (a: string) => HOUSE.some((h) => h.address.toLowerCase() === a.toLowerCase());
+  const set = (a: Address, wei: bigint) => rpc("hardhat_setBalance", [a, toHex(wei)]);
+  for (const w of [keeper, ...HOUSE]) await set(w.address, 0n); // the first pass has to fill them
+  await set(deployer.address, parseEther("50"));
+
+  // Somebody of the staged cast sits in the last round: a wallet of ours is never paid the demo payment.
+  const anaKey = generatePrivateKey();
+  writeFileSync(join(keys, "cast-ana.key"), anaKey);
+  writeFileSync(join(keys, "stage-31337.json"), JSON.stringify({ chainId: 31337, pool: d.pool, cast: 1, keys: { ana: "cast-ana" }, labels: {}, disclosed: {} }));
+
+  const child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", "--house", "--pay-visitors"], { cwd: ROOT, env: { ...env, ROUND_MIN_SECONDS: "1" } });
+  t.after(() => void child.kill());
+  let text = "";
+  for (const out of [child.stdout, child.stderr]) out.on("data", (c) => (text += c));
+  type Line = { event: string; round?: number; tx?: Hash; to?: Address; wallet?: string; wei?: string };
+  const lines = () => text.split("\n").filter((l) => l.startsWith("{") && l.endsWith("}")).map((l) => JSON.parse(l) as Line);
+  const pool = <T>(functionName: string, args: readonly unknown[] = []) => pc.readContract({ address: d.pool, abi: abis.pool, functionName, args } as never) as Promise<T>;
+  const kind = async (round: number, a: Address) => (await pool<readonly [number, bigint, bigint]>("memberInfo", [BigInt(round), a]))[0];
+  const until = async (what: string, done: () => Promise<boolean>) => {
+    for (const started = Date.now(); !(await done()); await new Promise((r) => setTimeout(r, 300))) {
+      assert.equal(child.exitCode, null, `the keeper stopped while waiting for: ${what}\n${text.slice(-3000)}`);
+      assert.ok(Date.now() - started < 80_000, `${what}: not within 80 s\n${text.slice(-3000)}`);
+    }
+  };
+
+  const houseActs = await Promise.all(HOUSE.map(act));
+  const secondTimer = privateKeyToAccount(generatePrivateKey());
+  const received = async (a: Address) => Number(await pc.readContract({ address: d.shares, abi: abis.wrapper, functionName: "receivedCount", args: [a] }));
+  const firstBlock = await pc.getBlockNumber();
+  for (let n = 1; n <= ROUNDS; n++) {
+    let round = 0;
+    await until("one house wallet joins and the other leaves", async () => {
+      round = Number(await pool<bigint>("currentRound"));
+      const kinds = await Promise.all(HOUSE.map((h) => kind(round, h.address)));
+      return kinds.includes(1) && kinds.includes(2);
+    });
+    // The same visitor in rounds 1 and 2, Ana in the last, a new one in between.
+    const cast = n === ROUNDS && n > 2;
+    const visitor = n <= 2 ? secondTimer : cast ? privateKeyToAccount(anaKey) : privateKeyToAccount(generatePrivateKey());
+    await set(visitor.address, parseEther("1"));
+    const a = await act(visitor);
+    if (n !== 2) await a.getTestDollars();
+    const amount = 100_000_000n + BigInt(n) * 1_010_000n;
+    await a.addToPool(amount);
+    await until(`round ${round} settled and claimed`, async () => {
+      if ((await readRound(pc, d, round)).state !== "settled") return false;
+      return (await pool<readonly [number, bigint, bigint]>("memberInfo", [BigInt(round), visitor.address]))[2] > 0n;
+    });
+    const r = await readRound(pc, d, round);
+    assert.equal(r.members.length, 3, "two house wallets and the visitor");
+    assert.equal(await kind(round, visitor.address), 1);
+
+    // The two totals, opened with our own keys. Nobody else can read them, and the keeper's log does not say them.
+    const moved = async (event: string) => {
+      const line = lines().find((l) => l.event === event && l.round === round)!;
+      return houseActs[line.wallet === "house1" ? 0 : 1]!.transferAmount(line.tx!);
+    };
+    const joins = amount + (await moved("house join"));
+    const exits = ((await moved("house leave")) * r.dollarsPerShare!) / 1_000_000_000n;
+    const net = r.netSupply! > 0n ? r.netSupply! : -((r.netRedeem! * r.dollarsPerShare!) / 1_000_000_000n);
+    const size = net < 0n ? -net : net;
+    console.log(`round ${round}: ${formatDollars(joins)} in, ${formatDollars(exits)} out; Venus saw ${formatDollars(size)} ${net < 0n ? "out" : "in"}`);
+    assert.ok(joins > amount && exits >= 59_990_000n, "both sides hold money");
+    assert.ok(size !== joins && size !== exits, "the net is neither total");
+    assert.ok(joins - exits - net <= 10n && net - (joins - exits) <= 10n, "and it is their difference");
+
+    if (cast) continue;
+    await until("the visitor was paid", async () => (await received(visitor.address)) > 0);
+    const got = (await a.lastReceived())!;
+    assert.ok(isHouse(got.from), "by a house wallet");
+    assert.ok(got.dollarValueUnits >= 1_990_000n && got.dollarValueUnits <= 6_010_000n, formatDollars(got.dollarValueUnits));
+  }
+  const last = Number(await pool<bigint>("currentRound"));
+  await until("the keeper looked at the last round and seated the next", async () => (await Promise.all(HOUSE.map((h) => kind(last, h.address)))).every((k) => k !== 0));
+  assert.equal(await received(secondTimer.address), 1, "one demo payment a day, though the visitor came twice");
+  if (ROUNDS > 2) assert.equal(await received(privateKeyToAccount(anaKey).address), 0, "a wallet of our cast is not paid");
+  for (const l of lines()) assert.ok(!("dollarUnits" in l), `the log gives an amount of ours away: ${JSON.stringify(l)}`);
+  const refills = lines().filter((l) => l.event === "top-up");
+  assert.ok(refills.length >= 3, "the empty wallets were filled");
+  assert.deepEqual(lines().filter((l) => l.event === "error"), []);
+  child.kill();
+  await report(firstBlock, refills.length);
+
+  // Nothing left to refill from. The keeper says so, exits 2, and `pnpm health` can read it.
+  const status = () => JSON.parse(readFileSync(join(keys, "keeper-status-31337.json"), "utf8")) as { state: string; line: string };
+  assert.equal(status().state, "ok");
+  await set(deployer.address, 0n);
+  await set(keeper.address, 0n);
+  const drained = await run(["keeper/index.ts", "--once", "--house"]);
+  assert.equal(drained.code, 2, drained.text);
+  assert.match(drained.text, /KEEPER STOPPED on chain 31337: Out of gas: keeper cannot pay for one more round/);
+  assert.equal(status().state, "stopped");
+  const health = await run(["scripts/health.ts", "deployer"]);
+  assert.equal(health.code, 1, health.text);
+  assert.match(health.text, /keeper: stopped/);
+
+  // Money in the funding wallet, but the day's cap is used up: the same.
+  await set(deployer.address, parseEther("50"));
+  const capped = await run(["keeper/index.ts", "--loop", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001" });
+  assert.equal(capped.code, 2, capped.text);
+  assert.match(capped.text, /daily top-up cap of 0\.000001 test BNB is used up/);
+
+  // Only a house wallet is empty: still loud, for a lone visitor would be stuck at two of three.
+  await set(keeper.address, parseEther("5"));
+  await set(house1.address, 0n);
+  const houseless = await run(["keeper/index.ts", "--once", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001" });
+  assert.equal(houseless.code, 2, houseless.text);
+  assert.match(houseless.text, /house1 cannot pay/);
+
+  /** What our three wallets sent, by function, for docs/NUMBERS.md. */
+  async function report(from: bigint, topUps: number) {
+    const names: Record<string, string> = { [keeper.address]: "keeper", [house1.address]: "house", [house2.address]: "house" };
+    const count: Record<string, { n: number; gas: bigint }> = {};
+    for (let b = from; b <= (await pc.getBlockNumber()); b++)
+      for (const tx of (await pc.getBlock({ blockNumber: b, includeTransactions: true })).transactions) {
+        const who = Object.entries(names).find(([a]) => a.toLowerCase() === tx.from.toLowerCase())?.[1];
+        if (!who || !tx.to) continue;
+        const to = tx.to.toLowerCase();
+        const abi = to === d.pool.toLowerCase() ? abis.pool : to === d.underlying.toLowerCase() ? [...abis.erc20, ...abis.testDollar] : abis.wrapper;
+        const what = tx.input === "0x" ? "transfer" : decodeFunctionData({ abi, data: tx.input as Hex } as never).functionName as string;
+        const side = what === "confidentialTransferAndCall" ? (to === d.shares.toLowerCase() ? "leave" : "join") : what === "confidentialTransfer" ? "pay" : what;
+        const entry = (count[`${who} ${side}`] ??= { n: 0, gas: 0n });
+        entry.n++;
+        entry.gas += (await pc.getTransactionReceipt({ hash: tx.hash })).gasUsed;
+      }
+    let expected = 0;
+    for (const [k, v] of Object.entries(count)) {
+      const each = GAS[k.split(" ")[1] as keyof typeof GAS] ?? 0;
+      expected += v.n * each;
+      console.log(`${k.padEnd(20)} ${String(v.n).padStart(4)} times, mock gas ${v.gas / BigInt(v.n)} each, GAS.md ${each}`);
+    }
+    console.log(`${ROUNDS} visitor rounds, ${topUps} top-ups; at the figures of contracts/GAS.md ${Math.round(expected / ROUNDS)} gas a visitor round, first rounds included`);
+  }
 });

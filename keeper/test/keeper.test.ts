@@ -4,21 +4,115 @@ import { test } from "node:test";
 import { HOUSE_RANGES } from "@float/core";
 import { refusePersistent } from "../../scripts/lib/persistent.js";
 import { fixedWallets } from "../env.js";
+import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "../fuel.js";
 import { hostedApproved, startHosted, stopHosted } from "../hosted.js";
 import { recentHouseKeepers } from "../log.js";
-import { draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, houseMove, readyToClose } from "../rules.js";
+import { draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, houseMoves, owesVisitor, readyToClose, VISITOR_PAY, type HouseWallet } from "../rules.js";
+import { judgeStatus } from "../status.js";
 
-test("house amounts stay inside the published ranges, and a balance above 150 leaves", () => {
-  for (const random of [0, 0.5, 0.999999]) {
-    const join = houseMove(150_000_000n, HOUSE_RANGES, random);
-    assert.equal(join.kind, "join");
-    assert.ok(join.dollarUnits >= HOUSE_RANGES.joinMin && join.dollarUnits <= HOUSE_RANGES.joinMax);
-    const leave = houseMove(150_000_001n, HOUSE_RANGES, random);
-    assert.equal(leave.kind, "leave");
-    assert.ok(leave.dollarUnits >= HOUSE_RANGES.leaveMin && leave.dollarUnits <= HOUSE_RANGES.leaveMax);
-  }
+const D = 1_000_000n;
+/** Repeatable numbers in [0, 1). */
+function dice(seed: number) {
+  return () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
+}
+
+test("one house wallet joins and the other leaves, inside the published ranges and never with more than it holds", () => {
+  const free = (held: bigint) => ({ held, seated: null });
+  for (const seed of [1, 2, 3, 4, 5])
+    for (const [a, b] of [[0n, 60n * D], [75n * D, 300n * D], [900n * D, 100n * D], [90n * D, 90n * D]] as const) {
+      const moves = houseMoves([free(a), free(b)], HOUSE_RANGES, dice(seed));
+      const leaver = a >= b ? 0 : 1;
+      assert.equal(moves[leaver]!.kind, "leave");
+      assert.equal(moves[1 - leaver]!.kind, "join");
+      const [out, into] = [moves[leaver]!.dollarUnits, moves[1 - leaver]!.dollarUnits];
+      assert.ok(out >= HOUSE_RANGES.leaveMin && out <= HOUSE_RANGES.leaveMax && out <= (leaver ? b : a));
+      assert.ok(into >= HOUSE_RANGES.joinMin && into <= HOUSE_RANGES.joinMax);
+    }
   assert.equal(draw(20_000_000n, 90_000_000n, 0), 20_000_000n);
   assert.equal(draw(20_000_000n, 90_000_000n, 0.99999999), 90_000_000n);
+});
+
+test("a pass that stopped half way is completed; a new pool, where nobody can leave, gets two joins", () => {
+  const kinds = (...w: HouseWallet[]) => houseMoves(w, HOUSE_RANGES, dice(7)).map((m) => m?.kind ?? null);
+  assert.deepEqual(kinds({ held: 200n * D, seated: "join" }, { held: 90n * D, seated: null }), [null, "leave"]);
+  assert.deepEqual(kinds({ held: 200n * D, seated: "leave" }, { held: 300n * D, seated: null }), [null, "join"]);
+  assert.deepEqual(kinds({ held: 200n * D, seated: "join" }, { held: 59n * D, seated: null }), [null, "join"]);
+  assert.deepEqual(kinds({ held: 0n, seated: "join" }, { held: 0n, seated: "leave" }), [null, null]);
+  assert.deepEqual(kinds({ held: 0n, seated: null }, { held: 0n, seated: null }), ["join", "join"]);
+});
+
+test("the house can always leave: 200 pools of 500 rounds from two first joins, a demo payment in each round", () => {
+  let oneSided = 0;
+  let most = 0n;
+  for (let seed = 1; seed <= 200; seed++) {
+    const random = dice(seed);
+    const held = houseMoves([{ held: 0n, seated: null }, { held: 0n, seated: null }], HOUSE_RANGES, random).map((m) => m!.dollarUnits);
+    for (let round = 0; round < 500; round++) {
+      const moves = houseMoves(held.map((h) => ({ held: h, seated: null })), HOUSE_RANGES, random);
+      if (!moves.some((m) => m!.kind === "leave")) oneSided++;
+      moves.forEach((m, i) => (held[i]! += m!.kind === "join" ? m!.dollarUnits : -m!.dollarUnits));
+      const payer = held[0]! >= held[1]! ? 0 : 1;
+      const paid = draw(VISITOR_PAY.min, VISITOR_PAY.max, random());
+      if (held[payer]! > paid) held[payer]! -= paid;
+      assert.ok(held.every((h) => h >= 0n));
+      if (held[0]! + held[1]! > most) most = held[0]! + held[1]!;
+    }
+  }
+  console.log(`rounds in which neither house wallet could leave: ${oneSided} of 100000; most held together: ${Number(most) / 1e6} U`);
+  assert.ok(oneSided < 500, `${oneSided}`);
+  assert.ok(most < 600n * D);
+});
+
+test("the demo payment: once for a round, once in 24 hours, and again for a new round after that", () => {
+  const day = 24 * 3600;
+  const now = 1_000_000;
+  assert.equal(owesVisitor({ lastPaidAt: null, closedAt: now - 60, now }), true);
+  assert.equal(owesVisitor({ lastPaidAt: now - 30, closedAt: now - 60, now }), false);
+  assert.equal(owesVisitor({ lastPaidAt: now - 3600, closedAt: now - 60, now }), false);
+  assert.equal(owesVisitor({ lastPaidAt: now - day, closedAt: now - 60, now }), true);
+  assert.equal(owesVisitor({ lastPaidAt: now - 2 * day, closedAt: now - 3 * day, now }), false, "an old round was paid for already");
+});
+
+const GWEI = 1_000_000_000n;
+const tank = (have: bigint, name = "keeper"): Tank => ({ name, have, gasPerRound: PER_ROUND.keeper });
+
+test("top-ups: only what is low, up to twelve rounds, never past the cap or what the funding wallet has", () => {
+  const gasPrice = GWEI / 10n;
+  const { round, low, full } = levels(PER_ROUND.keeper, gasPrice);
+  const now = new Date("2027-01-01T10:00:00Z");
+  const none = { day: "", wei: "0" };
+  const base = { gasPrice, now, cap: TOPUP_DAILY_CAP, available: 10n ** 18n, spend: none };
+  assert.deepEqual(planTopUps({ ...base, tanks: [tank(low)] }).sends, []);
+  const one = planTopUps({ ...base, tanks: [tank(low - 1n), tank(full, "house1")] });
+  assert.deepEqual([one.sends, one.capped], [[{ name: "keeper", wei: full - low + 1n }], false]);
+
+  // A drain that empties the wallet before every pass: the day's total stops at the cap, and starts again tomorrow.
+  let spend = none;
+  let sent = 0n;
+  for (let i = 0; i < 50; i++) {
+    const p = planTopUps({ ...base, spend, tanks: [tank(0n)] });
+    spend = p.spend;
+    sent += p.sends.reduce((s, x) => s + x.wei, 0n);
+  }
+  assert.ok(sent <= TOPUP_DAILY_CAP && sent > TOPUP_DAILY_CAP - full, String(sent));
+  assert.equal(planTopUps({ ...base, spend, tanks: [tank(0n)] }).capped, true);
+  assert.equal(planTopUps({ ...base, spend, tanks: [tank(0n)], now: new Date("2027-01-02T00:00:01Z") }).sends[0]!.wei, full);
+
+  const poor = planTopUps({ ...base, available: round, tanks: [tank(0n), tank(0n, "house1")] });
+  assert.ok(poor.sends.length === 1 && poor.sends[0]!.wei < round, "one wallet gets what there is, less the fee");
+  assert.deepEqual(planTopUps({ ...base, available: 0n, tanks: [tank(0n)] }).sends, []);
+  assert.deepEqual(empty([tank(round - 1n), tank(round, "house1")], gasPrice).map((t) => t.name), ["keeper"]);
+  assert.equal(roundsLeft(tank(full), gasPrice), 12);
+});
+
+test("the status line: a stopped keeper is not ok, a silent one is said to be silent", () => {
+  const at = "2027-01-01T00:00:00Z";
+  const status = { at, chain: 97, pid: 1, state: "ok", line: "Gas for about 9 more rounds.", house: true, payVisitors: true } as const;
+  const now = Date.parse(at) + 15_000;
+  assert.deepEqual(judgeStatus(status, now), { ok: true, line: "keeper: ok, 15 s ago. Gas for about 9 more rounds." });
+  assert.equal(judgeStatus({ ...status, state: "stopped" }, now).ok, false);
+  assert.match(judgeStatus(status, now + 3600_000).line, /silent/);
+  assert.equal(judgeStatus(null).ok, true);
 });
 
 test("close needs the minimum, a member who is not ours, and an old enough round", () => {

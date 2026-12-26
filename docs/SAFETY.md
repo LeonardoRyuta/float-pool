@@ -32,7 +32,7 @@ The arithmetic is encrypted, but the net is public and people can subtract. The 
 - **Any member** of a round knows what the others put in or took out together: the net less their own amount.
 - **Two seats of three work out the third**, exactly. In general, whoever holds all seats but one knows the last amount. Safety test "two seats work out the third".
 - **Closing is open to anyone**, so anyone can seat two wallets beside a target and close the round.
-- **On the live site both house wallets are ours.** We can work out a lone visitor's amount. An outsider can place it in a range, from the net and the published house ranges (joins of 20 to 90, exits of 60 to 140): with two house joins, between the net less 180 and the net less 40.
+- **On the live site both house wallets are ours.** We can work out a lone visitor's amount. An outsider can place it in a range, from the net and the published house ranges (joins of 20 to 90, exits of 60 to 140): with one house wallet joining and the other leaving, a visitor who joined is between the net into Venus less 30 and the net plus 120. A visitor who came first to a new pool may meet two house joins instead: between the net less 180 and the net less 40.
 - **A refused round still shows its net.** If the same members join again with the same amounts and one more person joins, the difference of the two nets is the newcomer's amount.
 - **Cashing out everything you were paid shows what you were paid.** The app warns first (`revealRisk`).
 
