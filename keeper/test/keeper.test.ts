@@ -7,7 +7,7 @@ import { fixedWallets } from "../env.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "../fuel.js";
 import { hostedApproved, startHosted, stopHosted } from "../hosted.js";
 import { recentHouseKeepers } from "../log.js";
-import { draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, houseMoves, owesVisitor, readyToClose, VISITOR_PAY, type HouseWallet } from "../rules.js";
+import { draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, guestPayer, houseMoves, owesVisitor, readyToClose, VISITOR_PAY, type HouseWallet } from "../rules.js";
 import { judgeStatus } from "../status.js";
 
 const D = 1_000_000n;
@@ -61,6 +61,15 @@ test("the house can always leave: 200 pools of 500 rounds from two first joins, 
   console.log(`rounds in which neither house wallet could leave: ${oneSided} of 100000; most held together: ${Number(most) / 1e6} U`);
   assert.ok(oneSided < 500, `${oneSided}`);
   assert.ok(most < 2_000n * D);
+});
+
+test("a guest's pool balance is paid only while one house wallet can still leave the next round", () => {
+  const payer = (a: bigint, b: bigint) => guestPayer([a * D, b * D], 50n * D, HOUSE_RANGES.leaveMin);
+  assert.equal(payer(105n, 60n), 0);
+  assert.equal(payer(55n, 60n), 1, "the other one can leave");
+  assert.equal(payer(90n, 0n), 0, "it can leave itself");
+  assert.equal(payer(89n, 10n), -1);
+  assert.equal(payer(49n, 48n), -1, "more than it has");
 });
 
 test("the demo payment: once for a round, once in 24 hours, and again for a new round after that", () => {

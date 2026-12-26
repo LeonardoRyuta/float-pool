@@ -54,6 +54,13 @@ export function houseMoves(house: readonly HouseWallet[], ranges: Ranges, random
   });
 }
 
+/** Which house wallet can fill a guest's pool balance: the one with more, if one of the two can still leave the next round. Else -1. */
+export function guestPayer(held: readonly [bigint, bigint], amount: bigint, leaveMin: bigint): number {
+  const i = held[0] >= held[1] ? 0 : 1;
+  const left = held[i] - amount;
+  return left >= leaveMin || (left >= 0n && held[1 - i]! >= leaveMin) ? i : -1;
+}
+
 /**
  * Whether the house still owes this address the demo payment for a round: not if a house wallet paid it after that round
  * closed, nor within the last 24 hours. Times are block timestamps, so this survives a lost state file.

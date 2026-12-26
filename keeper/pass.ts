@@ -9,7 +9,7 @@ import { guestWallets } from "./guestfile.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "./fuel.js";
 import { logger } from "./log.js";
 import {
-  draw, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_TARGET, guestBnb, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, VISITOR_PAY, VISITOR_PAY_DAILY,
+  draw, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_TARGET, guestBnb, guestPayer, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, VISITOR_PAY, VISITOR_PAY_DAILY,
   type HouseWallet, type Spend,
 } from "./rules.js";
 import { readStage } from "./stage.js";
@@ -314,9 +314,9 @@ async function poolBalanceFor(to: Address, label: string, shareUnits: bigint): P
   const count = paid?.day === day ? paid.count : 0;
   if (count >= GUEST_POOL_DAILY) return log("guest pool balances: the daily limit is reached", { guest: label });
   const held = await Promise.all(HOUSE.map(async (n) => (await (await env.who(n).act()).balances()).poolBalanceDollarUnits));
-  const i = held[0]! >= held[1]! ? 0 : 1;
   const amount = GUEST_POOL_TARGET - has;
-  if (held[i]! < amount * 2n) return log("guest pool balance skipped: the house has too little in the pool", { guest: label });
+  const i = guestPayer([held[0]!, held[1]!], amount, HOUSE_RANGES.leaveMin);
+  if (i < 0) return log("guest pool balance skipped: the house has too little in the pool", { guest: label });
   writeState({ guestsPaid: { day, count: count + 1 } }); // before sending, like every other limit here
   const sent = await (await env.who(HOUSE[i]!).act()).pay(to, amount);
   log("guest pool balance", { guest: label, from: HOUSE[i], tx: sent.hash });
