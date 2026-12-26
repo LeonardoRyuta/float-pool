@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { abis, readRound } from "@float/core";
 import { parseEther, zeroAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, installInjectedWallet, RPC, test, useTestKey } from "../fixtures";
+import { expect, installInjectedWallet, isRpc, test, useTestKey } from "../fixtures";
 import {
   addToPool, as, d, dev, DOLLAR, emptyRound, finish, giveBalance, HOUSE, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, openHistory, visitor,
 } from "../local";
@@ -236,7 +236,7 @@ test.describe("actions", () => {
     // Hold the decryption back: every request the page makes about the two net handles goes unanswered.
     let hold = true;
     const nets = [closed.netSupplyHandle!, closed.netRedeemHandle!].map((h) => h.slice(2).toLowerCase());
-    await page.route(`${new URL(RPC).origin}/**`, (route) => {
+    await page.route(isRpc, (route) => {
       const body = (route.request().postData() ?? "").toLowerCase();
       return hold && nets.some((h) => body.includes(h)) ? route.abort() : route.continue();
     });

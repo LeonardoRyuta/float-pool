@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { encodeFunctionResult, toFunctionSelector, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { abis } from "@float/core";
-import { expect, installInjectedWallet, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { expect, installInjectedWallet, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 
 const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
 const TX = `0x${"5e".repeat(32)}`;
@@ -22,7 +22,7 @@ async function stubSettlement(page: Page) {
       transactionIndex: "0x0", removed: false,
     })),
   };
-  await page.route(`${new URL(RPC).origin}/**`, async (route) => {
+  await page.route(isRpc, async (route) => {
     const body = route.request().postDataJSON();
     if (body?.method === "eth_getTransactionReceipt" && body.params[0] === TX)
       return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: receipt } });
@@ -92,7 +92,7 @@ test.describe("shell", () => {
       netSupplyHandle: TX, netRedeemHandle: TX, netSupply: 220000000n, netRedeem: 0n, closedBlock: 1n, settledBlock: 2n,
     };
     await page.addInitScript((runs) => sessionStorage.setItem("float.fixtureRuns", runs), JSON.stringify([run]));
-    await page.route(`${new URL(RPC).origin}/**`, async (route) => {
+    await page.route(isRpc, async (route) => {
       const body = route.request().postDataJSON();
       const call = body?.method === "eth_call" ? body.params[0] : null;
       if (call?.to?.toLowerCase() !== pool) return route.continue();
@@ -221,7 +221,7 @@ test.describe("shell", () => {
   });
 
   test("the chain does not answer: the page says so", async ({ page }) => {
-    await page.route(`${new URL(RPC).origin}/**`, (route) => route.abort());
+    await page.route(isRpc, (route) => route.abort());
     await page.goto("/");
     await expect(page.getByTestId("chain-silent").first()).toBeVisible({ timeout: 15_000 });
     await page.goto("/#/app");

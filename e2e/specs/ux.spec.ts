@@ -33,7 +33,7 @@ test.describe("home", () => {
     await expect(page.getByTestId("limits-panel")).toHaveCount(0);
     await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
     await page.getByTestId("limits-link").click();
-    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(15);
+    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(16);
     await expect(page.getByTestId("if-fails").locator("li")).toHaveCount(4);
   });
 });
@@ -61,7 +61,7 @@ test.describe("ux", () => {
     await page.getByTestId("pay-amount").fill("30");
     await page.getByTestId("pay").click();
     await expect(page.getByTestId("sent-amount")).toBeVisible();
-    expect(await page.locator(".balance").innerText()).toMatch(/50\.00 U|opening the new one/);
+    expect(await page.locator(".balance").innerText()).toMatch(/50\.00 U|Updating/);
     await expect(total).toHaveText("50.00 U");
 
     await seatHouse();
@@ -213,7 +213,9 @@ test.describe("ux", () => {
     await addToPool(page, "100.00");
     const { id } = await openRound();
     const next = page.getByTestId("next-step");
-    await expect(next).toContainText(`You are in round ${id}. Next: finish it.`);
+    await expect(next).toContainText(`You are in round ${id}. Nothing to do for now. Our house wallets are in it, so our keeper, when it runs, finishes it by itself`);
+    await expect(page.getByTestId("next-finish")).toHaveText("Finish it yourself");
+    await expect(page.getByTestId("next-finish")).toHaveClass(/secondary/);
     expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);
     await page.evaluate(() => scrollTo(0, 500));
     expect(await inView(page.getByTestId("next-finish")), "also further down").toBe(true);

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionResult, pad, parseAbi, toFunctionSelector, type Abi, type Address, type Hex } from "viem";
 import { abis, validateRun, type EvidenceRun, type EvidenceStep } from "@float/core";
-import { expect, LOCAL, RPC, test } from "../fixtures";
+import { expect, isRpc, LOCAL, RPC, test } from "../fixtures";
 import { picture } from "../pictures";
 
 const FIXTURE: EvidenceRun = JSON.parse(readFileSync(new URL("../fixtures/replay/netted.json", import.meta.url), "utf8"));
@@ -73,13 +73,14 @@ function call(to: string, data: Hex, stub: Stub): Hex {
 
 async function stubChain(page: Page, stub: Stub = {}) {
   const block = (s: EvidenceStep) => ({ blockNumber: `0x${s.block!.toString(16)}`, blockHash: `0x${"11".repeat(32)}`, transactionIndex: "0x0" });
-  await page.route(`${new URL(RPC).origin}/**`, async (route) => {
+  await page.route(isRpc, async (route) => {
     const body = route.request().postDataJSON();
     const s = FIXTURE.steps.find((x) => x.tx === body.params?.[0]);
     const from = s && FIXTURE.wallets.find((w) => w.label === s.actor)!.address;
     let result: unknown;
     try {
       if (body.method === "eth_chainId") result = "0x61";
+      else if (body.method === "eth_blockNumber") result = "0x7d0";
       else if (body.method === "eth_getTransactionByHash")
         result = s && !stub.missing?.includes(s.n)
           ? { hash: s.tx, from, to: target(s), ...block(s), input: "0x", nonce: "0x0", value: "0x0", gas: "0x1", gasPrice: "0x1", type: "0x0", v: "0x0", r: "0x0", s: "0x0" }
@@ -126,7 +127,7 @@ test.describe("replay", () => {
     const recorded = await watch.isEnabled();
     if (recorded) await watch.click();
     else await page.goto("/#/replay");
-    await expect(page.getByRole("heading", { name: recorded ? "Replay a real round" : "No round to replay" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: recorded ? "A real round, start to finish" : "No round to replay" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/fixture/i);
     const runs = await page.getByTestId("replay-run").count();
     expect(runs > 0).toBe(recorded);
@@ -146,7 +147,7 @@ test.describe("replay", () => {
     await expect(page.getByTestId("replay-not-rechecked")).toHaveCount(0);
     await expect(step(page, 6)).toContainText("there is no transaction to check");
     await expect(step(page, 7).getByTestId("replay-tick")).toContainText("Venus received exactly the decrypted net");
-    await expect(step(page, 7)).toContainText("netSupply: 220.00 U");
+    await expect(step(page, 7)).toContainText("Net into Venus: 220.00 U");
     const card = step(page, 7).getByTestId("explorer-card");
     await expect(card.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
     await expect(card).toContainText("Fixture, not a real run");
@@ -177,7 +178,7 @@ test.describe("replay", () => {
     await expect(page.getByTestId("moved-vs-seen")).toHaveCount(0);
     await page.getByTestId("replay-disclosed-toggle").check();
     await expect(page.getByTestId("moved-vs-seen")).toContainText("300.00 U in, 80.00 U out, both sealed; Venus saw 220.00 U");
-    await expect(step(page, 1)).toContainText("join: 200.00 U");
+    await expect(step(page, 1)).toContainText("Put in: 200.00 U");
     await expect(step(page, 1).getByTestId("disclosed-label")).toContainText("amounts we chose (not readable on chain)");
     await expect(page.locator("main")).not.toContainText("moved between");
     await shot(page, "amounts");

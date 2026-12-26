@@ -2,12 +2,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test as base, type Page } from "@playwright/test";
+import { WEB_RPCS_97 } from "@float/core";
 import { createWalletClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 
 export const LOCAL = process.env.VITE_FLOAT_CHAIN === "local";
 export const RPC = process.env.VITE_FLOAT_RPC_URL || (LOCAL ? "http://127.0.0.1:8545" : "https://bsc-testnet-dataseed.bnbchain.org");
+/** Every node the page may ask, for `page.route`: with only the first one stubbed it would go on to the next. */
+export const isRpc = (url: URL) => [RPC, ...(LOCAL ? [] : WEB_RPCS_97)].some((rpc) => new URL(rpc).origin === url.origin);
 const chain = LOCAL ? hardhat : bscTestnet;
 
 /** The signer the app reads from sessionStorage (C6). Never a key with value: tests use fresh or public dev keys. */

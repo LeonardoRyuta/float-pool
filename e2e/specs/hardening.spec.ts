@@ -4,11 +4,11 @@
 import type { Page } from "@playwright/test";
 import { abis, getDeployment, readRound, type Address } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
+import { installInjectedWallet, isRpc, useTestKey } from "../fixtures";
 import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, tab, visitor } from "../local";
 import { expect, test } from "../fixtures";
 
-const origin = `${new URL(RPC).origin}/**`;
+const origin = isRpc;
 const nonce = (address: Address) => pc.getTransactionCount({ address });
 /** The page shows something, and nothing it threw went unhandled. */
 async function alive(page: Page) {

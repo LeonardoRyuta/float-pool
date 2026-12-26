@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { disclosedKey, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, RPC, test, useTestKey } from "../fixtures";
+import { expect, isRpc, test, useTestKey } from "../fixtures";
 import {
   addToPool, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc,
   seatHouse, shot, tab, visitor,
@@ -179,7 +179,7 @@ test.describe("truth", () => {
     await joinAs(PAYER, 30n);
     const { id } = await openRound();
     await expect(panelOf(page, id).getByTestId("round-members")).toContainText("3 members; it can close");
-    await page.route(`${new URL(RPC).origin}/**`, async (route) => {
+    await page.route(isRpc, async (route) => {
       await new Promise((done) => setTimeout(done, 700));
       await route.continue().catch(() => {});
     });
