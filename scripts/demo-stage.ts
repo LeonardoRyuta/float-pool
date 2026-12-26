@@ -2,9 +2,9 @@
 // pnpm demo:stage --resume   restart house seating (hosted keeper if approved, else a local one) until "house seated"
 // Fay, Gus and Hal are persistent: nothing here takes money out of their positions or gives them a new key.
 import { spawn } from "node:child_process";
-import { mkdirSync, openSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { abis, formatDollars, readPool, readRound, type Address } from "@float/core";
+import { abis, exchangeRate, formatDollars, readRound, sharesToDollars, type Address } from "@float/core";
 import { keysDir, ROOT, setting } from "@float/core/node";
 import { generatePrivateKey } from "viem/accounts";
 import * as env from "../keeper/env.js";
@@ -71,12 +71,28 @@ async function stopSeating(): Promise<void> {
   }
 }
 
-// ---------------------------------------------------------------- retire the old cast
+// ---------------------------------------------------------------- the limit on what we hold
 
 async function poolUnits(address: Address, name: string): Promise<bigint> {
   const zama = await env.who(name).zama();
   return zama.userDecrypt(await env.shareHandle(address), env.deployment().shares);
 }
+
+/**
+ * Our own money that this staging will not take out: the persistent wallets' positions and those of the visitor keys
+ * `demo:actors` made. The previous cast, the house and the fillers leave when they are retired, and strangers' deposits
+ * are not ours (and we could not withdraw them), so neither counts.
+ */
+async function keptInVenus(): Promise<bigint> {
+  const persistent = env.fixedWallets().filter((w) => w.persistent && env.hasKey(w.name)).map((w) => w.name);
+  const dir = join(keysDir(), "visitors");
+  const visitors = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".key")).map((f) => `visitors/${f.slice(0, -4)}`) : [];
+  let units = 0n;
+  for (const name of [...persistent, ...visitors]) units += await poolUnits(env.who(name).address, name);
+  return sharesToDollars(units, await exchangeRate(env.pc, env.deployment().vToken));
+}
+
+// ---------------------------------------------------------------- retire the old cast
 
 function oldCast(): string[] {
   return [...new Set([...CAST, ...Object.values(readStage()?.keys ?? {})])].filter((name) => env.hasKey(name));
@@ -168,17 +184,20 @@ async function fresh(): Promise<void> {
   const fay = env.hasKey("fay") ? env.who("fay") : null;
   const fayBefore = fay ? await env.shareHandle(fay.address) : null;
 
+  // Checked before anything is stopped or retired: a refusal leaves the previous staging as it was.
+  const ours = await keptInVenus();
+  if (ours >= VENUS_LIMIT)
+    fail(`our own positions that staging does not retire are ${formatDollars(ours)} U in Venus, not under 1,100: nothing changed`);
+
   await stopSeating();
   const retiring = oldCast();
   await retire();
   await sweep(retiring);
 
-  const ours = (await readPool(env.pc, d)).oursInVenusDollarUnits;
   const open = await env.currentRound();
   const count = (await env.poolRead<readonly Address[]>("membersOf", [BigInt(open)])).length;
-  say(`before the staged round: open round ${open} has ${count} members; ours in Venus ${formatDollars(ours)} U`);
+  say(`before the staged round: open round ${open} has ${count} members; ours left in Venus ${formatDollars(ours)} U`);
   if (count !== 0) fail("the open round is not empty; nothing staged");
-  if (ours >= VENUS_LIMIT) fail(`our total in Venus is ${formatDollars(ours)} U, not under 1,100: nothing staged`);
 
   const { cast, keys } = newCast();
   const stage: Stage = { chainId: env.CHAIN_ID, pool: d.pool, cast, keys, labels: {}, disclosed: {} };
