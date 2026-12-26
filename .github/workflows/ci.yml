@@ -23,6 +23,19 @@ jobs:
         if: hashFiles('contracts/package.json') != ''
       - run: pnpm build
       - run: pnpm check:commits
+  test:
+    # Unit tests on Zama's local mock stack. No network and no keys.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm --filter ./test typecheck
   sim:
     # Reads live chain state over a public RPC, so it never blocks the build.
     runs-on: ubuntu-latest
