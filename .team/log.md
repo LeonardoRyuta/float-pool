@@ -1181,3 +1181,36 @@ In all 0.006885 spent. The rest, 0.010284, is top-ups that are still in the cast
 **For the next builder**
 - A keeper on chain 97 may take up to 0.02 a day from the deployer, more than what is left above the 0.012 reserve. Set `KEEPER_TOPUP_DAILY_CAP` lower or ask for more test BNB before `pnpm demo:stage --resume`.
 - Not done: `--purpose rescue-demo`, `pnpm capture`, `redeemfirst` (`cleanup` proved the redeem). Hosted keeper, Actions secrets, guest keys and Pages stay off.
+
+## WP-24: integration on BSC testnet (2026-12-26)
+
+**Built.** The chain-97 build reads its figures from the chain or from recorded runs. Member flows, the golden path and the replay were run through the browser against real transactions. New: `packages/core/src/fresh.ts` (+ test), `e2e/pictures.ts`, `e2e/specs/member.spec.ts`, `scripts/record-cast.ts`, `evidence/casts.json`, `evidence/e2e-timings.jsonl`. Changed: `web/` (Home, NetLine, balance, actions, cast, transports), `packages/core` (exit, node, web), `keeper/` (env, pass), `scripts/demo-stage.ts`, e2e specs, README, `docs/NUMBERS.md`, `evidence/timings.md`. No contract change.
+
+**Bugs that only the real chain showed, all fixed**
+1. The public testnet RPC answers from nodes that lag. A public exit that had worked (0x4cad5ac18c441f4415f599813d4bb99eeb136c33cf2f286cd404760e20c2c1ab) was reported as "Venus refused the redeem", and a new wallet's first join was refused with "private dollars are 0.00" just after making 1,000 private. For a minute after a receipt, reads now name the newest block seen and are asked again until a node has it. The redeem is judged by its receipt.
+2. For the same reason a cash-out just asked for could have been taken for finished. It no longer can (found by reading, not seen).
+3. The home page's sealed card said "Ana paid Ben" but opened another recorded payment (Gus to Hal, 10 U).
+4. Eli's page showed "Earning since", 140 U, after he had left. Only the wallets that never leave get that card now.
+5. The keeper logged an error when a member closed the round first. Now it carries on.
+6. Once later casts were recorded, two wallets were called Ben. Earlier casts are now "Ben (test cast 1)".
+
+**Browser tests on chain 97.** The parts need different keepers and stagings, so there is no single run of everything.
+- Without a wallet (shell, replay, ux, truth, actions, hardening): 32 passed, 47 skipped (mock chain only), 0 failed. All nine recorded runs agree with the chain.
+- `member.spec.ts`: 1 passed (4.9 min; 8 transactions, 3 signatures), after a first run that failed on bug 1.
+- `visitor.spec.ts`: judge path passed (3.8 min, 9 transactions up to the balance), after a first run that failed on bug 1. Guest test skipped: no guest wallets are published.
+- Golden path, two stagings. Run 1: A7 and A8 failed. Run 2: 8 passed, A6 and A8 failed.
+  - **A8 has not been green from start to finish in one run on chain 97.** Both times the cash-out of 30 itself passed and the test stopped at the outsider's view: first because "80.00" also matched Eli's public 180.00, then because of bug 6. After the fixes the rest of A8 (outsider's view, Ana's list, CSV) passed against the same cast in a read-only check that is not in the repository.
+  - A6 passed in run 1 and failed in run 2 on bug 6. The fixed line has not been run again on chain 97.
+  - A7 in run 1 failed because the page never had the label "proof that interest accrues". **It still does not show it, on purpose:** three hours after joining, Fay's 500.00 is worth 499.99, because joining costs about 0.002%. The label appears by itself once 0.01 U of interest is there to read, in about a day at today's rate. The test asserts either case. The video's A7 beat should wait for that.
+
+**Real rounds made here:** 6 to 18. Netted: round 15 (settle 0xa450e0055754226926dfe4c0ee625dd061b9306a5400fd304097cec68f44515a) and round 18, each 300 in, 80 out, 220.00 to Venus, through the page.
+
+**Times** are in `evidence/timings.md`. Closed to settled 19.0 s median, 23.0 worst (7 rounds). Encrypting 15.7 s. Show my balance 14.7 s. The line with a failed public exit was added by hand for the first member run, whose test stopped before it could write one.
+
+**Gas (tBNB, deployer).** Start 0.022831. House wallets funded 0.0026; keeper top-ups 0.003 and 0.0015 (`KEEPER_TOPUP_DAILY_CAP` 0.003, computed to leave 0.0172 at worst; raised to 0.0045 later to refill the keeper once more, and used up); visitor tests 0.0015 each, about 0.0023 of it returned; two stagings. After: member and visitor runs 0.013861, staging 1 0.013295, staging 2 **0.012047**. Floor 0.012. FUND per cast wallet went from 0.0015 to 0.00055.
+
+**Not done, for lack of gas:** `pnpm capture` on chain 97 and a third golden run. Each needs a fresh staging: about 0.0037 from the deployer, of which the previous cast gives back about 0.001. 0.01 more test BNB covers both with room. The demo script says "Still earning" on the sealed card; the page says "The money stayed in Venus", which is what the recorded payment shows.
+
+**Walkthrough of the chain-97 build:** 32 pictures, 5.0 MB, outside the repository.
+
+**Off, not approved:** Pages, hosted keeper, Actions secrets, guest keys. The README lists what each needs. No keeper is running.

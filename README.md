@@ -12,7 +12,27 @@ Float pools dollars into Venus, so members earn its interest and can pay each ot
 
 **Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. All wallets in them are ours.
 
-**Live site:** none yet.
+**Live site:** none yet. The same site runs from this repository against BSC testnet, with no key and no setup (Node 22.12 or newer, pnpm 10):
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build && pnpm preview    # leave VITE_FLOAT_CHAIN unset; opens on http://localhost:4173/
+```
+
+- **Without a wallet:** http://localhost:4173/#/replay fetches every transaction of the nine recorded runs from the chain and compares it with the file. The home page and the pool figures are read live.
+- **With your own wallet and a little test BNB** (our test visitor used about 0.0007 for a first join, a payment and a leave): http://localhost:4173/#/app. A round needs three members, and no keeper of ours runs around the clock yet. Until it does, a visitor who comes alone can join, take the money back or leave in public, but cannot complete a round.
+
+Measured in this build on BSC testnet, 2026-12-26: a closed round settles in 19 s (median of 7, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
+
+### What is switched off, and what each needs
+
+Each waits for the owner's yes. None of it is needed to run the site locally.
+
+| Off | Needs |
+|---|---|
+| The public site on GitHub Pages | Pages set to "GitHub Actions" in the repository settings, the repository variable `PAGES_APPROVED=true`, then a manual run of the `pages` workflow. No secret |
+| The hosted keeper, which seats two house members so that a lone visitor can finish a round | The Actions secrets `KEEPER_KEY`, `HOUSE1_KEY` and `HOUSE2_KEY` (test wallets), the variable `KEEPER_APPROVED=true`, `gh workflow enable keeper.yml`, and test BNB: about 0.00065 a visitor round. `KEEPER_PAUSED` stops it. Its command lacks `--pay-visitors`, so visitors get no demo payment until that is added |
+| Guest wallets, so that a visitor needs no test BNB | `FLOAT_GUESTS_APPROVED=1 pnpm guests --publish`, which publishes five test keys on purpose, a commit of `web/public/guest-wallets.json`, a rebuild, and a keeper running with `--guests` to refill them |
 
 ## The problem
 

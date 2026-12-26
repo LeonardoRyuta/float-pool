@@ -62,7 +62,7 @@ These match the simulation except where Zama's signatures are checked on chain, 
 
 ## Transactions a new member sends
 
-Counted by the browser test "judge path" on the local mock chain ([`e2e/specs/visitor.spec.ts`](../e2e/specs/visitor.spec.ts)). It prints the total.
+Counted by the browser test "judge path" on the local mock chain ([`e2e/specs/visitor.spec.ts`](../e2e/specs/visitor.spec.ts)). It prints the total. On BSC testnet the same test counted 9 as well.
 
 | Step | Transactions |
 |---|---:|
@@ -96,7 +96,7 @@ So a new member's first visit, from connecting to seeing the balance, is one app
 
 ## Gas the keeper and the house use
 
-Per visitor round, from the transactions counted in the keeper test (`KEEPER_ROUNDS=20`, [`scripts/test/stage.test.ts`](../scripts/test/stage.test.ts)) at the figures of [`scripts/lib/gas.ts`](../scripts/lib/gas.ts), at 0.1 gwei: the simulation above, with the settle figure measured. No keeper has run on the testnet yet.
+Per visitor round, from the transactions counted in the keeper test (`KEEPER_ROUNDS=20`, [`scripts/test/stage.test.ts`](../scripts/test/stage.test.ts)) at the figures of [`scripts/lib/gas.ts`](../scripts/lib/gas.ts), at 0.1 gwei: the simulation above, with the settle figure measured. The keeper and the house have since run on BSC testnet for an afternoon (2026-12-26, rounds 6 to 13); their receipts have not been added up here.
 
 | What | Gas | Test BNB |
 |---|---:|---:|
@@ -111,4 +111,4 @@ Before, both house wallets joined and nobody was paid: 5,972,000 a round. The ch
 
 ## Waiting times
 
-The browser tests write what they measure, failures included, to `evidence/timings.md` when they run against the deployed site. Runs on the mock chain go to `out/local-mock/timings.md`, which is not in the repository: a mock says nothing about Zama's or the testnet's real speed. [`evidence/timings.md`](../evidence/timings.md) holds the times of the first recorded round, measured in Node on the team's machine: the net was decrypted 11.1 s after `close`, and reading an own balance took 6.1 s (median). It is one round, not a statistic.
+The browser tests write what they measure, failures included, to `evidence/timings.md` when they run against the deployed site. Runs on the mock chain go to `out/local-mock/timings.md`, which is not in the repository: a mock says nothing about Zama's or the testnet's real speed. [`evidence/timings.md`](../evidence/timings.md) holds the times of the first recorded round, measured in Node on the team's machine: the net was decrypted 11.1 s after `close`, and reading an own balance took 6.1 s (median). It is one round, not a statistic. The second half of that file is from the browser on BSC testnet, 2026-12-26: closed to settled 19.0 s (median of 7 rounds, worst 23.0 s), encrypting an amount 15.7 s (median of 9), Show my balance 14.7 s (median of 11), a cash-out 32.2 s (median of 3). All on one day and one machine.
