@@ -1,0 +1,53 @@
+name: keeper
+# The hosted keeper for BSC testnet: closes and settles rounds, seats the two house members and tops up guest wallets.
+# OFF until the human approves it. Enabling needs the secrets KEEPER_KEY, HOUSE1_KEY, HOUSE2_KEY, then the repository
+# variable KEEPER_APPROVED=true, then `gh workflow enable keeper.yml`. KEEPER_PAUSED (any value) is the emergency stop.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+jobs:
+  keeper:
+    if: vars.KEEPER_APPROVED == 'true' && vars.KEEPER_PAUSED == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The guests' daily test BNB cap is counted in a small state file (no keys in it) carried between jobs.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/float-keys/keeper-state-97.json
+          key: keeper-state-${{ github.run_id }}
+          restore-keys: keeper-state-
+      - name: Write the three testnet keys outside the checkout
+        env:
+          KEEPER_KEY: ${{ secrets.KEEPER_KEY }}
+          HOUSE1_KEY: ${{ secrets.HOUSE1_KEY }}
+          HOUSE2_KEY: ${{ secrets.HOUSE2_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/float-keys"
+          printf '%s' "$KEEPER_KEY" > "$RUNNER_TEMP/float-keys/keeper.key"
+          printf '%s' "$HOUSE1_KEY" > "$RUNNER_TEMP/float-keys/house1.key"
+          printf '%s' "$HOUSE2_KEY" > "$RUNNER_TEMP/float-keys/house2.key"
+      - name: Keeper loop (5 h 50 m)
+        env:
+          FLOAT_KEYS_DIR: ${{ runner.temp }}/float-keys
+          KEEPER_PAUSED: ${{ vars.KEEPER_PAUSED }}
+        run: pnpm keeper --loop --house --guests --max-seconds 21000
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ${{ runner.temp }}/float-keys/keeper-state-97.json
+          key: keeper-state-${{ github.run_id }}

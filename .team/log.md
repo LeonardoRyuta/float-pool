@@ -617,3 +617,65 @@ Gaps for later packages:
 - `verifyRun` (core) does not compare the recorded `block` with the receipt, and has no wrap-amount check, though C4 lists both. The replay shows what `verifyRun` decides, so both gaps apply here.
 - Run files: keys in `public` ending in `DollarUnits` are shown as U; other keys are shown as written. `hidden` entries are short names of what is hidden ("amount joined").
 - The replay has its own delta table and inline card; `components/ExplorerCard` reads the main deployment only and WP-21 writes its own table. WP-24 may share them.
+## WP-23: keeper, house members, guests, actors, staging (2026-12-26)
+
+Built: `keeper/` (C7 pass and CLI, house members, guest top-ups with the daily cap, hosted stop and start, persistent-wallet guard, unit tests, `acceptance.ts`), `scripts/guests.ts`, `scripts/demo-stage.ts`, `scripts/demo-actors.ts`, `.github/workflows/keeper.yml` (off). Nothing broadcast to a public chain. No new dependency.
+
+How to run on the mock chain: `pnpm local`, then `VITE_FLOAT_CHAIN=local` before `pnpm keeper`, `demo:stage`, `demo:actors`, `guests` (or `--local`). `FLOAT_LOCAL_RPC` points them at a second node on another port (this run used 8547 because WP-21's node held 8546).
+
+Choices for later packages:
+- `demo:stage` needs `--fresh` or `--resume`. `--resume` without an approved hosted keeper starts a detached local `keeper --loop --house` that stays running; the next `--fresh` stops it. Its pid and log are in FLOAT_KEYS_DIR (`keeper-local-<chain>.*`).
+- `stage.json` (C5) carries extra fields `chainId`, `pool`, `cast`, `keys`; a per-chain copy `stage-<chain>.json` is what the scripts read back.
+- The retiring round also empties the house wallets, and makes up three members with 1.00 joins of house1, house2, keeper or deployer. Never Ben, Fay, Gus or Hal.
+- `demo:actors --skip ana|ben|cy|dee|close`; skipping ana or ben leaves the round open.
+- The guests file is written to FLOAT_KEYS_DIR/guests/ (not published). The site reads web/public/guest-wallets.json, which appears only with `pnpm guests --publish`.
+- `rate:log` (WP-10) does not exist yet: staging reads the total in Venus with `readPool`, and the keeper logs it hourly.
+
+Switched off until approved:
+- Hosted keeper: `gh secret set KEEPER_KEY`, `HOUSE1_KEY`, `HOUSE2_KEY` (each the 0x key), `gh variable set KEEPER_APPROVED --body true`, `gh workflow enable keeper.yml`, `gh workflow run keeper.yml`. Needs deployments/97.json on main and gas on keeper, house1, house2. The stop and start through `gh` are tested with a fake only.
+- Guest keys: `FLOAT_GUESTS_APPROVED=1 pnpm guests --publish`, commit the file, push.
+
+Known gaps: nothing here has run on chain 97. Visitors who never leave raise our total in Venus by their joins; at 1,100 U staging refuses. `keeper/test` and `acceptance.ts` are not in CI (ci.yml is not this package's file).
+
+Acceptance on the local mock chain:
+
+```
+$ pnpm keeper --loop --house          (other terminal)
+$ VITE_FLOAT_CHAIN=local tsx keeper/acceptance.ts
+PASS open round shows two house members: 0.0 s (limit 30 s)
+visitor 0xE6a2b78bA07e62C983F0747cd42d102d0611E4Ee joined round 1 with 4 transactions sent
+PASS round 1 closed, settled and claimed: 24.7 s (limit 90 s)
+PASS next open round back at two house members: 0.5 s (limit 30 s)
+PASS the visitor sent nothing after joining (nonce still 4)
+$ pnpm demo:actors visitor
+claimed: round 2 closed, settled and claimed 32 s after the join
+$ pnpm demo:stage --fresh             (with a Fay, Gus, Hal round seeded first; run twice)
+before the staged round: open round 5 has 0 members; ours in Venus 801.00 U
+staged round 5 settled: 550.00 U supplied to Venus
+cy: joined 100 in round 6 (1 of 3)
+Fay's balance unchanged: 498.84 pool shares
+written D:\hack-scratch\bnb\keys\stage.json          exit=0
+before the staged round: open round 7 has 0 members; ours in Venus 800.02 U
+staged round 7 settled: 550.00 U supplied to Venus
+Fay's balance unchanged: 498.84 pool shares          exit=0
+$ pnpm demo:actors netted
+round 8 settled: 220.00 U supplied to Venus
+$ pnpm demo:actors refusal
+close refused: 1 of 3 members
+dee: took it back
+$ pnpm demo:stage --resume
+started a local house keeper (process 24056); it keeps running after this command
+house seated
+$ pnpm guests ; pnpm keeper --once --no-house --guests ; pnpm guests --status
+5 new keys; wallets file written beside the keys, NOT published
+Guest 1..5: 0.002000 tBNB, 300.00 private dollars each
+$ pnpm guests --publish
+publishing the guest keys needs the human's yes ...   exit=1
+$ KEEPER_PAUSED=1 pnpm keeper --once --house
+paused: KEEPER_PAUSED is set, nothing sent
+$ (a closed round left past its deadline, clock advanced) one pass
+round 12: 0 members still pending after the pass
+$ node --import tsx --test keeper/test/keeper.test.ts
+# pass 6  # fail 0
+$ tsc -p tsconfig.json                  exit 0
+```
