@@ -87,6 +87,23 @@ test.describe("hardening", () => {
     await finish(page);
   });
 
+  test("a declined signature is not asked for again until the member presses the button", async ({ page }) => {
+    const key = generatePrivateKey();
+    await giveBalance(privateKeyToAccount(key), 100n);
+    const asked = await installInjectedWallet(page, key);
+    asked.declines = true;
+    await page.goto("/#/app");
+    await page.getByTestId("show-balance").click();
+    await expect(page.locator(".balance").getByRole("alert")).toContainText("You declined the signature that opens your own amounts.");
+    const once = asked.signatures;
+    await page.waitForTimeout(10_000);
+    expect(asked.signatures).toBe(once);
+    expect(once).toBeLessThanOrEqual(2); // one for each balance
+    asked.declines = false;
+    await page.locator(".balance").getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+  });
+
   test("a fast computer clock is named, not the relayer's message", async ({ page }) => {
     const key = generatePrivateKey();
     await giveBalance(privateKeyToAccount(key), 100n);

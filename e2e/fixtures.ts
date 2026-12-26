@@ -19,10 +19,10 @@ export async function useTestKey(page: Page, key: Hex) {
  * `window.ethereum` for one account. Signing happens here in Node; the page only sees the provider.
  * `elsewhere`: the wallet starts on that chain and refuses to switch, until the test sets window.floatSwitch to "ignore"
  * (say yes, stay there) or "accept".
+ * Returns what the wallet has been asked for so far; with `declines` set it refuses every signature.
  */
-/** Returns what the wallet has been asked for so far. */
 export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: Hex) {
-  const asked = { transactions: 0, signatures: 0 };
+  const asked = { transactions: 0, signatures: 0, declines: false };
   const account = privateKeyToAccount(key);
   const wc = createWalletClient({ account, chain, transport: http(RPC) });
   await page.exposeFunction("floatWalletRpc", async (method: string, params: any[] = []) => {
@@ -39,6 +39,7 @@ export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: He
         return account.signMessage({ message: { raw: params[0] } });
       case "eth_signTypedData_v4":
         asked.signatures++;
+        if (asked.declines) return "declined";
         return account.signTypedData(typeof params[1] === "string" ? JSON.parse(params[1]) : params[1]);
       case "eth_sendTransaction": {
         asked.transactions++;
@@ -65,7 +66,9 @@ export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: He
           listeners.forEach(([event, f]) => event === "chainChanged" && f(now));
           return null;
         }
-        return (window as any).floatWalletRpc(method, params);
+        const answer = await (window as any).floatWalletRpc(method, params);
+        if (answer === "declined") throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+        return answer;
       },
       on: (event: string, f: (value: unknown) => void) => void listeners.push([event, f]),
       removeListener() {},
