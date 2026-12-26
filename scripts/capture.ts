@@ -248,15 +248,18 @@ async function screenshot(id: string, page: any, phone?: any): Promise<void> {
   await canvas.screenshot({ path: join(OUT, `${id}.png`) });
 }
 
-/** 3 seconds of the real BscScan page, in its own beat page. A bot check is noted, not worked around. */
+/** 3 seconds of the real BscScan page, in its own beat page. A bot check is noted, not worked around, and not filmed. */
 async function bscscan(s: Scene, hash: Hash): Promise<void> {
   if (LOCAL) return s.note("no BscScan shot: the local mock chain has no block explorer");
-  const answer = await s.page.goto(txUrl(hash), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => null);
-  await s.hold(1);
-  if (!answer?.ok() || /just a moment|attention required|verify/i.test(await s.page.title())) {
+  const look = await canvas.context().newPage(); // out of the picture
+  const answer = await look.goto(txUrl(hash), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => null);
+  const refused = !answer?.ok() || /just a moment|attention required|verify/i.test(await look.title());
+  await look.close();
+  if (refused) {
     s.note(`BscScan showed a check to the automated browser: record this shot by hand in a normal window, ${txUrl(hash)}`);
     return;
   }
+  await s.page.goto(txUrl(hash), { waitUntil: "domcontentloaded", timeout: 60_000 });
   await s.page.evaluate(() => ((document.body.style as any).zoom = "1.25"));
   await s.hold(3);
 }
@@ -474,7 +477,9 @@ async function record(): Promise<void> {
     facts["Ben's private dollars afterwards"] = (await rest.innerText()).trim();
     await s.show(rest);
     const worked = s.page.getByTestId("outsider-worked-out");
-    await s.wait("the outsider panel catches up", () => worked.getByText("paid at least 30.00").first().waitFor());
+    const address = env.who(ben).address; // by address, as the page shortens it: on chain 97 Bens of earlier casts are listed too
+    const about = worked.locator(".about li").filter({ hasText: `${address.slice(0, 6)}…${address.slice(-4)}` });
+    await s.wait("the outsider panel catches up", () => about.getByText("paid at least 30.00").waitFor());
     await s.show(worked);
     await s.hold(4);
     await s.paneOff();
@@ -500,6 +505,7 @@ async function record(): Promise<void> {
       await s.hold(3);
       await openFold(s.page, "replay-evidence");
       const ticks = s.page.getByTestId("replay-tick");
+      await s.wait("every transaction of the run is checked", () => s.page.getByTestId("replay-tally").filter({ hasNotText: "still being fetched" }).waitFor());
       await ticks.first().waitFor();
       for (let i = 0; i < (await ticks.count()); i += 2) await s.show(ticks.nth(i)), await s.hold(0.8);
     }
