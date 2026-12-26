@@ -30,3 +30,64 @@ $ pnpm check:commits
 checked 4 commits, 28 tracked files, 14 key files
 check:commits OK
 ```
+
+## WP-00: repo, machine setup, identity, hello page (2026-12-26)
+
+Built: pnpm workspace and root files, commit-msg hook and `check:commits`, CI (green), Pages workflow (manual only, gated on `PAGES_APPROVED`, and disabled on GitHub), `#/selftest` page, public repository https://github.com/LeonardoRyuta/float-pool. Outside the repo: `env.sh` / `env.ps1` in the build directory; `project` is a junction to the work tree.
+
+Acceptance, run fresh:
+
+```
+$ ./init.sh && pnpm check:commits
+Scope: all 2 workspace projects
+Lockfile is up to date, resolution step is skipped
+Already up to date
+Done in 1.7s using pnpm v10.21.0
+> float@0.1.0 build D:\hack-scratch\bnb\build\float
+> pnpm --filter ./web --fail-if-no-match run build
+> @float/web@0.1.0 build D:\hack-scratch\bnb\build\float\web
+> tsc -p tsconfig.json && vite build
+vite v8.4.6 building client environment for production...
+transforming...
+<script src="coi-serviceworker.min.js"> in "/index.html" can't be bundled without type="module" attribute
+[plugin rolldown:vite-resolve] Module "node:url" has been externalized for browser compatibility, imported by "D:/hack-scratch/bnb/build/float/node_modules/.pnpm/@fhevm+sdk@0.13.9_typescrip_a62aeb52077f21a32601e4b326d7a4e7/node_modules/@fhevm/sdk/_esm/wasm/wasmBaseUrl.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "D:/hack-scratch/bnb/build/float/node_modules/.pnpm/ox@0.16.9_typescript@5.9.3_zod@4.6.7/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 1741 modules transformed.
+computing gzip size...
+dist/index.html                                     0.94 kB │ gzip:     0.58 kB
+dist/coi-serviceworker.min.js                       2.27 kB
+dist/THIRD_PARTY_NOTICES.md                        33.75 kB
+[plugin builtin:vite-reporter] 
+✓ built in 930ms
+Built. Start with: pnpm preview
+init exit=0
+
+> float@0.1.0 check:commits D:\hack-scratch\bnb\build\float
+> node tools/check-commits.mjs
+
+checked 4 commits, 28 tracked files, 14 key files
+check:commits OK
+exit=0
+$ git log --format='%ae' | sort -u
+80970758+LeonardoRyuta@users.noreply.github.com
+$ git log --format=%B | grep -ciE "co-authored-by|generated with"
+0
+$ gh repo view --json visibility -q .visibility
+PUBLIC
+$ pnpm preview  (then headless Chromium on http://localhost:4173/#/selftest, without, with, without the shim)
+(plain) | rate: 2.56% a year | cash: 3868.51 U | encrypt: 16410 ms first, 11917 ms second | isolated: false | wall 28513
+?coi=1 | rate: 2.56% a year | cash: 3868.51 U | encrypt: 8378 ms first, 5459 ms second | isolated: true | wall 14254
+(plain) | rate: 2.56% a year | cash: 3868.51 U | encrypt: 14633 ms first, 11958 ms second | isolated: false | wall 26724
+firstsecondcross-origin isolatedwithout shim14633 ms11958 msnowith shim8378 ms5459 msyes
+```
+
+Also: a commit with a co-author trailer was rejected by the hook (exit 1); a planted probe string in a fake key directory made `check:commits` fail (exit 1); a fresh clone from GitHub ran `./init.sh --no-start` to "Built" (exit 0); `gh run list` shows ci success on 23c7250. The ci job does not yet run compile, sim or tests (those packages do not exist; steps are conditional).
+
+Self-test timings (headless Chromium, this machine): without the shim 14.6 to 16.4 s first encrypt, about 12 s second; with the shim 8.4 s first, 5.5 s second (cross-origin isolated). WP-20 should consider turning the shim on by default.
+
+Notes for later builders:
+- Scripts and keeper resolve `@float/core` through `tsconfig.json` paths (tsx honours them); no root dependency needed. Web needs `"@float/core": "workspace:*"` (WP-20).
+- `init.sh` serves the app only in a terminal; `--no-start` or a pipe stops after the build.
+- On Windows, stop `pnpm preview` by its listening PID; killing the shell job leaves vite running and it holds a lock.
+- WP-04 adds its test job to `ci.yml`. `THIRD_PARTY_NOTICES.md` is hand-extendable when dependencies are added.
+- Open: the user-decrypt control on `#/selftest` (test id `selftest-user-decrypt`, needed by WP-05 step 3) is not part of WP-00 and `web/` belongs to WP-20; the plan should name who adds it.
