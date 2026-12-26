@@ -96,7 +96,7 @@ test.describe("golden path", () => {
     await expect(card(ana)).toContainText("Ana");
     await expect(card(ana)).toContainText("Ben");
     await expect(card(ana).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
-    await expect(card(ana)).not.toContainText("80");
+    await expect(card(ana)).not.toContainText("80.00"); // the amount; a bare "80" also matches block 180 or 680
 
     const phone = await g.open("ben", true);
     await phone.getByTestId("show-balance").click();
@@ -174,7 +174,7 @@ test.describe("golden path", () => {
     await expect(row.getByRole("button", { name: "Receipt" })).toBeEnabled(SLOW);
     await readCard(ana, row.getByRole("button", { name: "Receipt" }));
     await expect(card(ana).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
-    await expect(card(ana)).not.toContainText("80");
+    await expect(card(ana)).not.toContainText("80.00"); // the amount; a bare "80" also matches block 180 or 680
     await closeCard(ana);
     const { actionTx } = await readMember(chain, pool(), id, g.address("ben"));
     const { input } = await chain.getTransaction({ hash: actionTx! });
@@ -325,7 +325,7 @@ test.describe("golden path", () => {
     await readCard(phone, phone.getByTestId("activity-row").filter({ hasText: "Cashed out" }).getByRole("button"));
     await expect(card(phone)).toContainText("Ben");
     await expect(card(phone)).toContainText("30.00 U");
-    await expect(card(phone)).not.toContainText("80");
+    await expect(card(phone)).not.toContainText("80.00"); // the amount; a bare "80" also matches block 180 or 680
     await closeCard(phone);
 
     // Everyone else: 30 at least, and no 80 beside Ben's address.
