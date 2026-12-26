@@ -276,7 +276,7 @@ test.describe("actions", () => {
     await shot(page, "round-held", page.locator(".round").first());
     await held.getByTestId("take-back").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("60.00 U");
-    expect((await openRound()).members).toHaveLength(0);
+    await expect.poll(async () => (await openRound()).members.length).toBe(0);
 
     // And once more, this time leaving in public from the banner.
     await page.getByTestId("leave-all").click();
@@ -288,7 +288,7 @@ test.describe("actions", () => {
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("100.00");
     await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
     await expect(page.getByTestId("worked-out")).toContainText("left alone, in public, with 100.00");
-    expect((await openRound()).members).toHaveLength(0);
+    await expect.poll(async () => (await openRound()).members.length).toBe(0);
   });
 
   test("house truth: the page says what we can work out", async ({ page }) => {
