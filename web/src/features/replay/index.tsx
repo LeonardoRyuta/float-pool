@@ -1,5 +1,5 @@
 // /replay: recorded real runs, each step re-checked against the chain. No wallet, no signer.
-import { txUrl } from "@float/core";
+import { formatDollars, RAW_PER_DOLLAR_UNIT, txUrl } from "@float/core";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -31,9 +31,11 @@ function Tally({ replay }: { replay: Replay }) {
 function Run({ replay, told }: { replay: Replay; told: boolean }) {
   const { run, fixture } = replay;
   const [disclosed, setDisclosed] = useState(!fixture && run.name.startsWith("netted"));
+  const redeemed = run.rounds.find((r) => r.direction === "redeem" && r.venusAmountRaw);
+  const paidOut = redeemed && formatDollars(BigInt(redeemed.venusAmountRaw!) / RAW_PER_DOLLAR_UNIT);
   const steps = (
     <>
-      <Sums replay={replay} on={disclosed} toggle={() => setDisclosed(!disclosed)} />
+      {run.steps.some((s) => s.disclosedByUs) && <Sums replay={replay} on={disclosed} toggle={() => setDisclosed(!disclosed)} />}
       <ol className="replay-steps">
         {run.steps.map((s) => <Step key={s.n} replay={replay} step={s} disclosed={disclosed} />)}
       </ol>
@@ -58,7 +60,13 @@ function Run({ replay, told }: { replay: Replay; told: boolean }) {
             <h2>What the script checked when it ran</h2>
             <p className="empty">These lines name amounts of our own wallets. Nobody can read them on chain.</p>
             <ul>
-              {run.checks.map((c) => <li key={c.name}>{c.pass ? "Passed" : "FAILED"}: {plainWords(c.name)}. {plainWords(c.detail)}</li>)}
+              {run.checks.map((c) => (
+                <li key={c.name}>
+                  {c.pass ? "Passed" : "FAILED"}: {plainWords(c.name)}. {plainWords(c.detail)}
+                  {/* The recorded line is evidence and stays; its last figure was converted at the wrong rate. */}
+                  {/Venus saw/.test(c.detail) && paidOut && ` (The script worked its last figure out at the rate members are paid at. Venus paid ${paidOut} U: see the receipt.)`}
+                </li>
+              ))}
             </ul>
           </section>
         )}

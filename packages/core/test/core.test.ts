@@ -231,7 +231,18 @@ test("movedVersusSeen: an altered amount or an undisclosed member does not match
   assert.equal(movedVersusSeen(whole, D, { ...settledRound, state: "closed" }), null);
 });
 
-test("movedVersusSeen converts a redeem net to dollars at the pinned rate", () => {
+test("movedVersusSeen: a redeem shows what Venus paid, not the pinned member rate", () => {
+  const rec = startRun("redeem", "fixture", D, WALLETS);
+  rec.step({ kind: "leave", actor: "Ana", round: 5, disclosedByUs: { exitDollarUnits: "629990000" } });
+  // Round 5 on BSC testnet: 629.987412 U in the receipt, 629.97 at the rate its members are paid at.
+  const got = movedVersusSeen(castFromRuns([rec.run()]), D, {
+    ...settledRound, id: 5, members: [addr(0xa)], netSupply: 0n, netRedeem: 629_184_788n, dollarsPerShare: 1_001_254_000n, venusPaidDollarUnits: 629_987_412n,
+  });
+  assert.equal(got!.seenDollarUnits, 629_987_412n);
+  assert.equal(got!.matchesChain, true);
+});
+
+test("movedVersusSeen: without the receipt a redeem net is converted at the pinned rate", () => {
   const rec = startRun("redeem", "fixture", D, WALLETS);
   rec.step({ kind: "leave", actor: "Ana", round: 2, disclosedByUs: { exitDollarUnits: "300000000" } });
   rec.step({ kind: "join", actor: "Cy", round: 2, disclosedByUs: { joinDollarUnits: "100000000" } });

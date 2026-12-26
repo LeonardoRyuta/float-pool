@@ -1,8 +1,8 @@
-import { encodeFunctionData, pad, toFunctionSelector, type AbiFunction, type PublicClient } from "viem";
+import { encodeFunctionData, pad, parseEventLogs, toFunctionSelector, type AbiFunction, type PublicClient } from "viem";
 import { abis } from "./abis.js";
 import { allDeployments } from "./deployments.js";
 import { findTx } from "./find.js";
-import { sharesToDollars } from "./format.js";
+import { RAW_PER_DOLLAR_UNIT, sharesToDollars } from "./format.js";
 import type { Address, Deployment, Hash, Hex } from "./types.js";
 
 const E18 = 10n ** 18n;
@@ -27,6 +27,8 @@ export type RoundView = {
   /** Pinned at close, scaled 1e9. */
   sharesPerDollar?: bigint;
   dollarsPerShare?: bigint;
+  /** A redeem round: what Venus paid out, in dollar units, from the settlement's receipt. A hair more than the pinned rate gives. */
+  venusPaidDollarUnits?: bigint;
 };
 
 export type PoolView = {
@@ -101,6 +103,35 @@ export async function readPool(pc: PublicClient, d: Deployment): Promise<PoolVie
   };
 }
 
+const settlementOf = (pc: PublicClient, d: Deployment, id: number, block: number) =>
+  findTx(pc, block, { to: d.pool, selector: selectorsOf(abis.pool, "settle")[0]!, includes: [pad(`0x${id.toString(16)}`)] });
+
+const paid = new Map<string, bigint>(); // a settlement does not change
+
+/** What Venus paid for the shares a round redeemed, from the receipt. Undefined when no node has the transaction at hand. */
+async function venusPaid(pc: PublicClient, d: Deployment, id: number, block: number): Promise<bigint | undefined> {
+  const key = `${pc.chain?.id}:${d.pool}:${id}`.toLowerCase();
+  if (paid.has(key)) return paid.get(key);
+  try {
+    const hash = await settlementOf(pc, d, id, block);
+    if (!hash) return undefined;
+    const { logs } = await pc.getTransactionReceipt({ hash });
+    const event = parseEventLogs({ abi: abis.pool, eventName: "RoundSettled", logs }).find((e) => e.address.toLowerCase() === d.pool.toLowerCase());
+    if (!event) return undefined;
+    paid.set(key, event.args.underlyingRedeemed / RAW_PER_DOLLAR_UNIT);
+    return paid.get(key);
+  } catch {
+    return undefined; // the round itself was read; callers say "about"
+  }
+}
+
+/** A settled round's net with Venus in dollars. `exact` is false only while a redeem's receipt could not be read. */
+export function venusNet(r: RoundView): { dollarUnits: bigint; out: boolean; exact: boolean } {
+  if (!r.netRedeem) return { dollarUnits: r.netSupply ?? 0n, out: false, exact: true };
+  const { venusPaidDollarUnits: got } = r;
+  return { dollarUnits: got ?? (r.netRedeem * (r.dollarsPerShare ?? 0n)) / 1_000_000_000n, out: true, exact: got !== undefined };
+}
+
 export async function readRound(pc: PublicClient, d: Deployment, id: number): Promise<RoundView> {
   const [r, members] = await Promise.all([
     pc.readContract({ address: d.pool, abi: abis.pool, functionName: "rounds", args: [BigInt(id)] }),
@@ -118,7 +149,11 @@ export async function readRound(pc: PublicClient, d: Deployment, id: number): Pr
     sharesPerDollar: r.sharesPerDollar,
     dollarsPerShare: r.dollarsPerShare,
   });
-  if (state === "settled") Object.assign(view, { netSupply: r.netSupply, netRedeem: r.netRedeem, settledBlock: Number(r.settledBlock) });
+  if (state === "settled") {
+    Object.assign(view, { netSupply: r.netSupply, netRedeem: r.netRedeem, settledBlock: Number(r.settledBlock) });
+    const got = r.netRedeem > 0n ? await venusPaid(pc, d, id, Number(r.settledBlock)) : undefined;
+    if (got !== undefined) view.venusPaidDollarUnits = got;
+  }
   else if ((await pc.getBlock()).timestamp >= r.deadline) {
     view.rescueOpen = true;
     const pending = await Promise.all(
@@ -157,11 +192,7 @@ export async function readRoundTxs(pc: PublicClient, d: Deployment, id: number):
     const data = encodeFunctionData({ abi: abis.pool, functionName: "close" });
     out.closeTx = (await findTx(pc, r.closedBlock, { to: d.pool, data })) ?? undefined;
   }
-  if (r.settledBlock) {
-    const selector = selectorsOf(abis.pool, "settle")[0]!;
-    out.settleTx =
-      (await findTx(pc, r.settledBlock, { to: d.pool, selector, includes: [pad(`0x${id.toString(16)}`)] })) ?? undefined;
-  }
+  if (r.settledBlock) out.settleTx = (await settlementOf(pc, d, id, r.settledBlock)) ?? undefined;
   return out;
 }
 

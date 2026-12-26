@@ -1,6 +1,6 @@
 // The round: members (sealed, your own row can be opened), where it is, and what gets decrypted. Every row and step
 // opens the explorer card of a transaction found from the block numbers the contracts store.
-import { formatDollars, sharesToDollars, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
+import { formatDollars, sharesToDollars, venusNet, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
 import { useOpenCard } from "../app/card";
 import { LOCAL } from "../app/env";
@@ -115,9 +115,8 @@ function netText(round: RoundView) {
   if (round.rescued) return "Net: nothing went to Venus, and every member got their exact amount back. The net itself stays publicly readable.";
   if (round.rescueOpen) return "Net: not settled in time, so nothing goes to Venus.";
   if (round.state === "closed") return "Net: waiting for Zama's key network.";
-  const redeem = (round.netRedeem ?? 0n) > 0n;
-  const dollars = redeem ? (round.netRedeem! * (round.dollarsPerShare ?? 0n)) / 1_000_000_000n : (round.netSupply ?? 0n);
-  return <><strong>Net {formatDollars(dollars)} U {redeem ? "out of" : "into"} Venus</strong>: {OPENED_BY}.</>;
+  const { dollarUnits, out, exact } = venusNet(round);
+  return <><strong>Net {!exact && "about "}{formatDollars(dollarUnits)} U {out ? "out of" : "into"} Venus</strong>: {OPENED_BY}.</>;
 }
 
 /** What becomes of the two totals. With one side empty the net is the other side's total, and saying "sealed" would be false. */

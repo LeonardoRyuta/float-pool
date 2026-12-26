@@ -3,7 +3,7 @@
 // Real runs are the files in evidence/runs/, bundled at build time (app/cast.tsx); only scripts that sent the
 // transactions on chain 97 write there. Test fixtures arrive only through sessionStorage, set by the e2e harness, and
 // every screen that shows one says it is not a real run.
-import { formatDollars, validateRun, type Address, type EvidenceRun, type StepKind } from "@float/core";
+import { formatDollars, RAW_PER_DOLLAR_UNIT, validateRun, type Address, type EvidenceRun, type StepKind } from "@float/core";
 import { bundledRuns } from "../../app/cast";
 
 export const FIXTURE_KEY = "float.replayFixtures";
@@ -106,7 +106,7 @@ export function resultOf(run: EvidenceRun): string | undefined {
   const usd = (units: string | undefined) => `${formatDollars(BigInt(units ?? "0"))} U`;
   const round = run.rounds[0];
   if (round?.venusAmountRaw) {
-    const amount = formatDollars(BigInt(round.venusAmountRaw) / 10n ** 12n);
+    const amount = formatDollars(BigInt(round.venusAmountRaw) / RAW_PER_DOLLAR_UNIT);
     return `Venus saw one ${round.direction === "supply" ? "deposit" : "withdrawal"} of ${amount} U.`;
   }
   const refused = step("revertedClose");

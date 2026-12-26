@@ -6,7 +6,7 @@ export { addressUrl, dollarsToShares, formatDollars, RAW_PER_DOLLAR_UNIT, RAW_PE
 export { WEB_RPCS_97 } from "./chains.js";
 export { freshHttp } from "./fresh.js";
 export { findTx, LOGS_RPC_97, type TxMatch } from "./find.js";
-export { exchangeRate, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type PoolView, type RoundView } from "./reads.js";
+export { exchangeRate, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, venusNet, type PoolView, type RoundView } from "./reads.js";
 export { castFromRuns, disclosedKey, MATCH_TOLERANCE, movedVersusSeen, positionFromRun, type CastInfo } from "./cast.js";
 export { cardFromReceipt, explainTx, type CardRow, type ExplorerCard } from "./explain.js";
 export { actions, type ActionContext, type Net, type Sent } from "./actions.js";

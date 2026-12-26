@@ -1,7 +1,7 @@
 // Labels and amounts we chose ourselves. Never read from chain; always shown with the label "ours".
 import { getAddress } from "viem";
 import type { EvidenceRun } from "./evidence.js";
-import type { RoundView } from "./reads.js";
+import { venusNet, type RoundView } from "./reads.js";
 import type { Address, Deployment, Hash } from "./types.js";
 
 export type CastInfo = {
@@ -66,16 +66,15 @@ export function movedVersusSeen(
   const exits = sum(found.exits);
   if (joins + exits === 0n) return null;
 
-  // A redeem net is in share units; the round's pinned rate turns it into dollars.
-  const redeemed = r.netRedeem === 0n ? 0n : (r.netRedeem * (r.dollarsPerShare ?? 0n)) / 1_000_000_000n;
-  const net = r.netSupply - redeemed;
+  const venus = venusNet(r);
+  const net = venus.out ? -venus.dollarUnits : venus.dollarUnits;
   const gap = joins - exits - net;
   const disclosedMembers = new Set([...Object.keys(found.joins), ...Object.keys(found.exits)].map((a) => a.toLowerCase()));
   const everyMember = r.members.every((m) => disclosedMembers.has(m.toLowerCase()));
   return {
     movedDollarUnits: joins + exits,
     seenDollarUnits: net < 0n ? -net : net,
-    matchesChain: everyMember && (r.netRedeem === 0n || r.dollarsPerShare !== undefined) && gap <= MATCH_TOLERANCE && gap >= -MATCH_TOLERANCE,
+    matchesChain: everyMember && (venus.exact || r.dollarsPerShare !== undefined) && gap <= MATCH_TOLERANCE && gap >= -MATCH_TOLERANCE,
   };
 }
 

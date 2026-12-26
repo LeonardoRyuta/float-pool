@@ -1,6 +1,6 @@
 // The right column: what someone with only a block explorer can work out. Public reads only; no signer, no labels of
 // amounts, nothing decrypted.
-import { formatDollars, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
+import { formatDollars, venusNet, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
 import { LOCAL, shownDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
@@ -30,8 +30,8 @@ function net(r: RoundView) {
   if (r.rescued) return "rescued, nothing went to Venus";
   if (r.rescueOpen) return "closed, not settled in time";
   if (r.state !== "settled") return r.state === "open" ? "open, nothing decrypted" : "closed, net being decrypted";
-  if ((r.netRedeem ?? 0n) > 0n) return `${formatDollars((r.netRedeem! * (r.dollarsPerShare ?? 0n)) / 1_000_000_000n)} U out of Venus`;
-  return `${formatDollars(r.netSupply ?? 0n)} U into Venus`;
+  const { dollarUnits, out, exact } = venusNet(r);
+  return `${exact ? "" : "about "}${formatDollars(dollarUnits)} U ${out ? "out of" : "into"} Venus`;
 }
 
 const Net = ({ r }: { r: RoundView }) => (
