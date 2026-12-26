@@ -328,7 +328,9 @@ test.describe("golden path", () => {
     await expect(own).toContainText("our own deposits lower it");
     const recorded = fay.getByTestId("position-card");
     await expect(recorded).toContainText("our wallet");
-    await expect(recorded).toContainText(/proof that interest accrues/i);
+    // The label of the demo script, and only once there is interest to read. A position some hours old has none yet.
+    if (now - 500 >= 0.011) await expect(own).toContainText(/proof that interest accrues/i);
+    else if (now - 500 <= 0.009) await expect(own).not.toContainText(/proof that interest accrues/i);
     const said = await script(["scripts/position.ts", "fay"]);
     expect(Math.abs(cents(/now:\s+(\d+\.\d\d) U/.exec(said)![0]) - now)).toBeLessThanOrEqual(0.01);
     await readCard(fay, recorded.getByRole("button", { name: "See the join" }));
@@ -370,7 +372,7 @@ test.describe("golden path", () => {
     const about = stranger.getByTestId("worked-out").locator(".about li").filter({ hasText: "Ben" });
     await expect(about).toContainText("was paid at least 30.00. How much more:", SLOW);
     await expect(about.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
-    await expect(stranger.locator("body")).not.toContainText("80.00");
+    await expect(stranger.locator("body")).not.toContainText(/(?<![\d.])80\.00/); // not the end of Eli's public 180.00
     await stranger.context().close();
 
     const ana = await g.open("ana");

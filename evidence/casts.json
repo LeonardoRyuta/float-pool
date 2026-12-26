@@ -7,7 +7,51 @@
     "0xcC995B11a36c8f0A5619FA4079375dFAdC3e2B29": {
       "label": "Test visitor",
       "role": "a throwaway wallet of ours, made in the page by a browser test"
+    },
+    "0x8d393B787D7D15376B81bf33A4A10C8D5267c6d3": {
+      "label": "Ana",
+      "team": "Team 1",
+      "role": "member"
+    },
+    "0xd7e4e18c33ed862993444F48C6C6F53088391660": {
+      "label": "Ben",
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    },
+    "0xA542c44C9174A886795603Dc8fdF6DFdCbeF6406": {
+      "label": "Cy",
+      "team": "Team 1",
+      "role": "member"
+    },
+    "0x95Ba44C5699F53c0D6BA6Fb2B7740cCcB10864D8": {
+      "label": "Dee",
+      "team": "Team 2",
+      "role": "member"
+    },
+    "0xEE196e0842C350AdABDb66C10CB446Ee64aE11b1": {
+      "label": "Eli",
+      "team": "Team 2",
+      "role": "member"
     }
   },
-  "disclosed": {}
+  "disclosed": {
+    "0x11bc7cAC6fa5440e9791aAdB717497e89af7C1e0:14": {
+      "joins": {
+        "0x8d393B787D7D15376B81bf33A4A10C8D5267c6d3": "120000000",
+        "0xA542c44C9174A886795603Dc8fdF6DFdCbeF6406": "90000000",
+        "0x95Ba44C5699F53c0D6BA6Fb2B7740cCcB10864D8": "200000000",
+        "0xEE196e0842C350AdABDb66C10CB446Ee64aE11b1": "140000000"
+      },
+      "exits": {}
+    },
+    "0x11bc7cAC6fa5440e9791aAdB717497e89af7C1e0:15": {
+      "joins": {
+        "0xA542c44C9174A886795603Dc8fdF6DFdCbeF6406": "100000000",
+        "0x8d393B787D7D15376B81bf33A4A10C8D5267c6d3": "200000000"
+      },
+      "exits": {
+        "0xd7e4e18c33ed862993444F48C6C6F53088391660": "80000000"
+      }
+    }
+  }
 }

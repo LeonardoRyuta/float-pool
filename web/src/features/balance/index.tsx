@@ -106,6 +106,8 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
       <p>
         Interest: <b>+{formatDollars(earned)} U</b> in {days} {days === 1 ? "day" : "days"}
         {!LOCAL && apr !== undefined && <> at the live Venus rate ({apr.toFixed(1)}% a year today; our own deposits lower it)</>}.
+        {/* Said only of interest that is there to read: joining costs a little, so a young position is still below what went in. */}
+        {!LOCAL && recorded && earned >= 10_000n && " This is our proof that interest accrues."}
       </p>
       {cost}
       {!recorded && position.joinTx && <button className="quiet" onClick={() => openCard(position.joinTx!)}>See the join</button>}
