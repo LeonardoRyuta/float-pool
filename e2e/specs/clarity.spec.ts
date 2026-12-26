@@ -129,6 +129,7 @@ test.describe("clarity", () => {
     await expect(note).toContainText("You could not finish a round here right now", { timeout: 45_000 });
     await expect(note).toContainText("nobody is in the open one");
     await expect(note).toContainText("until 2 more members join besides you");
+    await page.goto("about:blank"); // or the next address would only change the hash
     await visitor(page);
     await expect(note).toBeVisible({ timeout: 45_000 });
     await shot(page, "no-company");
@@ -158,7 +159,7 @@ test.describe("clarity", () => {
       if (!["eth_call", "eth_estimateGas"].includes(body?.method) || !(call?.data ?? call?.input)?.startsWith(wrap)) return route.continue();
       return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, error: { code: 3, message: "execution reverted", data: `0xe450d38c${"0".repeat(192)}` } } });
     });
-    await tab(page, "add");
+    await page.getByTestId("get-test-dollars").click();
     await page.getByTestId("add-to-pool-amount").fill("100");
     await page.getByTestId("add-to-pool").click();
     await expect(page.getByTestId("action-error")).toContainText("The contract refused this step, so it moved nothing.");
