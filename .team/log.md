@@ -970,3 +970,5 @@ Read in the code, not tested: the recorded-position card has no label saying it 
 - F-S2-docs: `NUMBERS.md` gives a source for each figure, but the settings, the gas and the close() cost come from code and simulation, not from `evidence/` or `deployments/97.json`, because nothing is deployed.
 
 Sources of the numbers in docs: `test/lib/deploy.ts` (3 members, 3,600 s, 20 ppm), `packages/core/src/inference.ts` (house ranges), `keeper/rules.ts` (45 s), `scripts/lib/run.ts` (1,000 U), `evidence/rate-log.jsonl` (Venus market), `contracts/GAS.md` (gas, compute units), `e2e/specs/visitor.spec.ts` (transactions sent).
+
+CI on this branch from a clean checkout (run 51933624613): build, test, sim and e2e all green. The e2e job runs the whole suite and took 7 min 25 s.
