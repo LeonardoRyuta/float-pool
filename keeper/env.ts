@@ -1,5 +1,5 @@
-// What the keeper and the staging scripts share: which chain, clients per key, our fixed wallets, and the guard that
-// keeps persistent wallets out of every cleanup. Keys are read only through `loadKey`.
+// What the keeper and the staging scripts share: which chain, clients per key and our fixed wallets. Keys are read only
+// through `loadKey`. The guard that keeps persistent wallets out of every cleanup is scripts/lib/persistent.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { abis, actions, allDeployments, getDeployment, type Address, type ChainId, type Deployment, type Hex, type ZamaClient } from "@float/core";
@@ -76,15 +76,6 @@ export function closeZama() {
 
 export type FixedWallet = { name: string; label: string; address: Address; team?: string; role?: string; persistent?: boolean };
 export const fixedWallets = () => JSON.parse(readFileSync(join(ROOT, "evidence", "wallets.json"), "utf8")) as FixedWallet[];
-
-/**
- * Fay, Gus and Hal hold the aged position. Every helper that would take money out of the pool, cash out or sweep a
- * wallet calls this first.
- */
-export function refusePersistent(address: Address, doing: string): void {
-  const found = fixedWallets().find((w) => w.persistent && w.address.toLowerCase() === address.toLowerCase());
-  if (found) throw new Error(`refused to ${doing}: ${found.label} is persistent and is never part of a cleanup, sweep or fresh cast`);
-}
 
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 

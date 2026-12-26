@@ -9,7 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 import { abis, formatDollars, readMember, readPool, readPublicFacts, readRound, readRoundTxs, txUrl } from "@float/core";
 import { encodeAbiParameters, parseAbi, parseEventLogs } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { HEADLINE, TRUST_LINE } from "../../web/src/app/copy";
+import { HEADLINE, LEAVING_NEEDS, TRUST_LINE } from "../../web/src/app/copy";
 import { LOCAL } from "../fixtures";
 import { as, noFalseClaims } from "../local";
 import {
@@ -59,10 +59,10 @@ test.describe("golden path", () => {
     await expect(plain).not.toContainText(/earning/i);
     await expect(float.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await expect(float).toContainText("sealed. Still earning.");
-    // First the replay, second "Try it". While no round is recorded the first one says so and leads nowhere.
+    // First the replay, second "Try it". While no round is recorded the replay button comes last, says so and is disabled.
     const choices = page.locator(".cta").locator("a, button");
-    await expect(choices).toHaveText([LOCAL ? "No real rounds on the mock chain" : "Watch a real round (no wallet)", "Try it"]);
-    if (LOCAL) await expect(choices.first()).toBeDisabled();
+    await expect(choices).toHaveText(LOCAL ? ["Try it", "No real rounds on the mock chain"] : ["Watch a real round (no wallet)", "Try it"]);
+    if (LOCAL) await expect(choices.last()).toBeDisabled();
     await expect(page.getByTestId("user-quote").getByRole("link")).toHaveAttribute("href", /news\.ycombinator\.com/);
 
     if (LOCAL) {
@@ -220,7 +220,7 @@ test.describe("golden path", () => {
     const held = dee.getByTestId("round-held");
     await expect(held).toContainText("Round held. 1 of 3 members.", SLOW);
     await expect(held).toContainText("Closing now would publish Dee's amount.");
-    await expect(held).toContainText("You never need other members to get your money. With others it stays private; alone it is public.");
+    await expect(held).toContainText(`You never need other members to get your money. With others your amount stays sealed; alone it is public. ${LEAVING_NEEDS}`);
     await expect(held.getByTestId("take-back")).toHaveText("Take it back");
     await expect(held.getByTestId("leave-public")).toHaveText("Leave now, in public");
     expect(await current(), "no close transaction").toBe(open);

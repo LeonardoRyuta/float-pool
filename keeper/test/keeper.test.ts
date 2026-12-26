@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUSE_RANGES } from "@float/core";
-import { fixedWallets, refusePersistent } from "../env.js";
+import { refusePersistent } from "../../scripts/lib/persistent.js";
+import { fixedWallets } from "../env.js";
 import { hostedApproved, startHosted, stopHosted } from "../hosted.js";
 import { recentHouseKeepers } from "../log.js";
 import { draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, houseMove, readyToClose } from "../rules.js";
@@ -46,8 +47,8 @@ test("guest BNB: up to 0.002 each, 0.01 a day, and the cap restarts the next day
 
 test("Fay, Gus and Hal are refused by cleanup; the cast is not", () => {
   for (const w of fixedWallets()) {
-    if (["fay", "gus", "hal"].includes(w.name)) assert.throws(() => refusePersistent(w.address, "sweep"), /persistent/);
-    else assert.doesNotThrow(() => refusePersistent(w.address, "sweep"));
+    if (["fay", "gus", "hal"].includes(w.name)) assert.throws(() => refusePersistent(w, "sweep"), /persistent/);
+    else assert.doesNotThrow(() => refusePersistent(w, "sweep"));
   }
 });
 
