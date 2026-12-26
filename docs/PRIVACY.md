@@ -39,7 +39,7 @@ Three members means three addresses, not three independent people.
 
 ### What the house wallets do
 
-`houseMoves` in [`rules.ts`](../keeper/rules.ts) decides it, and it is published so that nobody has to guess. In every round one house wallet joins and the other leaves with part of its position, so a round with one visitor in it has money on both sides and Venus sees only the difference. The one with more in the pool leaves. Amounts are drawn from the ranges above; while the two hold less than 400 U together, small leaves and large joins are more likely. On a new pool neither has anything to leave with: the two house wallets and the keeper first run one round of their own.
+`houseMoves` in [`rules.ts`](../keeper/rules.ts) decides it, and it is published so that nobody has to guess. In every round one house wallet joins and the other leaves with part of its position, so a round with one visitor in it has money on both sides and Venus sees only the difference. The one with more in the pool leaves. Amounts are drawn from the ranges above; while the two hold less than 400 U together, small leaves and large joins are much more likely, so that the house does not run dry. So the range on screen is what is certain, and a good guess is narrower: in a simulation of the rule, a lone visitor who joined was between the net less 19 and the net plus 5 in half of the rounds. On a new pool neither has anything to leave with: the two house wallets and the keeper first run one round of their own.
 
 This is netting among our own wallets and one visitor. It shows how a round works; it does not hide a lone visitor from us.
 

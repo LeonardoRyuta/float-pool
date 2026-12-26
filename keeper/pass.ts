@@ -37,7 +37,8 @@ const readState = () => env.readJson<State>(stateFile(), {});
 const writeState = (patch: State) => env.writeJson(stateFile(), { ...readState(), ...patch });
 
 const paused = () => setting("KEEPER_PAUSED") !== "";
-const houseAddresses = () => HOUSE.map((name) => env.who(name).address);
+/** By key where this machine has it (the mock chain uses stand-ins), else as published: `--no-house` needs no house key. */
+const houseAddresses = () => HOUSE.map((name) => (env.hasKey(name) ? env.who(name).address : env.fixedWallets().find((w) => w.name === name)!.address));
 const has = (list: readonly string[], a: string) => list.some((x) => env.sameAddress(x, a));
 
 let errors = 0;
