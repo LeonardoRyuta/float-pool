@@ -90,7 +90,7 @@ export function WorkedOut() {
       <ul>
         {general.length === 0 && (
           <>
-            <li>A member of a three-person round will know the other two combined.</li>
+            <li>A member of a three-person round will know the other two combined. If they know one of the two, say because they paid that member, they will know the last one's amount exactly.</li>
             <li>Whoever controls two of three seats will know the third exactly.</li>
           </>
         )}
@@ -136,14 +136,20 @@ export function IfSomethingFails() {
 }
 
 export function RecentRounds() {
-  const times = useRoundTimes(shownDeployment());
+  const d = shownDeployment();
+  const times = useRoundTimes(d);
   if (!times) return null;
+  // The one unsettled round on the main pool is a recorded run of ours: the key network's silence was staged to show a rescue.
+  const rescue = bundledRuns.find((r) => r.name.startsWith("rescue") && r.deployment.pool.toLowerCase() === d?.pool.toLowerCase());
+  const staged = times.unsettledIds.filter((id) => rescue?.steps.some((s) => s.round === id)).length;
+  const others = times.unsettled - staged;
   return (
     <p className="recent-rounds" data-testid="recent-rounds">
       {times.count === 0
         ? "No round has been settled yet, so there is no usual time to show."
         : `Recent rounds: median ${times.medianSeconds} s, worst ${times.worstSeconds} s (last ${times.count + times.unsettled}, read from chain).`}
-      {times.count > 0 && times.unsettled > 0 && ` ${times.unsettled} of them not settled.`}
+      {times.count > 0 && staged > 0 && <> {staged} was rescued on purpose: <Link to={`/replay/${rescue!.name}`}>see the run</Link>.</>}
+      {times.count > 0 && others > 0 && ` ${others} of them not settled.`}
     </p>
   );
 }

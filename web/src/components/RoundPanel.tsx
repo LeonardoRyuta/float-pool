@@ -14,6 +14,7 @@ import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety";
+import { useRoundTimes } from "../features/safety/times";
 import { Fold } from "./Fold";
 import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
@@ -81,6 +82,7 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const openCard = useOpenCard();
   const txs = useRoundTxs(d, round).data;
   const at = round.state === "open" ? 0 : round.state === "closed" && !round.rescued ? 2 : 4;
+  const times = useRoundTimes(d);
   const redeem = (round.netRedeem ?? 0n) > 0n;
   const steps = [
     { label: "Open" },
@@ -96,6 +98,9 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
             <button className="quiet" onClick={() => openCard(s.tx!)}>{s.label}: see the receipt</button>
           ) : (
             s.label
+          )}
+          {i === at && i === 2 && !round.rescueOpen && (
+            <span className="pending step-wait"><span className="spinner" aria-hidden="true" />{!!times?.count && <small>usually {times.medianSeconds} s</small>}</span>
           )}
         </li>
       ))}

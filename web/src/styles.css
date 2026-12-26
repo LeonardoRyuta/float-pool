@@ -100,6 +100,8 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 
 /* the one thing to do next: stays in view while the page scrolls */
 .next { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 12px 20px; background: #dfe5fb; border: 2px solid var(--seal); border-radius: 10px; }
+/* Nothing left for the member to do: it scrolls away instead of covering the result. */
+.next-calm { position: static; }
 .next .button { padding: 12px 22px; }
 .next .progress, .next .warn { flex-basis: 100%; }
 .fold { border-top: 1px solid var(--line); padding-top: 8px; }
@@ -190,6 +192,15 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 /* capture: the face cam sits over x >= 1440, y < 300 of a 1920 x 1080 frame. Nothing is drawn there, also after scrolling. */
 .capture .topbar, .capture .home, .capture .replay { max-width: 1420px; }
 .capture .topbar { border: 0; }
+/* The recording is watched in a player of about half its size, so everything is a third larger than on the site. */
+@media (min-width: 901px) {
+  .capture .you > *, .capture .card-dialog > *, .capture .outsider-in { zoom: 1.35; }
+  .capture .home, .capture .replay, .capture .limits-page { zoom: 1.25; max-width: 1130px; }
+  .capture .you { padding: 16px 24px 40px; }
+  .capture .outsider .decrypt { font-size: 16px; }
+  /* The phone lies over this column in the cut. */
+  .capture.phone-up .you { visibility: hidden; }
+}
 .capture .app { grid-template-columns: minmax(0, 900px); }
 .capture .card-dialog { width: calc(100vw - 944px); height: auto; max-height: calc(100vh - 344px); margin: 320px 24px 0 auto; border-radius: 10px; box-shadow: none; }
 .capture .next, .capture .outsider-in { position: static; }

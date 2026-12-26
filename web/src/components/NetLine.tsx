@@ -44,7 +44,7 @@ export function NetLine() {
     <p className="net-line" data-testid="net-line">
       From our own test: {WORDS[line.people] ?? line.people} people put in <b>{formatDollars(line.joins)} U</b> and took out{" "}
       <b>{formatDollars(line.exits)}</b>{" "}
-      <span className="disclosed" data-testid="net-line-label">(amounts we chose (not readable on chain))</span>. Venus saw one
+      <span className="disclosed" data-testid="net-line-label">(amounts we chose, not readable on chain)</span>. Venus saw one
       deposit of{" "}
       <button className="quiet" onClick={() => openCard(line.settleTx)}>{formatDollars(seen.seenDollarUnits)}</button>
       {" "}(<a href={txUrl(line.settleTx)} target="_blank" rel="noreferrer" data-testid="net-line-tx">the transaction</a>).

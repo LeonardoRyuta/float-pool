@@ -11,7 +11,7 @@ export async function recentRoundTimes(
   pc: PublicClient,
   d: Deployment,
   n: number,
-): Promise<{ count: number; medianSeconds: number; worstSeconds: number; unsettled: number }> {
+): Promise<{ count: number; medianSeconds: number; worstSeconds: number; unsettled: number; unsettledIds: number[] }> {
   const current = Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
   const ids = Array.from({ length: Math.min(n, current - 1) }, (_, i) => current - 1 - i);
   const seconds = await Promise.all(
@@ -23,5 +23,5 @@ export async function recentRoundTimes(
   );
   const settled = seconds.filter((s) => s !== null).sort((a, b) => a - b);
   const [low, high] = [settled[(settled.length - 1) >> 1] ?? 0, settled[settled.length >> 1] ?? 0];
-  return { count: settled.length, medianSeconds: Math.round((low + high) / 2), worstSeconds: settled.at(-1) ?? 0, unsettled: ids.length - settled.length };
+  return { count: settled.length, medianSeconds: Math.round((low + high) / 2), worstSeconds: settled.at(-1) ?? 0, unsettled: ids.length - settled.length, unsettledIds: ids.filter((_, i) => seconds[i] === null) };
 }

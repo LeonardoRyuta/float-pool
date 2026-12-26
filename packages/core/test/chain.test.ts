@@ -66,7 +66,7 @@ describe("on the local mock chain", () => {
     const others = accounts;
 
     await t.test("recentRoundTimes is all zero before the first round", async () => {
-      assert.deepEqual(await recentRoundTimes(pc, d, 20), { count: 0, medianSeconds: 0, worstSeconds: 0, unsettled: 0 });
+      assert.deepEqual(await recentRoundTimes(pc, d, 20), { count: 0, medianSeconds: 0, worstSeconds: 0, unsettled: 0, unsettledIds: [] });
     });
 
     await ana.addToPool(120n * DOLLAR);
@@ -91,7 +91,7 @@ describe("on the local mock chain", () => {
 
     await t.test("recentRoundTimes counts settled and unsettled rounds from chain time", async () => {
       const waiting = await recentRoundTimes(pc, d, 20);
-      assert.deepEqual([waiting.count, waiting.unsettled], [1, 1]);
+      assert.deepEqual([waiting.count, waiting.unsettled, waiting.unsettledIds], [1, 1, [2]]);
       await pc.request({ method: "evm_increaseTime", params: [90] } as never);
       await keeper.finishRound();
       const all = await recentRoundTimes(pc, d, 20);

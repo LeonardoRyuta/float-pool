@@ -189,7 +189,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
           )}
           {finishable && (
             <button
-              className={`button ${inStrip ? "secondary" : ""}`} data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
+              className={`button ${inStrip || round.state === "settled" ? "secondary" : ""}`} data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
               onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}
             >
               {round.rescueOpen ? "Rescue this round" : round.state === "settled" ? "Pay out this round" : "Finish this round"}
