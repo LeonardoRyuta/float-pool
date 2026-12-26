@@ -132,7 +132,7 @@ export async function pay(from: Address, to: Address, shareUnits: bigint) {
 export async function userDecrypt(euint64: Hex, contractAddress: Address, userAddress: Address): Promise<bigint> {
   const block = Number((await pc.getBlock()).timestamp);
   const startTimestamp = Math.min(block, Math.floor(Date.now() / 1000)) - 3;
-  return fhevm.helpers.decryptUint64({ euint64, contractAddress, userAddress, options: { validity: { startTimestamp, durationDays: 1 } } });
+  return fhevm.helpers.decryptUint64({ euint64, contractAddress, userAddress, options: { validity: { startTimestamp, durationDays: 365 } } });
 }
 /** The access control list refuses this reader (and nothing else went wrong). */
 export const refusesReader = (euint64: Hex, contractAddress: Address, userAddress: Address) =>

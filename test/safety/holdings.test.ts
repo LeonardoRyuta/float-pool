@@ -1,6 +1,6 @@
 // A seeded random test. FLOAT_SEED=<n> plays another set of sequences; a failure prints the seed and the steps.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { beforeEach, describe, it } from "node:test";
 import { BaseError, ContractFunctionRevertedError, type Address, type Hex } from "viem";
 import * as f from "../lib/harness.ts";
 
@@ -35,6 +35,8 @@ async function trySettle(net: f.Net): Promise<string | null> {
 }
 
 describe("safety", () => {
+  beforeEach(f.reset); // the suites share one process and one chain
+
   it("claims never exceed holdings", async () => {
     const rnd = random(SEED);
     const below = (n: number) => Math.floor(rnd() * n);
@@ -160,7 +162,6 @@ describe("safety", () => {
   });
 
   it("join above balance moves zero and the round still settles", async () => {
-    await f.reset();
     await f.fund(ana, cy, dee);
     await f.join(ana, 5000n * DOLLAR); // she holds 1000
     await f.join(cy, 90n * DOLLAR);
