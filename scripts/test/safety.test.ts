@@ -130,7 +130,7 @@ test("on chain 97 with an empty deployer nothing is broadcast, and the expected 
   const keys = throwawayKeys();
   const testnet = await fakeRpc(97);
   t.after(() => (testnet.close(), rmSync(keys, { recursive: true, force: true })));
-  const { code, text } = await run("first-proofs", [], { FLOAT_KEYS_DIR: keys, FLOAT_RPC_URL: testnet.url, FLOAT_RPC_FALLBACKS: testnet.url });
+  const { code, text } = await run("first-proofs", ["--delegate"], { FLOAT_KEYS_DIR: keys, FLOAT_RPC_URL: testnet.url, FLOAT_RPC_FALLBACKS: testnet.url });
   assert.equal(code, 1, text);
   assert.match(text, /Expected spend[\s\S]*total gas 0\.\d+[\s\S]*REFUSED: not enough test BNB/);
   assert.ok(!testnet.asked.some((m) => /^eth_send|^eth_sign/.test(m)), testnet.asked.join());

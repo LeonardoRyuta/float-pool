@@ -1,0 +1,134 @@
+{
+  "schema": "float.evidence/1",
+  "name": "publicexit-01",
+  "title": "Eli leaves alone, in public",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-26T14:04:01.622Z",
+  "finishedAt": "2026-12-26T14:04:39.937Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Eli",
+      "address": "0x081a3385db370597eae930f281b8B65Ec476B968",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T14:04:11.742Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Eli",
+      "ms": 9156,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "139997224",
+        "privateDollarUnits": "860000000"
+      },
+      "n": 1
+    },
+    {
+      "at": "2026-12-26T14:04:17.919Z",
+      "expectStatus": "success",
+      "public": {
+        "intendedDisclosure": "leaving alone shows the amount: Eli's join can be read from it"
+      },
+      "hidden": [],
+      "kind": "publicExitRequest",
+      "actor": "Eli",
+      "tx": "0xb206873d5c107b092bec55e65408c1f322e0cc48b9c4ab211f6d0ed3199fd589",
+      "block": 150739561,
+      "gasUsed": "404544",
+      "ms": 5361,
+      "n": 2
+    },
+    {
+      "at": "2026-12-26T14:04:30.495Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [],
+      "kind": "publicExitFinalize",
+      "actor": "Eli",
+      "tx": "0x372b410aaa206490db2f4bc9805550b0f2217d24e8d1ded579b30f246e4dafe2",
+      "block": 150739589,
+      "gasUsed": "545884",
+      "ms": 5343,
+      "n": 3
+    },
+    {
+      "at": "2026-12-26T14:04:36.750Z",
+      "expectStatus": "success",
+      "public": {
+        "exitDollarUnits": "139997225",
+        "secondsFromFirstClick": "24"
+      },
+      "hidden": [],
+      "kind": "publicExitRedeem",
+      "actor": "Eli",
+      "tx": "0x4a81e5277d31b2d4b97ab81b3d513c0566e3bafcd485799d7270411812d099d2",
+      "block": 150739603,
+      "gasUsed": "204010",
+      "ms": 5432,
+      "n": 4
+    },
+    {
+      "at": "2026-12-26T14:04:39.937Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Eli",
+      "ms": 3187,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "0",
+        "privateDollarUnits": "860000000"
+      },
+      "n": 5
+    }
+  ],
+  "rounds": [],
+  "checks": [
+    {
+      "name": "everything arrived as public dollars",
+      "pass": true,
+      "detail": "140.00 U after 24 s, from first click to money"
+    },
+    {
+      "name": "nothing is left in the pool",
+      "pass": true,
+      "detail": "0 shares"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "schema": "float.evidence/1",
+  "name": "held-01",
+  "title": "One person leaves alone: the round is held",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-26T14:02:48.741Z",
+  "finishedAt": "2026-12-26T14:03:27.431Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Dee",
+      "address": "0x01e80c434631137Ac81294Bf426fA7fe121a3390",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T14:02:58.857Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Dee",
+      "ms": 9166,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "199996024",
+        "privateDollarUnits": "800000000"
+      },
+      "n": 1
+    },
+    {
+      "at": "2026-12-26T14:03:05.890Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "kind": "leave",
+      "actor": "Dee",
+      "tx": "0x1cb3df6677df517d65ca46b513b07cd017bde4fe46f20d2cbf74f4edda0ea68f",
+      "block": 150739402,
+      "gasUsed": "1044513",
+      "ms": 5480,
+      "round": 4,
+      "disclosedByUs": {
+        "exitDollarUnits": "199996024"
+      },
+      "n": 2
+    },
+    {
+      "at": "2026-12-26T14:03:11.726Z",
+      "expectStatus": "reverted",
+      "public": {
+        "members": "1",
+        "needed": "3"
+      },
+      "hidden": [],
+      "kind": "revertedClose",
+      "actor": "Dee",
+      "tx": "0x0b183a9cfabf5910466be76fc34ddfe793153bd0be775408d35f22a587fdd170",
+      "block": 150739415,
+      "gasUsed": "25658",
+      "ms": 5083,
+      "round": 4,
+      "note": "sent on purpose with a fixed gas limit, so that the refusal is on chain",
+      "n": 3
+    },
+    {
+      "at": "2026-12-26T14:03:17.667Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount taken back"
+      ],
+      "kind": "withdrawPending",
+      "actor": "Dee",
+      "tx": "0xf2884a550adb9a6c145bfd72b6afdad666a90a7b2e5e8b4544665c8f3edd7449",
+      "block": 150739428,
+      "gasUsed": "466309",
+      "ms": 5467,
+      "round": 4,
+      "n": 4
+    },
+    {
+      "at": "2026-12-26T14:03:27.431Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Dee",
+      "ms": 9764,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "199996028",
+        "privateDollarUnits": "800000000"
+      },
+      "n": 5
+    }
+  ],
+  "rounds": [],
+  "checks": [
+    {
+      "name": "closing is refused",
+      "pass": true,
+      "detail": "1 of 3 members"
+    },
+    {
+      "name": "her balance is unchanged",
+      "pass": true,
+      "detail": "199741718 share units before and after"
+    }
+  ]
+}

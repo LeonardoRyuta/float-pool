@@ -1,0 +1,130 @@
+{
+  "schema": "float.evidence/1",
+  "name": "cashout-01",
+  "title": "Ben cashes out 30 and keeps the rest private",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-26T14:03:27.552Z",
+  "finishedAt": "2026-12-26T14:04:01.506Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Ben",
+      "address": "0x85D23718d4707C24f7E7c6CA9BEAa09E08AA01EA",
+      "ours": true,
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T14:03:29.245Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Ben",
+      "ms": 741,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "0",
+        "privateDollarUnits": "79998405"
+      },
+      "n": 1
+    },
+    {
+      "at": "2026-12-26T14:03:45.307Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount, until the next step"
+      ],
+      "kind": "cashOutRequest",
+      "actor": "Ben",
+      "tx": "0x3bacf8025f915dd2a0e9241a6f771521b462c0c6c73bea8d40a64cf8948697fd",
+      "block": 150739489,
+      "gasUsed": "581712",
+      "ms": 5805,
+      "n": 2
+    },
+    {
+      "at": "2026-12-26T14:03:58.216Z",
+      "expectStatus": "success",
+      "public": {
+        "cashOutDollarUnits": "30000000"
+      },
+      "hidden": [],
+      "kind": "cashOutFinalize",
+      "actor": "Ben",
+      "tx": "0x449ccb57995ab2ad2bfd967303cff163896124cebe8d2989207d3936a04a3dfc",
+      "block": 150739518,
+      "gasUsed": "424615",
+      "ms": 5678,
+      "n": 3
+    },
+    {
+      "at": "2026-12-26T14:04:01.505Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Ben",
+      "ms": 3169,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "0",
+        "privateDollarUnits": "49998405"
+      },
+      "n": 4
+    }
+  ],
+  "rounds": [],
+  "checks": [
+    {
+      "name": "cashing out everything is flagged, 30 is not",
+      "pass": true,
+      "detail": "everything (80.00): everythingYouWerePaid, equalsIncomingPayment; 30.00: fine"
+    },
+    {
+      "name": "30.00 public dollars arrived",
+      "pass": true,
+      "detail": "30 U"
+    },
+    {
+      "name": "the rest stays private, between 49.9 and 50.0",
+      "pass": true,
+      "detail": "50.00 U"
+    },
+    {
+      "name": "an outsider learns only a lower bound",
+      "pass": true,
+      "detail": "0x85D2…01EA made nothing private and cashed out 30.00, so it was paid at least 30.00 (interest included)."
+    }
+  ]
+}
