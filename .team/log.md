@@ -836,3 +836,28 @@ pnpm e2e (chain 97 build) exit=0
   19 passed (29.0s)
 check:commits OK
 ```
+## PREP-97: the eleven real-chain scripts, written and rehearsed without gas (2026-12-26)
+
+Built: `health`, `first-proofs` (also `--browser`, `--delegate`), `deploy:testnet`, `verify:contracts`, `proof`, `verify:run` (also `--observer`), `plain`, `position`, `rate:log`, `scenario`, `capture`. Files: `scripts/*.ts` of those names, `scripts/lib/`, `scripts/spike/`, `scripts/test/`, one line in `evidence/rate-log.jsonl`. No file of another package was changed; `package.json` already had the right entries.
+
+How they run: no flag = chain 97, prints the expected gas per wallet, refuses when the deployer is short; `--dry-run` = the same check, sends nothing; `--local` = the whole flow on the mock chain, output in `out/local-mock/` (git-ignored). Every configured RPC is asked for its chain id first; 56 is refused by name. Failed or half-finished runs go to `out/failed/`, never to `evidence/runs/`.
+
+**No transaction was sent to any public chain in this package.**
+
+Proven on the local mock chain (31337; mock encryption, mock market):
+- `first-proofs`: 42 decrypted both ways; spike round of 100 + 60 + 40 settled 200 U; three balances within 0.01; `--browser` read 100.00 with a session key and with an injected wallet.
+- `deploy` (main and rescue-demo; 13 links read back), `verify-contracts` (compares code on chain with this build; submits nothing), `proof-round`, `plain-venus`, all seven scenarios, `position`, `health`, `rate-log`.
+- `verify-run --observer` ok on all nine local runs. The redeem run needed a local-only allowance: the mock burns redeemed vU to the zero address, core's check expects it at the market's address.
+- `scenario held` finds its deliberately reverted close by searching the last blocks, because Hardhat answers with an error instead of the hash. That path is local only.
+- `capture`: two full rehearsals after `demo:stage --fresh`, with throwaway keys: nine clips, nine screenshots, nothing under the face cam, `demo-cut.mp4` 120.7 s. BscScan shots, the replay, the A7 position card and Eli's inset were empty, since no real run exists.
+
+Run read-only on chain 97: `health` ok (public decryption 3,592 ms; user decryption not checked: no wallet of ours holds a balance handle); `rate-log` ok (2.56% a year, one line recorded); `position fay` and `verify-contracts` stop with "no main deployment on chain 97 yet"; `verify-run` has no real run to check. `deploy --purpose main` was once started on 97 without `--dry-run` while the deployer was empty: it sent nothing, and its captured output ends before any refusal line. The refusal is proven by the test below, not by that run.
+
+`node --import tsx --test scripts/test/*.test.ts`: 12 passed, 0 failed. They include every script against a fake RPC that says 56 (default mode and `--local`: exit 1, "REFUSED", only `eth_chainId` asked), a 56 fallback behind a 97 RPC, and `first-proofs` with an empty deployer on 97 (gas table printed, nothing sent). CI does not run these tests: the workflow belongs to another package.
+
+Unproven until gas arrives:
+- the proof bytes of a real Zama public decryption accepted by `settle` (contract C1), on the spike and on the frozen pool;
+- a real user decryption of our own ciphertext, in Node and in a browser; delegated decryption is only typechecked and gives no answer locally;
+- publishing the source on Sourcify (its chain list includes 97; nothing was submitted) and on BscScan (needs `ETHERSCAN_API_KEY`);
+- Venus's real supply and redeem through the pool, including where a real redeem moves vU, which `verify:run` checks on `redeem-01`;
+- gas on chain 97 (the table is an estimate), waits, BscScan's bot check in `capture`.
