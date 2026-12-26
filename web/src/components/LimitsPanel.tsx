@@ -5,7 +5,7 @@ import { IfSomethingFails } from "../features/safety";
 
 export const LIMITS = [
   "Testnet only: test dollars, not real money.",
-  "Every wallet with a name on this site is ours. We hand the guest wallets' keys to visitors, so anyone can open the amounts in them.",
+  "Every wallet with a name on this site is ours. Guest wallets, where this site offers them, have keys that every visitor can have, so anyone can open the amounts in them.",
   "The pool total and each round's net are public.",
   "In a round with only joins, or only exits, the net is that side's total.",
   "Addresses are public.",
@@ -14,6 +14,7 @@ export const LIMITS = [
   "Zama on BNB mainnet is planned for Q1 2027, so this cannot hold real money yet.",
   "The contracts are not audited.",
   "Three members means three addresses, not three independent people: whoever controls two seats in a round of three can work out the third amount, and on this site two house wallets are ours.",
+  "A member can subtract what they know. In a round of three where two join and one leaves, a joiner who paid the leaver can guess what the leaver takes out, and then has the other joiner's amount exactly, from their own and the public net. With four or more members only the others' sum follows.",
   "Cashing out everything you were paid shows what you were paid. Cashing out in parts adds up.",
   "You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.",
   "If Zama's network stops, your money cannot be read or cashed out until it returns; it can be stuck.",

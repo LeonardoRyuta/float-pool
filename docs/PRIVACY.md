@@ -31,11 +31,14 @@ Encryption hides the numbers, not the arithmetic around them. The app computes t
 | Anyone | A wallet that made nothing private and cashed out 30 was paid at least 30. Cashing out everything it was paid shows the payment |
 | Anyone | The amount of someone who leaves alone, in public. It is paid out in clear |
 | Any member of a round | What the others in it put in or took out together: the net less their own amount |
+| A member who also knows another member's amount | That amount too can be subtracted. In a round of two joiners and one leaver, a joiner who paid the leaver 80 and assumes that all of it is taken out has the other joiner's amount exactly: the net, less their own amount, plus 80. This needs no second seat |
 | Whoever holds all seats of a round but one | The last member's amount, exactly. Closing is open to anyone, so anyone can seat two wallets beside a target |
 | Us, on the live site | A lone visitor's amount, because both house wallets are ours |
 | Anyone, about a member seated with two house wallets | A range, from the net and the published house amounts: joins and exits of 40 to 120 |
 
 Three members means three addresses, not three independent people.
+
+The second joiner of the recorded round `netted-01` is not hidden from the first: 220 less Ana's 200 plus the 80 she paid Ben is Cy's 100. The staged round for the film therefore has a fourth member (Cy 60 and Dee 40): Ana can work out only their sum. More members make the sum longer; they do not make it secret from somebody who knows all but one of its parts.
 
 ### What the house wallets do
 
@@ -44,6 +47,8 @@ Three members means three addresses, not three independent people.
 This is netting among our own wallets and one visitor. It shows how a round works; it does not hide a lone visitor from us.
 
 A visitor who joined beside the house gets a payment of 2 to 6 U from a house wallet once the round has settled, at most once in 24 hours for each address. It is a demo payment of ours, so that a judge alone sees what being paid looks like. That it was made is public, like every payment; its amount is sealed.
+
+Where guest wallets are offered, the house also keeps about 50 U of pool balance in each, sent as sealed payments, so that a visitor can pay somebody at once. The guest keys are published, so anyone can open those amounts.
 
 ## What the app does about it
 

@@ -64,7 +64,7 @@ export function inferences(pub: {
     if (r.state !== "open" && n >= 2) {
       out.push({
         subject: "round", round: r.id, who: "member",
-        text: `Any member of round ${r.id} knows what the other ${n - 1} put in or took out together: the round's net less their own amount.`,
+        text: `Any member of round ${r.id} knows what the other ${n - 1} put in or took out together: the round's net less their own amount. Knowing one of those amounts as well, say because they paid that member, they can subtract it too${n === 3 ? " and have the last one's exactly" : ""}.`,
       });
       out.push({
         subject: target ?? "round", round: r.id, who: "twoSeats",
