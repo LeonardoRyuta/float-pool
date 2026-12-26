@@ -166,7 +166,7 @@ export function actions({ pc, wc, zama, d }: ActionContext) {
   async function unfinished(id: number): Promise<boolean> {
     if (id < 1) return false;
     const r = await readRound(pc, d, id);
-    return r.state === "closed" || (r.state === "settled" && (await pendingMembers(id, r.members)).length > 0);
+    return (r.state === "closed" && !r.rescued) || (r.state === "settled" && (await pendingMembers(id, r.members)).length > 0);
   }
 
   async function finishRound(onStep: (s: string) => void = () => {}): Promise<Sent[]> {
