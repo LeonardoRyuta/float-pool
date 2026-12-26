@@ -1,9 +1,9 @@
 // What the second review of the running app asked for: the page says what is true at that moment, and the recorded runs
 // read as a story. One test for each thing.
 import { readdirSync, readFileSync } from "node:fs";
-import { WEB_RPCS_97, type EvidenceRun } from "@float/core";
+import { abis, WEB_RPCS_97, type EvidenceRun } from "@float/core";
 import type { Page } from "@playwright/test";
-import { createWalletClient, http, parseAbi } from "viem";
+import { createWalletClient, http, parseAbi, toFunctionSelector, type AbiFunction } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
@@ -122,6 +122,50 @@ test.describe("clarity", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
+  test("with nobody to finish a round with, the page says so before anything is added, and stops when the house is there", async ({ page }) => {
+    await emptyRound();
+    await page.goto("/#/app");
+    const note = page.getByTestId("no-company");
+    await expect(note).toContainText("You could not finish a round here right now", { timeout: 45_000 });
+    await expect(note).toContainText("nobody is in the open one");
+    await expect(note).toContainText("until 2 more members join besides you");
+    await visitor(page);
+    await expect(note).toBeVisible({ timeout: 45_000 });
+    await shot(page, "no-company");
+    await seatHouse();
+    await expect(note).toHaveCount(0);
+  });
+
+  test("the limits say that guest keys are shared only where guest wallets are set up", async ({ page }) => {
+    const said = page.getByTestId("limits-panel").getByText(/every visitor can have their keys/);
+    await page.goto("/#/limits");
+    await expect(page.getByTestId("limits-panel")).toContainText("Every wallet with a name on this site is ours.");
+    await expect(said).toHaveCount(0);
+    const privateKey = generatePrivateKey();
+    await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: [{ address: privateKeyToAccount(privateKey).address, privateKey, label: "Guest 1" }] }));
+    await page.reload();
+    await expect(said).toBeVisible();
+  });
+
+  test("a bare refusal of the contract is said in words, not in its bytes", async ({ page }) => {
+    const wrap = toFunctionSelector(abis.wrapper.find((x) => x.type === "function" && x.name === "wrap") as AbiFunction);
+    await visitor(page);
+    await seatHouse();
+    // What a second tab gets when the first has just used the same dollars: ERC20InsufficientBalance of the token below.
+    await page.route(isRpc, async (route) => {
+      const body = route.request().postDataJSON();
+      const call = body?.params?.[0];
+      if (!["eth_call", "eth_estimateGas"].includes(body?.method) || !(call?.data ?? call?.input)?.startsWith(wrap)) return route.continue();
+      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, error: { code: 3, message: "execution reverted", data: `0xe450d38c${"0".repeat(192)}` } } });
+    });
+    await tab(page, "add");
+    await page.getByTestId("add-to-pool-amount").fill("100");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.getByTestId("action-error")).toContainText("The contract refused this step, so it moved nothing.");
+    await expect(page.getByTestId("action-error")).not.toContainText(/signature|0x|revert/);
+    await emptyRound();
+  });
+
   test("a guest pays another guest and sees it as the person paid", async ({ page, context }) => {
     const guests = [1, 2].map((n) => {
       const privateKey = generatePrivateKey();
@@ -177,6 +221,23 @@ test.describe("clarity on recorded runs", () => {
       expect(await page.locator("main").evaluate((e) => e.textContent)).not.toMatch(CODE);
       await expect(page.getByTestId("replay-audit")).not.toHaveAttribute("open");
     });
+
+  test("redeem-01: what Venus saw is the figure in the receipt, and an all-public run has no amounts to disclose", async ({ page }) => {
+    await page.goto("/#/replay/redeem-01");
+    await page.getByTestId("replay-disclosed-toggle").check();
+    await expect(page.getByTestId("moved-vs-seen")).toContainText("Venus saw 629.99 U. The sum matches the public net.");
+    // The script's own recorded line has the old figure. It stays, with the right one beside it.
+    await expect(page.getByTestId("replay-audit").getByText("629.97")).toContainText("Venus paid 629.99 U: see the receipt.");
+    await page.goto("/#/replay/plain-01");
+    await expect(page.getByTestId("replay-step").first()).toBeVisible();
+    await expect(page.getByTestId("replay-disclosed-toggle")).toHaveCount(0);
+  });
+
+  test("home says whose wallets are on it before anything is opened", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("ours-label")).toHaveText("All wallets on this screen are ours (test wallets).");
+    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours put in 300.00 U");
+  });
 
   test("the site goes on when the first node does not answer", async ({ page }) => {
     const first = new URL(WEB_RPCS_97[0]!).origin;

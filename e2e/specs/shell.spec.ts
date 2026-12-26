@@ -101,7 +101,7 @@ test.describe("shell", () => {
       return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result } });
     });
     await page.goto("/");
-    await expect(page.getByTestId("net-line")).toContainText("three people put in 300.00 U and took out 80.00");
+    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours put in 300.00 U and took out 80.00");
     await expect(page.getByTestId("net-line")).toContainText("one deposit of 220.00");
     await expect(page.getByTestId("net-line-label")).toBeVisible();
   });

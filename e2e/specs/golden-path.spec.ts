@@ -82,7 +82,7 @@ test.describe("golden path", () => {
       return notChecked("the public payment's explorer card, and the 300 / 80 / 220 line: both come from recorded testnet runs");
     }
     await expect(plain).toContainText("Plain Co. paid");
-    await expect(page.getByTestId("net-line")).toContainText("three people put in 300.00 U and took out 80.00");
+    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours put in 300.00 U and took out 80.00");
     await expect(page.getByTestId("net-line-label")).toContainText("(amounts we chose, not readable on chain)");
     await readCard(page, plain.getByRole("button", { name: "What the explorer shows" }));
     await expect(card(page)).toContainText("Plain Co.");
