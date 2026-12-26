@@ -83,10 +83,11 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
   const [sent, setSent] = useState<Hash | null>(null);
   const units = parseDollars(text);
   const address = to.trim();
-  const own = [d.pool, d.shares, d.dollars].some((a) => a.toLowerCase() === address.toLowerCase());
+  // Money sent to any of these would be lost or refused (contracts/LIMITS.md, item 7).
+  const contract = [d.pool, d.shares, d.dollars, d.underlying, d.vToken].some((a) => a.toLowerCase() === address.toLowerCase());
   const badAddress =
     address !== "" &&
-    (!isAddress(address) ? "That is not a complete address." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : own && "That is one of Float's contracts, not a person.");
+    (!isAddress(address) ? "That is not a complete address." : address.toLowerCase() === me.toLowerCase() ? "That is your own address." : contract && "That is a contract of Float, Venus or the test dollar, not a person. Money sent there is lost.");
   const amount = units && fit(units, worth);
   const tooMuch = amount && worth !== undefined && amount > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
   const last = payments.find((p) => p.hash === sent);

@@ -194,6 +194,10 @@ test.describe("actions", () => {
     expect(await sent()).toBe(before);
 
     await page.getByTestId("pay-amount").fill("10");
+    await page.getByTestId("pay-to").fill(d.vToken);
+    await expect(page.locator(".actions")).toContainText("not a person. Money sent there is lost.");
+    await expect(page.getByTestId("pay")).toBeDisabled();
+    await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay").click();
     await expect(page.getByTestId("sent-amount")).toContainText("Sent 10.00");
   });

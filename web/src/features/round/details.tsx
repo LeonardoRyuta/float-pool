@@ -7,6 +7,7 @@ import { useCast } from "../../app/cast";
 import { pc, REPO } from "../../app/env";
 import { useSigner } from "../../app/signer";
 import { short } from "../../components/Who";
+import { useRoundKinds } from "../actions/figures";
 
 /** Only for a round whose amounts we disclosed, and only when they add up to the net on chain. */
 export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView }) {
@@ -25,7 +26,8 @@ export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView 
   );
 }
 
-function Seal({ name, handle, seal }: { name: string; handle: string; seal: TotalSeal }) {
+/** `alone`: one member is the whole side, so the total is their own amount and they are able to publish it (contracts/LIMITS.md, item 8). */
+function Seal({ name, handle, seal, alone }: { name: string; handle: string; seal: TotalSeal; alone: boolean }) {
   if (seal.empty) return <li>{name}: nobody used this side, so there is no total to protect.</li>;
   const sealed = !seal.publiclyDecryptable && seal.allowedToPool && seal.allowedToOthers.length === 0;
   return (
@@ -34,6 +36,7 @@ function Seal({ name, handle, seal }: { name: string; handle: string; seal: Tota
       {sealed
         ? "not publicly decryptable, readable only by the pool contract."
         : `${seal.publiclyDecryptable ? "publicly decryptable" : "not publicly decryptable"}; also allowed to ${seal.allowedToOthers.map(short).join(", ") || "nobody else"}.`}
+      {!sealed && alone && " Only one member is on this side, so this total is that member's own amount, and only they could have opened it. The pool never publishes a total."}
     </li>
   );
 }
@@ -66,6 +69,8 @@ export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView
     },
   });
   const p = proof.data;
+  const [known] = useRoundKinds(d, [round]);
+  const alone = (side: "joined" | "left") => !!known && Object.values(known.kinds).filter((k) => k[side]).length === 1;
   const source = `${REPO}/blob/main/contracts/src/FloatPool.sol`;
   return (
     <details className="technical" onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -76,8 +81,8 @@ export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView
             {p ? (
               <>
                 <ul>
-                  <Seal name="Join total" handle={p.joins} seal={p.joinTotal} />
-                  <Seal name="Exit total" handle={p.exits} seal={p.exitTotal} />
+                  <Seal name="Join total" handle={p.joins} seal={p.joinTotal} alone={alone("joined")} />
+                  <Seal name="Exit total" handle={p.exits} seal={p.exitTotal} alone={alone("left")} />
                   <li>
                     Net: {round.state === "open" ? "does not exist until the round closes." : p.net.publiclyDecryptable ? "publicly decryptable, on purpose." : "not publicly decryptable."}
                   </li>
