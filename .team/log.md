@@ -420,3 +420,41 @@ Behaviour:
 - `settle` can also revert with Venus's plain `Error(string)` ("market supply cap reached"). This was already so; decode it as well as `VenusError(code)`.
 
 FIX-01, after rebasing on WP-04 (4571c95): `pnpm test` gives 23 passing, 1 failing. **CI job `test` is red until this is changed** (test/ is WP-04's): test/unit/members.test.ts line 41, the second `withdrawPending`, must become `await f.reverts(ana, pool, "withdrawPending", [], "NothingPending", [1n])`, and the `again.logs` check goes. An earlier run of the same tree also failed two user-decrypt tests with `CleartextErrorStartTimestampInFuture`; they passed on the rerun, so the mock stack's clock makes them intermittent (cause not investigated).
+
+## WP-20: web shell and e2e harness, with the revision 4 addendum (2026-12-26)
+
+Built: `web/` (React, hash routes `/`, `/app`, `/replay`, `/selftest`; four signers; cast context; home with the proof line and trust line; two columns; rail; round panel; outsider panel; explorer card (`?tx=0x…` opens one); limits and proof links; capture and 390 px layouts) and `e2e/` (config, fixtures, shell specs). One fix outside ownership, as told by the orchestrator: `createLocalZama` now uses the gateway domain of `pnpm local` (commit bc24702). Nothing broadcast. The cross-origin shim is on by default (`?coi=0` switches it off).
+
+Notes for later builders:
+- Slots to fill: `web/src/features/{actions,balance,round,wallets,replay,safety,payments}/index.tsx`. `WorkedOut` currently says the bounds are not worked out yet.
+- Helpers: `useSigner()` (app/signer.tsx), `useFloatActions()` (app/zama.ts), `recordActivity()` and `setOwnPending()` (app/stores.ts), `useOpenCard()` (app/card.tsx), `<SealedAmount/>`, `<Pending/>`, `<Who/>`.
+- On a local chain a user decryption needs a recent block, or the mock verifier answers `CleartextErrorStartTimestampInFuture`. The app mines one first (app/zama.ts); tests using core directly must do the same.
+- WP-23: `web/public/guest-wallets.json` is read as `[{ "address", "privateKey", "label" }]`.
+- The injected-wallet fixture is `installInjectedWallet` in e2e/fixtures.ts (WP-05's inject file does not exist). It marks the wallet as previously connected, so the app reconnects on load.
+- Test-only hooks in sessionStorage, each labelled on screen when used: `float.fixtureDeployment` (card), `float.fixtureRuns` (proof line).
+- `init.sh` (root, not mine) still prints the self-test URL; the home page is at http://localhost:4173/.
+- Bundled runs and names come from `evidence/runs/*.json` at build time (none yet), so the home cards are labelled example and illustration, and the proof line is not rendered.
+
+Acceptance, run fresh on 2203faf:
+
+```
+$ pnpm build
+✓ 2287 modules transformed.  ✓ built   (exit 0)
+$ pnpm e2e --grep shell
+  -  1 shell local: a real round shows in the panels and the settlement card   (needs the local chain)
+  ok 2 home: headline and both cards with numbers
+  ok 3 home: the proof line is built from a netted run and its round on chain
+  ok 4 app: two columns, outsider panel, who can read what, limits
+  ok 5 explorer card: a settlement is one Venus row and 3 internal moves
+  ok 6 390 px: no horizontal scroll, the outsider view is a drawer
+  ok 7 capture: nothing under the face cam, also after scrolling
+  ok 8 signers: the test key and an injected wallet
+  1 skipped, 7 passed
+$ pnpm local   (other terminal)
+$ VITE_FLOAT_CHAIN=local pnpm e2e --grep shell
+  8 passed
+$ pnpm --filter @float/core test      # pass 22, fail 0
+$ pnpm check:commits                  # OK
+```
+
+Screenshots (team machine, outside the repo): `D:\hack-scratch\bnb\build\shots\wp20-home.png`, `wp20-app-local.png`, also `wp20-card-local.png`, `wp20-app97.png`, `wp20-phone.png`.
