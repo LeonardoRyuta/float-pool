@@ -1156,3 +1156,28 @@ Known gaps
 - Net decrypted 10 to 13 s after close. Encrypting takes 8 to 13 s in Node. Reading an own balance 2.5 to 10 s.
 - Two tests assumed that nothing was deployed or recorded: `scripts/test/safety.test.ts` (empty deployer) and `e2e/specs/replay.spec.ts` (one run in the list). Fixed. CI run 51957821211 is red because of the first one; 51958886721 is green.
 - `pnpm e2e --grep "shell|replay"` on the chain-97 build: the replay page confirms the real runs proof-01 and netted-01.
+- rescue: closed 0x83afd5b4829d56ac32b08f3261b8a05c098d2b75a8dceb1dd71d1f3e5ed65f60, first rescue 0x1c6ed1dca89efe0f9c561dd7a85878fc29740b3098a11b1f042387d04fc43e77, 3,667 s later; exact amounts back for all three.
+- cleanup (`redeem-01`): Ana, Cy and Dee left in one round, settled in 0xe1c2cb184712a0b2448c679e68d7e314064b7d8ac8f5f8ff8ae77b34de5ec4fe: the first real redeem from Venus, 629.97 U. Ours left in Venus: 920.02 U (800.02 through the two pools, 120 of Plain Co.).
+- `verify:run --observer` on all nine files: exit 0, every transaction re-checked, no hidden amount pinned. `pnpm health` ok with user decryption (6.4 s).
+- The `e2e/specs/replay.spec.ts` fix that landed is the web builder's; mine was dropped as a duplicate.
+
+**Gas and balances (tBNB, price 0.1 gwei)**
+
+| Step | Gas spent | Deployer after |
+|---|---:|---:|
+| Start | | 0.040000 |
+| first-proofs (with `--delegate`) | 0.0009 | 0.034287 |
+| deploy | 0.000882 | 0.033405 |
+| proof | 0.0009 | 0.033060 |
+| plain | 0.0001 | 0.031558 |
+| staged | 0.0011 | 0.023665 |
+| netted | 0.0007 | 0.023338 |
+| held, cashout, publicexit | 0.0004 | 0.023338 |
+| rescue | 0.0005 | 0.023161 |
+| cleanup | 0.0006 | 0.022831 |
+
+In all 0.006885 spent. The rest, 0.010284, is top-ups that are still in the cast's wallets. Keeper and house hold 0: no script of this package needs them.
+
+**For the next builder**
+- A keeper on chain 97 may take up to 0.02 a day from the deployer, more than what is left above the 0.012 reserve. Set `KEEPER_TOPUP_DAILY_CAP` lower or ask for more test BNB before `pnpm demo:stage --resume`.
+- Not done: `--purpose rescue-demo`, `pnpm capture`, `redeemfirst` (`cleanup` proved the redeem). Hosted keeper, Actions secrets, guest keys and Pages stay off.

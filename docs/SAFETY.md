@@ -2,7 +2,7 @@
 
 What can go wrong with money in Float, what the contracts do about it, and what they cannot do. Testnet only, unaudited.
 
-Tests named here are in [`test/safety/`](../test/safety) and [`test/unit/`](../test/unit) (`pnpm test`, Zama's cleartext mock stack, run in [CI](../.github/workflows/ci.yml) on every push) and in [`sim/sim.ts`](../sim/sim.ts) (`pnpm sim`, live BSC testnet state through `eth_simulateV1`, nothing broadcast, Zama's KMS verifier stubbed, Venus's supply cap set to leave 20,000,000 U of room). None of this is a recorded transaction. Real runs are listed under `evidence/runs/` once they exist; the rescue on the main pool is not recorded yet.
+Tests named here are in [`test/safety/`](../test/safety) and [`test/unit/`](../test/unit) (`pnpm test`, Zama's cleartext mock stack, run in [CI](../.github/workflows/ci.yml) on every push) and in [`sim/sim.ts`](../sim/sim.ts) (`pnpm sim`, live BSC testnet state through `eth_simulateV1`, nothing broadcast, Zama's KMS verifier stubbed, Venus's supply cap set to leave 20,000,000 U of room). None of those tests is a recorded transaction. Real runs on BSC testnet are in [`evidence/runs/`](../evidence/runs). Among them: a rescue on the main pool, 3,667 seconds after the close, where all three members got their exact amounts back ([`rescue-01.json`](../evidence/runs/rescue-01.json); we simulated the silent network by not submitting the decryption), a round refused with one member ([`held-01.json`](../evidence/runs/held-01.json)), someone leaving alone in public ([`publicexit-01.json`](../evidence/runs/publicexit-01.json)), and a round that redeemed from Venus ([`redeem-01.json`](../evidence/runs/redeem-01.json)).
 
 ## If something fails
 

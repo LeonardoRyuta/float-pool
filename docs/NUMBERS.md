@@ -48,12 +48,14 @@ From the receipts in [`evidence/runs/`](../evidence/runs) on BSC testnet, 2026-1
 | Transaction | Times | Lowest | Highest |
 |---|---:|---:|---:|
 | Make 1,000 private | 7 | 401,725 | 406,588 |
-| Join | 9 | 1,161,960 | 1,223,583 |
-| Leave with everything | 2 | 1,044,513 | 1,044,513 |
+| Join | 12 | 1,144,860 | 1,223,583 |
+| Leave with everything | 5 | 984,871 | 1,044,513 |
 | Pay | 2 | 628,420 | 652,274 |
-| Close | 3 | 543,083 | 558,598 |
+| Close | 5 | 543,083 | 567,355 |
 | Settle, supplying | 3 | 1,274,112 | 1,393,966 |
-| Claim | 10 | 475,066 | 498,996 |
+| Settle, redeeming | 1 | 1,304,651 | 1,304,651 |
+| Claim | 13 | 475,066 | 498,996 |
+| Rescue, for each member | 3 | 409,450 | 409,450 |
 | Cash out, second step | 1 | 424,615 | 424,615 |
 
 These match the simulation except where Zama's signatures are checked on chain, which the simulation skips: settling, and the second step of a cash-out or a public exit, cost about 310,000 to 330,000 more than simulated.
