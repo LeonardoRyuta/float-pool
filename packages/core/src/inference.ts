@@ -7,7 +7,7 @@ import type { Address } from "./types.js";
  * What a house wallet joins or leaves with, in dollar units. Published on purpose: the keeper draws from these ranges
  * and the outsider panel prints the bounds they imply.
  */
-export const HOUSE_RANGES = { joinMin: 20_000_000n, joinMax: 90_000_000n, leaveMin: 60_000_000n, leaveMax: 140_000_000n };
+export const HOUSE_RANGES = { joinMin: 40_000_000n, joinMax: 120_000_000n, leaveMin: 40_000_000n, leaveMax: 120_000_000n };
 
 export type Inference = {
   subject: Address | "round";

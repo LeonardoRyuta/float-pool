@@ -52,7 +52,7 @@ More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Encrypted balances (ERC-7984) for a dollar and for Venus's deposit token | [`FloatWrapper.sol`](contracts/src/FloatWrapper.sol) |
 | Encrypted join and exit totals; `FHE.sub` and `FHE.select` give the net and its direction | [`FloatPool.sol`](contracts/src/FloatPool.sol), `_net` |
 | Only the net is made publicly decryptable; its signatures are verified with `FHE.checkSignatures` | `FloatPool.sol`, `close` and `settle` |
-| Encrypting in the browser, and opening your own balance with one signature | [`packages/core/src/zama.ts`](packages/core/src/zama.ts) |
+| Encrypting in the browser, and opening your own balance with a free signature | [`packages/core/src/zama.ts`](packages/core/src/zama.ts) |
 | The live check that the two totals stay sealed | [`packages/core/src/acl.ts`](packages/core/src/acl.ts) |
 
 Who can read which value: [docs/PRIVACY.md](docs/PRIVACY.md).

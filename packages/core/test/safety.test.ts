@@ -65,19 +65,19 @@ test("inferences: a member knows the others' sum, and N-1 seats know the last am
   assert.deepEqual(only(round({ [ANA]: joined, [BEN]: left, [CY]: joined }, { state: "open" })), []);
 });
 
-test("inferences: two house joins put a visitor between net minus 180 and net minus 40", () => {
-  assert.deepEqual(HOUSE_RANGES, { joinMin: 20n * D, joinMax: 90n * D, leaveMin: 60n * D, leaveMax: 140n * D });
+test("inferences: two house joins put a visitor between net minus 240 and net minus 80", () => {
+  assert.deepEqual(HOUSE_RANGES, { joinMin: 40n * D, joinMax: 120n * D, leaveMin: 40n * D, leaveMax: 120n * D });
   const visitor = { [H1]: joined, [H2]: joined, [ANA]: joined };
   const bound = (r: PublicRound) => only(r, [H1, H2]).find((x) => x.who === "outsider");
   const wide = bound(round(visitor, { netSupply: 250n * D }))!;
-  assert.deepEqual([wide.subject, wide.lowDollarUnits, wide.highDollarUnits], [ANA, 70n * D, 210n * D]);
-  assert.match(wide.text, /between 70\.00 and 210\.00/);
-  assert.deepEqual([bound(round(visitor, { netSupply: 100n * D }))!.lowDollarUnits, bound(round(visitor, { netSupply: 100n * D }))!.highDollarUnits], [0n, 60n * D]);
+  assert.deepEqual([wide.subject, wide.lowDollarUnits, wide.highDollarUnits], [ANA, 10n * D, 170n * D]);
+  assert.match(wide.text, /between 10\.00 and 170\.00/);
+  assert.deepEqual([bound(round(visitor, { netSupply: 100n * D }))!.lowDollarUnits, bound(round(visitor, { netSupply: 100n * D }))!.highDollarUnits], [0n, 20n * D]);
   assert.equal(only(round(visitor, { netSupply: 250n * D }), [H1, H2]).find((x) => x.who === "twoSeats")!.subject, ANA);
   // Before the net is known the rule itself is stated, without numbers.
   const open = bound(round(visitor, { state: "open" }))!;
   assert.equal(open.lowDollarUnits, undefined);
-  assert.match(open.text, /the net less 180\.00 and the net less 40\.00/);
+  assert.match(open.text, /the net less 240\.00 and the net less 80\.00/);
   // Nothing to bound when two members are not ours, or the visitor went both ways.
   assert.equal(bound(round({ ...visitor, [CY]: joined })), undefined);
   assert.equal(bound(round({ ...visitor, [ANA]: { joined: true, left: true } })), undefined);
@@ -86,8 +86,8 @@ test("inferences: two house joins put a visitor between net minus 180 and net mi
 test("inferences: the house bound contains the true amount for every mix of joins and leaves", () => {
   const sharesPerDollar = 997_685_365n, dollarsPerShare = 1_002_279_954n; // a real rate, 20 ppm withheld on both
   for (const [kinds, house, amount] of [
-    [{ [H1]: joined, [H2]: joined, [ANA]: joined }, [20n, 90n], 100n], [{ [H1]: joined, [H2]: joined, [ANA]: left }, [20n, 30n], 120n],
-    [{ [H1]: left, [H2]: joined, [ANA]: joined }, [140n, 20n], 100n], [{ [H1]: left, [H2]: left, [ANA]: left }, [60n, 140n], 77n],
+    [{ [H1]: joined, [H2]: joined, [ANA]: joined }, [40n, 120n], 100n], [{ [H1]: joined, [H2]: joined, [ANA]: left }, [40n, 50n], 120n],
+    [{ [H1]: left, [H2]: joined, [ANA]: joined }, [120n, 40n], 100n], [{ [H1]: left, [H2]: left, [ANA]: left }, [40n, 120n], 77n],
     [{ [H1]: left, [H2]: left, [ANA]: joined }, [60n, 60n], 500n],
   ] as [PublicRound["kinds"], [bigint, bigint], bigint][]) {
     // The contract's own arithmetic: exits are share units worth the stated dollars at the live rate.

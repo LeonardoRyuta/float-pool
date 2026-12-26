@@ -30,7 +30,7 @@ const LEAN = 7;
  * What each house wallet does in the open round: one joins and the other leaves with part of its position, so that a round
  * with one visitor in it has money on both sides and Venus sees only the difference. The wallet with more in the pool
  * leaves, which makes them take turns. Amounts are whole cents from the published ranges; a leave is also at most what
- * the wallet holds. Uniform draws take out more than they put in, so below HOUSE_TARGET the join is the highest of seven
+ * the wallet holds. The demo payments slowly drain the two, so below HOUSE_TARGET the join is the highest of seven
  * draws and the leave the lowest of seven. If neither wallet can leave (a new pool), both join.
  */
 export function houseMoves(house: readonly HouseWallet[], ranges: Ranges, random: () => number): (Move | null)[] {

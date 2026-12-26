@@ -18,7 +18,7 @@ The site shows the short form of this table under "Who can read what" ([`Decrypt
 | Pool total, addresses, who joined or left which round, amounts made private or public, who paid whom and when | contract storage and events | Everyone, always |
 | A second reader, such as your accountant | | Not built |
 
-Opening your own balance takes one signature and no transaction. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
+Opening your own balance takes one signature for each of the two balances, the first time, and no transaction. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
 
 You can check the row about totals yourself: "Technical details" under each round asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
 
@@ -33,13 +33,13 @@ Encryption hides the numbers, not the arithmetic around them. The app computes t
 | Any member of a round | What the others in it put in or took out together: the net less their own amount |
 | Whoever holds all seats of a round but one | The last member's amount, exactly. Closing is open to anyone, so anyone can seat two wallets beside a target |
 | Us, on the live site | A lone visitor's amount, because both house wallets are ours |
-| Anyone, about a member seated with two house wallets | A range, from the net and the published house amounts: joins of 20 to 90, exits of 60 to 140 |
+| Anyone, about a member seated with two house wallets | A range, from the net and the published house amounts: joins and exits of 40 to 120 |
 
 Three members means three addresses, not three independent people.
 
 ### What the house wallets do
 
-`houseMoves` in [`rules.ts`](../keeper/rules.ts) decides it, and it is published so that nobody has to guess. In every round one house wallet joins and the other leaves with part of its position, so a round with one visitor in it has money on both sides and Venus sees only the difference. The one with more in the pool leaves. Amounts are drawn from the ranges above; while the two hold less than 400 U together, small leaves and large joins are much more likely, so that the house does not run dry. So the range on screen is what is certain, and a good guess is narrower: in a simulation of the rule, a lone visitor who joined was between the net less 19 and the net plus 5 in half of the rounds. On a new pool neither has anything to leave with: the two house wallets and the keeper first run one round of their own.
+`houseMoves` in [`rules.ts`](../keeper/rules.ts) decides it, and it is published so that nobody has to guess. In every round one house wallet joins and the other leaves with part of its position, so a round with one visitor in it has money on both sides and Venus sees only the difference. The one with more in the pool leaves. Joins and exits are drawn from the same range, 40 to 120, every cent as likely as another. Only while the two hold less than 400 U together are small leaves and large joins much more likely, so that the house does not run dry: that is so in the first few rounds of a new pool and in about one round in thirteen after that. So the range on screen, the net less 80 to the net plus 80 for a visitor who joined, is what is certain. As with the sum of two dice, the middle is likelier than the ends: in a simulation of the rule (100,000 rounds) the amount was between the net less 31 and the net plus 21 in half of them. On a new pool neither has anything to leave with: the two house wallets and the keeper first run one round of their own.
 
 This is netting among our own wallets and one visitor. It shows how a round works; it does not hide a lone visitor from us.
 

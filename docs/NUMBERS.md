@@ -10,8 +10,8 @@ Every figure here names the file or command it comes from. Figures from real tra
 | Time until anyone can rescue an unsettled round | 3,600 s | same |
 | Margin on each pinned rate | 20 ppm (0.002%) | same |
 | Made private by each of our wallets | 1,000 U | `makePrivate` in [`scripts/lib/run.ts`](../scripts/lib/run.ts) |
-| House join, lowest and highest | 20 and 90 U | `HOUSE_RANGES` in [`packages/core/src/inference.ts`](../packages/core/src/inference.ts) |
-| House exit, lowest and highest | 60 and 140 U | same |
+| House join, lowest and highest | 40 and 120 U | `HOUSE_RANGES` in [`packages/core/src/inference.ts`](../packages/core/src/inference.ts) |
+| House exit, lowest and highest | 40 and 120 U | same |
 | Shortest time the keeper leaves a round open | 45 s | `ROUND_MIN_SECONDS` in [`keeper/rules.ts`](../keeper/rules.ts) |
 | Demo payment from a house wallet to a visitor | 2 to 6 U, at most one in 24 hours per address and 24 a day | `VISITOR_PAY` and `owesVisitor`, same file |
 | Most test BNB that refills the keeper and the house in a day | 0.02 | `TOPUP_DAILY_CAP` in [`keeper/fuel.ts`](../keeper/fuel.ts) |
@@ -67,7 +67,7 @@ Counted by the browser test "judge path" on the local mock chain ([`e2e/specs/vi
 | Get test dollars | 1 |
 | First join: approve, make 1,000 private, join | 3 |
 | Finish a round of three alone: close, settle, three claims | 5, or fewer if someone else is faster |
-| Read your own balance | 0, one signature |
+| Read your own balance | 0, one signature for each balance, the first time |
 
 ## Confirmations a member's own wallet asks for
 

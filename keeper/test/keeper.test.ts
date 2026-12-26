@@ -36,7 +36,7 @@ test("a pass that stopped half way is completed; a new pool, where nobody can le
   const kinds = (...w: HouseWallet[]) => houseMoves(w, HOUSE_RANGES, dice(7)).map((m) => m?.kind ?? null);
   assert.deepEqual(kinds({ held: 200n * D, seated: "join" }, { held: 90n * D, seated: null }), [null, "leave"]);
   assert.deepEqual(kinds({ held: 200n * D, seated: "leave" }, { held: 300n * D, seated: null }), [null, "join"]);
-  assert.deepEqual(kinds({ held: 200n * D, seated: "join" }, { held: 59n * D, seated: null }), [null, "join"]);
+  assert.deepEqual(kinds({ held: 200n * D, seated: "join" }, { held: 39n * D, seated: null }), [null, "join"]);
   assert.deepEqual(kinds({ held: 0n, seated: "join" }, { held: 0n, seated: "leave" }), [null, null]);
   assert.deepEqual(kinds({ held: 0n, seated: null }, { held: 0n, seated: null }), ["join", "join"]);
 });
@@ -60,7 +60,7 @@ test("the house can always leave: 200 pools of 500 rounds from two first joins, 
   }
   console.log(`rounds in which neither house wallet could leave: ${oneSided} of 100000; most held together: ${Number(most) / 1e6} U`);
   assert.ok(oneSided < 500, `${oneSided}`);
-  assert.ok(most < 600n * D);
+  assert.ok(most < 2_000n * D);
 });
 
 test("the demo payment: once for a round, once in 24 hours, and again for a new round after that", () => {
