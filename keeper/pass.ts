@@ -256,7 +256,11 @@ async function closeWhenReady(house: boolean): Promise<boolean> {
   const act = await env.who("keeper").act();
   const can = await act.canClose();
   if (!can.ok) return false;
-  const sent = await act.close();
+  const sent = await act.close().catch(async (error) => {
+    if ((await env.currentRound()) === id) throw error;
+    return null; // a member pressed "Finish this round" at the same moment and was faster
+  });
+  if (!sent) return true;
   log("close", { round: id, members: round.members.length, tx: sent.hash });
   return true;
 }

@@ -2,7 +2,7 @@
 // through `loadKey`. The guard that keeps persistent wallets out of every cleanup is scripts/lib/persistent.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { abis, actions, allDeployments, getDeployment, type Address, type ChainId, type Deployment, type Hex, type ZamaClient } from "@float/core";
+import { abis, actions, allDeployments, freshHttp, getDeployment, type Address, type ChainId, type Deployment, type Hex, type ZamaClient } from "@float/core";
 import { createNodeZama, keysDir, loadKey, rpcUrls, ROOT, setting } from "@float/core/node";
 import { createLocalZama } from "@float/core/local";
 import { createPublicClient, createWalletClient, fallback, http, parseEther, type PublicClient, type WalletClient } from "viem";
@@ -26,7 +26,7 @@ export const FUND = LOCAL ? parseEther("1") : parseEther("0.0008");
 export const FUND_TO_LEAVE = LOCAL ? FUND : parseEther("0.0004");
 
 const chain = LOCAL ? hardhat : bscTestnet;
-const transport = () => fallback((LOCAL ? [LOCAL_URL] : rpcUrls(97)).map((u) => http(u)));
+const transport = () => fallback(LOCAL ? [http(LOCAL_URL)] : rpcUrls(97).map((u) => freshHttp(u)));
 export const pc = createPublicClient({ chain, transport: transport(), ...(LOCAL && { pollingInterval: 200 }) }) as PublicClient;
 
 export function deployment(): Deployment {

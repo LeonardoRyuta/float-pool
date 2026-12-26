@@ -3,6 +3,7 @@
 import { castFromRuns, positionFromRun, validateRun, type Address, type CastInfo, type EvidenceRun } from "@float/core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAddress } from "viem";
+import casts from "../../../evidence/casts.json";
 import fixedWallets from "../../../evidence/wallets.json";
 import localHouse from "../../../tools/local-house.json";
 import { LOCAL, shownDeployment } from "./env";
@@ -14,6 +15,8 @@ export const bundledRuns = (LOCAL ? [] : Object.values(files).filter((run) => va
 
 /** By address, not by label: every staged cast has an Ana, and only one of them is in a given run. */
 export function recordedPosition(who: Address) {
+  // Only for the wallets that never leave. The others have joined and left in several runs, and a run knows only its own steps.
+  if (!fixedWallets.some((w) => w.persistent && w.address.toLowerCase() === who.toLowerCase())) return null;
   const pool = shownDeployment()?.pool.toLowerCase();
   for (const run of bundledRuns) {
     const label = run.wallets.find((w) => w.address.toLowerCase() === who.toLowerCase())?.label;
@@ -30,6 +33,11 @@ const FIXED = ["plain", "plainben", "fay", "gus", "hal", "keeper", "house1", "ho
 
 function buildCast(guests: { address: string; label?: string }[]): CastInfo {
   const cast = castFromRuns(bundledRuns);
+  // Casts of earlier recordings and tests on BSC testnet: still members of the rounds a visitor sees, and still ours.
+  if (!LOCAL) {
+    Object.assign(cast.labels, (casts as CastInfo).labels);
+    Object.assign(cast.disclosed, (casts as CastInfo).disclosed);
+  }
   for (const w of fixedWallets as { name: string; label: string; address: string; team?: string; role?: string }[]) {
     if (!FIXED.includes(w.name)) continue;
     const info = { label: w.label, team: w.team, role: w.role };

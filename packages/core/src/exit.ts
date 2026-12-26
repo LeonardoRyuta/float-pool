@@ -1,6 +1,6 @@
 // Leave alone, in public: no round and no other member. The pool share is unwrapped to Venus's own deposit token, and
 // that is redeemed at Venus. Three transactions; the amount is public. Unwrapping still needs Zama's network to decrypt.
-import { parseEventLogs, zeroAddress, type Abi } from "viem";
+import { erc20Abi, parseEventLogs, zeroAddress, type Abi } from "viem";
 import { abis } from "./abis.js";
 import type { ActionContext, Sent } from "./actions.js";
 import { isZeroHandle } from "./reads.js";
@@ -61,7 +61,12 @@ export function publicExit({ pc, wc, zama, d }: ActionContext): {
       const sent = await send(d.vToken, abis.vToken as Abi, "redeem", [held], (code) => {
         if (code !== 0n) throw new Error(`Venus refused the redeem with code ${code}`);
       });
-      if ((await vTokens()) >= held) throw new Error(`Venus refused the redeem in ${sent.hash}`);
+      // The receipt decides. A balance read here could come from a node that has not seen the block yet.
+      const { logs } = await pc.getTransactionReceipt({ hash: sent.hash });
+      const taken = parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs }).some(
+        (e) => e.address.toLowerCase() === d.vToken.toLowerCase() && e.args.from.toLowerCase() === me.toLowerCase() && e.args.value === held,
+      );
+      if (!taken) throw new Error(`Venus refused the redeem in ${sent.hash}`);
       return sent;
     },
   };

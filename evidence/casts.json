@@ -1,0 +1,13 @@
+{
+  "labels": {
+    "0x1F69FA02cFEa2aE7EBBb82483C3DC659F7288560": {
+      "label": "Test visitor",
+      "role": "a throwaway wallet of ours, made in the page by a browser test"
+    },
+    "0xcC995B11a36c8f0A5619FA4079375dFAdC3e2B29": {
+      "label": "Test visitor",
+      "role": "a throwaway wallet of ours, made in the page by a browser test"
+    }
+  },
+  "disclosed": {}
+}

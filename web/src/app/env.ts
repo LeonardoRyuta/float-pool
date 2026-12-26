@@ -1,5 +1,5 @@
 // Which chain the app reads, and its one public client.
-import { allDeployments, registerDeployments, type ChainId, type Deployment, type Purpose } from "@float/core";
+import { allDeployments, freshHttp, registerDeployments, type ChainId, type Deployment, type Purpose } from "@float/core";
 import { createPublicClient, http, type PublicClient } from "viem";
 import { bscTestnet, hardhat } from "viem/chains";
 
@@ -17,7 +17,9 @@ if (LOCAL) {
 }
 
 export const chain = { ...(LOCAL ? hardhat : bscTestnet), rpcUrls: { default: { http: [RPC_URL] } } };
-export const pc = createPublicClient({ chain, transport: http(RPC_URL), pollingInterval: LOCAL ? 200 : 1500 }) as PublicClient;
+/** One transport for every client of the page, so a read never answers from before a transaction the page has seen. */
+export const transport = LOCAL ? http(RPC_URL) : freshHttp(RPC_URL);
+export const pc = createPublicClient({ chain, transport, pollingInterval: LOCAL ? 200 : 1500 }) as PublicClient;
 
 /** Venus's vU market and the U dollar on BSC testnet, for reads before a Float pool exists. */
 export const VENUS_VU = "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90";

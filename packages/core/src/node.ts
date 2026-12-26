@@ -12,6 +12,7 @@ import { bscTestnet } from "viem/chains";
 import { DEFAULT_RPC_97, LOCAL_RPC, viemChain } from "./chains.js";
 import { registerDeployments } from "./deployments.js";
 import { LOGS_RPC_97 } from "./find.js";
+import { freshHttp } from "./fresh.js";
 import type { Address, ChainId } from "./types.js";
 import { createLocalZama } from "./local.js";
 import { zamaClient, type ZamaClient } from "./zama.js";
@@ -56,7 +57,7 @@ export function rpcUrls(chainId: ChainId = 97): string[] {
   return [main, ...rest.split(",").map((s) => s.trim()).filter(Boolean)];
 }
 
-const transport = (chainId: ChainId) => fallback(rpcUrls(chainId).map((u) => http(u)));
+const transport = (chainId: ChainId) => fallback(rpcUrls(chainId).map((u) => (chainId === 97 ? freshHttp(u) : http(u))));
 
 export function nodeClients(name: string, chainId: ChainId = 97): { pc: PublicClient; wc: WalletClient; account: PrivateKeyAccount } {
   const account = loadKey(name);

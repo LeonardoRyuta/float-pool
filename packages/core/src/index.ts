@@ -3,6 +3,7 @@ export type { Address, ChainId, Deployment, DeploymentsFile, Hash, Hex, Purpose 
 export { abis } from "./abis.js";
 export { allDeployments, getDeployment, registerDeployments } from "./deployments.js";
 export { addressUrl, dollarsToShares, formatDollars, RAW_PER_DOLLAR_UNIT, RAW_PER_SHARE_UNIT, sharesToDollars, txUrl } from "./format.js";
+export { freshHttp } from "./fresh.js";
 export { findTx, LOGS_RPC_97, type TxMatch } from "./find.js";
 export { exchangeRate, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type PoolView, type RoundView } from "./reads.js";
 export { castFromRuns, disclosedKey, MATCH_TOLERANCE, movedVersusSeen, positionFromRun, type CastInfo } from "./cast.js";

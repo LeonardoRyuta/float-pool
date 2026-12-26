@@ -17,8 +17,8 @@ const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 const changed = () => listeners.forEach((f) => f());
 
-/** The wait for the input proof on chain 97. The local mock is instant, so it promises nothing. */
-const ENCRYPT_USUAL = LOCAL ? undefined : "about 8 s";
+/** The wait for the input proof on chain 97, as measured in the browser (evidence/timings.md). The local mock is instant, so it promises nothing. */
+const ENCRYPT_USUAL = LOCAL ? undefined : "about 15 s";
 
 /** The key network needs a moment after a transaction before it can open a new value. */
 const PATIENCE_MS = 180_000;

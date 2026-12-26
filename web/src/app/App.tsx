@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Route, Routes } from "react-router-dom";
-import { createConfig, http, WagmiProvider } from "wagmi";
+import { createConfig, WagmiProvider } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { TopBar } from "../components/TopBar";
 import { ReplayPage } from "../features/replay";
@@ -10,10 +10,10 @@ import { LimitsPage } from "../pages/Limits";
 import { Selftest } from "../pages/Selftest";
 import { CardProvider } from "./card";
 import { CastProvider } from "./cast";
-import { captureMode, chain, RPC_URL } from "./env";
+import { captureMode, chain, transport } from "./env";
 import { SignerProvider } from "./signer";
 
-const wagmi = createConfig({ chains: [chain], connectors: [injected()], transports: { 97: http(RPC_URL), 31337: http(RPC_URL) } });
+const wagmi = createConfig({ chains: [chain], connectors: [injected()], transports: { 97: transport, 31337: transport } });
 const queries = new QueryClient({ defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: false } } });
 
 export function App() {

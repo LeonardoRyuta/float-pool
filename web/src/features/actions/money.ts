@@ -116,7 +116,7 @@ export async function cashOut(s: Session, dollarUnits: bigint) {
   const { sent, requestId } = await s.a.cashOutRequest(dollarUnits);
   updateRecord(s.d.pool, s.me, () => ({ unfinished: { kind: "cashOut", requestId, dollarUnits: String(dollarUnits) } }));
   s.record(sent.hash, "Asked to cash out");
-  await finishUnfinished(s);
+  await finishUnfinished(s, true);
 }
 
 /**
@@ -142,16 +142,19 @@ export async function leaveInPublic(s: Session, dollarUnits: bigint | null, from
     ...(wanted.units === "all" && { joins: {} }),
   }));
   s.record(sent.hash, "Asked to leave in public");
-  await finishUnfinished(s);
+  await finishUnfinished(s, true);
 }
 
-/** The rest of a cash-out or public exit, from wherever it stopped. */
-export async function finishUnfinished(s: Session) {
+/**
+ * The rest of a cash-out or public exit, from wherever it stopped. `fresh`: asked for a moment ago, so it is waiting for
+ * certain. A late node may not know the request yet, and taking its word would call the cash-out done.
+ */
+export async function finishUnfinished(s: Session, fresh = false) {
   const u = readRecord(s.d.pool, s.me).unfinished;
   if (!u) return;
   const token = u.kind === "cashOut" ? s.d.dollars : s.d.shares;
   const of = u.kind === "cashOut" ? 2 : 3;
-  const waiting = (await pc.readContract({ address: token, abi: abis.wrapper, functionName: "unwrapRequester", args: [u.requestId] })) !== zeroAddress;
+  const waiting = fresh || (await pc.readContract({ address: token, abi: abis.wrapper, functionName: "unwrapRequester", args: [u.requestId] })) !== zeroAddress;
   if (waiting) {
     s.phase(`Step 2 of ${of}`);
     s.step("Waiting for Zama's network to open the amount");

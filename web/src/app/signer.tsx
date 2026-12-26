@@ -2,10 +2,10 @@
 // e2e harness and capture script put in sessionStorage. No screen ever asks anyone to type or paste a key.
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createWalletClient, getAddress, http, type Address, type Hex, type WalletClient } from "viem";
+import { createWalletClient, getAddress, type Address, type Hex, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWalletClient } from "wagmi";
-import { CHAIN_ID, chain, RPC_URL } from "./env";
+import { CHAIN_ID, chain, transport } from "./env";
 
 export type SignerKind = "injected" | "guest" | "throwaway" | "test";
 export type Signer = { kind: SignerKind; address: Address; walletClient: WalletClient };
@@ -30,7 +30,7 @@ const STORE = { test: "float.testKey", throwaway: "float.throwaway", guest: "flo
 function fromKey(kind: SignerKind, key: string | null): Signer | null {
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
   const account = privateKeyToAccount(key as Hex);
-  return { kind, address: account.address, walletClient: createWalletClient({ account, chain, transport: http(RPC_URL) }) };
+  return { kind, address: account.address, walletClient: createWalletClient({ account, chain, transport }) };
 }
 const stored = () =>
   fromKey("test", sessionStorage.getItem(STORE.test)) ??

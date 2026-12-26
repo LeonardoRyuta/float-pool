@@ -1,0 +1,22 @@
+{"at":"2026-12-26T15:36:48.666Z","what":"Show my balance to the figures on screen","seconds":15.9,"ok":true}
+{"at":"2026-12-26T15:38:16.325Z","what":"round closed to settled, by the chain's clock","seconds":19,"ok":true}
+{"at":"2026-12-26T15:38:34.707Z","what":"click on Pay to payment sent, injected wallet","seconds":17.8,"ok":true}
+{"at":"2026-12-26T15:39:53.232Z","what":"round closed to settled, by the chain's clock","seconds":18,"ok":true}
+{"at":"2026-12-26T15:47:47.047Z","what":"Show my balance to the figures on screen","seconds":15.3,"ok":true}
+{"at":"2026-12-26T15:49:06.677Z","what":"round closed to settled, by the chain's clock","seconds":16,"ok":true}
+{"at":"2026-12-26T15:49:26.379Z","what":"click on Pay to payment sent, injected wallet","seconds":19.2,"ok":true}
+{"at":"2026-12-26T15:51:11.475Z","what":"round closed to settled, by the chain's clock","seconds":23,"ok":true}
+{"at":"2026-12-26T15:51:49.041Z","what":"public exit, all three steps","seconds":36.7,"ok":true}
+{"at":"2026-12-26T15:52:22.078Z","what":"cash-out, both steps","seconds":32.1,"ok":true}
+{"at":"2026-12-26T15:52:22.394Z","what":"encrypt an amount in the browser","seconds":15.9,"ok":true}
+{"at":"2026-12-26T15:52:22.398Z","what":"encrypt an amount in the browser","seconds":15.7,"ok":true}
+{"at":"2026-12-26T15:52:22.400Z","what":"encrypt an amount in the browser","seconds":14.4,"ok":true}
+{"at":"2026-12-26T15:52:22.402Z","what":"encrypt an amount in the browser","seconds":15.7,"ok":true}
+{"at":"2026-12-26T15:52:22.405Z","what":"encrypt an amount in the browser","seconds":14.7,"ok":true}
+{"at":"2026-12-26T15:52:22.412Z","what":"Zama's network opens a cash-out or public exit, and it is sent","seconds":13.9,"ok":true}
+{"at":"2026-12-26T15:52:22.415Z","what":"Zama's network opens a cash-out or public exit, and it is sent","seconds":14,"ok":true}
+{"at":"2026-12-26T15:45:10.000Z","what":"public exit, all three steps","seconds":null,"ok":false}
+{"at":"2026-12-26T16:04:50.771Z","what":"round closed to settled, by the chain's clock","seconds":18,"ok":true}
+{"at":"2026-12-26T16:05:01.178Z","what":"Show my balance to the figures on screen","seconds":10.4,"ok":true}
+{"at":"2026-12-26T16:07:02.104Z","what":"encrypt an amount in the browser","seconds":16.1,"ok":true}
+{"at":"2026-12-26T16:07:02.108Z","what":"encrypt an amount in the browser","seconds":12.6,"ok":true}
