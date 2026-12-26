@@ -9,6 +9,8 @@ typechain-types/
 .env.local
 packages/core/deployments/31337.json
 test-results/
+# Written by a local keeper run.
+evidence/keeper-log.jsonl
 playwright-report/
 *.log
 !evidence/**/*.log

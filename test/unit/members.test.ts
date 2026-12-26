@@ -125,7 +125,7 @@ describe("who can do and read what", () => {
     await f.reverts(deployer, dollars, "setPool", [stranger], "PoolAlreadySet");
   });
 
-  it("only the member can user-decrypt a pending amount, round totals are never public and only the net is", async () => {
+  it("only the member can user-decrypt a pending amount, the pool lets only itself use a round total and publishes only the net", async () => {
     await f.fourJoins();
     const [handle] = await f.read<[Hex, Hex]>(pool, "pendingOf", [1n, ana]);
     const own = await f.userDecrypt(handle, pool, ana);

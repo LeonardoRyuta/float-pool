@@ -36,6 +36,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm --filter ./test typecheck
+      # After `pnpm test`, which compiles the contracts the core chain tests deploy.
+      - run: pnpm --filter @float/core test
+      - run: node --import tsx --test keeper/test/keeper.test.ts
   sim:
     # Reads live chain state over a public RPC, so it never blocks the build.
     runs-on: ubuntu-latest

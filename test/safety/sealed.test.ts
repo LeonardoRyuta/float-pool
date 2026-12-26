@@ -28,7 +28,7 @@ async function assertSealed(id: bigint, when: string) {
 describe("safety: sealed totals", () => {
   beforeEach(f.reset);
 
-  it("round totals are allowed to the pool only and never public, also with a single member on one side", async () => {
+  it("round totals are allowed to the pool only and the pool never publishes them, also with a single member on one side", async () => {
     await f.fund(ana, cy, dee, eli);
     await f.join(ana, 120n * DOLLAR);
     await assertSealed(1n, "one join");
