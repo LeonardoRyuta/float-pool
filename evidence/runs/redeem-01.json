@@ -1,0 +1,321 @@
+{
+  "schema": "float.evidence/1",
+  "name": "redeem-01",
+  "title": "More leaves than joins: one redeem from Venus",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-26T15:07:24.628Z",
+  "finishedAt": "2026-12-26T15:08:50.425Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Deployer",
+      "address": "0xEc0164163B401837543d433bF28e6691aBfc7df1",
+      "ours": true,
+      "role": "deploys contracts and funds the other wallets"
+    },
+    {
+      "label": "Ana",
+      "address": "0x22e0b3b61B4213929A8906879Bdb09Be53132e59",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Cy",
+      "address": "0x2bF45862C39bD97329EA1f9D7E22f1d710AB300c",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Dee",
+      "address": "0x01e80c434631137Ac81294Bf426fA7fe121a3390",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T15:07:33.272Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "kind": "leave",
+      "actor": "Ana",
+      "tx": "0x19844365a83af7c0b80b3ad4936c00cfae9bb54adb4801db76db154d5088ca93",
+      "block": 150747972,
+      "gasUsed": "1044513",
+      "ms": 5183,
+      "round": 5,
+      "disclosedByUs": {
+        "exitDollarUnits": "239994200"
+      },
+      "n": 1
+    },
+    {
+      "at": "2026-12-26T15:07:40.207Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "kind": "leave",
+      "actor": "Cy",
+      "tx": "0x756ef298666b687a53c1969f45cd9b357d8518265831c1c172cda836fb43093c",
+      "block": 150747987,
+      "gasUsed": "984871",
+      "ms": 5489,
+      "round": 5,
+      "disclosedByUs": {
+        "exitDollarUnits": "189996680"
+      },
+      "n": 2
+    },
+    {
+      "at": "2026-12-26T15:07:47.649Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "kind": "leave",
+      "actor": "Dee",
+      "tx": "0x3bd5df8d0f384abc81be2a853e004c647102e4fbf20379e6428384a78234f301",
+      "block": 150748002,
+      "gasUsed": "984871",
+      "ms": 1505,
+      "round": 5,
+      "disclosedByUs": {
+        "exitDollarUnits": "199996516"
+      },
+      "n": 3
+    },
+    {
+      "at": "2026-12-26T15:07:53.966Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "3"
+      },
+      "hidden": [],
+      "kind": "close",
+      "actor": "Deployer",
+      "tx": "0x40435e1429fe61968f4da89aac3eb6c376f880fe08e5e975ccca2d68eea80313",
+      "block": 150748018,
+      "gasUsed": "567355",
+      "ms": 5359,
+      "round": 5,
+      "n": 4
+    },
+    {
+      "at": "2026-12-26T15:08:05.896Z",
+      "expectStatus": "success",
+      "public": {
+        "netRedeemShareUnits": "629184788"
+      },
+      "hidden": [
+        "join total",
+        "exit total"
+      ],
+      "kind": "decrypt",
+      "actor": "Deployer",
+      "round": 5,
+      "ms": 11292,
+      "n": 5
+    },
+    {
+      "at": "2026-12-26T15:08:12.303Z",
+      "expectStatus": "success",
+      "public": {
+        "netRedeemShareUnits": "629184788"
+      },
+      "hidden": [],
+      "kind": "settle",
+      "actor": "Deployer",
+      "tx": "0xe1c2cb184712a0b2448c679e68d7e314064b7d8ac8f5f8ff8ae77b34de5ec4fe",
+      "block": 150748058,
+      "gasUsed": "1304651",
+      "ms": 5534,
+      "round": 5,
+      "n": 6
+    },
+    {
+      "at": "2026-12-26T15:08:18.929Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Ana"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0x154e05fc901c582603bb411c5375dd8cc7657547e5870f8a943856683941ef9b",
+      "block": 150748073,
+      "gasUsed": "475139",
+      "ms": 5513,
+      "round": 5,
+      "n": 7
+    },
+    {
+      "at": "2026-12-26T15:08:25.428Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Cy"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0x474942a4412e27a1356962f37255a27e9503d51c9c7d23b05b10a503a000c316",
+      "block": 150748086,
+      "gasUsed": "475139",
+      "ms": 1518,
+      "round": 5,
+      "n": 8
+    },
+    {
+      "at": "2026-12-26T15:08:31.574Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Dee"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0xb888e0650806edbdf8168110a5ad67675703f6f4f766de172a146b971caa8961",
+      "block": 150748101,
+      "gasUsed": "475139",
+      "ms": 5652,
+      "round": 5,
+      "n": 9
+    },
+    {
+      "at": "2026-12-26T15:08:38.213Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Ana",
+      "ms": 6112,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "0",
+        "privateDollarUnits": "919989404"
+      },
+      "n": 10
+    },
+    {
+      "at": "2026-12-26T15:08:44.021Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Cy",
+      "ms": 5807,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "0",
+        "privateDollarUnits": "999992882"
+      },
+      "n": 11
+    },
+    {
+      "at": "2026-12-26T15:08:49.817Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Dee",
+      "ms": 5796,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "0",
+        "privateDollarUnits": "999992517"
+      },
+      "n": 12
+    }
+  ],
+  "rounds": [
+    {
+      "id": 5,
+      "members": [
+        "0x22e0b3b61B4213929A8906879Bdb09Be53132e59",
+        "0x2bF45862C39bD97329EA1f9D7E22f1d710AB300c",
+        "0x01e80c434631137Ac81294Bf426fA7fe121a3390"
+      ],
+      "direction": "redeem",
+      "net": "629184788",
+      "unit": "share",
+      "settleTx": "0xe1c2cb184712a0b2448c679e68d7e314064b7d8ac8f5f8ff8ae77b34de5ec4fe",
+      "venusAmountRaw": "629987412403421583630",
+      "movedTotalDisclosed": "629987396"
+    }
+  ],
+  "checks": [
+    {
+      "name": "the round redeemed from Venus",
+      "pass": true,
+      "detail": "629184788 share units"
+    },
+    {
+      "name": "our amounts add up to the public net",
+      "pass": true,
+      "detail": "629.99 in and out, Venus saw 629.97"
+    },
+    {
+      "name": "ana has left",
+      "pass": true,
+      "detail": "0 shares"
+    },
+    {
+      "name": "cy has left",
+      "pass": true,
+      "detail": "0 shares"
+    },
+    {
+      "name": "dee has left",
+      "pass": true,
+      "detail": "0 shares"
+    },
+    {
+      "name": "our total in Venus is under 2,000 U",
+      "pass": true,
+      "detail": "800.02 U"
+    }
+  ]
+}

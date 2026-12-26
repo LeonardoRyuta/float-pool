@@ -1138,3 +1138,21 @@ Known gaps
 - One signature for all three contracts (`grantPermit` with a list) is measured in SDK-1 and not built.
 - The line with the number of confirmations appears a moment after the form, once the stored signatures are read.
 - "Only 220 was ever decrypted" is about the round. Members open their own amounts, and the line under it says so.
+
+### REAL-97, continued: deployment, recorded runs
+
+**WP-10.** `pnpm deploy:testnet --purpose main --review contracts/LIMITS.md` at commit d0d5355, exit 0, 13 links read back.
+- FloatPool 0x11bc7cac6fa5440e9791aadb717497e89af7c1e0 (tx 0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05), private dollars 0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5 (0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945), pool shares 0xe8c123a9261dcfad751a9fc935a9c167f8289ccf (0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377); setPool 0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346 and 0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d.
+- `pnpm verify:contracts`: Sourcify `exact_match` for all three. BscScan not tried: no API key; human item, already in HUMAN_TODO.
+- `pnpm proof`: 600 U settled in 0x1d13cb20d921800102b4398838159032d58aca17d899ad5c3757a5e69d61b284. `verify:run proof-01 --observer` ok, 15 of 15 transactions.
+
+**WP-11.** `pnpm plain`, `verify:run plain-01`, `position fay` and `position fay --purpose spike`: exit 0.
+
+**WP-12.** Every transaction hash is in `evidence/runs/`. Settles: staged 0xbdf4cbb48c27c82871fd9f0b4b548cde2fbdeffd810179fad86308dd4c6d5dbe (550 U); **netted 0xc7506f358b4ee57027b68c27800511fd01e1fdc14e425114469a0087186700da (300 in, 80 out, 220 U to Venus)**. held: close refused on chain in 0x0b183a9cfabf5910466be76fc34ddfe793153bd0be775408d35f22a587fdd170. cashout: 30.00 public, 50.00 stays private. publicexit: 140.00 U, 24 s from first click to money. `verify:run --observer` ok for each.
+
+**What differed from the local mock and the simulation**
+- Every call that checks Zama's signatures costs 310,000 to 330,000 more gas than simulated: settle up to 1,394,000 (simulated 1,081,000), second step of a cash-out 425,000 (simulated 95,000). `scripts/lib/gas.ts` and `docs/NUMBERS.md` corrected; the keeper's estimate per visitor round rises from 0.00063 to 0.00065 tBNB.
+- The relayer refuses a permit stamped ahead of its clock on the delegated path too.
+- Net decrypted 10 to 13 s after close. Encrypting takes 8 to 13 s in Node. Reading an own balance 2.5 to 10 s.
+- Two tests assumed that nothing was deployed or recorded: `scripts/test/safety.test.ts` (empty deployer) and `e2e/specs/replay.spec.ts` (one run in the list). Fixed. CI run 51957821211 is red because of the first one; 51958886721 is green.
+- `pnpm e2e --grep "shell|replay"` on the chain-97 build: the replay page confirms the real runs proof-01 and netted-01.

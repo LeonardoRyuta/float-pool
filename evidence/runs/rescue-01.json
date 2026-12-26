@@ -1,0 +1,316 @@
+{
+  "schema": "float.evidence/1",
+  "name": "rescue-01",
+  "title": "Zama's network stays silent: everyone gets their money back after an hour",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-26T14:04:40.054Z",
+  "finishedAt": "2026-12-26T15:07:24.496Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Deployer",
+      "address": "0xEc0164163B401837543d433bF28e6691aBfc7df1",
+      "ours": true,
+      "role": "deploys contracts and funds the other wallets"
+    },
+    {
+      "label": "Ana",
+      "address": "0x22e0b3b61B4213929A8906879Bdb09Be53132e59",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Cy",
+      "address": "0x2bF45862C39bD97329EA1f9D7E22f1d710AB300c",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Dee",
+      "address": "0x01e80c434631137Ac81294Bf426fA7fe121a3390",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-12-26T14:04:46.947Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Ana",
+      "ms": 5589,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "239993629",
+        "privateDollarUnits": "680000000"
+      },
+      "n": 1
+    },
+    {
+      "at": "2026-12-26T14:04:56.238Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Cy",
+      "ms": 9290,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "189996228",
+        "privateDollarUnits": "810000000"
+      },
+      "n": 2
+    },
+    {
+      "at": "2026-12-26T14:04:56.962Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Dee",
+      "ms": 724,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "199996039",
+        "privateDollarUnits": "800000000"
+      },
+      "n": 3
+    },
+    {
+      "at": "2026-12-26T14:05:13.547Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "kind": "join",
+      "actor": "Ana",
+      "tx": "0x32883c33f897ca2fd50170bb9455dcc7210ed6317fa9be3850854dbb55c642db",
+      "block": 150739684,
+      "gasUsed": "1221602",
+      "ms": 5720,
+      "round": 4,
+      "disclosedByUs": {
+        "joinDollarUnits": "10000000"
+      },
+      "n": 4
+    },
+    {
+      "at": "2026-12-26T14:05:30.465Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "kind": "join",
+      "actor": "Cy",
+      "tx": "0xbb67c8d041b8f3cccd4083ca9d34f53eb1a964bd0cae307093f50342146082c1",
+      "block": 150739722,
+      "gasUsed": "1161984",
+      "ms": 5793,
+      "round": 4,
+      "disclosedByUs": {
+        "joinDollarUnits": "10000000"
+      },
+      "n": 5
+    },
+    {
+      "at": "2026-12-26T14:05:45.425Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "kind": "join",
+      "actor": "Dee",
+      "tx": "0x72bb257ac8b6b6e1c2dc95adfa13367886cb3e6bfb47c5706337150670ae9ffe",
+      "block": 150739755,
+      "gasUsed": "1144860",
+      "ms": 5852,
+      "round": 4,
+      "disclosedByUs": {
+        "joinDollarUnits": "10000000"
+      },
+      "n": 6
+    },
+    {
+      "at": "2026-12-26T14:05:52.048Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "3"
+      },
+      "hidden": [],
+      "kind": "close",
+      "actor": "Deployer",
+      "tx": "0x83afd5b4829d56ac32b08f3261b8a05c098d2b75a8dceb1dd71d1f3e5ed65f60",
+      "block": 150739770,
+      "gasUsed": "543083",
+      "ms": 5503,
+      "round": 4,
+      "n": 7
+    },
+    {
+      "at": "2026-12-26T15:07:00.959Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Ana"
+      },
+      "hidden": [
+        "amount returned"
+      ],
+      "kind": "rescue",
+      "actor": "Deployer",
+      "tx": "0x1c6ed1dca89efe0f9c561dd7a85878fc29740b3098a11b1f042387d04fc43e77",
+      "block": 150747898,
+      "gasUsed": "409450",
+      "ms": 1151,
+      "round": 4,
+      "n": 8
+    },
+    {
+      "at": "2026-12-26T15:07:07.982Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Cy"
+      },
+      "hidden": [
+        "amount returned"
+      ],
+      "kind": "rescue",
+      "actor": "Deployer",
+      "tx": "0x94a97117f845d090226101f185ff2d85077599378de3bd9233f4a8e6c45b92d8",
+      "block": 150747913,
+      "gasUsed": "409450",
+      "ms": 1887,
+      "round": 4,
+      "n": 9
+    },
+    {
+      "at": "2026-12-26T15:07:14.341Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Dee"
+      },
+      "hidden": [
+        "amount returned"
+      ],
+      "kind": "rescue",
+      "actor": "Deployer",
+      "tx": "0xe44183a1e89fdd46354f16306f263089e77d04767156b1cbd10e1f265493a294",
+      "block": 150747928,
+      "gasUsed": "409450",
+      "ms": 1391,
+      "round": 4,
+      "n": 10
+    },
+    {
+      "at": "2026-12-26T15:07:18.038Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Ana",
+      "ms": 3697,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "239994199",
+        "privateDollarUnits": "680000000"
+      },
+      "n": 11
+    },
+    {
+      "at": "2026-12-26T15:07:21.287Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Cy",
+      "ms": 3249,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "189996679",
+        "privateDollarUnits": "810000000"
+      },
+      "n": 12
+    },
+    {
+      "at": "2026-12-26T15:07:24.496Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "pool balance",
+        "private dollars"
+      ],
+      "kind": "userDecrypt",
+      "actor": "Dee",
+      "ms": 3208,
+      "disclosedByUs": {
+        "poolBalanceDollarUnits": "199996514",
+        "privateDollarUnits": "800000000"
+      },
+      "n": 13
+    }
+  ],
+  "rounds": [],
+  "checks": [
+    {
+      "name": "the first rescue is at least 3,600 s after the close",
+      "pass": true,
+      "detail": "3667 s"
+    },
+    {
+      "name": "ana has the exact amount back",
+      "pass": true,
+      "detail": "680.00 private dollars before and after"
+    },
+    {
+      "name": "cy has the exact amount back",
+      "pass": true,
+      "detail": "810.00 private dollars before and after"
+    },
+    {
+      "name": "dee has the exact amount back",
+      "pass": true,
+      "detail": "800.00 private dollars before and after"
+    }
+  ],
+  "notes": "The silent key network was simulated by not submitting the decryption. Reading or cashing out a rescued balance still needs Zama's network."
+}
