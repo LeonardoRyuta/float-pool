@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useOursOnScreen } from "../app/cast";
-import { LOCAL } from "../app/env";
+import { LOCAL, onRescueDemo } from "../app/env";
 
 export function TopBar() {
   const ours = useOursOnScreen();
@@ -13,6 +13,7 @@ export function TopBar() {
           Local mock chain: nothing here is encrypted for real
         </span>
       )}
+      {onRescueDemo() && <span className="badge" data-testid="rescue-demo-badge">Rescue demo pool, not the main pool</span>}
       {ours !== "none" && (
         <span className="ours" data-testid="ours-label">
           {ours === "all" ? "All wallets on this screen are ours (test wallets)." : "Wallets with a name are ours (test wallets)."}

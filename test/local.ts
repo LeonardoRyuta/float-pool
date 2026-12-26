@@ -31,6 +31,9 @@ const rpc = (method: string, params: unknown[]) => pc.request({ method, params }
 const accounts = (await createWalletClient({ chain: hardhat, transport }).getAddresses()).slice(0, 10);
 const wc = (i: number) => createWalletClient({ account: accounts[i]!, chain: hardhat, transport });
 const d = await deployFloat(pc, wc(0), mocks);
+// A second pool over the same market with a two-minute deadline, as `deploy:testnet --purpose rescue-demo` makes it.
+const DEMO = { ...PARAMS, rescueDelay: 120 };
+const demo = await deployFloat(pc, wc(0), mocks, DEMO, d);
 for (let i = 0; i < accounts.length; i++) {
   const hash = await wc(i).writeContract({ address: d.underlying, abi: testDollarAbi, functionName: "faucet", args: [FUND] });
   await pc.waitForTransactionReceipt({ hash });
@@ -46,25 +49,16 @@ await rpc("evm_setIntervalMining", [1000]);
 
 const file = new URL("../packages/core/deployments/31337.json", import.meta.url);
 mkdirSync(new URL("./", file), { recursive: true });
-const deployment = {
-  generation: 1,
-  purpose: "main",
-  label: "Local mock chain",
-  pool: d.pool,
-  dollars: d.dollars,
-  shares: d.shares,
-  underlying: d.underlying,
-  vToken: d.vToken,
-  deployBlock: d.deployBlock,
-  deployedAt: new Date().toISOString(),
-  deployTxs: d.deployTxs,
-  ...PARAMS,
-  verified: false,
-};
-writeFileSync(file, JSON.stringify({ chainId: 31337, deployments: [deployment] }, null, 2) + "\n");
+const deployedAt = new Date().toISOString();
+const deployments = [
+  { generation: 1, purpose: "main", label: "Local mock chain", ...d, deployedAt, ...PARAMS, verified: false },
+  { generation: 2, purpose: "rescue-demo", label: "Local mock: Rescue demo pool (two-minute deadline)", ...demo, deployedAt, ...DEMO, verified: false },
+];
+writeFileSync(file, JSON.stringify({ chainId: 31337, deployments }, null, 2) + "\n");
 
 console.log(`Local mock chain (31337) on ${URL_}`);
 for (const key of ["pool", "dollars", "shares", "underlying", "vToken"] as const) console.log(`  ${key.padEnd(11)}${d[key]}`);
+console.log(`  ${"demo pool".padEnd(11)}${demo.pool} (two-minute rescue deadline)`);
 console.log(`Ten test accounts, ${formatUnits(FUND, 18)} mock U each:`);
 for (const a of accounts) console.log(`  ${a}`);
 console.log(`Written ${fileURLToPath(file).replaceAll("\\", "/").split("/").slice(-4).join("/")}. Ctrl+C to stop.`);

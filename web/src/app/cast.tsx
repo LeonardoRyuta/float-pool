@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { getAddress } from "viem";
 import fixedWallets from "../../../evidence/wallets.json";
 import localHouse from "../../../tools/local-house.json";
-import { LOCAL, mainDeployment } from "./env";
+import { LOCAL, shownDeployment } from "./env";
 import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
@@ -14,7 +14,7 @@ export const bundledRuns = (LOCAL ? [] : Object.values(files).filter((run) => va
 
 /** By address, not by label: every staged cast has an Ana, and only one of them is in a given run. */
 export function recordedPosition(who: Address) {
-  const pool = mainDeployment()?.pool.toLowerCase();
+  const pool = shownDeployment()?.pool.toLowerCase();
   for (const run of bundledRuns) {
     const label = run.wallets.find((w) => w.address.toLowerCase() === who.toLowerCase())?.label;
     const position = label && run.deployment.pool.toLowerCase() === pool ? positionFromRun(run, label) : null;

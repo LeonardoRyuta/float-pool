@@ -2,7 +2,7 @@
 // amounts, nothing decrypted.
 import { formatDollars, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
-import { LOCAL, mainDeployment } from "../app/env";
+import { LOCAL, shownDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
 import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
@@ -58,7 +58,7 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
 }
 
 export function OutsiderPanel() {
-  const d = mainDeployment();
+  const d = shownDeployment();
   const pool = usePool(d);
   const [open, setOpen] = useState(false);
   return (

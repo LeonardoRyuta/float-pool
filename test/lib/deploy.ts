@@ -12,7 +12,11 @@ export const floatArtifact = (name: "FloatWrapper" | "FloatPool") =>
 
 export type Mocks = Record<"MockDollar" | "MockVToken", Artifact>;
 
-export async function deployFloat(pc: PublicClient, wc: WalletClient, mocks: Mocks) {
+/** `market`: an existing mock market to share, as every pool on the public chain shares Venus's. */
+export async function deployFloat(
+  pc: PublicClient, wc: WalletClient, mocks: Mocks, params: { minMembers: number; rescueDelay: number; bufferPpm: number } = PARAMS,
+  market?: { underlying: Hex; vToken: Hex },
+) {
   const txs: Hex[] = [];
   const account = wc.account!;
   const chain = wc.chain;
@@ -30,13 +34,13 @@ export async function deployFloat(pc: PublicClient, wc: WalletClient, mocks: Moc
     return getAddress(r.contractAddress!);
   };
 
-  const underlying = await deploy(mocks.MockDollar);
-  const vToken = await deploy(mocks.MockVToken, [underlying]);
+  const underlying = market?.underlying ?? (await deploy(mocks.MockDollar));
+  const vToken = market?.vToken ?? (await deploy(mocks.MockVToken, [underlying]));
   const wrapper = floatArtifact("FloatWrapper");
   const dollars = await deploy(wrapper, [underlying, "Float Private Dollar", "cU"]);
   const shares = await deploy(wrapper, [vToken, "Float Pool Share", "cvU"]);
   const pool = await deploy(floatArtifact("FloatPool"), [
-    dollars, shares, PARAMS.minMembers, PARAMS.rescueDelay, PARAMS.bufferPpm,
+    dollars, shares, params.minMembers, params.rescueDelay, params.bufferPpm,
   ]);
   for (const token of [dollars, shares])
     await receipt(

@@ -384,10 +384,12 @@ test.describe("golden path", () => {
     }
   });
 
-  test.fail("A9 the proof links include the privacy page", async ({ page }) => {
-    // The feature list asks for four proof links: CI, verified source, the privacy page, the README. The page has no link
-    // to docs/PRIVACY.md yet (web/src/components/LimitsPanel.tsx). Remove `.fail` once it does; until then this is red on purpose.
+  test("A9 the proof links include the privacy page", async ({ page }) => {
     await page.goto("/#/app");
-    await expect(page.getByTestId("proof-links").locator('a[href$="docs/PRIVACY.md"]')).toHaveCount(1, { timeout: 5_000 });
+    const link = page.getByTestId("proof-links").getByTestId("privacy-link");
+    await expect(link).toContainText("Privacy: who can read what");
+    const file = /\/blob\/main\/(.+)$/.exec((await link.getAttribute("href"))!)![1]!;
+    expect(file).toBe("docs/PRIVACY.md");
+    expect(readFileSync(join(ROOT, file), "utf8")).toContain("## What can be worked out");
   });
 });

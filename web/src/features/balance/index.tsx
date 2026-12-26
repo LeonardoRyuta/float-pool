@@ -4,8 +4,8 @@ import { abis, formatDollars, readRound, sharesToDollars, type Address, type Dep
 import { useQuery } from "@tanstack/react-query";
 import { useOpenCard } from "../../app/card";
 import { recordedPosition, useCast, useSeen } from "../../app/cast";
-import { LOCAL, mainDeployment, pc } from "../../app/env";
-import { useLiveRate, usePool } from "../../app/queries";
+import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
+import { useChainDown, useLiveRate, usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { Pending } from "../../components/Pending";
 import { SealedAmount } from "../../components/SealedAmount";
@@ -107,9 +107,10 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
 }
 
 export function BalanceCard() {
-  const d = mainDeployment();
+  const d = shownDeployment();
   const { signer } = useSigner();
   const rate = usePool(d).data?.exchangeRate;
+  const down = useChainDown(d);
   const cast = useCast();
   const openCard = useOpenCard();
   const { wanted, handles, figures, updating, failed, retry, received } = useFigures();
@@ -142,7 +143,7 @@ export function BalanceCard() {
       {wanted && updating && !failed && <Pending step={figures ? "Your balance changed; opening the new one" : "Zama's network is opening your balance for you"} />}
       {failed && (
         <p className="warn" role="alert">
-          Zama's network did not open your balance. Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>
+          {down ? `Your balance cannot be opened while this page cannot reach ${CHAIN_NAME}.` : "Zama's network did not open your balance."} Nothing has moved. <button className="quiet" onClick={retry}>Try again</button>
         </p>
       )}
     </section>

@@ -2,7 +2,7 @@
 import { formatDollars, txUrl } from "@float/core";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
-import { LOCAL, mainDeployment } from "../../app/env";
+import { LOCAL, shownDeployment } from "../../app/env";
 import { useSigner } from "../../app/signer";
 import { Who } from "../../components/Who";
 import { useRecord, type Payment } from "../actions/member";
@@ -16,7 +16,7 @@ function csv(payments: Payment[], nameOf: (p: Payment) => string) {
 
 export function MyPayments() {
   const { signer } = useSigner();
-  const d = mainDeployment();
+  const d = shownDeployment();
   const cast = useCast();
   const openCard = useOpenCard();
   const { payments } = useRecord(d?.pool, signer?.address);

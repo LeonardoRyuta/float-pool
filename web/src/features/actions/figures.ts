@@ -3,7 +3,7 @@
 import { abis, readMember, type Address, type CastInfo, type Deployment, type Hash, type PublicRound, type RoundView } from "@float/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { LOCAL, mainDeployment, pc } from "../../app/env";
+import { LOCAL, shownDeployment, pc } from "../../app/env";
 import { useSigner } from "../../app/signer";
 import { openSession } from "./session";
 
@@ -42,7 +42,7 @@ const patient = { staleTime: Infinity, retry: 5, retryDelay: 3_000 };
 
 export function useFigures() {
   const { signer } = useSigner();
-  const d = mainDeployment();
+  const d = shownDeployment();
   const me = signer?.address;
   const wanted = useSyncExternalStore(subscribe, () => !!me && asked.has(me));
   const handles = useHandles(d, me);

@@ -96,9 +96,11 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .state-open { color: var(--seal); } .state-closed { color: var(--warn); } .state-settled { color: var(--earn); }
 .figure { font-size: 52px; font-weight: 800; font-stretch: 115%; line-height: 1.1; }
 .note { color: var(--earn); }
+.chain-down { display: grid; gap: 10px; padding: 18px 22px; border: 3px solid var(--warn); border-radius: 10px; background: #fff6e2; }
+.chain-down .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .empty, .soon { color: var(--soft); }
 .warn { color: var(--warn); font-weight: 600; }
-.member { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr) auto auto; gap: 6px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.member { display: grid; grid-template-columns: minmax(9em, 1.4fr) minmax(4.5em, .8fr) fit-content(50%) auto; gap: 6px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .tag { font-size: 14px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--soft); }
 .tag-you { background: var(--seal); border-color: var(--seal); color: #fff; }

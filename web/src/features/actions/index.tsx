@@ -6,7 +6,7 @@ import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
-import { mainDeployment } from "../../app/env";
+import { shownDeployment } from "../../app/env";
 import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { short } from "../../components/Who";
@@ -260,7 +260,7 @@ function Unfinished({ d, me }: { d: Deployment; me: Address }) {
 }
 
 export function ActionsPanel() {
-  const d = mainDeployment();
+  const d = shownDeployment();
   const { signer } = useSigner();
   const facts = usePublicFacts(d, signer?.address).data;
   const rate = usePool(d).data?.exchangeRate;

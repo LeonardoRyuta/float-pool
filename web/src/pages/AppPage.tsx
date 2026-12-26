@@ -1,5 +1,6 @@
 // Two columns: what you see (left), what an outsider sees (right).
 import { formatDollars, type RoundView } from "@float/core";
+import { useQueryClient } from "@tanstack/react-query";
 import { ActivityList } from "../components/ActivityList";
 import { LimitsPanel } from "../components/LimitsPanel";
 import { LiveRate } from "../components/LiveRate";
@@ -10,8 +11,8 @@ import { hasReplay } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
-import { LOCAL, mainDeployment } from "../app/env";
-import { usePool, usePublicFacts, useRound } from "../app/queries";
+import { CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
+import { useChainDown, usePool, usePublicFacts, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { ActionsPanel } from "../features/actions";
 import { BalanceCard } from "../features/balance";
@@ -20,10 +21,48 @@ import { WalletChooser } from "../features/wallets";
 
 const KIND = { injected: "your wallet", guest: "shared guest wallet, not private: other visitors use it too", throwaway: "throwaway wallet in this tab", test: "test wallet" };
 
+/** The chain's public node does not answer: what that means for the money, and a way to ask again. */
+function ChainDown({ retry }: { retry(): void }) {
+  return (
+    <section className="chain-down" role="alert" data-testid="chain-down">
+      <h2>This page cannot reach {CHAIN_NAME}</h2>
+      <p>
+        Its connection to the chain's node failed. Your money is not affected: the contracts on the chain hold it, not this page. Until
+        the connection is back, figures here may be old and nothing can be sent.
+      </p>
+      <p className="buttons">
+        <button className="button secondary" data-testid="chain-retry" onClick={retry}>Try again now</button>
+        <span>The page also keeps trying by itself.</span>
+      </p>
+    </section>
+  );
+}
+
+function RescueDemoNote() {
+  const d = shownDeployment();
+  return (
+    <section className="panel" data-testid="rescue-demo-note">
+      <h2>This is the rescue demo pool</h2>
+      {d ? (
+        <p>
+          The short-delay demo deployment: the same contracts as the main pool, with a rescue deadline of {rescueWait(d)} instead of one
+          hour, so that a rescue can be tried out. When a round here is closed and nobody settles it in time, "Rescue this round" appears for
+          anyone. Balances here are separate from the main pool, and our keeper and house wallets do not take part.
+        </p>
+      ) : (
+        <p>It is not deployed on {CHAIN_NAME} yet.</p>
+      )}
+      <p><a href={MAIN_POOL_URL}>Go to the main pool</a></p>
+    </section>
+  );
+}
+
 export function AppPage() {
-  const d = mainDeployment();
+  const d = shownDeployment();
   const { signer, disconnect, error } = useSigner();
   const pool = usePool(d);
+  const down = useChainDown(d);
+  const queries = useQueryClient();
   const current = useRound(d, pool.data?.currentRound);
   const previous = useRound(d, pool.data && pool.data.currentRound > 1 ? pool.data.currentRound - 1 : undefined);
   const facts = usePublicFacts(d, signer?.address).data;
@@ -41,6 +80,8 @@ export function AppPage() {
     <main className="app">
       <div className="you">
         <h1>What you see</h1>
+        {down && <ChainDown retry={() => void queries.refetchQueries({ type: "active", predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) })} />}
+        {onRescueDemo() && <RescueDemoNote />}
         <Rail current={step} />
         {signer ? (
           <p className="signer">
@@ -67,7 +108,7 @@ export function AppPage() {
         )}
         <BalanceCard />
         <ActionsPanel />
-        {!d && (
+        {!d && !onRescueDemo() && (
           <section className="panel">
             <h2>{LOCAL ? "There is no pool on this local chain yet" : "The pool is not on the testnet yet"}</h2>
             <p className="empty">

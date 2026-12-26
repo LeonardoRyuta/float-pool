@@ -32,6 +32,7 @@
     "build": "pnpm --filter ./web --fail-if-no-match run build",
     "preview": "pnpm --filter ./web --fail-if-no-match run preview",
     "e2e": "pnpm --filter ./e2e --fail-if-no-match run e2e",
+    "walkthrough": "node tools/walkthrough.mjs",
     "capture": "tsx scripts/capture.ts",
     "check:commits": "node tools/check-commits.mjs"
   },

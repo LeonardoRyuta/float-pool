@@ -28,7 +28,7 @@ export function onLocalChain() {
   });
 }
 
-export async function as(account: Account) {
+export async function as(account: Account, on: Deployment = d) {
   const wc = createWalletClient({ account, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
   const zama = await createLocalZama(wc, { rpcUrl: RPC });
   // The mock verifier rejects a permit newer than the latest block, so mine one before each user decryption.
@@ -36,13 +36,13 @@ export async function as(account: Account) {
     await pc.request({ method: "evm_mine", params: [] } as never);
     return zama.userDecrypt(handle, contract);
   };
-  return actions({ pc, wc, d, zama: { ...zama, userDecrypt } });
+  return actions({ pc, wc, d: on, zama: { ...zama, userDecrypt } });
 }
 export const gas = (who: Address) => pc.request({ method: "hardhat_setBalance", params: [who, toHex(parseEther("1"))] } as never);
 export const openRound = async () => readRound(pc, d, Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })));
 
-export async function joinAs(account: Account, dollars: bigint) {
-  const a = await as(account);
+export async function joinAs(account: Account, dollars: bigint, on: Deployment = d) {
+  const a = await as(account, on);
   const held = (await pc.readContract({ address: d.underlying, abi: abis.erc20, functionName: "balanceOf", args: [account.address] })) as bigint;
   if (held < parseEther("1000")) await a.getTestDollars();
   await a.addToPool(dollars * DOLLAR);

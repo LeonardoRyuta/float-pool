@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { fixtureDeployment } from "../app/card";
 import { useCast, useSeen } from "../app/cast";
-import { LOCAL, mainDeployment, pc } from "../app/env";
+import { LOCAL, shownDeployment, pc } from "../app/env";
 import { Pending } from "./Pending";
 import { SealedAmount } from "./SealedAmount";
 
@@ -29,7 +29,7 @@ function Row({ row }: { row: CardRow }) {
 export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose(): void }) {
   const cast = useCast();
   const fixture = fixtureDeployment();
-  const d = fixture ?? mainDeployment();
+  const d = fixture ?? shownDeployment();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

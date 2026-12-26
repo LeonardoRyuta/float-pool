@@ -68,6 +68,10 @@ The pool has no owner, no pause and no upgrade path. What the contracts do when 
 
 The longer form is in [PRIVACY.md](PRIVACY.md).
 
+## Which pool the site shows
+
+The newest `main` deployment in `packages/core/deployments/`. With `?pool=rescue-demo` before the `#` it shows the newest `rescue-demo` deployment instead: the same contracts with a rescue deadline of two minutes, so that a rescue can be tried out. The page says so at the top ([`env.ts`](../web/src/app/env.ts)).
+
 ## How the site finds transactions it did not send
 
 There is no indexer, and the public RPC has no dependable log search. The contracts store the block numbers of each round's close and settlement, of each member's last action and claim, and of each wallet's incoming transfers. The site reads the number, fetches that one block and picks the transaction ([`find.ts`](../packages/core/src/find.ts)).

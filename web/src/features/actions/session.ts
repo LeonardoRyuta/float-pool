@@ -3,8 +3,8 @@
 import { actions, publicExit, type Address, type Deployment, type Hash, type ZamaClient } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-import { BaseError, ContractFunctionRevertedError, InsufficientFundsError, UserRejectedRequestError } from "viem";
-import { LOCAL, mainDeployment, pc } from "../../app/env";
+import { BaseError, ContractFunctionRevertedError, HttpRequestError, InsufficientFundsError, TimeoutError, UserRejectedRequestError, WaitForTransactionReceiptTimeoutError } from "viem";
+import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
 import { useSigner, type Signer } from "../../app/signer";
 import { recordActivity } from "../../app/stores";
 import { zamaFor } from "../../app/zama";
@@ -33,6 +33,8 @@ export type Session = {
   phase(text: string | undefined): void;
   step(text: string, usual?: string): void;
   record(hash: Hash, title: string, detail?: string): void;
+  /** True from the moment the wallet was first asked to send something. */
+  sending(): boolean;
 };
 
 export async function openSession(signer: Signer, d: Deployment, show: (t: Partial<Task>) => void = () => {}): Promise<Session> {
@@ -68,9 +70,15 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
         }
     },
   };
-  const context = { pc, wc: signer.walletClient, zama, d };
+  let sending = false;
+  const writeContract = (async (call: Parameters<Signer["walletClient"]["writeContract"]>[0]) => {
+    sending = true;
+    return signer.walletClient.writeContract(call);
+  }) as Signer["walletClient"]["writeContract"];
+  const context = { pc, wc: { ...signer.walletClient, writeContract }, zama, d };
   return {
     d, me, zama, step,
+    sending: () => sending,
     a: actions(context),
     exit: publicExit(context),
     phase: (phase) => show({ phase }),
@@ -88,9 +96,27 @@ const REVERTS: Record<string, string> = {
   VenusShortfall: "Venus would have paid too little, so the pool refused. Nothing moved",
 };
 
-export function explain(error: unknown): string {
+/** Any error in the chain of causes: the Zama SDK wraps what viem threw. */
+function caused(error: unknown, is: (e: Error) => boolean): boolean {
+  for (let e = error; e instanceof Error; e = e.cause) if (is(e)) return true;
+  return false;
+}
+const DECLINED = "You declined it in your wallet. This step was not sent.";
+
+/**
+ * `sending`: a transaction had been handed over before the failure. Then nobody here knows whether it arrived, and
+ * repeating a payment that did would pay twice.
+ */
+export function explain(error: unknown, sending = false): string {
+  const after = sending
+    ? "The last step may have gone through all the same. Check your balance and the list of transactions before you try again."
+    : "Nothing was sent and your money has not moved. Try again in a moment.";
+  if (caused(error, (e) => e instanceof HttpRequestError || e instanceof TimeoutError)) return `This page lost its connection to ${CHAIN_NAME}. ${after}`;
+  if (caused(error, (e) => e instanceof WaitForTransactionReceiptTimeoutError)) return `No confirmation of the last step came from ${CHAIN_NAME}. ${after}`;
+  if (caused(error, (e) => e.name === "SigningRejectedError")) return DECLINED;
+  if (caused(error, (e) => ["RelayerRequestFailedError", "EncryptionFailedError"].includes(e.name))) return `Zama's network did not answer. ${after}`;
   if (error instanceof BaseError) {
-    if (error.walk((e) => e instanceof UserRejectedRequestError)) return "You declined it in your wallet. This step was not sent.";
+    if (error.walk((e) => e instanceof UserRejectedRequestError)) return DECLINED;
     // Nodes word it differently, and viem knows only some of the wordings.
     const poor = (e: unknown) => e instanceof InsufficientFundsError || /(insufficient|enough) funds/i.test(`${(e as Error)?.message} ${(e as BaseError)?.details}`);
     if (error.walk(poor)) return "This wallet does not have enough test BNB for the fee. This step was not sent. Send it a little test BNB and try again.";
@@ -110,7 +136,7 @@ export function useRun() {
   const queries = useQueryClient();
   return useCallback(
     async (key: string, first: string, work: (s: Session) => Promise<void>): Promise<boolean> => {
-      const d = mainDeployment();
+      const d = shownDeployment();
       if (!signer || !d || task) return false;
       const errorKey = `${signer.address}:${key}`;
       errors.delete(errorKey);
@@ -120,12 +146,14 @@ export function useRun() {
         task = { ...task!, ...t };
         changed();
       };
+      let session: Session | undefined;
       try {
-        await work(await openSession(signer, d, show));
+        session = await openSession(signer, d, show);
+        await work(session);
         return true;
       } catch (error) {
         console.warn(`${key} failed`, error);
-        errors.set(errorKey, explain(error));
+        errors.set(errorKey, explain(error, session?.sending()));
         return false;
       } finally {
         task = null;

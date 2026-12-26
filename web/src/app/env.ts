@@ -1,10 +1,12 @@
 // Which chain the app reads, and its one public client.
-import { allDeployments, registerDeployments, type ChainId, type Deployment } from "@float/core";
+import { allDeployments, registerDeployments, type ChainId, type Deployment, type Purpose } from "@float/core";
 import { createPublicClient, http, type PublicClient } from "viem";
 import { bscTestnet, hardhat } from "viem/chains";
 
 export const CHAIN_ID: ChainId = import.meta.env.VITE_FLOAT_CHAIN === "local" ? 31337 : 97;
 export const LOCAL = CHAIN_ID === 31337;
+/** The chain in a sentence. */
+export const CHAIN_NAME = LOCAL ? "the local mock chain" : "BSC testnet";
 export const RPC_URL: string =
   import.meta.env.VITE_FLOAT_RPC_URL || (LOCAL ? "http://127.0.0.1:8545" : "https://bsc-testnet-dataseed.bnbchain.org");
 
@@ -21,8 +23,22 @@ export const pc = createPublicClient({ chain, transport: http(RPC_URL), pollingI
 export const VENUS_VU = "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90";
 export const TEST_U = "0x180Bc1a9843A65D4116e44886FD3558515a56A49";
 
-export function mainDeployment(): Deployment | null {
-  return allDeployments(CHAIN_ID).filter((d) => d.purpose === "main").sort((a, b) => b.generation - a.generation)[0] ?? null;
+const newest = (purpose: Purpose): Deployment | null =>
+  allDeployments(CHAIN_ID).filter((d) => d.purpose === purpose).sort((a, b) => b.generation - a.generation)[0] ?? null;
+
+/** `?pool=rescue-demo`, before the hash, opens the short-delay pool. Anything else is the main pool. */
+export const onRescueDemo = () => new URLSearchParams(location.search).get("pool") === "rescue-demo";
+/** The pool this page is about. Null when it is not deployed: the demo pool never silently turns into the main one. */
+export const shownDeployment = (): Deployment | null => newest(onRescueDemo() ? "rescue-demo" : "main");
+export const rescueDemo = (): Deployment | null => newest("rescue-demo");
+
+/** Links that change the pool reload the page, so nothing of one pool is left on screen under the other. */
+export const MAIN_POOL_URL = "./#/app";
+export const RESCUE_DEMO_URL = "?pool=rescue-demo#/app";
+/** "one hour" on the main pool, "two minutes" on the rescue demo pool: read from the deployment, not assumed. */
+export function rescueWait(d: Deployment | null): string {
+  const seconds = d?.rescueDelay ?? 3600;
+  return seconds === 3600 ? "one hour" : seconds === 120 ? "two minutes" : `${Math.round(seconds / 60)} minutes`;
 }
 
 export const REPO = "https://github.com/LeonardoRyuta/float-pool";

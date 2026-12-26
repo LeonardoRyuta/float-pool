@@ -10,6 +10,12 @@ const EVERY = LOCAL ? 1500 : 6000;
 export const usePool = (d: Deployment | null) =>
   useQuery({ queryKey: ["pool", d?.pool], queryFn: () => readPool(pc, d!), enabled: !!d, refetchInterval: EVERY });
 
+/** True while the page's chain reads fail, or the browser is offline. The pool is read on a timer, so it is also the heartbeat. */
+export function useChainDown(d: Deployment | null): boolean {
+  const pool = usePool(d);
+  return !!d && (pool.isError || pool.failureCount > 1 || pool.fetchStatus === "paused");
+}
+
 export const useLiveRate = (d: Deployment | null) =>
   useQuery({ queryKey: ["apr", d?.vToken], queryFn: () => supplyAprPct(pc, d?.vToken ?? VENUS_VU), refetchInterval: 30_000 });
 

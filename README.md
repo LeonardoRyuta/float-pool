@@ -1,8 +1,71 @@
 # Float
 
-Float pools dollars into Venus, so members earn its interest and can pay each other, with each member's amount encrypted on chain using the Zama Protocol. It is built for BSC testnet with test dollars, not real money.
+Float pools dollars into Venus, so members earn its interest and can pay each other, with each member's amount encrypted on chain using the Zama Protocol. In a round, joins and exits cancel out under encryption: in our own test, 300 U go in and 80 U come out, both sealed, and the Venus market gets one deposit of 220 U. That test ran on a local mock chain with amounts we chose; there is no testnet transaction to link to yet ([the test](e2e/specs/golden-path.spec.ts), beat A3).
 
-**Status: it runs on a local mock chain; it is not yet deployed to BSC testnet.** On the mock chain nothing is encrypted for real and there is no real market, so nothing you see there is evidence about the testnet.
+**Status: it runs on a local mock chain; it is not yet deployed to BSC testnet.** It is built for BSC testnet with test dollars, not real money. On the mock chain nothing is encrypted for real and there is no real market, so nothing you see there is evidence about the testnet.
+
+**Live site:** none yet. It follows the testnet deployment.
+
+## The problem
+
+> "I get paid in crypto. My colleagues don't know how much I earn. If any of them discovered the address I'm paid into, they'd know my salary by looking up my address."
+> [nevi-me on Hacker News, 12 September 2022](https://news.ycombinator.com/item?id=32816517)
+
+Float is for people who are paid, or pay colleagues, from dollars that sit on Venus. Paid from Venus in public, every amount can be read by anyone who has the address. In Float the block explorer shows who paid whom, but no amount for what each person holds or pays inside the pool.
+
+### Why not send a confidential token and leave the savings on Venus?
+
+You can, and the payment is then sealed. But the money you pay with has to leave Venus first, and that withdrawal is public, its amount and its time. The savings themselves stay readable too. In Float the thing you pay with is the pool share itself, so the money stays in Venus while it changes hands, and nobody withdraws anything for a payment.
+
+## How it works
+
+```mermaid
+flowchart LR
+  joins["Joins, each amount encrypted"] --> pool["FloatPool: one round, three members or more"]
+  exits["Exits, each amount encrypted"] --> pool
+  pool -->|"only the net is decrypted"| zama["Zama key network"]
+  zama -->|"signed net, checked on chain"| pool
+  pool -->|"one supply or one redeem"| venus["Venus vU market"]
+  pool -->|"encrypted pool shares or private dollars"| members["Members, who can pay each other in shares"]
+```
+
+1. You make test dollars private, then join a round with a sealed amount. Leaving works the same way.
+2. Anyone can close a round that has three members. The pool subtracts exits from joins under encryption and lets Zama's network decrypt only the difference.
+3. The pool sends that difference to Venus, or takes it out, and pays every member at the rate fixed at close.
+4. You pay someone by sending them pool shares, sealed. That needs no round.
+5. If a round is not settled within one hour, anyone can rescue it, and every member gets their exact amount back.
+
+More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## How it uses Zama
+
+| What | Where |
+|---|---|
+| Encrypted balances (ERC-7984) for a dollar and for Venus's deposit token | [`FloatWrapper.sol`](contracts/src/FloatWrapper.sol) |
+| Encrypted join and exit totals; `FHE.sub` and `FHE.select` give the net and its direction | [`FloatPool.sol`](contracts/src/FloatPool.sol), `_net` |
+| Only the net is made publicly decryptable; its signatures are verified with `FHE.checkSignatures` | `FloatPool.sol`, `close` and `settle` |
+| Encrypting in the browser, and opening your own balance with one signature | [`packages/core/src/zama.ts`](packages/core/src/zama.ts) |
+| The live check that the two totals stay sealed | [`packages/core/src/acl.ts`](packages/core/src/acl.ts) |
+
+Who can read which value: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+### What is new
+
+| | What it does |
+|---|---|
+| [Zama's confidential vault](https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design) | One-way batches: the batch total is decrypted. Its authors list netting deposits against withdrawals under "Where this goes next" |
+| [OpenZeppelin's batcher](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol) | One-way batches between two tokens: the batch total is decrypted |
+| Float | Joins are netted against exits under encryption. Only the net and its direction are opened, and only the net goes to a Venus market. The pool share can be paid, sealed |
+
+This is why Float is not a one-way batcher. In a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so a person who is alone in it is exposed. Here someone who leaves alone in a round where others join is covered by their joins: outsiders see only the difference.
+
+### What we found in the Zama BNB stack
+
+1. A plain install of `@fhevm/solidity` (0.13.4) has no BSC testnet settings; 0.14.9 does.
+2. `BatcherConfidential.sol` in `@openzeppelin/confidential-contracts` 0.6.0-rc.0 does not compile against `@fhevm/solidity` 0.14.9.
+3. The `bscTestnet` preset of `@zama-fhe/sdk` 3.10.0 has no vault router address.
+
+Each with a command that reproduces it: [docs/FINDINGS.md](docs/FINDINGS.md).
 
 ## Quick start: from a fresh clone to a member action
 
@@ -76,16 +139,29 @@ pnpm --filter ./e2e exec playwright install chromium   # once
 VITE_FLOAT_CHAIN=local pnpm e2e
 ```
 
+To get screenshots of the whole demo instead, with an `index.md` that says what each one shows: `pnpm walkthrough <folder>`.
+
 Tests that need BSC testnet or a recorded run are reported as skipped.
 
 `./init.sh` does the install and the build in one step and serves the app (testnet setting by default, where the app says the pool is not there yet; `#/selftest` works).
 
 ## Limits
 
-Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, two seats of three can work out the third, and nobody has audited this code. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus. Read [docs/SAFETY.md](docs/SAFETY.md) for what can fail, what others can work out and what we rely on.
+Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, two seats of three can work out the third, and nobody has audited this code. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.
 
-## Credits and disclosure
+- [docs/LIMITS.md](docs/LIMITS.md): every limit in one list.
+- [docs/PRIVACY.md](docs/PRIVACY.md): who can read what, and what can be worked out.
+- [docs/SAFETY.md](docs/SAFETY.md): what can fail, what happens then, and what we rely on.
+- [docs/NUMBERS.md](docs/NUMBERS.md): settings, gas and costs, each with its source.
 
-- [AI_USAGE.md](AI_USAGE.md): how AI was used.
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party licenses.
-- License: MIT, see [LICENSE](LICENSE).
+## AI usage
+
+AI agents wrote the code, tests and text under the direction of a human, who chose the idea and approves what is published. The log by work package: [AI_USAGE.md](AI_USAGE.md).
+
+## Built during the event
+
+All code was written since 25 December 2026, inside the event window. The first spike and simulation came before this repository and were imported into it; [AI_USAGE.md](AI_USAGE.md) lists each import.
+
+## Third-party notices and license
+
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists third-party licenses. Float is MIT licensed, see [LICENSE](LICENSE).

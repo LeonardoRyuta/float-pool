@@ -1,7 +1,7 @@
 // Money leaving the private side in public: say who will see what, and stop a member from giving a payment away.
 import { formatDollars, revealRisk, sharesToDollars, type RevealRisk } from "@float/core";
 import { useEffect, useState } from "react";
-import { mainDeployment } from "../../app/env";
+import { shownDeployment } from "../../app/env";
 import { usePool, usePublicFacts } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { askForFigures, useFigures } from "./figures";
@@ -13,7 +13,7 @@ import { useRun, useTask } from "./session";
 /** `null` while the figures the check needs are still being decrypted. */
 export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): RevealRisk[] | null {
   const { signer } = useSigner();
-  const d = mainDeployment();
+  const d = shownDeployment();
   const facts = usePublicFacts(d, signer?.address).data;
   const rate = usePool(d).data?.exchangeRate;
   const { figures, received, complete } = useFigures();
@@ -56,7 +56,7 @@ export function LeaveInPublic({ amount, fromRound, disabled }: { amount: bigint 
   const run = useRun();
   const task = useTask();
   const { signer } = useSigner();
-  const d = mainDeployment();
+  const d = shownDeployment();
   const rate = usePool(d).data?.exchangeRate;
   const { figures } = useFigures();
   const [asking, setAsking] = useState(false);

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOpenCard } from "../app/card";
 import { bundledRuns } from "../app/cast";
-import { LOCAL, mainDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
+import { LOCAL, shownDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
 import { useLiveRate, usePool } from "../app/queries";
 import { HEADLINE, TRUST_LINE } from "../app/copy";
 import { NetLine } from "../components/NetLine";
@@ -50,7 +50,7 @@ function PayCard(props: { id: string; kind: string; title: string; figure: React
 }
 
 export function Home() {
-  const d = mainDeployment();
+  const d = shownDeployment();
   const pool = usePool(d);
   const rate = useLiveRate(d);
   const openCard = useOpenCard();

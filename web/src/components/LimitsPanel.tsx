@@ -1,5 +1,5 @@
 import { addressUrl } from "@float/core";
-import { mainDeployment, REPO } from "../app/env";
+import { MAIN_POOL_URL, onRescueDemo, REPO, RESCUE_DEMO_URL, rescueDemo, shownDeployment } from "../app/env";
 import { ReplayHint } from "./ReplayLink";
 import { IfSomethingFails } from "../features/safety";
 
@@ -23,7 +23,7 @@ export const LIMITS = [
 const CI_BADGE = `https://img.shields.io/github/actions/workflow/status/${new URL(REPO).pathname.slice(1)}/ci.yml?branch=main&label=CI`;
 
 export function LimitsPanel() {
-  const d = mainDeployment();
+  const d = shownDeployment();
   return (
     <section className="panel limits" data-testid="limits-panel">
       <h2>Limits</h2>
@@ -40,6 +40,12 @@ export function LimitsPanel() {
           <span>Source verification: not done yet</span>
         )}
         {d && d.pool && <a href={addressUrl(d.pool)} target="_blank" rel="noreferrer">Pool contract</a>}
+        {onRescueDemo() ? (
+          <a href={MAIN_POOL_URL}>Main pool</a>
+        ) : (
+          rescueDemo() && <a data-testid="rescue-demo-link" href={RESCUE_DEMO_URL}>Try a rescue: the demo pool with a two-minute deadline</a>
+        )}
+        <a data-testid="privacy-link" href={`${REPO}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer">Privacy: who can read what, and what can be worked out</a>
         <a href={`${REPO}#readme`} target="_blank" rel="noreferrer">README</a>
         <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       </p>

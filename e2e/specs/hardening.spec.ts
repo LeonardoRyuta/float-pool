@@ -2,10 +2,10 @@
 // Local mock chain. The mock has no relayer, so "Zama does not answer" is played by leaving the page's requests about a
 // decryption unanswered; on the testnet the same messages come from the relayer's silence.
 import type { Page } from "@playwright/test";
-import { abis, readRound, type Address } from "@float/core";
+import { abis, getDeployment, readRound, type Address } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, RPC, useTestKey } from "../fixtures";
-import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, visitor } from "../local";
+import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, visitor } from "../local";
 import { expect, test } from "../fixtures";
 
 const origin = `${new URL(RPC).origin}/**`;
@@ -169,18 +169,53 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("action-error")).toHaveCount(0);
   });
 
-  test.fail("the RPC goes away: the message names what failed and what to do", async ({ page }) => {
-    // Product bug, logged in .team/log.md: the page says "HTTP request failed." and stops there (`explain` in
-    // web/src/features/actions/session.ts). Remove `.fail` once it names the connection and says to try again.
+  test("the RPC goes away: the message names what failed and what to do", async ({ page }) => {
     const key = generatePrivateKey();
+    const { address } = privateKeyToAccount(key);
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
+    const before = await nonce(address);
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
+    await expect(page.getByTestId("chain-down")).toHaveCount(0);
     await page.route(origin, (route) => route.abort());
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("action-error")).toBeVisible({ timeout: 90_000 });
-    await expect(page.getByTestId("action-error")).toContainText(/(chain|network|node|connection).*try again/is, { timeout: 3_000 });
+    const error = page.getByTestId("action-error");
+    await expect(error).toBeVisible({ timeout: 90_000 });
+    await expect(error).toHaveText("This page lost its connection to the local mock chain. Nothing was sent and your money has not moved. Try again in a moment.");
+    const down = page.getByTestId("chain-down");
+    await expect(down).toContainText("This page cannot reach the local mock chain");
+    await expect(down).toContainText("Your money is not affected");
+    await expect(page.locator("body")).not.toContainText("HTTP request failed");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.getByTestId("chain-retry").click();
+    await expect(down).toHaveCount(0);
+    expect(await nonce(address)).toBe(before);
+  });
+
+  test("the RPC goes away after a payment was handed over: the page does not say nothing was sent", async ({ page }) => {
+    const key = generatePrivateKey();
+    const { address } = privateKeyToAccount(key);
+    await giveBalance(privateKeyToAccount(key), 100n);
+    await page.clock.install();
+    await visitor(page, useTestKey, key);
+    const before = await nonce(address);
+    let gone = false;
+    await page.route(origin, (route) => {
+      if (gone) return route.abort();
+      gone = (route.request().postData() ?? "").includes("eth_sendRawTransaction");
+      return route.continue();
+    });
+    await page.getByTestId("pay-to").fill(dev(5).address);
+    await page.getByTestId("pay-amount").fill("10");
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("chain-down")).toBeVisible();
+    await page.clock.fastForward(181_000); // the page waits three minutes for a confirmation
+    const error = page.getByTestId("action-error");
+    await expect(error).toBeVisible();
+    await expect(error).toContainText("No confirmation of the last step came from the local mock chain. The last step may have gone through all the same. Check your balance");
+    await expect(error).not.toContainText("Nothing was sent");
+    expect(await nonce(address), "it did go through").toBe(before + 1);
   });
 
   test("rescue button: past the deadline anyone can press it, and every member gets the exact amount back", async ({ page }) => {
@@ -209,7 +244,44 @@ test.describe("hardening", () => {
     await noFalseClaims(page);
   });
 
-  // The feature list also asks for this on the short-delay testnet pool ("rescue-demo"), with the page saying that it is
-  // the short-delay demo deployment. The web app shows only the main deployment, so there is no page to test.
-  test.fixme("rescue button: on the short-delay demo pool, which the page names as such", () => {});
+  test("rescue button: on the short-delay demo pool, which the page names as such", async ({ page }) => {
+    const demo = getDeployment("rescue-demo", 31337);
+    const me = await visitor(page);
+    await page.goto("/#/app");
+    await page.getByTestId("rescue-demo-link").click();
+    const note = page.getByTestId("rescue-demo-note");
+    await expect(note).toContainText("The short-delay demo deployment");
+    await expect(note).toContainText("a rescue deadline of two minutes instead of one hour");
+    await expect(page.getByTestId("rescue-demo-badge")).toBeVisible();
+    await expect(page.getByTestId("if-fails")).toContainText("After two minutes anyone can rescue the round");
+    const id = Number(await pc.readContract({ address: demo.pool, abi: abis.pool, functionName: "currentRound" }));
+    await joinAs(dev(5), 60n, demo);
+    await joinAs(dev(6), 40n, demo);
+    const held = async (who: typeof PAYER) => (await (await as(who, demo)).balances()).privateDollarUnits;
+    const others = [dev(5), dev(6)];
+    const before = await Promise.all(others.map(held));
+    await addToPool(page, "12.00");
+    await (await as(PAYER, demo)).close();
+    const round = panelOf(page, id);
+    await expect(round.getByTestId("round-state")).toHaveText("closed");
+    await expect(round.getByTestId("rescue-round"), "not before the deadline").toHaveCount(0);
+    await pc.request({ method: "evm_increaseTime", params: [125] } as never);
+    await pc.request({ method: "evm_mine", params: [] } as never);
+    await expect(round.getByTestId("rescue-round")).toHaveText("Rescue this round");
+    await round.getByTestId("rescue-round").click();
+    await expect(round.getByTestId("round-state")).toHaveText("rescued");
+    const after = await readRound(pc, demo, id);
+    expect(after.rescued).toBe(true);
+    expect(after.deadline! - after.closedAt!).toBe(120);
+    await page.getByTestId("show-balance").click();
+    await expect(page.getByTestId("bal-private-dollars")).toHaveText("1000.00");
+    expect(await Promise.all(others.map(held)), "the other two have their 60 and 40 back").toEqual([before[0]! + 60_000_000n, before[1]! + 40_000_000n]);
+    // The main pool is another pool: nothing of this one shows there.
+    await note.getByRole("link", { name: "Go to the main pool" }).click();
+    await expect(page.getByTestId("signer-address")).toHaveText(me.address);
+    await expect(note).toHaveCount(0);
+    await expect(page.getByTestId("rescue-demo-badge")).toHaveCount(0);
+    await expect(page.getByTestId("get-test-dollars").or(page.getByTestId("add-to-pool")).first()).toBeVisible();
+    await noFalseClaims(page);
+  });
 });
