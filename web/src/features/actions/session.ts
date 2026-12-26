@@ -148,6 +148,9 @@ export function explain(error: unknown, sending = false): string {
     if (error.walk(poor)) return "This wallet does not have enough test BNB for the fee. This step was not sent. Send it a little test BNB and try again.";
     const revert = error.walk((e) => e instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const known = revert && REVERTS[revert.data?.errorName ?? ""];
+    // A bare revert of the token below (two tabs spending the same dollars, say) has no name; its bytes help nobody.
+    if (revert && !known && !revert.reason)
+      return `The contract refused this step, so it moved nothing. ${sending ? "Steps before it may have gone through. " : ""}This wallet may have acted in another tab or window: look at your balance, then try again.`;
     return `${known || error.shortMessage.split("\n")[0]}`.replace(/\.?$/, ".");
   }
   const text = (error instanceof Error ? error.message : String(error)).split("\n")[0]!;
