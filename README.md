@@ -105,7 +105,7 @@ Needs Node 22.12 or newer, pnpm 10 and git. Commands are for bash (Git Bash on W
 git clone https://github.com/LeonardoRyuta/float-pool.git && cd float-pool
 pnpm install --frozen-lockfile
 pnpm compile                  # contracts, and their ABIs into packages/core
-pnpm sim                      # simulation on live BSC testnet state: needs the internet, sends nothing, takes a few minutes
+pnpm sim                      # simulation on live BSC testnet state: needs the internet, sends nothing, takes 5 to 15 minutes
 pnpm test                     # unit and safety tests on Zama's local mock stack
 pnpm --filter @float/core test
 ```

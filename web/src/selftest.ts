@@ -72,15 +72,17 @@ export async function runSelftest(root: HTMLElement) {
         relayers: { [bscTestnet.id]: web() },
       }),
     );
+    let proofBytes = 0;
     const once = async () => {
       const t = performance.now();
-      await sdk.encrypt({ values: [{ type: "euint64", value: 42n }], contractAddress: VTOKEN, userAddress: account.address });
+      const { inputProof } = await sdk.encrypt({ values: [{ type: "euint64", value: 42n }], contractAddress: VTOKEN, userAddress: account.address });
+      proofBytes = (inputProof.length - 2) / 2;
       return Math.round(performance.now() - t);
     };
     try {
       const timing: Timing = { first: await once(), second: await once(), isolated: window.crossOriginIsolated };
       localStorage.setItem(KEY + mode, JSON.stringify(timing));
-      set("selftest-encrypt-ms", `${timing.first} ms first, ${timing.second} ms second`);
+      set("selftest-encrypt-ms", `${timing.first} ms first, ${timing.second} ms second; proof of ${proofBytes} bytes`);
       table();
     } finally {
       sdk.terminate();
