@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { abis, formatDollars, readRound, type Address, type Hash } from "@float/core";
+import { abis, formatDollars, HOUSE_RANGES, readRound, type Address, type Hash } from "@float/core";
 import { decodeFunctionData, parseEther, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { GAS } from "../lib/gas.js";
@@ -132,7 +132,7 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
     const net = r.netSupply! > 0n ? r.netSupply! : -((r.netRedeem! * r.dollarsPerShare!) / 1_000_000_000n);
     const size = net < 0n ? -net : net;
     console.log(`round ${round}: ${formatDollars(joins)} in, ${formatDollars(exits)} out; Venus saw ${formatDollars(size)} ${net < 0n ? "out" : "in"}`);
-    assert.ok(joins > amount && exits >= 59_990_000n, "both sides hold money");
+    assert.ok(joins > amount && exits >= HOUSE_RANGES.leaveMin - 10_000n, "both sides hold money");
     assert.ok(size !== joins && size !== exits, "the net is neither total");
     assert.ok(joins - exits - net <= 10n && net - (joins - exits) <= 10n, "and it is their difference");
 

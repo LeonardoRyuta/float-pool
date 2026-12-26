@@ -208,7 +208,7 @@ test.describe("actions", () => {
     await page.getByTestId("add-to-pool-amount").fill("1000");
     await expect(page.getByTestId("add-refused")).toContainText("Joining with all of it would show anyone your amount");
     await expect(page.getByTestId("add-to-pool")).toBeDisabled();
-    await page.getByTestId("add-to-pool-amount").fill("200");
+    await page.getByTestId("add-to-pool-amount").fill("250");
     await expect(page.getByTestId("large-amount-warning")).toBeVisible();
     await addToPool(page, "100.00");
     await expect(page.getByTestId("large-amount-warning")).toHaveCount(0);
@@ -220,7 +220,7 @@ test.describe("actions", () => {
     await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());
     await finish(page);
-    // 200 net; the house put in 40 to 180 together.
+    // 200 net; the house put in 80 to 240 together.
     await expect(page.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 0.00 and 120.00.");
     await noFalseClaims(page);
   });
