@@ -926,3 +926,14 @@ Local mock chain only; nothing broadcast. No contract or ABI change.
 
 `plan/DEMO_SCRIPT.md` row A5 still quotes "With others it stays private; alone it is public."; the app says "With others your amount stays sealed; alone it is public. Leaving still needs Zama's network and Venus."
 
+```
+pnpm test                              33 passing
+pnpm --filter @float/core test         37 pass, 0 fail
+keeper tests                           6 pass, 0 fail
+scripts/test/*.test.ts                 14 pass, 0 fail
+tsc (root, web, test)                  clean
+pnpm e2e (local build, fresh chain)    37 passed, 10 skipped
+pnpm e2e --grep "shell|replay" (97)    20 passed, 3 skipped
+proof, demo:stage --fresh, capture --local    exit 0, nine clips, demo-cut.mp4 124.4 s
+capture --local again                  exit 1 at once: "round 4 should hold Cy's join and nothing else: run `pnpm demo:stage --fresh --local`"
+```
