@@ -1,0 +1,21 @@
+{
+  "name": "@float/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "sim": "tsx sim.ts",
+    "refresh-proof": "tsx genuine-proof.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.10.0",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "~22.20.0",
+    "tsx": "~4.23.0",
+    "typescript": "~5.9.0"
+  }
+}
