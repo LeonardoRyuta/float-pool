@@ -2,6 +2,7 @@
 // to an empty page.
 import { Link } from "react-router-dom";
 import { bundledRuns } from "../app/cast";
+import { LOCAL } from "../app/env";
 
 export const hasReplay = bundledRuns.length > 0;
 
@@ -12,7 +13,7 @@ export function ReplayButton() {
       {hasReplay ? (
         <Link className="button" data-testid="watch-replay" to="/replay">Watch a real round (no wallet)</Link>
       ) : (
-        <button className="button secondary" data-testid="watch-replay" disabled>No real round recorded yet</button>
+        <button className="button secondary" data-testid="watch-replay" disabled>{LOCAL ? "No real rounds on the mock chain" : "No real round recorded yet"}</button>
       )}
     </span>
   );

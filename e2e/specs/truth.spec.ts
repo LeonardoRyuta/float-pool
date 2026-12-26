@@ -227,7 +227,8 @@ test.describe("truth", () => {
     for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);
     await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount between the net less 180.00 and the net less 40.00.`);
     await shot(page, "qa2-n4", round);
-    await finish(page);
+    await (await as(PAYER)).finishRound(); // it is closed already, so not through finish(), which takes the open one
+    await expect(round.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 20.00 and 160.00.");
   });
 
   test("QA2 N9: a wallet without gas gets a whole sentence", async ({ page }) => {

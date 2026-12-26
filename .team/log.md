@@ -908,3 +908,21 @@ pnpm e2e --grep "shell|replay" (97)     19 passed, 3 skipped
 demo:stage --fresh; capture --local     nine clips, demo-cut.mp4 132.9 s
   A3: caption on screen: 300 in, 80 out, both sealed (...; 2 of 3 read by this browser's own wallets). Only 220 was ever decrypted.
 ```
+
+## FIX-QA2: findings N1 to N9 of QA round 2
+
+Local mock chain only; nothing broadcast. No contract or ABI change.
+
+- N1 trust line: "...You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus." Same in the README, SAFETY, the Limits list, the leave form and the held banner.
+- N2 headline ends "...holds or pays inside the pool."; Hidden block: "Each member's amount, unless they leave alone or cash out".
+- N3 "In a round, Venus only sees the difference."
+- N4 the house statement has two tenses (open, closed), says what the net is and says "your amount"; `Inference.rule` carries the range without a sign convention.
+- N5 `capture` checks ffmpeg, browser, staged round, Ana's and Ben's balances and Fay's position before anything is sent, top-ups included, and says what to run. Also: a run file now names the address that really sent, so `verify:run` of a local proof passes with stand-in keys; on chain 97 a key that does not match `evidence/wallets.json` stops the run.
+- N6 `rate:log --dry-run` prints the line and writes nothing.
+- N7 on the mock chain `demo:stage --fresh` ends with one line to paste as Ana and one as Ben; README step 4 uses them. No key is printed on chain 97.
+- N8 `scripts/lib/persistent.ts`: refused by name, by address, and when a key belongs to another entry. All scripts use it. The old address-only `refusePersistent` in `keeper/env.ts` (not this package's file) is now used only by its own test and can go.
+- N9 whole sentence for a wallet without gas; the local build does not say "BSC testnet"; with no recorded round the home button is disabled and says so, "Try it" comes first, and the other replay links are not shown.
+- Also softened: "anyone can press every button", "With others it stays private", "Your money is safe" on two errors, "The rate moves", "Zama's key network decrypts only the difference".
+
+`plan/DEMO_SCRIPT.md` row A5 still quotes "With others it stays private; alone it is public."; the app says "With others your amount stays sealed; alone it is public. Leaving still needs Zama's network and Venus."
+

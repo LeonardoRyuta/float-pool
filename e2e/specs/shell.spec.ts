@@ -69,7 +69,7 @@ test.describe("shell", () => {
     // The first button never leads to an empty page: while no round is recorded it says so and does nothing.
     const watch = page.getByTestId("watch-replay");
     if (await watch.isEnabled()) await expect(watch).toHaveText("Watch a real round (no wallet)");
-    else await expect(watch).toHaveText("No real round recorded yet");
+    else await expect(watch).toHaveText(LOCAL ? "No real rounds on the mock chain" : "No real round recorded yet");
     await expect(page.getByTestId("try-it")).toBeVisible();
     await expect(page.getByTestId("user-quote")).toContainText("they'd know my salary");
     if (LOCAL) await expect(page.getByTestId("local-mock-badge")).toBeVisible();
