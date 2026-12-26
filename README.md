@@ -1,10 +1,18 @@
 # Float
 
-Float pools dollars into Venus, so members earn its interest and can pay each other, with each member's amount encrypted on chain using the Zama Protocol. In a round, joins and exits cancel out under encryption: in our own test, 300 U go in and 80 U come out, both sealed, and the Venus market gets one deposit of 220 U. That test ran on a local mock chain with amounts we chose; there is no testnet transaction to link to yet ([the test](e2e/specs/golden-path.spec.ts), beat A3).
+Float pools dollars into Venus, so members earn its interest and can pay each other, with each member's amount encrypted on chain using the Zama Protocol. In a round, joins and exits cancel out under encryption: in a recorded round on BSC testnet, 300 U went in and 80 U came out, both sealed, and the Venus market got one deposit of 220 U ([the transaction](https://testnet.bscscan.com/tx/0xc7506f358b4ee57027b68c27800511fd01e1fdc14e425114469a0087186700da), [the whole run](evidence/runs/netted-01.json)). All three wallets in that round are ours and we chose the amounts, so that anyone can check the sum.
 
-**Status: it runs on a local mock chain; it is not yet deployed to BSC testnet.** It is built for BSC testnet with test dollars, not real money. On the mock chain nothing is encrypted for real and there is no real market, so nothing you see there is evidence about the testnet.
+**Status: deployed on BSC testnet (chain 97), with test dollars, not real money.** Unaudited. The source is verified on Sourcify:
 
-**Live site:** none yet. It follows the testnet deployment.
+| Contract | Address | Source |
+|---|---|---|
+| FloatPool | [`0x11bc7cac6fa5440e9791aadb717497e89af7c1e0`](https://testnet.bscscan.com/address/0x11bc7cac6fa5440e9791aadb717497e89af7c1e0) | [exact match](https://repo.sourcify.dev/97/0x11bc7cac6fa5440e9791aadb717497e89af7c1e0) |
+| Private dollars (cU) | [`0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5`](https://testnet.bscscan.com/address/0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5) | [exact match](https://repo.sourcify.dev/97/0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5) |
+| Pool shares (cvU) | [`0xe8c123a9261dcfad751a9fc935a9c167f8289ccf`](https://testnet.bscscan.com/address/0xe8c123a9261dcfad751a9fc935a9c167f8289ccf) | [exact match](https://repo.sourcify.dev/97/0xe8c123a9261dcfad751a9fc935a9c167f8289ccf) |
+
+**Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. All wallets in them are ours.
+
+**Live site:** none yet.
 
 ## The problem
 
@@ -143,7 +151,7 @@ To get screenshots of the whole demo instead, with an `index.md` that says what 
 
 Tests that need BSC testnet or a recorded run are reported as skipped.
 
-`./init.sh` does the install and the build in one step and serves the app (testnet setting by default, where the app says the pool is not there yet; `#/selftest` works).
+`./init.sh` does the install and the build in one step and serves the app (testnet setting by default).
 
 ## Limits
 

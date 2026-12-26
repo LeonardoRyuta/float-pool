@@ -1,5 +1,5 @@
 // What each transaction is expected to cost, for the check before anything is broadcast. Highest simulated figures of
-// contracts/GAS.md (settle has room for the key network's signatures, which the simulation skips); the spike's come from
+// contracts/GAS.md (settle and cashOutFinalize are measured: the simulation skips the key network's signatures, about 320,000); the spike's come from
 // its own simulation, the rest from runs on the local mock chain.
 export const GAS = {
   transfer: 21_000,
@@ -16,7 +16,7 @@ export const GAS = {
   rescue: 410_000,
   pay: 653_000,
   cashOutRequest: 582_000,
-  cashOutFinalize: 200_000,
+  cashOutFinalize: 550_000, // measured: 425,000 for a cash-out, 546,000 for a public exit
   venusMint: 300_000,
   venusRedeem: 350_000,
   tokenTransfer: 60_000,

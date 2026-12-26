@@ -27,7 +27,7 @@ More on this, with who can work out what: [PRIVACY.md](PRIVACY.md).
 
 ## Not there yet
 
-- No deployment on BSC testnet and no recorded run. Everything shown so far ran on a local mock chain, or in a simulation on live testnet state that sends nothing.
+- The recorded runs on BSC testnet ([`evidence/runs/`](../evidence/runs)) use only wallets of ours, with amounts we chose. No outside member has taken part in a round.
 - No second reader for a balance, such as an accountant. A payer can download their own payment list.
 - The short-delay pool meant for trying out a rescue (`?pool=rescue-demo` before the `#`) exists on the local mock chain only. Our keeper and house wallets do not take part in it.
 - The keeper that closes rounds and seats the house is a convenience. Without it anyone can press the same buttons, and a round still needs three members.

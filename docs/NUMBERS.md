@@ -1,6 +1,6 @@
 # Numbers
 
-Every figure here names the file or command it comes from. **None of them is from a Float transaction on BSC testnet: there is none yet.** Waiting times on the real network are not known until then, and are not estimated here.
+Every figure here names the file or command it comes from. Figures from real transactions on BSC testnet are marked as measured; the others come from the code, a simulation or the local mock chain, and say so.
 
 ## Settings
 
@@ -41,6 +41,23 @@ From `pnpm sim --gas` on live testnet state, block 150648921. These are not rece
 
 `close` costs the same with 3, 5 and 10 members: 4,428,224 of the 20,000,000 compute units Zama allows in one transaction. Source and method: [SAFETY.md](SAFETY.md#what-close-costs).
 
+## Gas, measured
+
+From the receipts in [`evidence/runs/`](../evidence/runs) on BSC testnet, 2026-12-26, at 0.1 gwei.
+
+| Transaction | Times | Lowest | Highest |
+|---|---:|---:|---:|
+| Make 1,000 private | 7 | 401,725 | 406,588 |
+| Join | 9 | 1,161,960 | 1,223,583 |
+| Leave with everything | 2 | 1,044,513 | 1,044,513 |
+| Pay | 2 | 628,420 | 652,274 |
+| Close | 3 | 543,083 | 558,598 |
+| Settle, supplying | 3 | 1,274,112 | 1,393,966 |
+| Claim | 10 | 475,066 | 498,996 |
+| Cash out, second step | 1 | 424,615 | 424,615 |
+
+These match the simulation except where Zama's signatures are checked on chain, which the simulation skips: settling, and the second step of a cash-out or a public exit, cost about 310,000 to 330,000 more than simulated.
+
 ## Transactions a new member sends
 
 Counted by the browser test "judge path" on the local mock chain ([`e2e/specs/visitor.spec.ts`](../e2e/specs/visitor.spec.ts)). It prints the total.
@@ -77,19 +94,19 @@ So a new member's first visit, from connecting to seeing the balance, is one app
 
 ## Gas the keeper and the house use
 
-Per visitor round, from the transactions counted in the keeper test (`KEEPER_ROUNDS=20`, [`scripts/test/stage.test.ts`](../scripts/test/stage.test.ts)) at the figures of [`scripts/lib/gas.ts`](../scripts/lib/gas.ts), which come from the simulation above, at 0.1 gwei. Not receipts.
+Per visitor round, from the transactions counted in the keeper test (`KEEPER_ROUNDS=20`, [`scripts/test/stage.test.ts`](../scripts/test/stage.test.ts)) at the figures of [`scripts/lib/gas.ts`](../scripts/lib/gas.ts), at 0.1 gwei: the simulation above, with the settle figure measured. No keeper has run on the testnet yet.
 
 | What | Gas | Test BNB |
 |---|---:|---:|
-| Keeper: close, settle, three claims | 3,374,000 | 0.000337 |
+| Keeper: close, settle, three claims | 3,524,000 | 0.000352 |
 | House: one joins, one leaves | 2,269,000 | 0.000227 |
 | House: the demo payment | 653,000 | 0.000065 |
-| **A visitor round** | **6,296,000** | **0.000630** |
-| Twenty visitor rounds in a day | 125,920,000 | 0.0126 |
-| Once on a new pool: the keeper's and the house's own first round | 8,561,000 | 0.000856 |
+| **A visitor round** | **6,446,000** | **0.000645** |
+| Twenty visitor rounds in a day | 128,920,000 | 0.0129 |
+| Once on a new pool: the keeper's and the house's own first round | 8,711,000 | 0.000871 |
 
-Before, both house wallets joined and nobody was paid: 5,822,000 a round. The change adds 474,000 gas, 0.000047 test BNB, a round and about 0.00095 at twenty rounds a day. The daily cap of 0.02 is enough for about 30 rounds; after that the keeper stops with an error rather than spend more. Making another 1,000 private for a house wallet, about every thirteenth join, is not in the table.
+Before, both house wallets joined and nobody was paid: 5,972,000 a round. The change adds 474,000 gas, 0.000047 test BNB, a round and about 0.00095 at twenty rounds a day. The daily cap of 0.02 is enough for about 30 rounds; after that the keeper stops with an error rather than spend more. Making another 1,000 private for a house wallet, about every thirteenth join, is not in the table.
 
 ## Waiting times
 
-The browser tests write what they measure, failures included, to `evidence/timings.md` when they run against the deployed site. Runs on the mock chain go to `out/local-mock/timings.md`, which is not in the repository: a mock says nothing about Zama's or the testnet's real speed. The file `evidence/timings.md` does not exist yet.
+The browser tests write what they measure, failures included, to `evidence/timings.md` when they run against the deployed site. Runs on the mock chain go to `out/local-mock/timings.md`, which is not in the repository: a mock says nothing about Zama's or the testnet's real speed. [`evidence/timings.md`](../evidence/timings.md) holds the times of the first recorded round, measured in Node on the team's machine: the net was decrypted 11.1 s after `close`, and reading an own balance took 6.1 s (median). It is one round, not a statistic.
