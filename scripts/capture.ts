@@ -82,25 +82,33 @@ function keeper(): ChildProcess {
 const playwright = await borrow("e2e", "@playwright/test");
 const { chromium } = playwright.default ?? playwright;
 
-type Rec = { page: any; context: any; file: string; t0: number };
-const memory = new Map<string, unknown>(); // each person's local storage, carried from beat to beat
+type Rec = { page: any; close(): Promise<void>; file: string; t0: number };
+/**
+ * Ana and Ben are two tabs of one browser context for the whole recording: the app captions the netted round only from
+ * amounts that this browser's own wallets saw, which they share in local storage.
+ */
+let pair: any;
 
-/** A page of one person: their key and the staged names go in through session storage, as the test harness does it. */
-async function open(url: string, person: string | null, phone = false): Promise<{ page: any; context: any }> {
-  const context = await browser.newContext({
-    viewport: phone ? PHONE : DESK, serviceWorkers: "block", colorScheme: "light",
-    ...(person && memory.has(person) && { storageState: memory.get(person) }),
-  });
+async function newContext(): Promise<any> {
+  const context = await browser.newContext({ viewport: DESK, serviceWorkers: "block", colorScheme: "light" });
   await context.addInitScript((c: string) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels: stage!.labels, disclosed: stage!.disclosed }));
-  if (person) await context.addInitScript((k: string) => sessionStorage.setItem("float.testKey", k), rawKey(person));
+  return context;
+}
+
+/** A tab of one person: their key and the staged names go in through session storage, as the test harness does it. */
+async function open(url: string, person: string | null, phone = false): Promise<{ page: any; close(): Promise<void> }> {
+  const paired = person === keyOf("ana") || person === keyOf("ben");
+  const context = paired ? (pair ??= await newContext()) : await newContext();
   const page = await context.newPage();
+  if (person) await page.addInitScript((k: string) => sessionStorage.setItem("float.testKey", k), rawKey(person));
+  if (phone) await page.setViewportSize(PHONE);
   page.setDefaultTimeout(TIMEOUT);
   await page.goto(`${base}?capture=1#${url}`);
   if (person) await page.getByTestId("signer-address").filter({ hasText: env.who(person).address }).waitFor();
-  return { page, context };
+  return { page, close: () => (paired ? page.close() : context.close()) };
 }
 
-async function film(p: { page: any; context: any }, file: string, size: { width: number; height: number }): Promise<Rec> {
+async function film(p: { page: any; close(): Promise<void> }, file: string, size: { width: number; height: number }): Promise<Rec> {
   await p.page.screencast.start({ path: join(OUT, file), size, quality: 95, fps: 25 });
   return { ...p, file, t0: Date.now() };
 }
@@ -159,11 +167,8 @@ async function beat(id: string, person: string | null, url: string, play: (s: Sc
   const free = await cornerIsFree(main.page);
   if (!free) notes.push("something is drawn under the face-cam rectangle");
   await screenshot(id, main.page, pane && !pane.to ? pane.page : undefined);
-  for (const [r, who] of [[main, person], [pane, pane && keyOf("ben")]] as const) {
-    if (!r) continue;
-    if (who) memory.set(who, await r.context.storageState());
-    await r.context.close();
-  }
+  await main.close();
+  await pane?.close();
   beats.push({
     id, title: TITLES[id]!, clip: main.file, seconds: Math.min(end, seconds(join(OUT, main.file))), waits,
     ...(pane && { pane: { file: pane.file, from: pane.from, to: pane.to ?? end } }), notes,
@@ -282,8 +287,7 @@ async function record(): Promise<void> {
       const b = await open("/app", ben, true);
       await b.page.getByTestId("leave-all").click();
       await b.page.getByTestId("leaving").waitFor();
-      memory.set(ben, await b.context.storageState());
-      await b.context.close();
+      await b.close();
     });
     keeperProcess = keeper(); // two members: it cannot close before Ana's join makes three
     await p.getByTestId("add-to-pool-amount").evaluate((el: Element) => el.scrollIntoView({ block: "center" }));
@@ -299,6 +303,17 @@ async function record(): Promise<void> {
     await s.hold(1.5);
     await round.getByTestId("round-net").filter({ hasText: "220.00" }).waitFor();
     await s.show(round.getByTestId("round-lines"));
+    // The line the video is built on. It is there only if Ana and Ben share this browser, so stop if it is missing.
+    const caption = round.getByTestId("moved-vs-seen").filter({ hasText: "300 in, 80 out, both sealed" }).filter({ hasText: "Only 220 was ever decrypted." });
+    await s.wait("the caption", () => caption.waitFor({ timeout: 60_000 }));
+    await s.show(caption);
+    await s.hold(1.5); // the scroll is smooth
+    const seen = await caption.evaluate((el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight;
+    });
+    if (!seen) throw new Error("the netted-round caption is outside the picture");
+    s.note(`caption on screen: ${(await caption.innerText()).replace(/\s+/g, " ").trim()}`);
     await s.hold(5);
     const receipt = round.getByRole("button", { name: /^Sent to Venus/ });
     await s.wait("finding the settlement", () => receipt.waitFor());
