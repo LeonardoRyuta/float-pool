@@ -1,0 +1,33 @@
+# Limits
+
+What Float does not do. The app shows the short form next to the pool ([`LimitsPanel.tsx`](../web/src/components/LimitsPanel.tsx)). The contract-level list, each item tied to a simulation case, is [`contracts/LIMITS.md`](../contracts/LIMITS.md); failures and their tests are in [SAFETY.md](SAFETY.md).
+
+## Money
+
+- Testnet only. The dollars are test dollars and are worth nothing.
+- The contracts are not audited.
+- Zama's contracts on BNB mainnet are planned, not there, so this cannot hold real money yet.
+- Money in the pool is lent out through Venus. A loss there is a loss for every member.
+- If Zama's network stops, balances cannot be read or cashed out until it returns. Money can be stuck. Leaving alone also needs it, and needs Venus to pay out.
+- If Venus's supply cap is full, rounds that would supply are refused and rescued. No new money gets in until there is room.
+- Each join and each leave costs about 0.002%, kept in the pool against rounding.
+- Everyone needs a little BNB for fees, also the person being paid.
+
+## Privacy
+
+- Addresses, round membership, times and who paid whom are public.
+- Making dollars private or public shows that amount.
+- The pool total and each round's net are public. With one team in the pool, the total is that team's cash.
+- Three members means three addresses. Whoever controls two seats of three can work out the third amount. On the live site two house wallets are ours.
+- Cashing out everything you were paid shows what you were paid.
+- Leaving alone shows the amount.
+- After a rescue the round's net stays public. Joining again with the same amount can give someone's amount away.
+
+More on this, with who can work out what: [PRIVACY.md](PRIVACY.md).
+
+## Not there yet
+
+- No deployment on BSC testnet and no recorded run. Everything shown so far ran on a local mock chain, or in a simulation on live testnet state that sends nothing.
+- No second reader for a balance, such as an accountant. A payer can download their own payment list.
+- The app shows one pool. It cannot open the short-delay pool meant for trying out a rescue.
+- The keeper that closes rounds and seats the house is a convenience. Without it anyone can press the same buttons, and a round still needs three members.
