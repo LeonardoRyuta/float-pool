@@ -242,7 +242,7 @@ test("take-back twice pays nothing the second time", async () => {
   await s.join(ana, 120n * DOLLAR);
   s.tx(ana, pool, "withdrawPending", [], "take back");
   const [first] = (await s.balances(ana)) as [Balances];
-  const again = s.tx(ana, pool, "withdrawPending", [], "");
+  const again = s.tx(ana, pool, "withdrawPending", [], "").reverts("NothingPending", [1n]);
   const [second] = (await s.balances(ana)) as [Balances];
   assert.equal(first.dollars, 1000n * DOLLAR);
   assert.deepEqual(second, first);
@@ -565,6 +565,174 @@ test("who can read what: only the member reads a pending amount, everyone reads 
   await s.run();
   assert.equal(net.supply, 550n * DOLLAR);
   assert.deepEqual(reads.map((r) => r.value), [true, false, false, true, true]);
+});
+
+// ---------------------------------------------------------------- cases from the contract review
+
+const MAX_UNITS = 2n ** 64n;
+const CAP = 1_000_000n * DOLLAR; // FloatWrapper.maxWrap()
+
+test("donation attack: 2^64 units of free U sent straight to the wrapper block neither wrap nor a net-redeem settle", async () => {
+  const s = await fourJoins();
+  await fullRound(s, [ana, cy, dee, eli]);
+  s.nextBlock(5);
+  s.tx(stranger, U, "faucet", [MAX_UNITS * DOLLAR_RAW], "");
+  s.tx(stranger, U, "transfer", [dollars, MAX_UNITS * DOLLAR_RAW], "");
+  s.wrapDollars(ben, 1000n);
+  await leaveAll(s, dee);
+  await leaveAll(s, eli);
+  await s.join(cy, 100n * DOLLAR);
+  const net = await closeRound(s);
+  assert.ok(net.redeem > 0n && net.supply === 0n);
+  await settleRound(s, net, [dee, eli, cy]);
+  // A cash-out lowers the tracked supply again, so the tracked and the encrypted supply end equal.
+  s.nextBlock(5);
+  const request = s.tx(ben, dollars, "unwrap", [ben, ben, ...(await encrypt(dollars, ben, 120n * DOLLAR))], "");
+  await s.run();
+  s.tx(stranger, dollars, "finalizeUnwrap", [s.event(request, "UnwrapRequested").unwrapRequestId, 120n * DOLLAR, "0x01"], "");
+  const reads = [dollars, shares].map((t) => [s.read(t, "inferredTotalSupply"), s.read(t, "confidentialTotalSupply")] as const);
+  const [b] = (await s.balances(ben)) as [Balances];
+  assert.equal(b.dollars, 880n * DOLLAR);
+  for (const [tracked, supply] of reads) assert.equal(tracked.value, s.value(supply.value));
+  return `wrap works; round settled ${usd(net.redeem)} shares out; tracked supply ${usd(reads[0]![0].value)} ignores the donation`;
+});
+
+test("one wrap is capped for everyone except the pool, whose settlements may be larger", async () => {
+  const s = await Session.open([cy, dee]);
+  s.nextBlock(5);
+  s.tx(ana, U, "faucet", [2n * CAP * DOLLAR_RAW], "");
+  s.tx(ana, U, "approve", [dollars, 2n * CAP * DOLLAR_RAW], "");
+  s.tx(ana, dollars, "wrap", [ana, (CAP + 1n) * DOLLAR_RAW], "").reverts("WrapTooLarge", [CAP + 1n, CAP]);
+  s.tx(U, dollars, "onTransferReceived", [ana, ana, (CAP + 1n) * DOLLAR_RAW, "0x"], "").reverts("WrapTooLarge", [CAP + 1n, CAP]);
+  s.tx(ana, dollars, "wrap", [ana, CAP * DOLLAR_RAW], "");
+  s.tx(ana, dollars, "wrap", [ana, CAP * DOLLAR_RAW], "");
+  const cap = s.read(dollars, "maxWrap");
+  await s.join(ana, 2n * CAP);
+  await s.join(cy, 90n * DOLLAR);
+  await s.join(dee, 200n * DOLLAR);
+  const supplied = await closeRound(s);
+  assert.equal(supplied.supply, 2n * CAP + 290n * DOLLAR); // the pool wraps about two million shares at once
+  await settleRound(s, supplied, [ana, cy, dee]);
+  s.nextBlock(5);
+  for (const m of [ana, cy, dee]) await leaveAll(s, m);
+  const redeemed = await closeRound(s);
+  assert.ok(convert(redeemed.redeem, redeemed.dollarsPerShare) > CAP); // and about two million dollars on the way back
+  await settleRound(s, redeemed, [ana, cy, dee]);
+  assert.equal(cap.value, CAP);
+  return `cap ${usd(CAP)}; the pool moved ${usd(supplied.supply)} in and back out`;
+});
+
+test("a second payer, or a stranger's empty transfer, does not erase an earlier payment", async () => {
+  const { s, pay } = await withPayment();
+  s.nextBlock(5);
+  const second = await s.pay(cy, ben, 10n * DOLLAR);
+  s.nextBlock(5);
+  const spam = s.tx(stranger, shares, "confidentialTransfer", [ben, toHex(0, { size: 32 }), "0x"], "");
+  const count = s.read(shares, "receivedCount", [ben]);
+  const crumbs = [0n, 1n, 2n].map((i) => s.read(shares, "receivedAt", [ben, i]));
+  const latest = s.read(shares, "lastReceived", [ben]);
+  const nobody = [s.read(shares, "receivedCount", [stranger]), s.read(shares, "lastReceived", [stranger])] as const;
+  await s.run();
+  assert.equal(count.value, 3n);
+  assert.deepEqual(crumbs.map((c) => [c.value[0], c.value[1], s.value(c.value[2])]), [
+    [pay.block, ana, PAID], [second.block, cy, 10n * DOLLAR], [spam.block, stranger, 0n],
+  ]);
+  assert.deepEqual(latest.value, crumbs[2]!.value);
+  assert.equal(nobody[0].value, 0n);
+  assert.equal(nobody[1].value[0], 0n);
+  return "three entries for Ben: Ana 79.9, Cy 10, a stranger's zero";
+});
+
+test("a take-back that loses the race to close reverts NothingPending instead of succeeding silently", async () => {
+  const s = await fourJoins();
+  s.nextBlock(5);
+  s.close();
+  const late = s.tx(ana, pool, "withdrawPending", [], "").reverts("NothingPending", [2n]);
+  await s.run();
+  return errorOf(late);
+});
+
+test("sending money to the pool without joining is refused on every path", async () => {
+  const s = await Session.open([ana]);
+  s.nextBlock(5);
+  s.tx(ana, dollars, "setOperator", [stranger, 2n ** 48n - 1n], "");
+  const mine = await encrypt(dollars, ana, 120n * DOLLAR);
+  const theirs = await encrypt(dollars, stranger, 120n * DOLLAR);
+  const handle = s.read(dollars, "confidentialBalanceOf", [ana]);
+  await s.run();
+  s.tx(ana, U, "faucet", [1000n * DOLLAR * DOLLAR_RAW], "");
+  for (const to of [pool, dollars]) {
+    const refused = (from: Hex, fn: string, args: readonly unknown[]) =>
+      s.tx(from, dollars, fn, args, "").reverts("ERC7984InvalidReceiver", [to]);
+    refused(ana, "confidentialTransfer", [to, ...mine]);
+    refused(ana, "confidentialTransfer", [to, handle.value]);
+    refused(stranger, "confidentialTransferFrom", [ana, to, ...theirs]);
+    refused(ana, "confidentialTransferFrom", [ana, to, handle.value]);
+    refused(ana, "wrap", [to, 1000n * DOLLAR * DOLLAR_RAW]);
+    refused(ana, "unwrap", [ana, to, ...mine]);
+    refused(ana, "unwrap", [ana, to, handle.value]);
+  }
+  const [a, p] = (await s.balances(ana, pool)) as [Balances, Balances];
+  assert.deepEqual([a.dollars, p.dollars], [1000n * DOLLAR, 0n]);
+  // The one path that registers the amount still works.
+  await s.join(ana, 120n * DOLLAR);
+  const pending = s.read(pool, "pendingOf", [1n, ana]);
+  await s.run();
+  assert.equal(s.value(pending.value[0]), 120n * DOLLAR);
+});
+
+test("a join above Venus's supply cap makes settle revert, and rescue returns everything", async () => {
+  const s = await Session.open([cy, dee]);
+  s.nextBlock(5);
+  const wraps = 21n; // Venus's cap on this market is 20,000,000 U
+  s.tx(ana, U, "faucet", [wraps * CAP * DOLLAR_RAW], "");
+  s.tx(ana, U, "approve", [dollars, wraps * CAP * DOLLAR_RAW], "");
+  for (let i = 0n; i < wraps; i++) s.tx(ana, dollars, "wrap", [ana, CAP * DOLLAR_RAW], "");
+  await s.join(ana, wraps * CAP);
+  await s.join(cy, 90n * DOLLAR);
+  await s.join(dee, 200n * DOLLAR);
+  const net = await closeRound(s);
+  s.nextBlock(5);
+  const refused = s.settle(1n, net).reverts("Error", ["market supply cap reached"]);
+  s.nextBlock(HOUR);
+  for (const m of [ana, cy, dee]) s.rescue(1n, m);
+  const after = await s.balances(ana, cy, dee);
+  assert.deepEqual(after.map((b) => b.dollars), [wraps * CAP, 1000n * DOLLAR, 1000n * DOLLAR]);
+  return errorOf(refused);
+});
+
+// The next two describe limits that the contracts cannot remove. They are here so that the wording in
+// contracts/LIMITS.md stays tied to what really happens.
+
+test("known limit: a refused round shows its net, so repeating the same amounts exposes a newcomer's amount", async () => {
+  const s = await Session.open([ana, cy, dee, eli]);
+  const again = async () => {
+    await s.join(ana, 120n * DOLLAR);
+    await s.join(cy, 90n * DOLLAR);
+    await s.join(dee, 200n * DOLLAR);
+  };
+  s.nextBlock(5);
+  await again();
+  const first = await closeRound(s);
+  s.nextBlock(HOUR);
+  for (const m of [ana, cy, dee]) s.rescue(1n, m);
+  s.nextBlock(5);
+  await again();
+  await s.join(eli, 140n * DOLLAR);
+  const second = await closeRound(s);
+  assert.deepEqual([first.supply, second.supply], [410n * DOLLAR, 550n * DOLLAR]);
+  assert.equal(second.supply - first.supply, 140n * DOLLAR);
+  return "nets 410 and 550: the difference is Eli's 140";
+});
+
+test("known limit: two empty wallets fill the three-member minimum, and the net is then one member's exact amount", async () => {
+  const s = await Session.open([ana]);
+  s.nextBlock(5);
+  await s.join(ana, 123_456_789n);
+  for (const m of [cy, stranger]) s.tx(m, dollars, "confidentialTransferAndCall", [pool, toHex(0, { size: 32 }), "0x", "0x"], "");
+  const net = await closeRound(s);
+  assert.equal(net.supply, 123_456_789n);
+  return "net 123.456789 is Ana's amount";
 });
 
 // ---------------------------------------------------------------- run
