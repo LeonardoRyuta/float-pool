@@ -885,3 +885,26 @@ verifyRun on a real local wrap (block 985): true file passes; "block 1" fails; "
 ```
 
 For the next builder: the replay page calls `verifyRun` with one step at a time, so there it checks the block and the stated amount, but not the rule across wallets (equal wraps, non-joiners); `pnpm verify:run` passes the whole run and checks everything. On Windows, stopping the shell that runs `pnpm keeper` can leave the node process running: stop it by its process id.
+
+## FOLLOWUP-1: staging after a rescue, script tests in CI, the sim flake, local house labels, capture as two tabs
+
+Local mock chain and read-only simulation only; nothing broadcast.
+
+1. `demo:stage` no longer refuses after a rescued round (`closed` with `rescued`). `scripts/test/stage.test.ts` starts its own mock chain, rescues a round and stages; against the old script it fails with "round 1 is closed but not settled".
+2. CI `test` job runs `scripts/test/*.test.ts`. The chain-56 refusals now run four at a time (about 4 minutes one after another on this machine).
+3. Sim flake. The case is "one wrap is capped...": it supplies about 2,000,290 U and needs that much room under Venus's supply cap on the live market (cap 20,000,000 U, shared by everyone on chain 97). With the room set to 1,000,000 U it fails with the reported `settle (supply) ... Error(market supply cap reached)`. What reduced the room during the failing run is not known: 11,888 U was supplied when checked, and the public RPC serves no old state, which also rules out pinning a fork block. Fix: `sim/harness.ts` sets the cap so that every session starts with 20,000,000 U of room (`FLOAT_SIM_VENUS_ROOM` overrides it). Product effect, no contract change: a full cap makes `settle` of a supplying round revert and members are rescued with their exact amounts; redeem rounds and `publicExit` are not affected. LIMITS item 4 and SAFETY now say this. Nothing unsafe found.
+4. The local build labels the keeper's stand-in house wallets (development accounts 8 and 9, `tools/local-house.json`) as House 1 and 2, ours. `pnpm local` takes `FLOAT_LOCAL_PORT`.
+5. `capture` keeps Ana and Ben as two tabs of one context and fails at A3 if the netted-round caption is not in the picture. `plan/DEMO_SCRIPT.md` still says the script opens separate contexts (not this package's file). A rehearsal needs a Fay with a pool balance, or A7 times out.
+
+```
+pnpm sim x5 (blocks 150689174, 150689879, 150690600, 150691320, 150691952)   34 of 34 each
+pnpm test                               33 passing
+pnpm --filter @float/core test          37 pass, 0 fail
+keeper tests                            6 pass, 0 fail
+scripts/test/*.test.ts                  13 pass, 0 fail
+pnpm check:commits                      OK
+pnpm e2e (local build, private ports)   34 passed, 10 skipped
+pnpm e2e --grep "shell|replay" (97)     19 passed, 3 skipped
+demo:stage --fresh; capture --local     nine clips, demo-cut.mp4 132.9 s
+  A3: caption on screen: 300 in, 80 out, both sealed (...; 2 of 3 read by this browser's own wallets). Only 220 was ever decrypted.
+```
