@@ -57,7 +57,7 @@ export function useNext(d: Deployment | null): Next | null {
 }
 
 /** True once `what` has stayed the same for that long on this screen. */
-function useHeld(what: string, ms: number) {
+export function useHeld(what: string, ms: number) {
   const [held, setHeld] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setHeld(what), ms);
