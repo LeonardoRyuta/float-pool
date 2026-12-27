@@ -88,12 +88,13 @@ export function AppPage() {
   const newGuest = signer?.kind === "guest" && sent === 0;
   const beginner = !signer || newGuest || (!!handles && isZero(handles.share));
   const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
-  const inRound = [current.data, previous.data].some(isIn);
+  // Somebody else may have used this guest wallet in the last round: once that is over, it says nothing about this visitor.
+  const previousOver = previous.data?.state === "settled" || previous.data?.rescued;
+  const inRound = isIn(current.data) || (isIn(previous.data) && !(newGuest && previousOver));
   const step = !signer || !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;
   // First whatever concerns you or still waits: a closed round before the new one, and a settled one while the new one is
   // empty or you are only in the old one. Right after a close the answer for it may still say "open"; it is waiting.
-  const over = previous.data?.state === "settled" || previous.data?.rescued;
-  const newFirst = over && !!current.data?.members.length && (isIn(current.data) || !isIn(previous.data));
+  const newFirst = previousOver && !!current.data?.members.length && (isIn(current.data) || !isIn(previous.data));
   const rounds = (newFirst ? [current.data, previous.data] : [previous.data, current.data]).filter((r): r is RoundView => !!r);
   // Older ones that still hold this wallet's money stay on the page until it is back.
   const stuck = useStuckRounds(d, signer?.address, pool.data?.currentRound).filter((r) => !rounds.some((x) => x.id === r.id));

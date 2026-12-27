@@ -216,7 +216,7 @@ test.describe("clarity", () => {
     await page.goto("/#/app");
     const note = page.getByTestId("no-company");
     // The round with the house in it closed just now, as after every successful visit: no alarm, the house is coming back.
-    await expect(page.getByTestId("house-returning")).toContainText("take their seats again about a minute after a close", { timeout: 45_000 });
+    await expect(page.getByTestId("house-returning")).toContainText(/our two house wallets take seats in round \d+ about a minute later/, { timeout: 45_000 });
     await expect(note).toHaveCount(0);
     await shot(page, "house-returning");
     await advance(200); // and nobody came

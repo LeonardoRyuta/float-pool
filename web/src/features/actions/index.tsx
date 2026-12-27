@@ -289,7 +289,11 @@ export function ActionsPanel() {
   if (!d || !signer || !facts || !handles) return null;
 
   const me = signer.address;
-  if (begun.current?.me !== me) begun.current = { me, start: signer.kind === "guest" && sent === 0 };
+  if (begun.current?.me !== me) {
+    if (signer.kind === "guest" && !round) return null;
+    // Unless another visitor has already put this wallet into the open round.
+    begun.current = { me, start: signer.kind === "guest" && sent === 0 && !round!.members.some((m) => m.toLowerCase() === me.toLowerCase()) };
+  }
   const { start } = begun.current;
   const hasPool = !isZero(handles.share);
   // Nothing made private yet, so adding to the pool starts at the faucet. Someone who was only ever paid may never need it.

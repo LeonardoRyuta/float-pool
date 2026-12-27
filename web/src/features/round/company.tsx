@@ -35,12 +35,9 @@ export function NoCompany({ d }: { d: Deployment }) {
   const { round, before, minMembers, mine } = company;
   if (company.state === "returning")
     return (
-      <section className="next next-calm" data-testid="house-returning">
-        <p>
-          <b>Round {before!.id} has closed, and round {round.id} is filling.</b> Our two house wallets, when our keeper runs, take their
-          seats again about a minute after a close. Then one visitor is enough to finish the next round.
-        </p>
-      </section>
+      <p className="hint" data-testid="house-returning">
+        Round {before!.id} has closed. When our keeper runs, our two house wallets take seats in round {round.id} about a minute later.
+      </p>
     );
   const missing = minMembers - round.members.length - (mine ? 0 : 1);
   return (
