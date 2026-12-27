@@ -1,5 +1,11 @@
 # Float
 
+**Pay from money still earning on Venus. BscScan can't read the payment amount.**
+
+![Two payments side by side. In public: 80.00 U, which anyone can read. In Float: Ana paid Ben, amount sealed.](web/public/cover.png)
+
+Inside the pool, what each person holds or pays is sealed. Addresses, each round's net and cash-outs are public. BSC testnet, test dollars, unaudited.
+
 **Live on BSC testnet: https://leonardoryuta.github.io/float-pool/** (no wallet and no test BNB needed; [try it in two minutes](#try-it-in-two-minutes))
 
 Float pools dollars into Venus, so members earn its interest and can pay each other, with each member's amount encrypted on chain using the Zama Protocol. In a round, joins and exits cancel out under encryption: in a recorded round on BSC testnet, 300 U went in and 80 U came out, both sealed, and the Venus market got one deposit of 220 U ([the transaction](https://testnet.bscscan.com/tx/0xc7506f358b4ee57027b68c27800511fd01e1fdc14e425114469a0087186700da), [the whole run](evidence/runs/netted-01.json)). All three wallets in that round are ours and we chose the amounts, so that anyone can check the sum.

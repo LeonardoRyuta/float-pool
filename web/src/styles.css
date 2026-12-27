@@ -2,12 +2,7 @@
    One idea: a sealed amount wears the printed inside of a security envelope. */
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
-:root {
-  --ink: #102a33; --soft: #4a6169; --mist: #eef2f1; --paper: #fff; --line: #c9d5d5;
-  --seal: #2743c9; --seal-deep: #172a86; --earn: #0b6e4b; --warn: #8a4f00; --outside: #132e38; --outside-ink: #e8f1f0; --outside-soft: #a9c1c4;
-  --out: clamp(360px, 37vw, 680px);
-  --hatch: repeating-linear-gradient(45deg, transparent 0 3px, rgb(255 255 255 / .2) 3px 4px), repeating-linear-gradient(-45deg, transparent 0 3px, rgb(255 255 255 / .2) 3px 4px);
-}
+:root { --out: clamp(360px, 37vw, 680px); }
 * { box-sizing: border-box; }
 html { background: var(--mist); color: var(--ink); }
 body { margin: 0; font: 400 18px/1.5 "Archivo", system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -28,14 +23,15 @@ button:disabled { opacity: .45; cursor: default; }
 
 .topbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding: 14px 40px; border-bottom: 1px solid var(--line); font-size: 16px; }
 .wordmark { font-size: 24px; font-weight: 850; font-stretch: 122%; color: var(--ink); text-decoration: none; }
+.wordmark svg { width: 34px; height: auto; vertical-align: -4px; margin-right: 10px; }
 .badge { background: #ffe3a3; color: #4a2c00; padding: 1px 10px; border-radius: 4px; font-weight: 650; }
 .ours { color: var(--soft); }
 
 /* home: the claim, the way in and the picture that explains it share the first screen */
-.home { padding: 26px 40px 32px; max-width: 1400px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-.home h1 { font-size: clamp(30px, 3.5vw, 60px); max-width: 20em; }
+.home { padding: 26px 40px 32px; max-width: 1400px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.home h1 { font-size: var(--text-hero); max-width: 22.5em; }
 .lead { display: grid; gap: 10px; }
-.subhead { font-size: clamp(18px, 1.75vw, 26px); line-height: 1.35; color: var(--soft); max-width: 48em; }
+.subhead { font-size: clamp(18px, 1.75vw, 26px); line-height: 1.35; color: var(--soft); max-width: 48em; text-wrap: balance; }
 .net-line { font-size: 24px; max-width: 70ch; }
 .net-line button.quiet { font-size: inherit; font-weight: 750; }
 .disclosed { font-size: 16px; color: var(--warn); }
@@ -65,12 +61,12 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .limits-page p > .button { margin-top: 6px; }
 
 /* sealed amount */
-.seal { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 3px 6px; min-width: 8.5em; white-space: nowrap; }
+.seal { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-seal); padding: 3px 6px; min-width: 8.5em; white-space: nowrap; }
 .seal-sealed, .seal-decrypting { background: var(--hatch), var(--seal-deep); color: #fff; }
-.seal-face { display: inline-flex; align-items: center; gap: 6px; background: var(--seal-deep); border-radius: 999px; padding: 0 10px; font-weight: 650; font-size: .92em; }
+.seal-face { display: inline-flex; align-items: center; gap: 6px; background: var(--seal-deep); border-radius: var(--radius-window); padding: 0 10px; font-weight: 650; font-size: .92em; }
 .seal-open { background: var(--paper); color: var(--ink); border: 2px solid var(--seal); padding: 2px 14px; white-space: normal; }
 .seal-decrypting { animation: hatch 1s linear infinite; }
-.seal-large { font-size: 34px; min-width: 9em; min-height: 92px; border-radius: 16px; }
+.seal-large { font-size: 34px; min-width: 9em; min-height: 92px; border-radius: var(--radius-card); }
 @keyframes hatch { to { background-position: 17px 0, 17px 0, 0 0; } }
 
 /* app */
@@ -162,6 +158,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 /* phone */
 @media (max-width: 900px) {
   .topbar { padding: 10px 16px; font-size: 14px; }
+  .wordmark svg { width: 28px; }
   .home { padding: 16px; gap: 14px; }
   .pay-cards { gap: 10px; }
   .pay-card, .pay-card.in-float { padding: 12px; grid-template-rows: auto 52px auto 1fr; gap: 6px; }
@@ -196,6 +193,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 @media (min-width: 901px) {
   .capture .you > *, .capture .card-dialog > *, .capture .outsider-in { zoom: 1.35; }
   .capture .home, .capture .replay, .capture .limits-page { zoom: 1.25; max-width: 1130px; }
+  .capture .home h1 { font-size: var(--text-hero-capture); }
   .capture .you { padding: 16px 24px 40px; }
   .capture .outsider .decrypt { font-size: 16px; }
   /* The phone lies over this column in the cut. */

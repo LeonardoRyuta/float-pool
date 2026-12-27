@@ -54,8 +54,8 @@ const underFaceCam = (page: Page) =>
 test.describe("shell", () => {
   test("home: headline and both cards with numbers", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("headline")).toHaveText("Pay each other from money that keeps earning on Venus.");
-    await expect(page.getByTestId("subhead")).toHaveText("BscScan shows no amounts for what each person holds or pays inside the pool.");
+    await expect(page.getByTestId("headline")).toHaveText("Pay from money still earning on Venus. BscScan can't read the payment amount.");
+    await expect(page.getByTestId("subhead")).toHaveText("Inside the pool, what each person holds or pays is sealed. Addresses, each round's net and cash-outs are public.");
     await expect(page.getByTestId("trust-line")).toHaveText("Testnet only. Not real money. Unaudited. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.");
     await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
     // No netted run is bundled yet, or it is: the line and its label always come together.

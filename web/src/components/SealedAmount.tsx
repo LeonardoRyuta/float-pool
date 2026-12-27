@@ -5,9 +5,10 @@ type Props =
   | { state: "open"; text: string; size?: Size };
 type Size = "small" | "large";
 
-const Lock = () => (
+/** A security envelope: the flap, and the window that would show what is inside. */
+const WindowEnvelope = () => (
   <svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true">
-    <path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z" />
+    <path fill="currentColor" fillRule="evenodd" d="M.6 2h14.8L8 7ZM0 3.5l8 5.4 8-5.4V14H0ZM2 9.6v2.4h5.5V9.6Z" />
   </svg>
 );
 
@@ -19,7 +20,7 @@ export function SealedAmount(props: Props) {
         <b>{props.text}</b>
       ) : (
         <span className="seal-face">
-          <Lock /> {state === "decrypting" ? "decrypting" : "sealed"}
+          <WindowEnvelope /> {state === "decrypting" ? "decrypting" : "sealed"}
         </span>
       )}
     </span>
