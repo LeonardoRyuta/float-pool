@@ -1405,3 +1405,49 @@ e2e clarity replay ux shell truth, chain-97 build, read only: 58 passed, 31 skip
 ```
 
 **The live site is built from the newest commit on `main` that touches the site;** the `pages` workflow run names it: `gh run list -w pages.yml --limit 1 --json headSha,conclusion`. At the time of writing it is 629ea49. The commit after it changes only a test and this log, so it does not redeploy.
+
+## M3: brand applied, outsider column fixed, golden path and recording with the final look (2026-12-27)
+
+Web code of everything below marked "final": a094bd0. Later commits touch README, evidence and this log only.
+
+**Brand** (2f18d46): tokens, window glyph on the sealed pill, mark, favicon, cover and OG tags, first-screen copy, README hero. Looked at in 1366x768, 390x844 and 1920x1080 capture mode; no sideways scroll at 390, nothing under the face cam (all nine beats of the recording say so in cuts.json).
+
+**Fixes, each found on the real site or in the frames**
+
+| What was wrong | Commit | Check |
+|---|---|---|
+| The outsider column dropped the visitor once the next round had members | 9e16c61 | `visitor.spec`: failed on the old component, passes now; passes on the live site |
+| It said "joined" of a wallet that had left, until the read arrived | 3824abb | new test in `clarity.spec`, fails on the old code |
+| Pool total and "not settled" count stayed old after a settlement | 3824abb | same test |
+| "Now: 500.01 U" beside "No interest to show yet" | a094bd0 | golden A7 on chain 97: exact figure below one cent |
+| Staging stopped when the keeper workflow was already off | c069562 | unit test |
+
+**Golden path on BSC testnet, one run each, 10 of 10 both times**
+
+| Beat | 02:15 UTC, code 9e16c61 | 03:31 UTC, final code |
+|---|---|---|
+| A1 | pass, 5.2 s | pass, 2.8 s |
+| A2 | pass, 55.4 s | pass, 45.7 s; pay 0x0c937d04cfb28e45577566388dc16a7325306efa312d1697c29f14d65f598e01 |
+| A3 | pass, 2.2 min | pass, 2.1 min; close 0x63c160ceeaf0e06d804c901c6314149542fefcbb5f07da892de72ee6d00fb9ab, settle 0xb0f85c9e6091cb916aafaada2e238a17c986626a248c3a2f0674becf76f86ee0 |
+| A4 | pass, 6.4 s | pass, 6.8 s |
+| A5 | pass, 52.0 s | pass, 47.7 s |
+| A6 | pass, 13.4 s | pass, 13.5 s |
+| A7 | pass, 20.6 s | pass, 20.8 s |
+| A8 | pass, 54.2 s | pass, 54.8 s; cash-out 0x59f98a33f8e56744af9cfbcb2080fafec89a34d1025f2799c593c4500e8b52c6, 0x03769b07a6c79dd027b737f103cc2b57aa473bf90efdeebec76684598ff2defd |
+| A9, two tests | pass | pass |
+
+These ran against a local preview of the chain-97 build, not the Pages address. Evidence: `staged/netted/cashout-04` and `-07`; all pass `verify:run --observer`.
+
+**Recording** (`shots/capture-97-final`, cut 134.1 s, code 3824abb, round 39): pay 0x6d86922fdf85513963c7685c18b5df9c950e01050c9206b0602abb95bca1ab3e, close 0xa7a2a28a336ed240bc0568f6f9dc8f8ae313d85cf2a2dfc4714a4b2ea96078e2, settle 0x47ba53aac8720b9c9c05114eba7c7a104692bdf4281814e2309c61a708981972, cash-out 0x96fe3e0e78ff229b2a29d924d8321cd8d56486158ef0575a9609a6fcf81a0e4a and 0xe0ec9076f19470b459812fa1d23472ba6635b506e93b41c978d29c510d197c3f (`-06` files). A7 filmed again with a094bd0, read only: "Interest so far: 0.0052 U, less than one cent". By then the house was seated in round 40, so its outsider column differs from A6's. Frames of the cut looked at every 1.2 s: no false sentence found. The first take (`capture-97-take1`, `-05` files) has three; do not use it.
+
+**Guest on the live site**, 02:57 UTC, code 3824abb: one whole browser run passed (3.6 min) with the hosted keeper; `guest-02.json`, 19 transactions. The attempt before it failed on a line I had added to the test for pictures; it sent nothing.
+
+**Hosted keeper.** Never two at once: staging switches the workflow off and cancels its job; a local keeper without house and top-ups served the filmed round; `--resume` switches the hosted one on again. Schedule: 0 scheduled runs so far. Only the 01:23 slot fell while the workflow was on, and it did not start; at 02:23 and 03:23 my stagings had it off. No overnight behaviour can be concluded from that. All jobs were started by hand; none reached its full 5 h 50 min. A job that starts the next one itself would close the gap, but needs `actions: write`: the owner's decision.
+
+**Gas, test BNB.** Deployer 0.040205 before, 0.029288 after (four stagings, about 0.0027 each). Keeper 0.008424 before, 0.0045 after; house 0.0011 each. A guest visit costs about 0.0017 in all, so the keeper is good for two or three. `pnpm fund keeper --amount 0.005` from the deployer keeps it above 0.0200; not done, it is for the lead to decide.
+
+**Unproven or open**
+- Interest of 0.01 U on the old deposit: expected about 07:45 UTC. Then `pnpm capture --beat A7 --out ../shots/capture-97-final` films it and sends nothing.
+- BscScan shows the recorder a bot check: the A1 and A4 shots on BscScan have to be recorded by hand.
+- Scheduled keeper starts and the handover at 5 h 50 min.
+- Of the two public nodes the scripts use, at least one refused requests (403) for under a minute at 03:37 UTC and a script stopped with "no RPC answered"; the repeat worked.

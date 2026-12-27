@@ -1,0 +1,280 @@
+{
+  "schema": "float.evidence/1",
+  "name": "netted-07",
+  "title": "Four members, 300 in, 80 out: Venus sees one deposit of 220 (test cast 8)",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-27T03:30:09.000Z",
+  "finishedAt": "2026-12-27T03:33:39.000Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Ana",
+      "address": "0x1F22B3524721F7E13782322FDa16EaD7AB17bE85",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Ben",
+      "address": "0xFDB190361A62D27C4B78fD8C4956D8a9adD75664",
+      "ours": true,
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    },
+    {
+      "label": "Cy",
+      "address": "0x83B72280Ef6488456356C4AB69702192A94AC95e",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Dee",
+      "address": "0x012B29fBE27D258c728Ce71E8a776c72Df67aC02",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    },
+    {
+      "label": "Keeper",
+      "address": "0x969a8fC18A77289b39f8a7e8Bb28dDe6c9A9B677",
+      "ours": true,
+      "role": "closes, settles and claims rounds"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "kind": "join",
+      "actor": "Cy",
+      "tx": "0x295927b1d44b24dbabb4afa022e8e3810540adcdae93bafa2941b0b41c0f577c",
+      "block": 150846820,
+      "gasUsed": "1221602",
+      "at": "2026-12-27T03:30:09.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 43,
+      "disclosedByUs": {
+        "joinDollarUnits": "60000000"
+      }
+    },
+    {
+      "n": 2,
+      "kind": "join",
+      "actor": "Dee",
+      "tx": "0x5012d8ac6cc49e91dcb6411d6c4ad361bd2dd2cb4fa348fb0f817f658692f237",
+      "block": 150846853,
+      "gasUsed": "1161984",
+      "at": "2026-12-27T03:30:24.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 43,
+      "disclosedByUs": {
+        "joinDollarUnits": "40000000"
+      }
+    },
+    {
+      "n": 3,
+      "kind": "leave",
+      "actor": "Ben",
+      "tx": "0x3a8a435bfff58c2a1beb0743b4404e01420a77a5487cba20fbb1b89ba27a7f19",
+      "block": 150847065,
+      "gasUsed": "1010313",
+      "at": "2026-12-27T03:32:00.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "round": 43,
+      "disclosedByUs": {
+        "exitDollarUnits": "80000000"
+      }
+    },
+    {
+      "n": 4,
+      "kind": "join",
+      "actor": "Ana",
+      "tx": "0x890025c4a6000e7a2a64a0d8981316abdcf3c1b4bbdf80a733907fe69863c049",
+      "block": 150847153,
+      "gasUsed": "1161984",
+      "at": "2026-12-27T03:32:39.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 43,
+      "disclosedByUs": {
+        "joinDollarUnits": "200000000"
+      }
+    },
+    {
+      "n": 5,
+      "kind": "close",
+      "actor": "Keeper",
+      "tx": "0x63c160ceeaf0e06d804c901c6314149542fefcbb5f07da892de72ee6d00fb9ab",
+      "block": 150847200,
+      "gasUsed": "543083",
+      "at": "2026-12-27T03:33:01.000Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "4"
+      },
+      "hidden": [],
+      "round": 43
+    },
+    {
+      "n": 6,
+      "kind": "settle",
+      "actor": "Keeper",
+      "tx": "0xb0f85c9e6091cb916aafaada2e238a17c986626a248c3a2f0674becf76f86ee0",
+      "block": 150847241,
+      "gasUsed": "1274112",
+      "at": "2026-12-27T03:33:20.000Z",
+      "expectStatus": "success",
+      "public": {
+        "netSupplyDollarUnits": "220001595"
+      },
+      "hidden": [],
+      "round": 43
+    },
+    {
+      "n": 7,
+      "kind": "claim",
+      "actor": "Keeper",
+      "tx": "0xaf33cacb2fc67e9a6d3ccb8d6723180ac3bc78b66111942e7c2014bf5fb0f10a",
+      "block": 150847255,
+      "gasUsed": "475066",
+      "at": "2026-12-27T03:33:26.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Cy"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 43
+    },
+    {
+      "n": 8,
+      "kind": "claim",
+      "actor": "Keeper",
+      "tx": "0x4bb9243893874823e286ad0d58e6924797e33f6682c875b1cd13fd8f089ebc93",
+      "block": 150847272,
+      "gasUsed": "475066",
+      "at": "2026-12-27T03:33:33.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Dee"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 43
+    },
+    {
+      "n": 9,
+      "kind": "claim",
+      "actor": "Keeper",
+      "tx": "0xa409f26e50e0c848c783519b4defaa85441e917066dd7d78a5a15dd319f16b99",
+      "block": 150847280,
+      "gasUsed": "498996",
+      "at": "2026-12-27T03:33:37.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Ben"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 43
+    },
+    {
+      "n": 10,
+      "kind": "claim",
+      "actor": "Keeper",
+      "tx": "0x140379e5a9df4d9718803f421e1fb05da84d4c9000a3d6a797b18ddfeefe14a2",
+      "block": 150847284,
+      "gasUsed": "475066",
+      "at": "2026-12-27T03:33:39.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Ana"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 43
+    }
+  ],
+  "rounds": [
+    {
+      "id": 43,
+      "members": [
+        "0x83B72280Ef6488456356C4AB69702192A94AC95e",
+        "0x012B29fBE27D258c728Ce71E8a776c72Df67aC02",
+        "0xFDB190361A62D27C4B78fD8C4956D8a9adD75664",
+        "0x1F22B3524721F7E13782322FDa16EaD7AB17bE85"
+      ],
+      "direction": "supply",
+      "net": "220001595",
+      "unit": "dollar",
+      "settleTx": "0xb0f85c9e6091cb916aafaada2e238a17c986626a248c3a2f0674becf76f86ee0",
+      "venusAmountRaw": "220001595000000000000",
+      "movedTotalDisclosed": "380000000"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Venus was supplied 220.00 within 0.05",
+      "pass": true,
+      "detail": "220.00 U"
+    },
+    {
+      "name": "Ben made nothing private",
+      "pass": true,
+      "detail": "0.00 U"
+    },
+    {
+      "name": "our amounts add up to the public net",
+      "pass": true,
+      "detail": "380.00 in and out, Venus saw 220.00"
+    },
+    {
+      "name": "every member was paid out",
+      "pass": true,
+      "detail": "4 of 4"
+    }
+  ],
+  "notes": "Written from the chain after the browser test that sent these transactions. Decryptions leave no transaction, so they are not listed."
+}

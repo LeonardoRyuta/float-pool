@@ -39,24 +39,24 @@ Every run is counted, failures too; median and worst are over the runs that fini
 
 | What | Runs | Failed | Days | Median | Worst | Last run (UTC) |
 |---|---:|---:|---:|---:|---:|---|
-| Show my balance to the figures on screen | 23 | 0 | 2 | 14.7 s | 18.8 s | 2026-12-27T02:56:59.672Z |
-| round closed to settled, by the chain's clock | 9 | 0 | 2 | 19.0 s | 23.0 s | 2026-12-27T02:17:42.715Z |
+| Show my balance to the figures on screen | 27 | 0 | 2 | 14.7 s | 18.8 s | 2026-12-27T03:35:16.876Z |
+| round closed to settled, by the chain's clock | 10 | 0 | 2 | 19.0 s | 23.0 s | 2026-12-27T03:33:41.690Z |
 | click on Pay to payment sent, injected wallet | 2 | 0 | 1 | 18.5 s | 19.2 s | 2026-12-26T15:49:26.379Z |
 | public exit, all three steps | 2 | 1 | 1 | 36.7 s | 36.7 s | 2026-12-26T15:45:10.000Z |
-| cash-out, both steps | 5 | 0 | 2 | 33.7 s | 36.8 s | 2026-12-27T02:20:19.947Z |
-| encrypt an amount in the browser | 11 | 0 | 2 | 15.9 s | 16.2 s | 2026-12-27T02:17:42.722Z |
+| cash-out, both steps | 6 | 0 | 2 | 34.5 s | 36.8 s | 2026-12-27T03:36:17.816Z |
+| encrypt an amount in the browser | 12 | 0 | 2 | 15.9 s | 16.2 s | 2026-12-27T03:33:41.715Z |
 | Zama's network opens a cash-out or public exit, and it is sent | 2 | 0 | 1 | 13.9 s | 14.0 s | 2026-12-26T15:52:22.415Z |
-| beat A1, whole test | 5 | 0 | 2 | 5.0 s | 5.3 s | 2026-12-27T02:14:54.537Z |
-| Ana clicks Pay to payment sent | 4 | 0 | 2 | 20.5 s | 21.4 s | 2026-12-27T02:15:49.925Z |
-| payment sent to readable on Ben's phone | 4 | 0 | 2 | 16.6 s | 18.2 s | 2026-12-27T02:15:49.929Z |
-| beat A2, whole test | 4 | 0 | 2 | 55.5 s | 56.0 s | 2026-12-27T02:15:49.935Z |
-| Ben leaves to everyone in the netted round is paid out | 4 | 0 | 2 | 126.3 s | 135.6 s | 2026-12-27T02:17:41.458Z |
-| beat A3, whole test | 4 | 0 | 2 | 146.6 s | 155.7 s | 2026-12-27T02:17:59.592Z |
-| beat A4, whole test | 4 | 0 | 2 | 6.3 s | 6.9 s | 2026-12-27T02:18:06.056Z |
-| beat A5, whole test | 4 | 0 | 2 | 51.2 s | 52.6 s | 2026-12-27T02:18:58.020Z |
-| beat A6, whole test | 4 | 1 | 2 | 19.4 s | 20.2 s | 2026-12-27T02:19:09.323Z |
-| beat A7, whole test | 4 | 2 | 2 | 31.1 s | 41.7 s | 2026-12-27T02:19:29.888Z |
-| beat A8, whole test | 4 | 2 | 2 | 58.3 s | 62.5 s | 2026-12-27T02:20:24.063Z |
-| beat A9, whole test | 10 | 0 | 2 | 0.3 s | 0.8 s | 2026-12-27T02:20:25.066Z |
+| beat A1, whole test | 6 | 0 | 2 | 4.8 s | 5.3 s | 2026-12-27T03:31:04.720Z |
+| Ana clicks Pay to payment sent | 5 | 0 | 2 | 19.7 s | 21.4 s | 2026-12-27T03:31:50.328Z |
+| payment sent to readable on Ben's phone | 5 | 0 | 2 | 15.7 s | 18.2 s | 2026-12-27T03:31:50.332Z |
+| beat A2, whole test | 5 | 0 | 2 | 55.4 s | 56.0 s | 2026-12-27T03:31:50.338Z |
+| Ben leaves to everyone in the netted round is paid out | 5 | 0 | 2 | 119.6 s | 135.6 s | 2026-12-27T03:33:40.437Z |
+| beat A3, whole test | 5 | 0 | 2 | 140.1 s | 155.7 s | 2026-12-27T03:33:58.632Z |
+| beat A4, whole test | 5 | 0 | 2 | 6.4 s | 6.9 s | 2026-12-27T03:34:05.473Z |
+| beat A5, whole test | 5 | 0 | 2 | 50.5 s | 52.6 s | 2026-12-27T03:34:53.116Z |
+| beat A6, whole test | 5 | 1 | 2 | 16.4 s | 20.2 s | 2026-12-27T03:35:06.622Z |
+| beat A7, whole test | 5 | 2 | 2 | 20.8 s | 41.7 s | 2026-12-27T03:35:27.462Z |
+| beat A8, whole test | 5 | 2 | 2 | 54.7 s | 62.5 s | 2026-12-27T03:36:22.209Z |
+| beat A9, whole test | 12 | 0 | 2 | 0.3 s | 0.8 s | 2026-12-27T03:36:23.195Z |
 | lone visitor, page load to own balance | 3 | 2 | 1 | 88.4 s | 88.4 s | 2026-12-27T03:00:16.576Z |
 <!-- /e2e -->
