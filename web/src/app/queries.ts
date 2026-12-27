@@ -29,34 +29,47 @@ export const useRound = (d: Deployment | null, id: number | undefined) =>
 export const useChainTime = () =>
   useQuery({ queryKey: ["chain-time"], refetchInterval: EVERY, queryFn: async () => Number((await pc.getBlock()).timestamp) }).data;
 
+/** How many rounds before the last two are looked at. docs/STATES.md says so too. */
 const FAR_BACK = 60;
-const settledUp = new Set<string>(); // nothing of this wallet's waits there, and nothing can be added to a closed round
+const paidUp = new Set<string>(); // nobody's money waits there, and nothing can be added to a closed round
+
+/** One question to the node on the testnet; the local chain has no Multicall3 contract to put them together. */
+const readAll = <T,>(contracts: { address: Address; abi: typeof abis.pool; functionName: string; args: readonly unknown[] }[]) =>
+  (LOCAL ? Promise.all(contracts.map((c) => pc.readContract(c as never))) : pc.multicall({ contracts: contracts as never, allowFailure: false, batchSize: 16_384 })) as Promise<T[]>;
+
+/** `unpaid`: whose money is still in it. `settledAt`: when it was settled, by the chain's clock. */
+export type OlderRound = { round: RoundView; unpaid: Address[]; settledAt?: number };
 
 /**
- * Rounds before the last two that still hold this wallet's money: refused by Venus, say, and waiting for their rescue
- * while newer rounds pass them. Asked round by round, because the page of another browser has no list of its own.
+ * Rounds before the last two that still hold somebody's money: refused by Venus, say, and waiting while newer rounds pass
+ * them. Asked round by round, because the page has no list of its own. Undefined until it is known.
  */
-export function useStuckRounds(d: Deployment | null, who: Address | undefined, current: number | undefined): RoundView[] {
-  return useQuery({
-    queryKey: ["stuck", d?.pool, who, current],
-    enabled: !!d && !!who && !!current && current > 2,
+export function useOlderRounds(d: Deployment | null, current: number | undefined): OlderRound[] | undefined {
+  const { data } = useQuery({
+    queryKey: ["older", d?.pool, current],
+    enabled: !!d && !!current && current > 2,
     refetchInterval: EVERY * 2,
-    placeholderData: (before, query) => (query?.queryKey[2] === who ? before : undefined),
+    placeholderData: (before) => before,
     queryFn: async () => {
-      const key = (id: number) => `${d!.pool}:${who}:${id}`;
-      const ids = Array.from({ length: Math.min(FAR_BACK, current! - 2) }, (_, i) => current! - 2 - i).filter((id) => !settledUp.has(key(id)));
-      const found: RoundView[] = [];
-      for (let i = 0; i < ids.length; i += 10)
-        await Promise.all(
-          ids.slice(i, i + 10).map(async (id) => {
-            const handles = await pc.readContract({ address: d!.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(id), who!] });
-            if (handles.every((h) => /^0x0*$/.test(h))) settledUp.add(key(id));
-            else found.push(await readRound(pc, d!, id));
-          }),
-        );
-      return found.sort((a, b) => b.id - a.id);
+      const ask = <T,>(functionName: string, list: readonly unknown[][]) => readAll<T>(list.map((args) => ({ address: d!.pool, abi: abis.pool, functionName, args })));
+      const key = (id: number) => `${d!.pool}:${id}`;
+      const ids = Array.from({ length: Math.min(FAR_BACK, current! - 2) }, (_, i) => current! - 2 - i).filter((id) => !paidUp.has(key(id)));
+      const members = await ask<readonly Address[]>("membersOf", ids.map((id) => [BigInt(id)]));
+      const seats = ids.flatMap((id, i) => members[i]!.map((who) => ({ id, who })));
+      const pending = await ask<readonly string[]>("pendingOf", seats.map(({ id, who }) => [BigInt(id), who]));
+      const waiting = seats.filter((_, i) => pending[i]!.some((h) => !/^0x0*$/.test(h)));
+      const found = ids.filter((id) => waiting.some((w) => w.id === id));
+      for (const id of ids) if (!found.includes(id)) paidUp.add(key(id));
+      return Promise.all(
+        found.map(async (id): Promise<OlderRound> => {
+          const round = await readRound(pc, d!, id);
+          const settledAt = round.settledBlock ? Number((await pc.getBlock({ blockNumber: BigInt(round.settledBlock) })).timestamp) : undefined;
+          return { round, unpaid: waiting.filter((w) => w.id === id).map((w) => w.who), settledAt };
+        }),
+      );
     },
-  }).data ?? [];
+  });
+  return current && current <= 2 ? [] : data;
 }
 
 /** The newest rounds, current one first. */

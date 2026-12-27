@@ -25,6 +25,8 @@ export type Facts = {
   house?: boolean;
   /** Seconds, by the chain's clock, since the last thing that happened to this round there: its close or its settlement. For an open round, since the one before it closed. */
   since?: number;
+  /** Newer rounds have closed after it. */
+  passed?: boolean;
   /** When rescue begins, as a time of day. */
   rescueAt?: string;
   /** Members whose money is still in the round. Undefined while that is not read. */
@@ -136,7 +138,7 @@ export function statusOf(f: Facts): Status {
         ...base, phase,
         headline: mine ? `Round ${id} is closed. Next: finish it.` : `Round ${id} is closed and waits for someone to finish it.`,
         detail: join(
-          `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled.`.replace("  ", " "),
+          `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled${f.passed ? ", though newer rounds have closed since" : ""}.`.replace("  ", " "),
           recent ? "Whoever closed it may go on and settle it; anyone else can finish it as well." : "Anyone can finish it, and then everyone in it is paid out.",
           keeper && `${keeper.trim()}.`,
           rescueLater, press,
@@ -145,7 +147,7 @@ export function statusOf(f: Facts): Status {
         net: "Net: not on the chain yet. Whoever finishes the round asks Zama's key network for it.",
         outside: "closed, not settled yet",
         steps: { done: 2, now: "Next: work out the difference", spinner: false },
-        because: [chain("rounds(id).state is 1, closedAt against the latest block, deadline ahead"), chain("the net's two handles are marked decryptable by close(), and settle() is open to anyone"), "not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said"],
+        because: [chain("rounds(id).state is 1, closedAt against the latest block, deadline ahead"), ...(f.passed ? [chain("currentRound is two or more ahead of it")] : []), chain("the net's two handles are marked decryptable by close(), and settle() is open to anyone"), "not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said"],
       };
     }
     case "asking": {
@@ -236,6 +238,37 @@ export function statusOf(f: Facts): Status {
       };
     }
   }
+}
+
+// ---------------------------------------------------------------- which round comes first?
+
+export type Seen = {
+  id: number;
+  status: Status;
+  /** This wallet is a member. */
+  mine: boolean;
+  /** The round that is open now. */
+  current?: boolean;
+  /** It is over, and its member has not looked at the result yet. */
+  result?: boolean;
+};
+export type Pick = { id: number; /** Said besides: other rounds that wait. */ also: string };
+
+/**
+ * The round for the box at the top. Your own that waits comes first, the oldest before the newer, but one that Venus has just
+ * refused this page not before one that can go on. Then the open round you are in, then your result, then anybody's round
+ * that has waited a while. `own`: only this wallet's rounds count, for somebody who came to see a payment, and on film.
+ */
+export function pickRound(rounds: Seen[], own: boolean): Pick | null {
+  const rank = (r: Seen) => (r.status.busy ? 0 : r.status.phase === "refused" ? 2 : 1);
+  const waiting = rounds
+    .filter((r) => unfinished(r.status) && (r.mine || r.status.busy || (!own && !r.current && !r.status.recent)))
+    .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+  const first = waiting.find((r) => r.mine) ?? rounds.find((r) => r.mine && r.current) ?? rounds.find((r) => r.mine && r.result) ?? waiting[0];
+  if (!first) return null;
+  const ids = waiting.filter((r) => r !== first).map((r) => r.id).sort((a, b) => a - b);
+  const names = ids.length > 1 ? `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}` : `${ids[0]}`;
+  return { id: first.id, also: ids.length === 0 ? "" : ids.length === 1 ? `Round ${names} waits to be finished as well, further down.` : `Rounds ${names} wait to be finished as well, further down.` };
 }
 
 // ---------------------------------------------------------------- could a new round be finished here?

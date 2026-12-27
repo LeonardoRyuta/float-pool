@@ -1657,3 +1657,21 @@ Open:
 - `wss:` cannot be narrowed in the policy, so a WebSocket opened inside Nym's own worker would not be stopped.
 - Not tried: phones, Firefox, Safari, the live site (not deployed).
 - The site grows from 11.8 to 39.7 MB on the server. Visitors who leave the mode off load 13 KB more.
+## FIX-10: QA round 9 (2026-12-27, branch `fix10`)
+
+Branch `fix10` from 9addc70. No transaction on any public chain, no contract changed, no workflow or setting touched.
+
+| Finding | Status | What changed | Evidence |
+|---|---|---|---|
+| P1-1 an unsettled round older than the previous one is half lost | FIXED | The page reads which of the last 62 rounds still hold somebody's money, for every visitor and not only for its member (one Multicall3 question on the testnet). Such a round has the box at the top, its button and its own panel, and the "could not finish" note stays away | `states.spec` 4 (member, visitor, wallet in neither, member who has joined again); `status.test.ts` |
+| Other states the table lacked | ADDED | Older and closed, refused, late, or settled and unpaid; several at once: `pickRound` in `status.ts` says which is in the box, and the box names the others. 18 situations in the table, each tested | docs/STATES.md, "Several rounds at once"; `status.test.ts` |
+| P2-1 gaps in docs/STATES.md | FIXED | Rows for one member, and for one who is not a house wallet; a payee reads it in the panel; wrong network and no connection | docs/STATES.md |
+| P2-2 repository description | NOT DONE | The owner's GitHub setting | |
+
+Limit, also in docs/STATES.md: a round that has waited through more than 62 newer ones is not found by the page.
+
+Checks on the final code: `pnpm e2e` on a fresh local chain 98 passed, 77 skipped; `pnpm e2e clarity replay shell ux truth` on the chain-97 build 93 passed, 34 skipped; `pnpm test` 34; core 45; keeper 17; `pnpm sim` 34 PASS, exit 0; typecheck of web, e2e and test; `pnpm build`, check-dist, check:commits. The older-rounds read was also run against BSC testnet, read only: 47 rounds in 0.6 s, none waiting.
+
+Scripts: 28 of 28, but on the second run. In the first, "demo:stage --fresh stages right after a rescued round" failed once (`DECRYPTION_FAILED` in a user decryption on the local mock) while a build ran beside it. The same code then passed four times out of four (the whole suite, and that test alone three times). This branch does not touch the code under that test. The cause is not known.
+
+Not tested: an older round on the live chain, because none waits there.

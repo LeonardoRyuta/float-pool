@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { openNote, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { openNote, pickRound, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -13,11 +13,14 @@ const closed: Partial<Facts> = { state: "closed", members: 3, rescueAt: "15:02" 
 const settled: Partial<Facts> = { state: "settled", members: 3 };
 export const STATES: State[] = [
   { key: "empty", title: "Open, nobody in it", facts: { state: "open", members: 0 } },
+  { key: "one", title: "Open, one member", facts: { state: "open", members: 1 } },
   { key: "filling", title: "Open, below the minimum", facts: { state: "open", members: 2 } },
   { key: "ready", title: "Open, minimum reached", facts: { state: "open", members: 3 } },
   { key: "ready-house", title: "Open, minimum reached, both house wallets in it", facts: { state: "open", members: 3, house: true } },
   { key: "closing", title: "Open, minimum reached, this page is closing it", ownOnly: true, facts: { state: "open", members: 3, own: { step: "closing", seconds: 2 } } },
   { key: "closed", title: "Closed, not settled", facts: closed, asked: ["nobody has asked for the net", "somebody else has asked and waits", "somebody else has the net and has not settled", "somebody else's settlement was refused"] },
+  { key: "closed-older", title: "Closed, not settled, and newer rounds have closed since", facts: { ...closed, passed: true }, asked: ["nobody has asked for the net", "somebody else has asked and waits", "somebody else has the net and has not settled", "somebody else's settlement was refused, while later rounds went through"] },
+  { key: "closed-older-house", title: "The same, both house wallets in it", facts: { ...closed, passed: true, house: true } },
   { key: "closed-house", title: "Closed, not settled, both house wallets in it", facts: { ...closed, house: true } },
   { key: "asking", title: "Closed, this page has asked for the net", ownOnly: true, facts: { ...closed, own: { step: "asking", seconds: 8 }, usual: 18 } },
   { key: "asking-long", title: `Closed, this page has asked and has had no answer for ${SLOW_S} s`, ownOnly: true, facts: { ...closed, own: { step: "asking", seconds: 130 }, usual: 18 } },
@@ -25,11 +28,14 @@ export const STATES: State[] = [
   { key: "refused-venus", title: "Closed, this page's settlement was refused: VenusError", facts: { ...closed, refused: { reason: "VenusError", at: "14:05" } } },
   { key: "refused-short", title: "Closed, this page's settlement was refused: VenusShortfall", facts: { ...closed, refused: { reason: "VenusShortfall", at: "14:05" } } },
   { key: "refused-rate", title: "Closed, this page's settlement was refused: RateMoved", facts: { ...closed, refused: { reason: "RateMoved", at: "14:05" } } },
+  { key: "refused-older", title: "The same, and newer rounds have closed since", facts: { ...closed, passed: true, refused: { reason: "RateMoved", at: "14:05" } } },
   { key: "late", title: "Closed, past the deadline", facts: { ...closed, rescueOpen: true } },
+  { key: "late-older", title: "Closed, past the deadline, and newer rounds have closed since", facts: { ...closed, rescueOpen: true, passed: true } },
   { key: "rescuing", title: "Closed, past the deadline, this page is rescuing it", ownOnly: true, facts: { ...closed, rescueOpen: true, own: { step: "paying", seconds: 3 } } },
   { key: "rescued", title: "Rescued", facts: { ...closed, rescueOpen: true, rescued: true } },
   { key: "settled", title: "Settled, who has been paid is not read yet", facts: settled },
   { key: "unpaid", title: "Settled, two members not paid", facts: { ...settled, unpaid: 2 }, member: { owed: true } },
+  { key: "unpaid-older", title: "Settled, two members not paid, and newer rounds have closed since", facts: { ...settled, unpaid: 2, passed: true }, member: { owed: true } },
   { key: "unpaid-not-me", title: "Settled, this member paid and another not", facts: { ...settled, unpaid: 1 } },
   { key: "paying", title: "Settled, this page is paying out", ownOnly: true, facts: { ...settled, unpaid: 2, own: { step: "paying", seconds: 3 } }, member: { owed: true } },
   { key: "paid", title: "Settled, everyone paid", facts: { ...settled, unpaid: 0 } },
@@ -51,16 +57,48 @@ export const NOTES: { facts: OpenFacts; says: string }[] = [0, 1, 2].flatMap((me
   (["enough", "unsure", "none"] as const).flatMap((company) =>
     [false, true].flatMap((unfinished) =>
       [false, true].flatMap((mine) =>
-        [false, true].map((settledIn) => {
-          const facts: OpenFacts = { id: 47, members, minMembers: 3, mine, seated: members === 1 && !mine ? 1 : 0, company, before: 46, unfinished, settledIn };
-          const note = openNote(facts);
-          return { facts, says: note ? `${note.title ? `**${note.title}.** ` : ""}${note.text}` : "" };
-        }),
+        [false, true].flatMap((settledIn) =>
+          // The one other member can be a house wallet or anybody.
+          (members === 1 && !mine ? [0, 1] : [0]).map((seated) => {
+            const facts: OpenFacts = { id: 47, members, minMembers: 3, mine, seated, company, before: 46, unfinished, settledIn };
+            const note = openNote(facts);
+            return { facts, says: note ? `${note.title ? `**${note.title}.** ` : ""}${note.text}` : "" };
+          }),
+        ),
       ),
     ),
   ),
   // Whoever is in the round makes it one; with the visitor's own seat two others are enough.
 ).filter(({ facts: f }) => !(f.mine && f.members === 0) && (f.company === "enough") === (f.members + (f.mine ? 0 : 1) >= f.minMembers));
+
+/** Several rounds at once: which one the box at the top is about. Round 47 is open; 46 closed last; 44 and 45 are older. */
+const at = (id: number, viewer: Viewer, facts: Partial<Facts>, more: Partial<Seen> = {}): Seen => ({
+  id, mine: viewer === "member", current: id === 47,
+  status: statusOf({ id, minMembers: 3, members: 3, state: "closed", viewer, since: 1_200, passed: id < 46, rescueAt: "15:02", ...facts }), ...more,
+});
+const open2: Partial<Facts> = { state: "open", members: 2 };
+const done: Partial<Facts> = { state: "settled", unpaid: 0 };
+const refused: Partial<Facts> = { refused: { reason: "VenusError", at: "14:05" } };
+export const PICKS: { who: Viewer; when: string; rounds: Seen[]; own?: boolean; box: number | null; also: number[] }[] = [
+  { who: "member", when: "in 45, which waits; 46 is settled", rounds: [at(45, "member", {}), at(46, "other", done), at(47, "other", open2)], box: 45, also: [] },
+  { who: "visitor", when: "45 waits; 46 is settled", rounds: [at(45, "visitor", {}), at(46, "visitor", done), at(47, "visitor", open2)], box: 45, also: [] },
+  { who: "other", when: "45 waits; 46 is settled", rounds: [at(45, "other", {}), at(46, "other", done), at(47, "other", open2)], box: 45, also: [] },
+  { who: "other", when: "45 is past its deadline; 46 is settled", rounds: [at(45, "other", { rescueOpen: true }), at(46, "other", done), at(47, "other", open2)], box: 45, also: [] },
+  { who: "member", when: "in 45, which waits, and in the open round", rounds: [at(45, "member", {}), at(46, "other", done), at(47, "member", open2)], box: 45, also: [] },
+  { who: "member", when: "in 45, which waits, and in the open round, which can close", rounds: [at(45, "member", {}), at(46, "other", done), at(47, "member", { state: "open" })], box: 45, also: [47] },
+  { who: "member", when: "in 45, which Venus refused this page, and in the open round, which can close", rounds: [at(45, "member", refused), at(46, "other", done), at(47, "member", { state: "open" })], box: 47, also: [45] },
+  { who: "member", when: "in the open round only; 45 waits", rounds: [at(45, "other", {}), at(46, "other", done), at(47, "member", open2)], box: 47, also: [45] },
+  { who: "member", when: "in 46, settled and paid, balance not opened yet; 45 waits", rounds: [at(45, "other", {}), at(46, "member", done, { result: true }), at(47, "other", open2)], box: 46, also: [45] },
+  { who: "member", when: "in 46; 44, 45 and 46 wait", rounds: [at(44, "other", {}), at(45, "other", {}), at(46, "member", {}), at(47, "other", open2)], box: 46, also: [44, 45] },
+  { who: "member", when: "in 45 and 46, both wait", rounds: [at(45, "member", {}), at(46, "member", {}), at(47, "other", open2)], box: 45, also: [46] },
+  { who: "member", when: "in 45 and 46, both wait, and this page is finishing 46", rounds: [at(45, "member", {}), at(46, "member", { own: { step: "asking", seconds: 3 } }), at(47, "other", open2)], box: 46, also: [45] },
+  { who: "visitor", when: "44, 45 and 46 wait", rounds: [at(44, "visitor", {}), at(45, "visitor", {}), at(46, "visitor", {}), at(47, "visitor", open2)], box: 44, also: [45, 46] },
+  { who: "other", when: "45 waits; 46 closed seconds ago", rounds: [at(45, "other", {}), at(46, "other", { since: 12 }), at(47, "other", open2)], box: 45, also: [] },
+  { who: "other", when: "46 closed seconds ago", rounds: [at(46, "other", { since: 12 }), at(47, "other", open2)], box: null, also: [] },
+  { who: "other", when: "the open round can close", rounds: [at(46, "other", done), at(47, "other", { state: "open" })], box: null, also: [] },
+  { who: "payee", when: "45 waits", rounds: [at(45, "payee", {}), at(46, "payee", done), at(47, "payee", open2)], own: true, box: null, also: [] },
+  { who: "visitor", when: "nothing waits", rounds: [at(46, "visitor", done), at(47, "visitor", open2)], box: null, also: [] },
+];
 
 const ACTION: Record<string, string> = {
   finish: "Finish this round", retry: "Try to settle it again", payout: "Pay out this round", rescue: "Rescue round 46", "take-back": "Take it back; See the round", balance: "Open my balance", wallet: "Choose a wallet", null: "none",
@@ -95,7 +133,11 @@ export function markdown(): string {
     "",
     "Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet cannot be at work, so those rows are missing.",
     "",
-    "The sentence is in the box at the top (`next-step`) for a member, and for everybody else once a round has waited unfinished and not lately; otherwise in the panel of that round. Settled and paid-out rounds of others show only the tag \"settled\" there. An empty open round shows \"0 of 3 members needed to close\". While we record a film (`?capture=1`) the box is for members only and has no pay-out button.",
+    "The sentence is in the box at the top (`next-step`) for the round that comes first, and in the panel of its own for any other. Which one comes first is the second table from the end. Settled and paid-out rounds of others show only the tag \"settled\" there. An empty open round shows \"0 of 3 members needed to close\". Older rounds have a panel only while somebody's money is in them. While we record a film (`?capture=1`) only this wallet's own rounds are in the box or among the older panels, and there is no pay-out button in the box.",
+    "",
+    "Two things come on top of any row. A browser wallet on another network is asked to switch when a button is pressed; the sentence stays as it is. When the chain cannot be reached, a panel at the top says so, and that the figures may be old.",
+    "",
+    "The page looks at the last 62 rounds. One that has waited for longer than that is not offered or counted.",
     "",
   ];
   STATES.forEach((state) => {
@@ -106,10 +148,18 @@ export function markdown(): string {
     lines.push("| Who looks | Lately | Sentence | Button | Why it is true |", "|---|---|---|---|---|", ...rows(state), "");
   });
   lines.push(
+    "## Several rounds at once: which one is in the box?", "",
+    "Round 47 is open, 46 closed last, 44 and 45 before that. \"Waits\" means closed and not settled, past its deadline, or settled and not paid out. Own rounds that wait come first, the oldest before the newer; one that was refused this page comes after one that can go on. Then the open round this wallet is in, then its result, then anybody's round, unless its last step was lately. Every other round that waits has its sentence and button in its own panel, and the box names it.", "",
+    "| Who looks | Rounds | In the box | Said besides |", "|---|---|---|---|",
+    ...PICKS.map((p) => {
+      const pick = pickRound(p.rounds, !!p.own);
+      return `| ${WHO[p.who]} | ${p.when} | ${pick ? `round ${pick.id}: **${p.rounds.find((r) => r.id === pick.id)!.status.headline}**` : "no box"} | ${pick?.also || "nothing"} |`;
+    }),
+    "",
     "## The note above everything: could a new round be finished?", "",
-    "Round 47 is open and round 46 is the one before. The note never shows while an earlier round waits to be finished: that one comes first.", "",
+    "Round 47 is open and round 46 is the one before. The note never shows while any earlier round waits to be finished, whoever is in it: that one comes first.", "",
     "| In round 47 | This visitor in it | House could come back | Earlier round unfinished | Was in the last round, or came to see a payment | Note |", "|---|---|---|---|---|---|",
-    ...NOTES.map(({ facts: f, says }) => `| ${f.members}${f.seated ? " (a house wallet)" : ""} | ${f.mine ? "yes" : "no"} | ${f.company === "unsure" ? "if the keeper runs" : f.company === "none" ? "no sign" : "not needed"} | ${f.unfinished ? "yes" : "no"} | ${f.settledIn ? "yes" : "no"} | ${says || "none"} |`),
+    ...NOTES.map(({ facts: f, says }) => `| ${f.members}${f.members !== 1 || f.mine ? "" : f.seated ? " (a house wallet)" : " (not a house wallet)"} | ${f.mine ? "yes" : "no"} | ${f.company === "unsure" ? "if the keeper runs" : f.company === "none" ? "no sign" : "not needed"} | ${f.unfinished ? "yes" : "no"} | ${f.settledIn ? "yes" : "no"} | ${says || "none"} |`),
     "",
     "Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); \"has just closed\" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.", "",
   );
