@@ -4,9 +4,10 @@ import type { Address, Hash } from "@float/core";
 import { useMemo, useSyncExternalStore } from "react";
 import { CHAIN_ID } from "../../app/env";
 
-/** Dollar units as decimal strings: JSON has no bigint. */
-export type Payment = { hash: Hash; to: Address; dollarUnits: string; at: string };
-export type Unfinished = { kind: "cashOut" | "publicExit"; requestId: Hash; dollarUnits: string };
+/** Amounts are decimal strings: JSON has no bigint. `dollarUnits`: what was asked for. `moved`: what the transaction moved, read back from the chain; absent until it is. `rate`: Venus's, then. */
+export type Payment = { hash: Hash; to: Address; dollarUnits: string; at: string; rate?: string; moved?: string };
+/** `tx`: the first step, kept from the moment it is sent. Its receipt has the `requestId`. */
+export type Unfinished = { kind: "cashOut" | "publicExit"; tx?: Hash; requestId?: Hash; dollarUnits: string };
 export type MemberRecord = {
   payments: Payment[];
   /** By round id. Cleared when the member leaves with everything. */

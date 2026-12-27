@@ -61,6 +61,7 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
   const rate = usePool(d).data?.exchangeRate;
   const { figures, wanted } = useFigures();
   const [asking, setAsking] = useState(false);
+  const earlier = !!useRecord(d?.pool, signer?.address).unfinished && !task;
   const all = figures && rate ? sharesToDollars(figures.shareUnits, rate) : null;
   const shown = fromRound === undefined ? (amount ?? all) : amount;
   const risks = useRevealRisk(asking ? shown : null, fromRound === undefined ? "pool" : "round");
@@ -72,7 +73,7 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
     <div className="leave-public">
       {!asking ? (
         <>
-          <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || !!task} onClick={() => setAsking(true)}>
+          <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || !!task || earlier} onClick={() => setAsking(true)}>
             Leave now, in public
           </button>
           {!wanted && <AsksToShow />}
@@ -87,7 +88,7 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
           <Asks tx={fromRound === undefined ? 3 : 4} opens={fromRound === undefined ? ["shares"] : ["shares", "pool"]} />
           <p className="buttons">
             <button
-              type="button" className="button secondary" data-testid="leave-public-confirm" disabled={!!task || risks === null}
+              type="button" className="button secondary" data-testid="leave-public-confirm" disabled={!!task || earlier || risks === null}
               onClick={async () => {
                 if (await run(ID, "Reading your pool balance", (s) => leaveInPublic(s, amount, fromRound))) setAsking(false);
               }}

@@ -5,23 +5,31 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOpenCard } from "../../app/card";
+import { byLead } from "../../app/cast";
 import { pc } from "../../app/env";
 import { SealedAmount } from "../../components/SealedAmount";
 import type { Replay } from "./data";
 
 type Found = { replay: Replay; step: EvidenceStep };
 const CHOSEN = "an amount we chose (not readable on chain)";
+const WORDS = ["no", "one", "two", "three", "four", "five"];
 const usd = (units: string | bigint) => `${formatDollars(BigInt(units))} U`;
 
 /** The three parts, or null while one of them has no recorded run. */
 export function findStory(all: Replay[]) {
   const real = all.filter((r) => !r.fixture);
-  const find = (test: (s: EvidenceStep) => boolean): Found | undefined => {
-    for (const replay of real) for (const step of replay.run.steps) if (step.tx && step.expectStatus === "success" && test(step)) return { replay, step };
+  const find = (test: (s: EvidenceStep) => boolean, among = real): Found | undefined => {
+    for (const replay of among) for (const step of replay.run.steps) if (step.tx && step.expectStatus === "success" && test(step)) return { replay, step };
   };
-  const pay = find((s) => s.kind === "pay" && s.public.to === "Ben" && !!s.disclosedByUs?.payDollarUnits);
-  const netted = real.find((r) => r.run.name.startsWith("netted") && r.run.rounds[0]?.settleTx);
-  const cash = find((s) => s.kind === "cashOutFinalize" && s.actor === "Ben" && !!s.public.cashOutDollarUnits);
+  const netted = real.filter((r) => r.run.name.startsWith("netted") && r.run.rounds[0]?.settleTx).sort((a, b) => byLead(a.run, b.run))[0];
+  // Every staged cast has a Ben of its own. The three parts are about one of them: the one in the netted round.
+  const ben = (r?: Replay) => r?.run.wallets.find((w) => w.label === "Ben")?.address.toLowerCase();
+  const same = (test: (s: EvidenceStep) => boolean) => {
+    const own = real.filter((r) => ben(netted) && ben(r) === ben(netted));
+    return find(test, own) ?? find(test);
+  };
+  const pay = same((s) => s.kind === "pay" && s.public.to === "Ben" && !!s.disclosedByUs?.payDollarUnits);
+  const cash = same((s) => s.kind === "cashOutFinalize" && s.actor === "Ben" && !!s.public.cashOutDollarUnits);
   return pay && netted && cash ? { pay, netted, cash } : null;
 }
 
@@ -44,6 +52,7 @@ export function Story({ story: { pay, netted, cash } }: { story: NonNullable<Ret
   const { id, settleTx } = run.rounds[0]!;
   const cast = castFromRuns([run]);
   const ours = Object.entries(cast.disclosed).find(([k]) => k.toLowerCase() === `${run.deployment.pool}:${id}`.toLowerCase())?.[1];
+  const others = Object.keys(ours?.joins ?? {}).length;
   const sum = (side: Record<string, string> | undefined) => formatDollars(Object.values(side ?? {}).reduce((t, v) => t + BigInt(v), 0n));
   const seen = useQuery({
     queryKey: ["story-round", run.name, id],
@@ -60,7 +69,7 @@ export function Story({ story: { pay, netted, cash } }: { story: NonNullable<Ret
           {sum(ours?.joins)} in, {sum(ours?.exits)} out, all sealed. <b className="moved-net">Venus saw {seen.data ? formatDollars(seen.data.seenDollarUnits) : formatDollars(BigInt(run.rounds[0]!.net))}.</b>
         </p>
         <p>
-          {pay.step.public.to} left with what he was paid while two others added dollars. In and out are{" "}
+          {pay.step.public.to} left with what he was paid while {WORDS[others] ?? others} others added dollars. In and out are{" "}
           <span className="disclosed">amounts we chose (not readable on chain)</span>.{" "}
           {seen.isError ? "The round could not be read from the chain just now." : !seen.data ? "Reading the round from the chain…" : seen.data.matchesChain ? "They add up to the net that the chain shows." : "They do NOT add up to the net that the chain shows."}
         </p>

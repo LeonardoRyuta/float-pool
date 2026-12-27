@@ -35,6 +35,8 @@ export type Session = {
   phase(text: string | undefined): void;
   step(text: string, usual?: string): void;
   record(hash: Hash, title: string, detail?: string): void;
+  /** Called with the hash of every transaction from now on, before its receipt is there. */
+  onSent(f: ((hash: Hash) => void) | undefined): void;
   /** True from the moment the wallet was first asked to send something. */
   sending(): boolean;
 };
@@ -83,14 +85,18 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     },
   };
   let sending = false;
+  let onSent: ((hash: Hash) => void) | undefined;
   const writeContract = (async (call: Parameters<Signer["walletClient"]["writeContract"]>[0]) => {
     sending = true;
-    return signer.walletClient.writeContract(call);
+    const hash = await signer.walletClient.writeContract(call);
+    onSent?.(hash);
+    return hash;
   }) as Signer["walletClient"]["writeContract"];
   const context = { pc, wc: { ...signer.walletClient, writeContract }, zama, d };
   return {
     d, me, zama, step,
     patience: (ms) => (patience = ms),
+    onSent: (f) => (onSent = f),
     sending: () => sending,
     a: actions(context),
     exit: publicExit(context),
@@ -151,7 +157,9 @@ export function explain(error: unknown, sending = false): string {
     // A bare revert of the token below (two tabs spending the same dollars, say) has no name; its bytes help nobody.
     if (revert && !known && !revert.reason)
       return `The contract refused this step, so it moved nothing. ${sending ? "Steps before it may have gone through. " : ""}This wallet may have acted in another tab or window: look at your balance, then try again.`;
-    return `${known || error.shortMessage.split("\n")[0]}`.replace(/\.?$/, ".");
+    const said = `${known || error.shortMessage.split("\n")[0]}`.replace(/\.?$/, ".");
+    // Such as "nonce too low": the node may have the transaction already, or this wallet sent another one just before.
+    return sending && !revert ? `${said} ${after}` : said;
   }
   const text = (error instanceof Error ? error.message : String(error)).split("\n")[0]!;
   // The core library checks amounts against the decrypted balance before it sends.
@@ -164,7 +172,7 @@ export function useRun() {
   const { signer } = useSigner();
   const queries = useQueryClient();
   return useCallback(
-    async (key: string, first: string, work: (s: Session) => Promise<void>): Promise<boolean> => {
+    async (key: string, first: string, work: (s: Session) => Promise<unknown>): Promise<boolean> => {
       const d = shownDeployment();
       if (!signer || !d || task) return false;
       const errorKey = `${signer.address}:${key}`;

@@ -3,6 +3,7 @@ import { formatDollars, RAW_PER_DOLLAR_UNIT, txUrl } from "@float/core";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { byLead } from "../../app/cast";
 import { LOCAL } from "../../app/env";
 import { Fold } from "../../components/Fold";
 import { FIXTURE_LABEL, isMain, plainWords, replays, resultOf, storyOf, titleOf, type Replay } from "./data";
@@ -107,7 +108,7 @@ export function ReplayPage() {
   const story = name ? null : findStory(all);
   // The netted round is the one to see first; a fixture is never chosen over a real run.
   const real = all.filter((r) => !r.fixture);
-  const chosen = name ? all.find((r) => r.run.name === name) : (real.find((r) => r.run.name.startsWith("netted")) ?? real[0] ?? all[0]);
+  const chosen = name ? all.find((r) => r.run.name === name) : (real.filter((r) => r.run.name.startsWith("netted")).sort((a, b) => byLead(a.run, b.run))[0] ?? real[0] ?? all[0]);
   return (
     <main className="replay">
       {chosen?.fixture && (

@@ -1,18 +1,21 @@
 // Three ways in. The plumbing is app/signer.tsx.
-import { LOCAL, onRescueDemo } from "../../app/env";
-import { ReplayHint } from "../../components/ReplayLink";
+import { LOCAL, onRescueDemo, shownDeployment } from "../../app/env";
+import { hasReplay, ReplayHint } from "../../components/ReplayLink";
 import { useSigner } from "../../app/signer";
+import { useCompany } from "../round/company";
 import "./wallets.css";
 
 export function WalletChooser() {
-  const { guests, fuel, useGuest: pickGuest, connectInjected, createThrowaway } = useSigner();
+  const { guests, fuel, useGuest: pickGuest, connectInjected, createThrowaway, hasThrowaway } = useSigner();
   const used = !!fuel && guests.length > 0 && guests.every((g) => fuel.guests[g.address] === false);
+  // With nobody to finish a round with, the replay above is the thing to do first.
+  const lonely = useCompany(shownDeployment())?.state === "none" && hasReplay;
   return (
     <section className="panel" aria-labelledby="choose-wallet">
       <h2 id="choose-wallet">Choose a wallet</h2>
       <ul className="wallets">
         <li>
-          <button className="button" data-testid="wallet-guest" disabled={guests.length === 0 || used} onClick={pickGuest}>Use a guest wallet</button>
+          <button className={`button ${lonely ? "secondary" : ""}`} data-testid="wallet-guest" disabled={guests.length === 0 || used} onClick={pickGuest}>Use a guest wallet</button>
           <p>
             {used
               ? "Not available right now: earlier visitors have used up the test BNB of every guest wallet, and our refill is limited per day."
@@ -26,11 +29,14 @@ export function WalletChooser() {
           <p>{LOCAL ? "Your browser wallet on the local chain." : "Your browser wallet on BSC testnet. You need a little test BNB for fees."}</p>
         </li>
         <li>
-          <button className="button secondary" data-testid="wallet-throwaway" onClick={createThrowaway}>Create a throwaway wallet in this tab</button>
-          <p>New and empty: send it a little test BNB first. Its key stays in this tab and is gone when you close it.</p>
+          <button className="button secondary" data-testid="wallet-throwaway" onClick={createThrowaway}>{hasThrowaway ? "Back to my throwaway wallet" : "Create a throwaway wallet in this tab"}</button>
+          <p>
+            {hasThrowaway ? "The one you made in this tab, with whatever it holds." : "New and empty: send it a little test BNB first."} Its key stays in
+            this tab and is gone when you close it.
+          </p>
         </li>
       </ul>
-      <ReplayHint after="instead." />
+      {!lonely && <ReplayHint after="instead." />}
     </section>
   );
 }

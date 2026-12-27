@@ -3,11 +3,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { abis, disclosedKey, dollarsToShares, exchangeRate, WEB_RPCS_97, type EvidenceRun } from "@float/core";
 import type { Page } from "@playwright/test";
-import { createWalletClient, http, parseAbi, toFunctionSelector, type AbiFunction } from "viem";
+import { createWalletClient, encodeFunctionResult, http, parseAbi, toFunctionSelector, type AbiFunction } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
-import { addToPool, as, d, dev, DOLLAR, emptyRound, gas, giveBalance, HOUSE, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, gas, giveBalance, HOUSE, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 
 const opacity = (page: Page, id: string) => page.getByTestId(id).evaluate((e) => {
   let o = 1;
@@ -210,9 +210,16 @@ test.describe("clarity", () => {
   });
 
   test("with nobody to finish a round with, the page says so before anything is added, and stops when the house is there", async ({ page }) => {
+    await seatHouse();
     await emptyRound();
     await page.goto("/#/app");
     const note = page.getByTestId("no-company");
+    // The round with the house in it closed just now, as after every successful visit: no alarm, the house is coming back.
+    await expect(page.getByTestId("house-returning")).toContainText("take their seats again about a minute after a close", { timeout: 45_000 });
+    await expect(note).toHaveCount(0);
+    await shot(page, "house-returning");
+    await advance(200); // and nobody came
+    await expect(page.getByTestId("house-returning")).toHaveCount(0, { timeout: 45_000 });
     await expect(note).toContainText("You could not finish a round here right now", { timeout: 45_000 });
     await expect(note).toContainText("nobody is in the open one");
     await expect(note).toContainText("until 2 more members join besides you");
@@ -324,7 +331,24 @@ test.describe("clarity on recorded runs", () => {
   test("home says whose wallets are on it before anything is opened", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("ours-label")).toHaveText("All wallets on this screen are ours (test wallets).");
-    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours put in 300.00 U");
+    await expect(page.getByTestId("net-line")).toContainText("four test wallets of ours in one round. Three put in 300.00 U, one took out 80.00");
+  });
+
+  test("with nobody to finish a round with, watching a recorded one is the first thing to do", async ({ page }) => {
+    const members = toFunctionSelector("function membersOf(uint256)");
+    await page.route(isRpc, async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.method !== "eth_call" || !(body.params[0].data ?? body.params[0].input)?.startsWith(members)) return route.continue();
+      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: encodeFunctionResult({ abi: abis.pool, functionName: "membersOf", result: [] } as never) } });
+    });
+    await page.goto("/#/app");
+    const replay = page.getByTestId("replay-instead");
+    await expect(replay).toHaveText("Watch a real round (no wallet)", { timeout: 60_000 });
+    await expect(replay).toHaveClass("button");
+    await expect(page.getByTestId("wallet-guest")).toHaveClass(/secondary/);
+    await shot(page, "replay-instead");
+    await replay.click();
+    await expect(page.getByTestId("replay-story")).toBeVisible();
   });
 
   test("the site goes on when the first node does not answer", async ({ page }) => {

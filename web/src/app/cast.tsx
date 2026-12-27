@@ -13,6 +13,14 @@ const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, i
 /** Recorded on BSC testnet, so the local mock build, which cannot check them against its chain, shows none. */
 export const bundledRuns = (LOCAL ? [] : Object.values(files).filter((run) => validateRun(run).length === 0)) as EvidenceRun[];
 
+/**
+ * The netted round that the home page and the replay lead with. It has four members: in a round of three, a joiner who paid
+ * the leaver can work out what the other joiner put in, so that is not the example to give.
+ */
+export const LEAD_RUN = "netted-07";
+/** The lead run first, then the other netted ones. */
+export const byLead = (a: { name: string }, b: { name: string }) => Number(b.name === LEAD_RUN) - Number(a.name === LEAD_RUN);
+
 /** By address, not by label: every staged cast has an Ana, and only one of them is in a given run. */
 export function recordedPosition(who: Address) {
   // Only for the wallets that never leave. The others have joined and left in several runs, and a run knows only its own steps.

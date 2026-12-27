@@ -39,6 +39,10 @@ export async function as(account: Account, on: Deployment = d) {
   return actions({ pc, wc, d: on, zama: { ...zama, userDecrypt } });
 }
 export const gas = (who: Address) => pc.request({ method: "hardhat_setBalance", params: [who, toHex(parseEther("1"))] } as never);
+export const advance = async (seconds: number) => {
+  await pc.request({ method: "evm_increaseTime", params: [seconds] } as never);
+  await pc.request({ method: "evm_mine", params: [] } as never);
+};
 export const openRound = async () => readRound(pc, d, Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })));
 
 export async function joinAs(account: Account, dollars: bigint, on: Deployment = d) {

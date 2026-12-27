@@ -82,7 +82,7 @@ test.describe("golden path", () => {
       return notChecked("the public payment's explorer card, and the 300 / 80 / 220 line: both come from recorded testnet runs");
     }
     await expect(plain).toContainText("Plain Co. paid");
-    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours put in 300.00 U and took out 80.00");
+    await expect(page.getByTestId("net-line")).toContainText("four test wallets of ours in one round. Three put in 300.00 U, one took out 80.00");
     await expect(page.getByTestId("net-line-label")).toContainText("(amounts we chose, not readable on chain)");
     await readCard(page, plain.getByRole("button", { name: "What the explorer shows" }));
     await expect(card(page)).toContainText("Plain Co.");
@@ -101,7 +101,7 @@ test.describe("golden path", () => {
     await readCard(page, page.getByTestId("net-line").getByRole("button"));
     await expect(page.getByTestId("explorer-venus-row")).toContainText("220.00 U supplied");
     await picture(page, "A1", "netted-card", "Presses the 220.00 in the proof line", [card(page)]);
-    const settled = JSON.parse(readFileSync(join(ROOT, "evidence/runs/netted-01.json"), "utf8")).rounds[0].settleTx;
+    const settled = JSON.parse(readFileSync(join(ROOT, "evidence/runs/netted-07.json"), "utf8")).rounds[0].settleTx;
     await expect(page.getByTestId("net-line-tx")).toHaveAttribute("href", txUrl(settled));
     await expect(page.locator("main")).not.toContainText(/example|illustration|mock/i);
   });

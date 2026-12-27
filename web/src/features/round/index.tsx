@@ -1,17 +1,16 @@
 // Under each round: who can work out what, and what you can do about it. Take back, close (or be told why not), finish,
 // and the slow-network message.
 import { formatDollars, inferences, sharesToDollars, type Address, type Deployment, type RoundView } from "@float/core";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
-import { captureMode, pc } from "../../app/env";
-import { usePool } from "../../app/queries";
+import { captureMode } from "../../app/env";
+import { useChainTime, usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useOwnPending } from "../../app/stores";
 import { Fold } from "../../components/Fold";
 import { Asks, AsksToFinish } from "../actions/asks";
-import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
+import { houseOf, useRoundKinds } from "../actions/figures";
 import { takeBack } from "../actions/money";
 import { Progress } from "../actions/parts";
 import { LeaveInPublic } from "../actions/reveal";
@@ -128,17 +127,13 @@ function TakeBack({ round }: { round: RoundView }) {
   );
 }
 
-/** Seconds, by the chain's clock: a visitor's own may be wrong, and the round's times are the chain's. */
-const useChainTime = () =>
-  useQuery({ queryKey: ["chain-time"], refetchInterval: EVERY, queryFn: async () => Number((await pc.getBlock()).timestamp) }).data;
-
 function Slow({ round }: { round: RoundView }) {
   const now = useChainTime();
   if (round.rescueOpen || !round.closedAt || !round.deadline || !now || now - round.closedAt < SLOW_AFTER_S) return null;
   const at = new Date(round.deadline * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return (
     <p className="warn" role="status" data-testid="slow-state">
-      Zama's network is slow. Your money is safe. If this round is not settled by {at}, anyone can press Rescue and you get your exact
+      This takes longer than usual: Zama's network is slow, or Venus refuses the transfer. Your money is safe. If this round is not settled by {at}, anyone can press Rescue and you get your exact
       amount back.
     </p>
   );

@@ -1,6 +1,6 @@
 // Public chain reads, refreshed on a timer. No indexer and no server.
 import {
-  readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type RoundView,
+  abis, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type RoundView,
 } from "@float/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { LOCAL, pc, VENUS_VU } from "./env";
@@ -26,6 +26,40 @@ export const useRound = (d: Deployment | null, id: number | undefined) =>
     enabled: !!d && !!id,
     refetchInterval: EVERY,
   });
+
+/** Seconds, by the chain's clock: a visitor's own may be wrong, and a round's times are the chain's. */
+export const useChainTime = () =>
+  useQuery({ queryKey: ["chain-time"], refetchInterval: EVERY, queryFn: async () => Number((await pc.getBlock()).timestamp) }).data;
+
+const FAR_BACK = 60;
+const settledUp = new Set<string>(); // nothing of this wallet's waits there, and nothing can be added to a closed round
+
+/**
+ * Rounds before the last two that still hold this wallet's money: refused by Venus, say, and waiting for their rescue
+ * while newer rounds pass them. Asked round by round, because the page of another browser has no list of its own.
+ */
+export function useStuckRounds(d: Deployment | null, who: Address | undefined, current: number | undefined): RoundView[] {
+  return useQuery({
+    queryKey: ["stuck", d?.pool, who, current],
+    enabled: !!d && !!who && !!current && current > 2,
+    refetchInterval: EVERY * 2,
+    placeholderData: (before, query) => (query?.queryKey[2] === who ? before : undefined),
+    queryFn: async () => {
+      const key = (id: number) => `${d!.pool}:${who}:${id}`;
+      const ids = Array.from({ length: Math.min(FAR_BACK, current! - 2) }, (_, i) => current! - 2 - i).filter((id) => !settledUp.has(key(id)));
+      const found: RoundView[] = [];
+      for (let i = 0; i < ids.length; i += 10)
+        await Promise.all(
+          ids.slice(i, i + 10).map(async (id) => {
+            const handles = await pc.readContract({ address: d!.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(id), who!] });
+            if (handles.every((h) => /^0x0*$/.test(h))) settledUp.add(key(id));
+            else found.push(await readRound(pc, d!, id));
+          }),
+        );
+      return found.sort((a, b) => b.id - a.id);
+    },
+  }).data ?? [];
+}
 
 /** The newest rounds, current one first. */
 export function useRecentRounds(d: Deployment | null, current: number | undefined, count = 6): RoundView[] {

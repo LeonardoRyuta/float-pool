@@ -2,10 +2,10 @@
 import {
   abis, dollarsToShares, exchangeRate, formatDollars, sharesToDollars, type Address, type Deployment, type Hash,
 } from "@float/core";
-import { parseEventLogs, zeroAddress } from "viem";
+import { parseEventLogs, TransactionNotFoundError, zeroAddress } from "viem";
 import { pc } from "../../app/env";
 import { ownPending, setOwnPending, type OwnPending } from "../../app/stores";
-import { readRecord, updateRecord } from "./member";
+import { readRecord, updateRecord, type Unfinished } from "./member";
 import type { Session } from "./session";
 
 /** "100" or "100.50" as dollar units; null when it is not an amount. */
@@ -24,51 +24,79 @@ async function roundOf(d: Deployment, hash: Hash): Promise<number> {
   return Number((event.args as { round: bigint }).round);
 }
 
+/** Shown as the reason an action failed. The transaction itself succeeded, so it is in the list of transactions. */
+const nothingMoved = (more = "") =>
+  new Error(`Nothing moved. The transaction went through, but this wallet no longer held that much by then: it was used somewhere else a moment before${more}`);
+
 /**
- * What the pool really holds for this member in a round. It is what arrived, not what was typed. The key network may
- * need a moment before it can open a value this new; the money has moved, so after fifteen seconds this gives up and the row
- * keeps its "Show mine" button.
+ * What the pool really holds for this member in a round, and what this one transaction moved. A private transfer above the
+ * balance succeeds and moves zero, so the figure is always read back and never the one that was typed. The key network may
+ * need a moment before it can open a value this new; after fifteen seconds this gives up (`null`) and the row keeps its
+ * "Show mine" button.
  */
-async function openOwnPending(s: Session, round: number, tx: Hash, side: keyof OwnPending) {
+async function openOwnPending(s: Session, round: number, tx: Hash, side: keyof OwnPending): Promise<bigint | null> {
   s.patience(15_000);
+  const before = ownPending(s.d.pool, round, s.me) ?? { joinDollarUnits: 0n, exitShareUnits: 0n };
+  // A connected wallet that has never opened its private dollars would be asked for one more signature. It made them just
+  // now, so there the round's own figure says it as well.
+  const silent = side === "exitShareUnits" || (await s.zama.hasPermit(s.d.dollars).catch(() => false));
+  let moved = silent ? await s.a.transferAmount(tx).catch(() => null) : null;
   try {
     let amounts = await s.a.pendingAmounts(round);
-    if (amounts.joinDollarUnits + amounts.exitShareUnits === 0n) {
+    if (amounts.joinDollarUnits + amounts.exitShareUnits === 0n && moved !== 0n) {
       // A fast keeper has already paid it out; the transaction still holds the amount it moved.
-      const before = ownPending(s.d.pool, round, s.me) ?? { joinDollarUnits: 0n, exitShareUnits: 0n };
-      amounts = { ...before, [side]: before[side] + (await s.a.transferAmount(tx)) };
+      moved ??= await s.a.transferAmount(tx);
+      amounts = { ...before, [side]: before[side] + moved };
     }
     setOwnPending(s.d.pool, round, s.me, amounts);
+    return moved ?? amounts[side] - before[side];
   } catch {
-    // "Show mine" stays
+    return moved;
   }
 }
 
-/** Returns the round it joined. */
-export async function addToPool(s: Session, dollarUnits: bigint): Promise<number> {
+/** Returns the round it joined and what arrived there; `null` when that could not be opened. */
+export async function addToPool(s: Session, dollarUnits: bigint): Promise<{ round: number; arrived: bigint | null }> {
   const sent = await s.a.addToPool(dollarUnits);
-  ["Allowed the private dollars contract", "Made 1,000 private", "Joined"].slice(-sent.length).forEach((title, i) => {
-    const last = i === sent.length - 1;
-    s.record(sent[i]!.hash, title, last ? formatDollars(dollarUnits) : undefined);
-  });
+  ["Allowed the private dollars contract", "Made 1,000 private", "Joined, amount not checked"].slice(-sent.length).forEach((title, i) => s.record(sent[i]!.hash, title));
   const tx = sent.at(-1)!.hash;
   const round = await roundOf(s.d, tx);
+  const arrived = await openOwnPending(s, round, tx, "joinDollarUnits");
+  if (arrived !== null) s.record(tx, arrived ? "Joined" : "Joined with nothing", formatDollars(arrived));
+  if (arrived === 0n) throw nothingMoved(`. Your seat in round ${round} is empty`);
+  const put = arrived ?? dollarUnits;
   updateRecord(s.d.pool, s.me, (r) => {
     const before = BigInt(r.joins[round]?.dollarUnits ?? 0);
     const at = r.joins[round]?.at ?? new Date().toISOString();
-    return { lastJoin: String(dollarUnits), joins: { ...r.joins, [round]: { dollarUnits: String(before + dollarUnits), at, tx } } };
+    return { lastJoin: String(put), joins: { ...r.joins, [round]: { dollarUnits: String(before + put), at, tx } } };
   });
-  await openOwnPending(s, round, tx, "joinDollarUnits");
-  return round;
+  return { round, arrived };
 }
 
-export async function pay(s: Session, to: Address, dollarUnits: bigint): Promise<Hash> {
+export async function pay(s: Session, to: Address, dollarUnits: bigint, sent: (hash: Hash) => void) {
+  const rate = await exchangeRate(pc, s.d.vToken);
   const { hash } = await s.a.pay(to, dollarUnits);
-  s.record(hash, "Paid", formatDollars(dollarUnits));
+  s.record(hash, NOT_CHECKED);
   updateRecord(s.d.pool, s.me, (r) => ({
-    payments: [{ hash, to, dollarUnits: String(dollarUnits), at: new Date().toISOString() }, ...r.payments],
+    payments: [{ hash, to, dollarUnits: String(dollarUnits), at: new Date().toISOString(), rate: String(rate) }, ...r.payments],
   }));
-  return hash;
+  sent(hash);
+  s.phase("Sent");
+  s.patience(30_000);
+  await checkPayment(s, hash).catch((error) => console.warn("the payment's amount could not be read", error));
+  if (readRecord(s.d.pool, s.me).payments.find((p) => p.hash === hash)?.moved === "0") throw nothingMoved();
+}
+
+const NOT_CHECKED = "Payment sent, amount not checked";
+
+/** Reads back what a payment moved. Only then does the page name an amount for it. */
+export async function checkPayment(s: Session, hash: Hash) {
+  const shares = await s.a.transferAmount(hash);
+  const payment = readRecord(s.d.pool, s.me).payments.find((p) => p.hash === hash);
+  if (!payment) return;
+  const moved = sharesToDollars(shares, payment.rate ? BigInt(payment.rate) : await exchangeRate(pc, s.d.vToken));
+  s.record(hash, moved ? "Paid" : "Payment that moved nothing", moved ? formatDollars(moved) : undefined);
+  updateRecord(s.d.pool, s.me, (r) => ({ payments: r.payments.map((p) => (p.hash === hash ? { ...p, moved: String(moved) } : p)) }));
 }
 
 /** `null` is everything. Refuses more than the balance before anything is sent. */
@@ -89,7 +117,7 @@ async function shareUnitsFor(s: Session, dollarUnits: bigint | null): Promise<{ 
 export async function leave(s: Session, dollarUnits: bigint | null) {
   const { units, dollars } = await shareUnitsFor(s, dollarUnits);
   const { hash } = await s.a.leave(units);
-  s.record(hash, "Left the pool", formatDollars(dollars));
+  s.record(hash, "Left the pool, amount not checked");
   const round = await roundOf(s.d, hash);
   updateRecord(s.d.pool, s.me, ({ joins, lastExit }) => ({
     beforeLeave: { round, joins, lastExit },
@@ -97,7 +125,16 @@ export async function leave(s: Session, dollarUnits: bigint | null) {
     // Leaving with everything ends the position; the next join starts a new one.
     ...(units === "all" && { joins: {} }),
   }));
-  await openOwnPending(s, round, hash, "exitShareUnits");
+  const shares = await openOwnPending(s, round, hash, "exitShareUnits");
+  if (shares === 0n) {
+    s.record(hash, "Left with nothing");
+    updateRecord(s.d.pool, s.me, ({ beforeLeave }) => ({ joins: beforeLeave?.joins ?? {}, lastExit: beforeLeave?.lastExit, beforeLeave: undefined }));
+    throw nothingMoved(`. Your seat in round ${round} is empty`);
+  }
+  if (shares === null) return;
+  const left = sharesToDollars(shares, await exchangeRate(pc, s.d.vToken));
+  s.record(hash, "Left the pool", formatDollars(left));
+  updateRecord(s.d.pool, s.me, () => ({ lastExit: String(left) }));
 }
 
 export async function takeBack(s: Session, round: number) {
@@ -111,12 +148,22 @@ export async function takeBack(s: Session, round: number) {
   });
 }
 
-export async function cashOut(s: Session, dollarUnits: bigint) {
+/** The first of two steps, remembered from the moment it is sent, so that a reload at any point can pick it up. */
+async function firstStep(s: Session, u: Pick<Unfinished, "kind" | "dollarUnits">, title: string, request: () => Promise<{ sent: { hash: Hash }; requestId: Hash }>) {
+  // The page remembers one, and a second would push the first out of sight.
+  if (readRecord(s.d.pool, s.me).unfinished) throw new Error("there is an earlier cash-out or exit that is not finished: finish it first");
+  s.onSent((tx) => updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, tx } })));
+  const { sent, requestId } = await request();
+  s.onSent(undefined);
+  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, tx: sent.hash, requestId } }));
+  s.record(sent.hash, title);
+}
+
+/** Returns what arrived in public, or null when somebody else had finished it. */
+export async function cashOut(s: Session, dollarUnits: bigint): Promise<bigint | null> {
   s.phase("Step 1 of 2");
-  const { sent, requestId } = await s.a.cashOutRequest(dollarUnits);
-  updateRecord(s.d.pool, s.me, () => ({ unfinished: { kind: "cashOut", requestId, dollarUnits: String(dollarUnits) } }));
-  s.record(sent.hash, "Asked to cash out");
-  await finishUnfinished(s, true);
+  await firstStep(s, { kind: "cashOut", dollarUnits: String(dollarUnits) }, "Asked to cash out", () => s.a.cashOutRequest(dollarUnits));
+  return finishUnfinished(s, true);
 }
 
 /**
@@ -136,38 +183,66 @@ export async function leaveInPublic(s: Session, dollarUnits: bigint | null, from
   }
   s.phase("Step 1 of 3");
   s.step("Sending");
-  const { sent, requestId } = await s.exit.request(wanted.units);
-  updateRecord(s.d.pool, s.me, () => ({
-    unfinished: { kind: "publicExit", requestId, dollarUnits: String(wanted.dollars) },
-    ...(wanted.units === "all" && { joins: {} }),
-  }));
-  s.record(sent.hash, "Asked to leave in public");
+  await firstStep(s, { kind: "publicExit", dollarUnits: String(wanted.dollars) }, "Asked to leave in public", () => s.exit.request(wanted.units));
+  if (wanted.units === "all") updateRecord(s.d.pool, s.me, () => ({ joins: {} }));
   await finishUnfinished(s, true);
+}
+
+/** The request that a first step made. A reload can come before its receipt, and then only the hash is known. */
+async function requestOf(s: Session, u: Unfinished): Promise<Hash> {
+  if (u.requestId) return u.requestId;
+  const forget = (why: string) => {
+    updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined }));
+    return new Error(`${why}, so nothing moved. You can start again`);
+  };
+  s.step("Looking for the first step on the chain");
+  const receipt = await pc.waitForTransactionReceipt({ hash: u.tx!, timeout: 60_000 }).catch(async (error) => {
+    const lost = await pc.getTransaction({ hash: u.tx! }).then(() => false, (e) => e instanceof TransactionNotFoundError);
+    throw lost ? forget("The first step never reached the chain") : error;
+  });
+  const event = parseEventLogs({ abi: abis.wrapper, eventName: "UnwrapRequested", logs: receipt.logs })[0];
+  if (receipt.status !== "success" || !event) throw forget("The chain refused the first step");
+  const requestId = event.args.unwrapRequestId;
+  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, requestId } }));
+  return requestId;
 }
 
 /**
  * The rest of a cash-out or public exit, from wherever it stopped. `fresh`: asked for a moment ago, so it is waiting for
- * certain. A late node may not know the request yet, and taking its word would call the cash-out done.
+ * certain. A late node may not know the request yet, and taking its word would call the cash-out done. Returns what
+ * arrived in public, or null when somebody else had finished it.
  */
-export async function finishUnfinished(s: Session, fresh = false) {
+export async function finishUnfinished(s: Session, fresh = false): Promise<bigint | null> {
   const u = readRecord(s.d.pool, s.me).unfinished;
-  if (!u) return;
+  if (!u) return null;
+  const done = () => updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined }));
+  const requestId = await requestOf(s, u);
   const token = u.kind === "cashOut" ? s.d.dollars : s.d.shares;
-  const of = u.kind === "cashOut" ? 2 : 3;
-  const waiting = fresh || (await pc.readContract({ address: token, abi: abis.wrapper, functionName: "unwrapRequester", args: [u.requestId] })) !== zeroAddress;
+  const waiting = fresh || (await pc.readContract({ address: token, abi: abis.wrapper, functionName: "unwrapRequester", args: [requestId] })) !== zeroAddress;
+  s.phase(`Step 2 of ${u.kind === "cashOut" ? 2 : 3}`);
+  s.step("Waiting for Zama's network to open the amount");
+  if (u.kind === "cashOut") {
+    const out = waiting ? await s.a.cashOutFinalize(requestId) : null;
+    if (out) s.record(out.hash, "Cashed out", formatDollars(out.dollarUnits));
+    done();
+    if (out?.dollarUnits === 0n) throw nothingMoved();
+    return out && out.dollarUnits;
+  }
   if (waiting) {
-    s.phase(`Step 2 of ${of}`);
-    s.step("Waiting for Zama's network to open the amount");
-    const { hash } = await (u.kind === "cashOut" ? s.a.cashOutFinalize(u.requestId) : s.exit.finalize(u.requestId));
-    s.record(hash, u.kind === "cashOut" ? "Cashed out" : "Opened the amount in public", formatDollars(BigInt(u.dollarUnits)));
+    const { hash, shareUnits } = await s.exit.finalize(requestId);
+    s.record(hash, "Opened the amount in public", formatDollars(sharesToDollars(shareUnits, await exchangeRate(pc, s.d.vToken))));
+    if (shareUnits === 0n) {
+      done();
+      throw nothingMoved();
+    }
   }
-  if (u.kind === "publicExit") {
-    s.phase("Step 3 of 3");
-    s.step("Taking it out of Venus");
-    const held = await pc.readContract({ address: s.d.vToken, abi: abis.vToken, functionName: "balanceOf", args: [s.me] });
-    if ((held as bigint) > 0n) s.record((await s.exit.redeem()).hash, "Left in public", formatDollars(BigInt(u.dollarUnits)));
-  }
-  updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined }));
+  s.phase("Step 3 of 3");
+  s.step("Taking it out of Venus");
+  const held = await pc.readContract({ address: s.d.vToken, abi: abis.vToken, functionName: "balanceOf", args: [s.me] });
+  const out = (held as bigint) > 0n ? await s.exit.redeem() : null;
+  if (out) s.record(out.hash, "Left in public", formatDollars(out.dollarUnits));
+  done();
+  return out && out.dollarUnits;
 }
 
 /** "50.00" on screen may be 49.9984 underneath. Asking for what the screen shows means everything, not too much. */

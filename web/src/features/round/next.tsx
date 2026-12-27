@@ -4,7 +4,7 @@ import type { Address, Deployment, RoundView } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useCast } from "../../app/cast";
-import { usePool, useRound } from "../../app/queries";
+import { usePool, useRound, useStuckRounds } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { AsksToFinish, AsksToShow } from "../actions/asks";
 import { askForFigures, EVERY, houseOf, useFigures } from "../actions/figures";
@@ -32,14 +32,15 @@ function useLastTwo(d: Deployment | null) {
   const id = usePool(d).data?.currentRound;
   const current = useRound(d, id).data;
   const previous = useRound(d, id && id > 1 ? id - 1 : undefined).data;
-  return { current, previous, unpaid: useUnpaid(d, previous) };
+  return { current, previous, unpaid: useUnpaid(d, previous), id };
 }
 
 /** The rounds that hold money of this wallet right now: it is in neither of its two balances. */
 export function useWaitingRounds(d: Deployment | null, who: Address | undefined): number[] {
-  const { current, previous, unpaid } = useLastTwo(d);
+  const { current, previous, unpaid, id } = useLastTwo(d);
+  const stuck = useStuckRounds(d, who, id);
   const waits = previous && (previous.state === "open" ? has(previous, who) : !!who && !!unpaid?.some((m) => m.toLowerCase() === who.toLowerCase()));
-  return [...(waits ? [previous.id] : []), ...(has(current, who) ? [current!.id] : [])];
+  return [...stuck.map((r) => r.id).reverse(), ...(waits ? [previous.id] : []), ...(has(current, who) ? [current!.id] : [])];
 }
 
 type Next = { kind: "finish" | "wait" | "show"; round: RoundView; unpaid?: Address[] };
@@ -47,17 +48,19 @@ type Next = { kind: "finish" | "wait" | "show"; round: RoundView; unpaid?: Addre
 export function useNext(d: Deployment | null): Next | null {
   const { signer } = useSigner();
   const min = usePool(d).data?.minMembers ?? 3;
-  const { current, previous, unpaid } = useLastTwo(d);
+  const { current, previous, unpaid, id } = useLastTwo(d);
   const { wanted, handles } = useFigures();
   const me = signer?.address;
+  const stuck = useStuckRounds(d, me, id).find((r) => r.rescueOpen || r.state === "settled");
   if (previous && has(previous, me) && canFinish(previous, min, unpaid)) return { kind: "finish", round: previous, unpaid };
+  if (stuck) return { kind: "finish", round: stuck };
   if (current && has(current, me)) return { kind: canFinish(current, min, undefined) ? "finish" : "wait", round: current };
   if (previous && has(previous, me) && previous.state === "settled" && !wanted && handles) return { kind: "show", round: previous };
   return null;
 }
 
 /** True once `what` has stayed the same for that long on this screen. */
-export function useHeld(what: string, ms: number) {
+function useHeld(what: string, ms: number) {
   const [held, setHeld] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setHeld(what), ms);

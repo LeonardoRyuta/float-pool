@@ -21,6 +21,8 @@ type SignerApi = {
   connectInjected(): Promise<void>;
   useGuest(): void;
   createThrowaway(): void;
+  /** The throwaway wallet made earlier in this tab, while another way in is used. */
+  hasThrowaway: boolean;
   /** This page in another tab, signed in as one of the shared guest wallets. */
   guestTab(address: Address): string | undefined;
   disconnect(): void;
@@ -31,6 +33,14 @@ const Context = createContext<SignerApi | null>(null);
 export const useSigner = () => useContext(Context)!;
 
 const STORE = { test: "float.testKey", throwaway: "float.throwaway", guest: "float.guest" } as const;
+/** The key of a throwaway wallet that is not in use right now. It may hold money, so only closing the tab ends it. */
+const KEPT = "float.throwaway.kept";
+
+function forgetSigner() {
+  const throwaway = sessionStorage.getItem(STORE.throwaway);
+  if (throwaway) sessionStorage.setItem(KEPT, throwaway);
+  for (const key of Object.values(STORE)) sessionStorage.removeItem(key);
+}
 
 function fromKey(kind: SignerKind, key: string | null): Signer | null {
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
@@ -90,8 +100,12 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     const wanted = new URLSearchParams(location.search).get("guest")?.toLowerCase();
     const guest = wanted && guests?.find((g) => g.address.toLowerCase() === wanted);
     if (!guest) return;
-    for (const key of Object.values(STORE)) sessionStorage.removeItem(key);
+    forgetSigner();
     sessionStorage.setItem(STORE.guest, guest.privateKey);
+    // Used once: a reload after choosing another wallet must not come back to this one.
+    const url = new URL(location.href);
+    url.searchParams.delete("guest");
+    history.replaceState(history.state, "", url);
     setOwn(fromKey("guest", guest.privateKey));
   }, [guests]);
 
@@ -102,7 +116,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   }, [own, injectedClient, account.chainId]);
 
   const clear = useCallback(() => {
-    for (const key of Object.values(STORE)) sessionStorage.removeItem(key);
+    forgetSigner();
     setOwn(null);
     setError(null);
   }, []);
@@ -131,11 +145,12 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       setOwn(fromKey("guest", pick.privateKey));
     },
     createThrowaway() {
-      const key = sessionStorage.getItem(STORE.throwaway) ?? generatePrivateKey();
+      const key = sessionStorage.getItem(STORE.throwaway) ?? sessionStorage.getItem(KEPT) ?? generatePrivateKey();
       clear();
       sessionStorage.setItem(STORE.throwaway, key);
       setOwn(fromKey("throwaway", key));
     },
+    hasThrowaway: !!sessionStorage.getItem(KEPT),
     guestTab: (address) =>
       guests?.some((g) => g.address.toLowerCase() === address.toLowerCase()) ? `?guest=${address}#/app` : undefined,
     disconnect() {

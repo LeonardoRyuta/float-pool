@@ -4,14 +4,10 @@ import { disclosedKey, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, isRpc, test, useTestKey } from "../fixtures";
 import {
-  addToPool, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc,
+  addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc,
   seatHouse, shot, tab, visitor,
 } from "../local";
 
-const advance = async (seconds: number) => {
-  await pc.request({ method: "evm_increaseTime", params: [seconds] } as never);
-  await pc.request({ method: "evm_mine", params: [] } as never);
-};
 const show = (page: Page) => page.getByTestId("show-balance").click();
 
 test.describe("truth", () => {

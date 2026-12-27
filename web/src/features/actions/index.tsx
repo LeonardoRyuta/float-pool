@@ -30,7 +30,7 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
   const facts = usePublicFacts(d, me).data!;
   const { figures } = useFigures();
   const [text, setText] = useState("");
-  const [done, setDone] = useState<{ amount: string; round: number } | null>(null);
+  const [done, setDone] = useState<{ amount: string | null; round: number } | null>(null);
   // True only while the money waits in the round it joined: not after a take-back, a rescue or the settlement.
   const joined = useRound(d, done?.round).data;
   const waits = joined && joined.state !== "settled" && !joined.rescued && joined.members.includes(me);
@@ -54,9 +54,9 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
         if (!units || tooMuch) return;
         setDone(null);
         const start = first ? "Making 1,000 dollars private" : "Checking your private dollars";
-        let round = 0;
-        if (await run("add", start, async (s) => { round = await addToPool(s, units); })) {
-          setDone({ amount: formatDollars(units), round });
+        let joined: Awaited<ReturnType<typeof addToPool>> | undefined;
+        if (await run("add", start, async (s) => { joined = await addToPool(s, units); })) {
+          setDone({ amount: joined!.arrived === null ? null : formatDollars(joined!.arrived), round: joined!.round });
           setText("");
         }
       }}
@@ -84,8 +84,8 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
       {done && waits && (
         <p className="done" data-testid="added">
           {guest
-            ? `Your ${done.amount} is sealed on the explorer, but this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount.`
-            : `Your ${done.amount} is hidden from outsiders.`}
+            ? `${done.amount ? `Your ${done.amount}` : "What you joined with"} is sealed on the explorer, but this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount.`
+            : `${done.amount ? `Your ${done.amount}` : "What you joined with"} is hidden from outsiders.`}
           {houseThere > 0 && ` We run the house wallets in this round${houseThere === joined.members.length - 1 ? ", so we can work it out" : ""}.`}
         </p>
       )}
@@ -120,13 +120,9 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
       onSubmit={async () => {
         if (!amount || tooMuch || badAddress || !address) return;
         setSent(null);
-        let hash: Hash | null = null;
         // Two units short of everything: the core library rounds a payment up to the next share unit.
         const value = amount === worth ? amount - 2n : amount;
-        if (await run("pay", "Checking your pool balance", async (s) => { hash = await pay(s, getAddress(address), value); })) {
-          setSent(hash);
-          setText("");
-        }
+        if (await run("pay", "Checking your pool balance", (s) => pay(s, getAddress(address), value, setSent))) setText("");
       }}
     >
       <label className="field">
@@ -147,9 +143,12 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
       <Asks tx={1} opens={["shares"]} />
       <button className="button" data-testid="pay" disabled={!amount || !!tooMuch || !address || !!badAddress || busy}>Pay</button>
       <Progress of="pay" />
-      {last && (
+      {last && last.moved !== "0" && (
         <p className="done">
-          <span data-testid="sent-amount">Sent {formatDollars(BigInt(last.dollarUnits))} U to {cast.labels[last.to]?.label ?? short(last.to)}</span>.
+          <span data-testid="sent-amount">
+            {last.moved ? `Sent ${formatDollars(BigInt(last.moved))} U` : "Payment sent"} to {cast.labels[last.to]?.label ?? short(last.to)}
+          </span>.{" "}
+          {!last.moved && !busy && "Its amount could not be read back yet: check it in your payments below. "}
           The amount is sealed on the explorer.{" "}
           <button type="button" className="quiet" onClick={() => openCard(last.hash)}>What the explorer shows</button>
           {guestTab(last.to) && <>{" "}<a href={guestTab(last.to)} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a></>}
@@ -193,7 +192,7 @@ function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
   );
 }
 
-function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
+function CashOut({ d, me, balance }: { d: Deployment; me: Address; balance?: bigint }) {
   const run = useRun();
   const busy = !!useTask();
   const [text, setText] = useState("");
@@ -205,6 +204,7 @@ function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
   const { wanted } = useFigures();
   const tooMuch = units && balance !== undefined && units > balance && `You have ${formatDollars(balance)} private dollars. Nothing was sent.`;
   const flagged = !!risks?.length && !tooMuch;
+  const earlier = !!useRecord(d.pool, me).unfinished && !busy; // its button is above the forms
   const change = (value: string) => {
     setText(value);
     setArmed(null);
@@ -217,8 +217,9 @@ function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
       onSubmit={async () => {
         if (!units || tooMuch || !risks) return;
         if (flagged && armed !== units) return setArmed(units);
-        if (await run("cash-out", "Checking your private dollars", (s) => cashOut(s, units))) {
-          setDone(formatDollars(units));
+        let arrived: bigint | null = null;
+        if (await run("cash-out", "Checking your private dollars", async (s) => { arrived = await cashOut(s, units); })) {
+          setDone(arrived === null ? null : formatDollars(arrived));
           change("");
         }
       }}
@@ -238,10 +239,11 @@ function CashOut({ me, balance }: { me: Address; balance?: bigint }) {
       {flagged && <RevealWarning risks={risks} onUse={(part) => change(formatDollars(part))} />}
       {wanted && <Asks tx={2} opens={["dollars"]} />}
       <p className="buttons">
-        <button className="button secondary" data-testid="cash-out-confirm" disabled={!units || !!tooMuch || !risks || busy}>
+        <button className="button secondary" data-testid="cash-out-confirm" disabled={!units || !!tooMuch || !risks || busy || earlier}>
           {units && !risks ? "Reading your balance…" : armed ? "Yes, show it and cash out" : flagged ? "Cash out anyway" : "Cash out"}
         </button>
       </p>
+      {earlier && <p className="hint" data-testid="finish-first">Finish the earlier one first: its button is at the top of this box.</p>}
       {armed && <p className="warn">Press once more to go ahead. This cannot be undone.</p>}
       <Progress of="cash-out" />
       {done && <p className="done" data-testid="cashed-out">{done} U arrived at your address, in public.</p>}
@@ -259,8 +261,8 @@ function Unfinished({ d, me }: { d: Deployment; me: Address }) {
   return (
     <div className="unfinished" data-testid="unfinished">
       <p>
-        Your {unfinished.kind === "cashOut" ? "cash-out" : "exit in public"} of {formatDollars(BigInt(unfinished.dollarUnits))} U is not finished. The money is
-        yours; the last step is missing.
+        Your {unfinished.kind === "cashOut" ? "cash-out" : "exit in public"} is not finished: you asked for{" "}
+        {formatDollars(BigInt(unfinished.dollarUnits))} U. The money is yours; the last step is missing.
       </p>
       <Asks tx={unfinished.kind === "cashOut" ? 1 : 2} upTo={unfinished.kind !== "cashOut"} />
       <button className="button" data-testid="finish-exit" disabled={!!task} onClick={() => run("unfinished", "Picking it up", finishUnfinished)}>Finish it</button>
@@ -322,7 +324,7 @@ export function ActionsPanel() {
     ] : []),
     ...(!isZero(handles.dollar) ? [
       // The warnings need your own figures.
-      { id: "cash-out", label: "Cash out", form: <CashOut me={me} balance={balance} />,
+      { id: "cash-out", label: "Cash out", form: <CashOut d={d} me={me} balance={balance} />,
         // A connected wallet would be asked at once; there the form has a button for it.
         onPick: () => signer.kind !== "injected" && askForFigures(me) },
     ] : []),

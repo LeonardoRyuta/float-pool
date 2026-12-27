@@ -13,9 +13,12 @@ window.addEventListener("storage", changed); // the same site in another tab, fo
 export type Activity = { hash: Hash; title: string; detail?: string; at: string };
 const key = (who: Address) => `float.activity.${CHAIN_ID}.${who.toLowerCase()}`;
 
+/** One line for each transaction: recorded again, for example once its amount is checked, it replaces the first line. */
 export function recordActivity(who: Address, entry: Omit<Activity, "at">) {
   const list = JSON.parse(localStorage.getItem(key(who)) ?? "[]") as Activity[];
-  localStorage.setItem(key(who), JSON.stringify([{ ...entry, at: new Date().toISOString() }, ...list].slice(0, 30)));
+  const known = list.some((a) => a.hash === entry.hash);
+  const next = known ? list.map((a) => (a.hash === entry.hash ? { ...entry, at: a.at } : a)) : [{ ...entry, at: new Date().toISOString() }, ...list];
+  localStorage.setItem(key(who), JSON.stringify(next.slice(0, 30)));
   changed();
 }
 
