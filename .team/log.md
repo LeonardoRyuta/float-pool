@@ -1353,7 +1353,7 @@ Approved by the owner on 2026-12-27: Pages, hosted keeper with three secrets, pu
 
 **Unproven or open**
 - Round 27 of the visit was closed and settled by the visitor: the test presses "Finish it yourself". The keeper alone finished round 26.
-- The out-of-gas notices were not seen on the live site, because nothing is out of gas. There is no test for them.
+- The out-of-gas notices were checked on the live site with every balance answered as zero in the browser: keeper notice, guest button off, link to the replay. Real empty wallets have not happened, and no committed test covers them.
 - A scheduled start has not been seen yet, only manual ones, and no job has reached its 5 h 50 min.
 - GitHub's terms want hosted runners used for the repository's own software. Running this project's demo keeper around the clock is a use GitHub could object to. It costs nothing for a public repository. After judging: `gh workflow disable keeper.yml`.
 - `demo:stage` stops the hosted keeper by itself and `--resume` starts it. A local keeper started by hand beside the hosted one signs with the same keys: disable the workflow first.
