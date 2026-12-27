@@ -24,7 +24,12 @@ const running = (run: Gh) =>
 
 /** Disable the workflow, cancel its jobs, and wait until they are gone. */
 export async function stopHosted(run: Gh = gh, waitMs = 3000, limitMs = 180_000): Promise<void> {
-  run("workflow", "disable", WORKFLOW);
+  try {
+    run("workflow", "disable", WORKFLOW);
+  } catch (error) {
+    // Two stagings in a row: the first one already switched it off, and GitHub answers that with an error.
+    if (!/not active/i.test(String((error as { stderr?: unknown }).stderr ?? error))) throw error;
+  }
   const started = Date.now();
   for (;;) {
     const jobs = running(run);

@@ -188,6 +188,15 @@ test("hosted keeper: off without the variable; stop disables then cancels; start
   };
   await stopHosted(gh, 1);
   assert.deepEqual(calls, ["workflow disable", "run list", "run cancel", "run list"]);
+
+  // Already off, as after an earlier staging: go on. Any other refusal stops the staging.
+  const refusing = (stderr: string) => (...args: string[]) => {
+    if (args[1] === "disable") throw Object.assign(new Error("Command failed"), { stderr });
+    return "[]";
+  };
+  await stopHosted(refusing("HTTP 403: Unable to disable a workflow that is not active."), 1);
+  await assert.rejects(stopHosted(refusing("HTTP 401: Bad credentials"), 1));
+
   calls.length = 0;
   startHosted(gh);
   assert.deepEqual(calls, ["workflow enable", "workflow run"]);
