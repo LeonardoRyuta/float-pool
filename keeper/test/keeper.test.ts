@@ -1,5 +1,6 @@
 // node --import tsx --test keeper/test/keeper.test.ts   (from the repository root; no chain, no keys)
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { HOUSE_RANGES } from "@float/core";
 import { refusePersistent } from "../../scripts/lib/persistent.js";
@@ -7,7 +8,9 @@ import { fixedWallets } from "../env.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "../fuel.js";
 import { hostedApproved, startHosted, stopHosted } from "../hosted.js";
 import { recentHouseKeepers } from "../log.js";
-import { draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, guestPayer, houseMoves, owesVisitor, readyToClose, VISITOR_PAY, type HouseWallet } from "../rules.js";
+import {
+  draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, guestCap, guestPayer, houseMoves, owesVisitor, random, readyToClose, VISITOR_PAY, withoutAmounts, type HouseWallet,
+} from "../rules.js";
 import { judgeStatus } from "../status.js";
 
 const D = 1_000_000n;
@@ -200,4 +203,40 @@ test("hosted keeper: off without the variable; stop disables then cancels; start
   calls.length = 0;
   startHosted(gh);
   assert.deepEqual(calls, ["workflow enable", "workflow run"]);
+});
+
+test("guests emptied again and again get at most half of the day's test BNB; the house always has the other half", () => {
+  const cap = 5_000_000_000_000_000n; // the hosted keeper's 0.005
+  const day = new Date("2027-01-01T10:00:00Z");
+  let spend = { day: "", wei: "0" };
+  for (let i = 0; i < 100; i++) spend = guestBnb(0n, spend, day, GUEST_BNB_TARGET, guestCap(cap, 0n)).spend;
+  assert.equal(BigInt(spend.wei), cap / 2n);
+  assert.equal(guestCap(cap, (cap * 4n) / 5n), cap / 5n, "and never more than the house has left over");
+  assert.equal(guestCap(cap, cap * 2n), 0n);
+  assert.equal(guestCap(10n ** 18n, 0n), GUEST_BNB_DAILY_CAP);
+});
+
+test("the public log says no amount, also not in an error; the house's amounts cannot be guessed", () => {
+  assert.equal(withoutAmounts("You have 1,234.56 U in the pool, less than 80.00, in round 43 (0x1f22b3524721)"), "You have [amount] U in the pool, less than [amount], in round 43 (0x1f22b3524721)");
+  const drawn = Array.from({ length: 1000 }, random);
+  assert.ok(drawn.every((x) => x >= 0 && x < 1) && new Set(drawn).size > 990);
+  assert.doesNotMatch(readFileSync(new URL("../pass.ts", import.meta.url), "utf8"), /Math\.random/);
+});
+
+test("the workflow: a run starts its successor, the switch ends the chain, and a pull request can start nothing", () => {
+  const yml = readFileSync(new URL("../../.github/workflows/keeper.yml", import.meta.url), "utf8").replace(/\r/g, "").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  const [head, jobs] = yml.split("\njobs:\n") as [string, string];
+  assert.deepEqual(head.match(/^on:\n((?: .*\n)+)/m)![1]!.match(/^ {2}\w+/gm), ["  schedule", "  workflow_dispatch"]);
+  assert.match(head, /permissions:\n {2}contents: read\n/);
+  assert.match(head, /concurrency:\n {2}group: keeper\n {2}cancel-in-progress: false/);
+  const [keeper, next] = jobs.split("\n  next:\n") as [string, string];
+  for (const job of [keeper, next]) assert.match(job, /vars\.KEEPER_APPROVED == 'true' && vars\.KEEPER_PAUSED == ''/);
+  assert.match(next, /needs: keeper/);
+  assert.match(next, /!cancelled\(\) && \(needs\.keeper\.result == 'success' \|\| needs\.keeper\.result == 'failure'\)/);
+  assert.match(next, /gh workflow run keeper\.yml/);
+  assert.match(next, /permissions:\n {6}actions: write\n {4}\w/, "that right and no other");
+  assert.doesNotMatch(next, /secrets\.|uses:|KEY\b/, "no key, and no code of anybody's, beside that right");
+  assert.doesNotMatch(keeper, /actions: write|github\.token/);
+  const seconds = Number(/--max-seconds (\d+)/.exec(keeper)![1]);
+  assert.ok(seconds < Number(/timeout-minutes: (\d+)/.exec(keeper)![1]) * 60 - 300, "over before GitHub ends the job, which would start no successor");
 });

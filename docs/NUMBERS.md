@@ -14,7 +14,7 @@ Every figure here names the file or command it comes from. Figures from real tra
 | House exit, lowest and highest | 40 and 120 U | same |
 | Shortest time the keeper leaves a round open | 45 s | `ROUND_MIN_SECONDS` in [`keeper/rules.ts`](../keeper/rules.ts) |
 | Demo payment from a house wallet to a visitor | 2 to 6 U, at most one in 24 hours per address and 24 a day | `VISITOR_PAY` and `owesVisitor`, same file |
-| Most test BNB that refills the keeper and the house in a day | 0.02 | `TOPUP_DAILY_CAP` in [`keeper/fuel.ts`](../keeper/fuel.ts). The hosted keeper is held to 0.005, guests included, by the repository variable `KEEPER_TOPUP_DAILY_CAP` |
+| Most test BNB that refills the keeper and the house in a day | 0.02 | `TOPUP_DAILY_CAP` in [`keeper/fuel.ts`](../keeper/fuel.ts). The hosted keeper is held to 0.005 by the repository variable `KEEPER_TOPUP_DAILY_CAP`, guests included; they get at most half of it |
 
 ## Read from the live Venus market
 

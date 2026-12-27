@@ -15,6 +15,13 @@ export const HOUSE_TARGET = 400_000_000n;
 /** The demo payment to a visitor whose first round has settled, dollar units: drawn from this range, sealed on chain. */
 export const VISITOR_PAY = { min: 2_000_000n, max: 6_000_000n };
 export const VISITOR_PAY_DAILY = 24; // payments, over all visitors
+export const GUEST_PRIVATE_DAILY = 12; // refills with private dollars, over all guests
+
+/** A number in [0, 1) that nobody can predict: the amounts drawn with it are what hides a lone visitor from outsiders. */
+export const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+
+/** An error's text without amounts: the hosted log is public, and it does not say what the house moved or holds. */
+export const withoutAmounts = (text: string): string => text.replace(/\d[\d,]*\.\d+/g, "[amount]");
 
 type Ranges = { joinMin: bigint; joinMax: bigint; leaveMin: bigint; leaveMax: bigint };
 
@@ -84,6 +91,15 @@ export type Spend = { day: string; wei: string };
 
 /** What was spent today (UTC); yesterday's spending no longer counts. */
 export const spentToday = (spend: Spend | undefined, now: Date): bigint => (spend?.day === now.toISOString().slice(0, 10) ? BigInt(spend.wei) : 0n);
+
+/**
+ * What is left today for the guests. Their keys are public, so anyone can empty them again and again: they get at most half
+ * of the day's test BNB, and the other half always stays for the house.
+ */
+export function guestCap(dailyCap: bigint, houseSpent: bigint): bigint {
+  const left = dailyCap > houseSpent ? dailyCap - houseSpent : 0n;
+  return [dailyCap / 2n, left, GUEST_BNB_DAILY_CAP].reduce((a, b) => (a < b ? a : b));
+}
 
 /**
  * How much test BNB a guest wallet gets now, within the daily cap (which restarts each UTC day). Up to `target`, once

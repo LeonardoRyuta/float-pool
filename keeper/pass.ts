@@ -9,7 +9,8 @@ import { guestWallets } from "./guestfile.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "./fuel.js";
 import { logger } from "./log.js";
 import {
-  draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_LOW, GUEST_PRIVATE_TARGET, guestBnb, guestPayer, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, spentToday, VISITOR_PAY, VISITOR_PAY_DAILY,
+  draw, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_DAILY, GUEST_PRIVATE_LOW, GUEST_PRIVATE_TARGET, guestBnb, guestCap, guestPayer, houseMoves, owesVisitor,
+  random, readyToClose, ROUND_MIN_SECONDS, spentToday, VISITOR_PAY, VISITOR_PAY_DAILY, withoutAmounts,
   type HouseWallet, type Spend,
 } from "./rules.js";
 import { readStage } from "./stage.js";
@@ -30,13 +31,16 @@ function atMost(name: string, most: bigint): bigint {
 }
 /** All test BNB that may be handed to the keeper, the house and the guests in one day. */
 const dailyCap = () => atMost("KEEPER_TOPUP_DAILY_CAP", TOPUP_CAP);
-const LOOKBACK = 3; // unfinished rounds looked at: the previous one, and two before it in case a pass was missed
+const LOOKBACK = 3; // unfinished rounds looked at first: the previous one, and two before it in case a pass was missed
+/** How far back older unfinished rounds are looked for. A refused one waits an hour for its rescue while others pass it. */
+const FAR_BACK = 80;
 
 type State = {
   guestSpend?: Spend;
   topUpSpend?: Spend;
   visitorsPaid?: { day: string; count: number };
   guestsPaid?: { day: string; count: number };
+  guestsWrapped?: { day: string; count: number };
   firstSeen?: Record<string, number>;
   rateLoggedAt?: number;
 };
@@ -58,7 +62,7 @@ async function step(name: string, work: () => Promise<void>, side = false): Prom
   } catch (error) {
     errors++;
     failed ||= !side;
-    log("error", { step: name, message: env.short(error) });
+    log("error", { step: name, message: withoutAmounts(env.short(error)) });
   }
 }
 
@@ -95,12 +99,13 @@ async function refuel(house: boolean): Promise<Pick<KeeperStatus, "state" | "lin
   const left = Math.min(...tanks.map((t) => roundsLeft(t, gasPrice)));
   const out = empty(tanks, gasPrice).map((t) => t.name);
   const low = tanks.filter((t) => t.have < levels(t.gasPerRound, gasPrice).low).map((t) => t.name);
+  const keeperOut = out.includes("keeper"); // the house alone being empty does not stop it: rounds are still finished
   const why = plan.capped ? `the daily top-up cap of ${formatEther(dailyCap())} test BNB is used up` : `the funding wallet (${funder}) has ${formatEther(have)} test BNB`;
   return {
     out,
-    state: out.length ? "stopped" : low.length ? "low" : "ok",
+    state: keeperOut ? "stopped" : low.length ? "low" : "ok",
     line: out.length
-      ? `Out of gas: ${out.join(", ")} cannot pay for one more round, and ${why}.`
+      ? `Out of gas: ${out.join(", ")} cannot pay for one more round, and ${why}.${keeperOut ? "" : " Rounds are still closed, settled and paid out, but the house takes no seats."}`
       : `Gas for about ${left} more rounds${low.length ? `; ${low.join(", ")} low and not refilled: ${why}` : ""}.`,
     roundsLeft: left,
     wallets: tanks.map((t) => ({ name: t.name, address: env.who(t.name).address, wei: String(t.have), roundsLeft: roundsLeft(t, gasPrice) })),
@@ -109,11 +114,27 @@ async function refuel(house: boolean): Promise<Pick<KeeperStatus, "state" | "lin
   };
 }
 
-/** Step 2: settle or rescue a closed round, claim a settled one. */
+const finished = new Set<number>(); // rounds with nothing left to do, so a quiet pass does not read them again
+
+/** Settle or rescue closed rounds and claim settled ones, from `from` up to and without `to`. */
+async function finishRounds(from: number, to: number, side = false): Promise<void> {
+  for (let id = Math.max(1, from); id < to; id++)
+    if (!finished.has(id))
+      await step(`finish ${id}`, async () => {
+        if (await finishRound(id, await env.who("keeper").act(), log)) finished.add(id);
+      }, side);
+}
+
+/** Step 2: the rounds that have just closed. */
 async function finishClosed(): Promise<void> {
   const current = await env.currentRound();
-  for (let id = Math.max(1, current - LOOKBACK); id < current; id++)
-    await step(`finish ${id}`, async () => finishRound(id, await env.who("keeper").act(), log));
+  await finishRounds(current - LOOKBACK, current);
+}
+
+/** Older ones, after everything that a visitor waits for. New rounds do not depend on them. */
+async function finishOlder(): Promise<void> {
+  const current = await env.currentRound();
+  await finishRounds(current - FAR_BACK, current - LOOKBACK, true);
 }
 
 /** Joins with private dollars, making another 1,000 private first when they run low. */
@@ -140,7 +161,7 @@ async function seatHouse(): Promise<void> {
   }
   if (wallets.every((w) => w.seated)) return;
   for (const [i, name] of HOUSE.entries()) wallets[i]!.held = (await (await env.who(name).act()).balances()).poolBalanceDollarUnits;
-  const moves = houseMoves(wallets, HOUSE_RANGES, Math.random);
+  const moves = houseMoves(wallets, HOUSE_RANGES, random);
   const netted = moves.some((m) => m?.kind === "leave") || wallets.some((w) => w.seated === "leave");
   if (!netted) {
     log("house cannot leave yet: both wallets join this round", { round });
@@ -221,7 +242,7 @@ async function payVisitor(round: number, to: Address, closedAt: number): Promise
   if (count >= VISITOR_PAY_DAILY) return log("demo payments: the daily limit is reached", { round, to });
   const held = await Promise.all(HOUSE.map(async (n) => (await (await env.who(n).act()).balances()).poolBalanceDollarUnits));
   const from = HOUSE[held[0]! >= held[1]! ? 0 : 1]!;
-  const amount = draw(VISITOR_PAY.min, VISITOR_PAY.max, Math.random());
+  const amount = draw(VISITOR_PAY.min, VISITOR_PAY.max, random());
   if (held[HOUSE.indexOf(from)]! <= amount) return log("demo payment skipped: the house has too little in the pool", { round, to });
   writeState({ visitorsPaid: { day, count: count + 1 } }); // before sending, like every other limit here
   const sent = await (await env.who(from).act()).pay(to, amount);
@@ -296,11 +317,10 @@ async function topUpGuests(house: boolean): Promise<void> {
   const reserve = levels(PER_ROUND.keeper, await env.pc.getGasPrice()).round * 5n / 2n;
   for (const guest of guests) {
     const now = new Date();
-    const spare = dailyCap() - spentToday(readState().topUpSpend, now);
     const { send, spend, capped } = guestBnb(
       await env.pc.getBalance({ address: guest.address }),
       readState().guestSpend ?? { day: "", wei: "0" },
-      now, target, spare < GUEST_BNB_DAILY_CAP ? spare : GUEST_BNB_DAILY_CAP,
+      now, target, guestCap(dailyCap(), spentToday(readState().topUpSpend, now)),
     );
     if ((await env.pc.getBalance({ address: keeper.address })) < reserve + send)
       return log("guests not topped up: the keeper keeps its gas for closing rounds");
@@ -316,8 +336,15 @@ async function topUpGuests(house: boolean): Promise<void> {
       const handle = (await env.pc.readContract({ address: d.dollars, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [guest.address] })) as Hex;
       const held = await openOnce(zama, handle, d.dollars);
       if (held < GUEST_PRIVATE_LOW) {
-        await wrapFor(guest.address, GUEST_PRIVATE_TARGET - held);
-        log("guest dollars", { guest: guest.label, dollarUnits: GUEST_PRIVATE_TARGET - held });
+        const day = now.toISOString().slice(0, 10);
+        const wrapped = readState().guestsWrapped;
+        const count = wrapped?.day === day ? wrapped.count : 0;
+        if (count >= GUEST_PRIVATE_DAILY) log("guest dollars: the daily limit is reached", { guest: guest.label });
+        else {
+          writeState({ guestsWrapped: { day, count: count + 1 } }); // before sending, like every other limit here
+          await wrapFor(guest.address, GUEST_PRIVATE_TARGET - held);
+          log("guest dollars", { guest: guest.label, dollarUnits: GUEST_PRIVATE_TARGET - held });
+        }
       }
       if (house) await poolBalanceFor(guest.address, guest.label, await openOnce(zama, await env.shareHandle(guest.address), d.shares));
     }, true);
@@ -385,12 +412,12 @@ export async function runPass({ house, guests, payVisitors: pay = false }: PassO
   await step("gas", async () => {
     const { out, ...gas } = await refuel(house);
     writeStatus({ ...gas, house, payVisitors: pay });
-    if (out.length) stopped = gas.line;
-    if (gas.state !== "ok") log(gas.state === "low" ? "gas low" : "OUT OF GAS", { line: gas.line });
+    if (gas.state !== "ok") log(out.length ? "OUT OF GAS" : "gas low", { line: gas.line });
     if (out.length) canSeat = false;
     keeperOut = out.includes("keeper");
+    if (keeperOut) stopped = gas.line;
   });
-  // Without gas in the keeper nothing below can be sent. With only the house empty, rounds are still finished first.
+  // Without gas in the keeper nothing below can be sent. With only the house empty, rounds are still closed and finished.
   if (keeperOut) return { failed, errors, stopped };
   await step("finish", finishClosed);
   if (canSeat && pay) await step("pay visitors", payVisitors, true);
@@ -403,8 +430,9 @@ export async function runPass({ house, guests, payVisitors: pay = false }: PassO
     if (canSeat && pay) await step("pay visitors", payVisitors, true);
     if (canSeat) await step("seat", seatHouse);
   }
+  await step("finish older", finishOlder, true);
   if (guests) await step("guests", () => topUpGuests(canSeat), true);
   await step("rate", logRate, true);
   log("pass", { house, ms: Date.now() - started });
-  return { failed, errors, ...(stopped && { stopped }) };
+  return { failed, errors };
 }

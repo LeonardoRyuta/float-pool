@@ -1,6 +1,6 @@
 // pnpm keeper [--once|--loop] [--house|--no-house] [--pay-visitors] [--guests] [--max-seconds n] [--local]
 // --pay-visitors (with --house): a small sealed demo payment to each visitor whose round has settled.
-// Exit codes: 0 done, 1 wrong usage or a failed `--once`, 2 the keeper cannot go on (out of gas, or nothing works).
+// Exit codes: 0 done, 1 wrong usage or a failed `--once`, 2 the keeper cannot go on (it has no gas itself, or nothing works).
 // Chain 97 by default; VITE_FLOAT_CHAIN=local (or --local) for the mock chain of `pnpm local`.
 import * as env from "./env.js";
 import { runPass } from "./pass.js";

@@ -6,8 +6,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { test } from "node:test";
 import { abis, formatDollars, HOUSE_RANGES, readRound, type Address, type Hash } from "@float/core";
-import { decodeFunctionData, parseEther, toHex, type Hex } from "viem";
+import { createWalletClient, decodeFunctionData, http, parseAbi, parseEther, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { hardhat } from "viem/chains";
 import { GAS } from "../lib/gas.js";
 import { dev, mockChain, ROOT } from "./lib.js";
 
@@ -173,12 +174,19 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
   assert.equal(capped.code, 2, capped.text);
   assert.match(capped.text, /daily top-up cap of 0\.000001 test BNB is used up/);
 
-  // Only a house wallet is empty: still loud, for a lone visitor would be stuck at two of three.
+  // Only a house wallet is empty: said loudly, but the keeper goes on and finishes the round that waits.
   await set(keeper.address, parseEther("5"));
   await set(house1.address, 0n);
-  const houseless = await run(["keeper/index.ts", "--once", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001" });
-  assert.equal(houseless.code, 2, houseless.text);
-  assert.match(houseless.text, /house1 cannot pay/);
+  const waiting = Number(await pool<bigint>("currentRound"));
+  const filler = await act(dev(2));
+  await filler.getTestDollars();
+  await filler.addToPool(10_000_000n);
+  assert.equal((await readRound(pc, d, waiting)).members.length, 3);
+  const houseless = await run(["keeper/index.ts", "--once", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001", ROUND_MIN_SECONDS: "1" });
+  assert.equal(houseless.code, 0, houseless.text);
+  assert.match(houseless.text, /OUT OF GAS.*house1 cannot pay.*Rounds are still closed, settled and paid out/);
+  assert.equal((await readRound(pc, d, waiting)).state, "settled");
+  assert.equal(status().state, "low");
 
   /** What our three wallets sent, by function, for docs/NUMBERS.md. */
   async function report(from: bigint, topUps: number) {
@@ -241,4 +249,43 @@ test("keeper: a guest can pay at once from a sealed balance of ours; ROUND_MIN_M
   await (await act(dev(2))).addToPool(10_000_000n);
   await until("four are closed and settled", async () => (await readRound(pc, d, open)).state === "settled");
   assert.equal(text.split("\n").filter((l) => l.includes('"event":"guest pool balance"')).length, 1, "30 U left is not low");
+});
+
+test("keeper: a refused settlement is no failure of the keeper; four rounds later it still rescues that round", { timeout: 300_000 }, async (t) => {
+  const { d, pc, rpc, act, run } = await mockChain(t);
+  const members = [dev(0), dev(1), dev(2)];
+  const wc = createWalletClient({ account: dev(3), chain: hardhat, transport: http(pc.transport.url as string) });
+  const venus = async (code: bigint) =>
+    pc.waitForTransactionReceipt({ hash: await wc.writeContract({ address: d.vToken, abi: parseAbi(["function setFailCode(uint256)"]), functionName: "setFailCode", args: [code] }) });
+  const current = async () => Number(await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
+  const join = async (units: bigint) => {
+    for (const m of members) await (await act(m)).addToPool(units);
+  };
+  const once = () => run(["keeper/index.ts", "--once", "--no-house"], { ROUND_MIN_SECONDS: "1" });
+
+  const stuck = await current();
+  await join(20_000_000n);
+  await venus(1n); // Venus returns an error code instead of taking the deposit, as with a full supply cap
+  const refused = await once();
+  assert.equal(refused.code, 0, refused.text);
+  assert.match(refused.text, /"event":"settle refused; it can be rescued after its deadline","round":\d+,"reason":"VenusError"/);
+  assert.doesNotMatch(refused.text, /"event":"error"/);
+  assert.equal((await readRound(pc, d, stuck)).state, "closed");
+
+  await venus(0n);
+  // Hold the old round back while four others pass it: its own settlement would work again now.
+  const keeper = await act(dev(4));
+  for (let n = 0; n < 4; n++) {
+    await join(10_000_000n);
+    const id = await current();
+    await keeper.close();
+    await keeper.settle(id, await keeper.decryptNet(id));
+    for (const m of members) await keeper.claim(id, m.address);
+  }
+  assert.ok((await current()) - stuck > 4, "out of the last three rounds");
+  await rpc("evm_increaseTime", [3_700]);
+  await rpc("evm_mine", []);
+  const rescued = await once();
+  assert.equal(rescued.code, 0, rescued.text);
+  assert.equal((await readRound(pc, d, stuck)).rescued, true);
 });
