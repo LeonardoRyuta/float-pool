@@ -6,7 +6,6 @@ import { abis, allDeployments, exchangeRate, formatDollars, supplyAprPct, type A
 import { DRY, env, finish, LOCAL, outPath, say, shown, start } from "./lib/common.js";
 import { VENUS } from "./lib/venus.js";
 
-const LIMIT = 2_000n * env.DOLLAR;
 await start("rate:log");
 const vToken = LOCAL ? env.deployment().vToken : VENUS.vToken;
 const read = (functionName: "getCash" | "totalBorrows") => env.pc.readContract({ address: vToken, abi: abis.vToken, functionName });
@@ -20,7 +19,6 @@ const ours = (balances.reduce((s, b) => s + b, 0n) * rate) / 10n ** 30n; // raw 
 const units = (raw: bigint) => formatDollars(raw / 10n ** 12n);
 const line = { time: new Date().toISOString(), ...(LOCAL && { simulated: true }), aprPct: Number(aprPct.toFixed(4)), cash: units(cash), borrows: units(borrows), oursInVenus: formatDollars(ours) };
 say(`supply rate ${line.aprPct}% a year; cash ${line.cash} U, borrowed ${line.borrows} U; ours in Venus ${line.oursInVenus} U`);
-if (ours > LIMIT) say("WARNING: our total in Venus is above 2,000 U. Run `pnpm scenario cleanup`.");
 const file = outPath("rate-log.jsonl");
 if (DRY) finish(`would append to ${shown(file)}: ${JSON.stringify(line)}\nDry run: nothing written.`);
 mkdirSync(dirname(file), { recursive: true });

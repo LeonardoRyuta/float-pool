@@ -16,7 +16,8 @@ if (!d) fail(`no "${value}" deployment on chain ${env.CHAIN_ID} yet, so ${wallet
 
 const spikeFile = outPath("first-proofs", "first-proofs.json");
 const runs = value === "spike" ? (existsSync(spikeFile) ? [JSON.parse(readFileSync(spikeFile, "utf8")) as EvidenceRun] : []) : recordedRuns();
-const here = runs.filter((r) => env.sameAddress(r.deployment.pool, d.pool));
+// By address: every staged cast has an Ana of its own, and only the runs of this wallet are its history.
+const here = runs.filter((r) => env.sameAddress(r.deployment.pool, d.pool) && r.wallets.some((w) => w.label === wallet.label && env.sameAddress(w.address, wallet.address)));
 // One history over all runs on this pool: a position opened in one and closed in another is closed.
 const position = here.length ? positionFromRun({ ...here[0]!, steps: here.flatMap((r) => r.steps) }, wallet.label) : null;
 if (!position) fail(`no recorded run shows ${wallet.label} holding a position in this pool`);

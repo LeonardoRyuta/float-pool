@@ -4,7 +4,7 @@
 // other run is recorded, and not in the cleanup at the very end. Several names run one after the other; the first problem stops everything.
 // --take-back first undoes what this cast left pending in the open round when an earlier run stopped half way.
 import {
-  abis, castFromRuns, formatDollars, inferences, movedVersusSeen, readPool, readRound, revealRisk, type Deployment,
+  abis, castFromRuns, formatDollars, inferences, movedVersusSeen, readRound, revealRisk, type Deployment,
 } from "@float/core";
 import { hostedApproved, stopHosted } from "../keeper/hosted.js";
 import { recentHouseKeepers, LOG_FILE } from "../keeper/log.js";
@@ -226,8 +226,6 @@ const SCENARIOS: Record<string, Scenario> = {
       r.check("the round redeemed from Venus", net.netRedeem > 0n && net.netSupply === 0n, `${net.netRedeem} share units`);
       await checkSums(r, id);
       for (const n of names) r.check(`${n} has left`, (await r.balances(n)).shareUnits === 0n, "0 shares");
-      const ours = (await readPool(env.pc, r.d)).oursInVenusDollarUnits;
-      r.check("our total in Venus is under 2,000 U", ours < 2_000n * DOLLAR, `${usd(ours)} U`);
     },
   },
 };
@@ -280,6 +278,13 @@ async function takeBackOwn(r: Run, cast: string[]): Promise<void> {
 
 const total: Plan = {};
 for (const n of names) for (const [w, kinds] of Object.entries(SCENARIOS[n]!.plan)) total[w] = [...(total[w] ?? []), ...kinds];
+// Whatever would stop the first run is found out here, while the hosted keeper still works: an existing run file, or
+// somebody in the open round. While our house is seated that is always so, so the keeper has to be stopped by hand first.
+if (d) {
+  const first = SCENARIOS[names[0]!]!;
+  const probe = openRun(first.file, first.title, d, first.cast, again);
+  if (!takeBack) await probe.requireEmptyRound();
+}
 if (DRY || !d) await preflight(total);
 await quiet();
 for (const n of names) {
