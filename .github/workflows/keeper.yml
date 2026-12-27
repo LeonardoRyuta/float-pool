@@ -1,11 +1,15 @@
 name: keeper
 # The hosted keeper for BSC testnet: closes and settles rounds, seats the two house members, tops up the guest wallets.
-# The repository owner approved it on 2026-12-27. A job loops for 5 h 50 m; the next one waits behind it (one waits at a
-# time, so a newer start cancels an older waiting one) and takes over in about a minute.
+# The repository owner approved it on 2026-12-27. The job loops for 5 h 50 m. When it ends, the job `next` starts this
+# workflow again; the hourly schedule is only a backstop, because GitHub drops scheduled starts. The concurrency group
+# lets one run at a time: a start in between waits, and a newer one replaces the one that waits.
 # Secrets KEEPER_KEY, HOUSE1_KEY, HOUSE2_KEY: test wallets. The deployer's key is not here, so nothing here can spend it.
 # Variables: KEEPER_APPROVED=true lets it run; KEEPER_TOPUP_DAILY_CAP, test BNB a day the keeper may hand to the house and
 # the guests; GUEST_BNB_TARGET, what a guest is filled up to; ROUND_MIN_MEMBERS (3 if unset).
-# Off: `gh workflow disable keeper.yml`, then `gh run cancel` for the running job. KEEPER_PAUSED (any value) stops new jobs.
+# Off: set KEEPER_APPROVED to false. The running job goes on to its end, then nothing follows: both jobs check it, in the run
+# that ends and in the one it started. At once: `gh workflow disable keeper.yml`, then `gh run cancel` for the running job.
+# A cancelled job starts no successor. KEEPER_PAUSED (any value) stops new jobs like KEEPER_APPROVED=false.
+# Forks: there is no pull_request trigger, so a pull request cannot start this, and a fork has neither the variables nor the keys.
 on:
   schedule:
     - cron: "23 * * * *"
@@ -22,7 +26,7 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -54,8 +58,31 @@ jobs:
           GUEST_BNB_TARGET: ${{ vars.GUEST_BNB_TARGET }}
           ROUND_MIN_MEMBERS: ${{ vars.ROUND_MIN_MEMBERS || '3' }}
         run: pnpm keeper --loop --house --pay-visitors --guests --max-seconds 21000
+      - name: Delete the keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/float-keys/*.key
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: ${{ runner.temp }}/float-keys/keeper-state-97.json
           key: keeper-state-${{ github.run_id }}
+  # Alone with the right to start workflows: no checkout, no install, no keys. A start made with GITHUB_TOKEN does run when
+  # it is a workflow_dispatch: https://docs.github.com/actions/concepts/security/github_token
+  next:
+    needs: keeper
+    if: >-
+      !cancelled() && (needs.keeper.result == 'success' || needs.keeper.result == 'failure')
+      && vars.KEEPER_APPROVED == 'true' && vars.KEEPER_PAUSED == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next keeper (it waits until this run is over)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keeper.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+      # Out of gas, say: without this, failing keepers would follow each other every two minutes.
+      - name: After a failure, hold the next one back for 20 minutes
+        if: needs.keeper.result == 'failure'
+        run: sleep 1200
