@@ -6,7 +6,7 @@ import { HOUSE_RANGES } from "@float/core";
 import { refusePersistent } from "../../scripts/lib/persistent.js";
 import { fixedWallets } from "../env.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "../fuel.js";
-import { hostedApproved, hostedRuns, judgeHosted, startHosted, stopHosted } from "../hosted.js";
+import { hostedApproved, hostedRuns, judgeHosted, startHosted, stopHosted, switchedOn } from "../hosted.js";
 import { recentHouseKeepers } from "../log.js";
 import {
   draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, guestCap, guestPayer, houseMoves, owesVisitor, random, readyToClose, VISITOR_PAY, withoutAmounts, type HouseWallet,
@@ -247,7 +247,7 @@ test("the hosted keeper's state is read from GitHub: running, handing over, stop
   const run = (id: number, status: string, started: string) =>
     ({ id, status, conclusion: status === "completed" ? "success" : null, event: "workflow_dispatch", run_started_at: started, updated_at: started, triggering_actor: { login: "github-actions[bot]" } });
   const [old, working, queued] = [run(1, "completed", "2027-01-01T00:05:00Z"), run(2, "in_progress", "2027-01-01T00:12:00Z"), run(3, "pending", "2027-01-01T05:59:00Z")];
-  const judge = (runs: ReturnType<typeof run>[], workflow = "active") => judgeHosted({ workflow, runs }, now);
+  const judge = (runs: ReturnType<typeof run>[], workflow = "active", approved: boolean | undefined = true) => judgeHosted({ workflow, runs }, approved, now);
   const alone = judge([working, old]);
   assert.equal(alone.ok, true);
   assert.match(alone.lines.join("\n"), /running for 5 h 48 min \(run 2, workflow_dispatch by github-actions\[bot\]\)[^]*successor: none queued[^]*last finished run: 1, success, 5 h 55 min ago/);
@@ -258,6 +258,14 @@ test("the hosted keeper's state is read from GitHub: running, handing over, stop
   assert.match(stopped.lines.join("\n"), /NOT RUNNING[^]*start it: gh workflow run keeper\.yml/);
   assert.equal(judge([working], "disabled_manually").ok, false, "it ends without a successor");
   assert.equal(judge([]).ok, false);
+  const off = judge([old], "active", false);
+  assert.equal(off.ok, false);
+  assert.match(off.lines.join("\n"), /switched off on purpose[^]*would do nothing[^]*switch it on: gh variable set KEEPER_APPROVED --body true && gh workflow run keeper\.yml/);
+  const last = judge([working, old], "active", false);
+  assert.equal(last.ok, false, "it runs, but nothing follows");
+  assert.match(last.lines.join("\n"), /running for[^]*goes on to its end and nothing follows/);
+  assert.match(judgeHosted({ workflow: "active", runs: [working] }, undefined, now).lines.join("\n"), /could not be read/);
+  assert.equal(switchedOn(() => { throw new Error("gh: not signed in"); }), undefined);
 
   const asked: string[] = [];
   const read = await hostedRuns(async (path) => (asked.push(path), path.endsWith("keeper.yml") ? { state: "active" } : { workflow_runs: [working] }));

@@ -19,6 +19,15 @@ export function hostedApproved(run: Gh = gh): boolean {
   }
 }
 
+/** The same for `pnpm health`, which also runs without gh: undefined when the switch cannot be read. */
+export function switchedOn(run: Gh = gh): boolean | undefined {
+  try {
+    return hostedApproved(run);
+  } catch {
+    return undefined;
+  }
+}
+
 const running = (run: Gh) =>
   (JSON.parse(run("run", "list", "--workflow", WORKFLOW, "--limit", "20", "--json", "databaseId,status")) as { databaseId: number; status: string }[])
     .filter((r) => r.status !== "completed");
@@ -82,9 +91,10 @@ const ago = (ms: number) => {
 
 /**
  * Whether the hosted keeper runs, for how long already, and whether another run waits behind it. A run starts its successor
- * as its last act, so between two runs one of them is always under way; `ok` is false when none is.
+ * as its last act, so between two runs one of them is always under way; `ok` is false when none is. `approved`: the variable
+ * KEEPER_APPROVED. Without it a run that is started does nothing, so the way to start one begins there.
  */
-export function judgeHosted({ workflow, runs }: HostedRuns, now = Date.now()): { ok: boolean; lines: string[] } {
+export function judgeHosted({ workflow, runs }: HostedRuns, approved: boolean | undefined, now = Date.now()): { ok: boolean; lines: string[] } {
   const working = runs.find((r) => r.status === "in_progress");
   const waiting = runs.find((r) => r.status !== "in_progress" && r.status !== "completed");
   const last = runs.find((r) => r.status === "completed");
@@ -98,6 +108,8 @@ export function judgeHosted({ workflow, runs }: HostedRuns, now = Date.now()): {
   ];
   const off = workflow !== "active";
   if (off) lines.push(`  the workflow is switched off (${workflow}): nothing can start the next run`);
-  if (!working && !waiting) lines.push(`  start it: ${off ? `gh workflow enable ${WORKFLOW} && ` : ""}gh workflow run ${WORKFLOW}`);
-  return { ok: !!(working || waiting) && !off, lines };
+  if (approved === false) lines.push(`  it is switched off on purpose (KEEPER_APPROVED is not "true"): ${working ? "this run goes on to its end and nothing follows" : "a run started now would do nothing"}`);
+  if (approved === undefined) lines.push("  whether it is switched on (KEEPER_APPROVED) could not be read: that needs gh, signed in to the repository");
+  if (approved === false || (!working && !waiting)) lines.push(`  ${approved === false ? "switch it on" : "start it"}: ${approved === false ? "gh variable set KEEPER_APPROVED --body true && " : ""}${off ? `gh workflow enable ${WORKFLOW} && ` : ""}gh workflow run ${WORKFLOW}`);
+  return { ok: !!(working || waiting) && !off && approved !== false, lines };
 }
