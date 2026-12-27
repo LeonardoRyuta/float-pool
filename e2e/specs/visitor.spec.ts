@@ -169,6 +169,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await page.getByTestId("try-it").click(); // B1
   const guest = page.getByTestId("wallet-guest");
   await expect(guest.or(page.getByText("no guest wallets are set up")).first()).toBeVisible();
+  await expect(guest).toBeEnabled({ timeout: 15_000 }).catch(() => {}); // the list of guest wallets is still being fetched
   test.skip(!LOCAL && (await guest.isDisabled()), "the live site has no guest wallets yet");
   await expect(page.locator(".wallets")).toContainText("Shared, not private: other visitors use it too.");
   await guest.click();

@@ -83,3 +83,5 @@
 {"at":"2026-12-26T19:37:16.956Z","what":"beat A8, whole test","seconds":62.5,"ok":true}
 {"at":"2026-12-26T19:37:17.683Z","what":"beat A9, whole test","seconds":0.7,"ok":true}
 {"at":"2026-12-26T19:37:17.931Z","what":"beat A9, whole test","seconds":0.2,"ok":true}
+{"at":"2026-12-27T01:04:48.716Z","what":"Show my balance to the figures on screen","seconds":18.8,"ok":true}
+{"at":"2026-12-27T01:13:05.014Z","what":"lone visitor, page load to own balance","seconds":null,"ok":false}

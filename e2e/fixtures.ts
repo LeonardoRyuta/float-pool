@@ -86,6 +86,9 @@ export const test = base.extend({
     const file = process.env.FLOAT_KEYS_DIR && join(process.env.FLOAT_KEYS_DIR, "stage.json");
     if (file && existsSync(file))
       await page.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), readFileSync(file, "utf8"));
+    // The live site is in a folder (/float-pool/): "/#/app" has to stay inside it.
+    const goto = page.goto.bind(page);
+    if (process.env.FLOAT_SITE_URL) page.goto = (url, options) => goto(url.startsWith("/") ? new URL(`.${url}`, process.env.FLOAT_SITE_URL!.replace(/\/*$/, "/")).href : url, options);
     await use(page);
   },
 });

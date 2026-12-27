@@ -1330,3 +1330,31 @@ CI on 0fa9dcf                                              success
 - No house wallet took part, and the visitor and member tests were not run again.
 
 **Outside the repository:** `shots/capture-97/` (clips, stills, cut, `cuts.json`), `shots/walkthrough-97b/` (pictures with `index.md`; A7 is from the check after the fix). Keeper and preview are stopped. Pages, hosted keeper, Actions secrets and guest keys stay off.
+
+## HOST-1: public site, hosted keeper, guest wallets (2026-12-27)
+
+Approved by the owner on 2026-12-27: Pages, hosted keeper with three secrets, published guest keys. Chain 97 only.
+
+**On**
+- Site: https://leonardoryuta.github.io/float-pool/ (first deploy https://github.com/LeonardoRyuta/float-pool/actions/runs/52034821967). Checked in a browser: home, `#/replay`, `#/limits` and `#/app` after a reload, and `/app` and `/replay/` through 404.html; cross-origin isolated; no console error but the 404 itself. Homepage field set. Every push to `main` that touches the site redeploys it, after `tools/check-dist.mjs`.
+- Keeper: job 1 https://github.com/LeonardoRyuta/float-pool/actions/runs/52034821801 (seated the house, round 25, seeded the guests, closed and settled round 26 for a visitor; I cancelled it to measure the handover and read its log), job 2 https://github.com/LeonardoRyuta/float-pool/actions/runs/52036654334 (running). Loop of 5 h 50 min, a start every hour that waits behind the running job, so older waiting starts show as "cancelled" in the list.
+- Secrets: `KEEPER_KEY`, `HOUSE1_KEY`, `HOUSE2_KEY`. Variables: `PAGES_APPROVED` and `KEEPER_APPROVED` true, `KEEPER_TOPUP_DAILY_CAP` 0.005, `GUEST_BNB_TARGET` 0.001, `ROUND_MIN_MEMBERS` 3.
+- Guests (new keys, used for nothing else): 0x4dA9c1746e437341bB8a242583752574ED608Bc3, 0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd, 0x03d8B5DA4F49a5B55E94c1BaC43BCC29a5Ca370C. The five older, never published guest keys were set aside in `guests-unused-2026-12-26` in the key folder.
+
+**Gas (tBNB).** Deployer 0.056909 before, 0.040205 after. From it: keeper to 0.010, house1 and house2 to 0.003, guests to 0.001 each. After seeding and one visit: keeper 0.0084, houses 0.0024 each, guests 0.00096, 0.001, 0.001. One visit of two rounds cost our wallets about 0.0017, so what is there lasts for roughly six more. The hosted keeper has no deployer key: it cannot drain the deployer at all, and it is not refilled by itself. Refill: `pnpm fund keeper --amount 0.01`, then `gh workflow run keeper.yml` if it had stopped.
+
+**Measured, one visit on the live site** (`evidence/runs/guest-01.json`, `evidence/timings.md`): house already seated; join to settled 25 s, to everyone paid 34 s; page load to own balance 98 s; the house back 65 s after a close; next job's loop about 40 s after the last one was cancelled.
+
+**The browser test failed on its last check.** All steps of the visit worked, up to 25.00 U cashed out. Then `visitor.spec.ts` wants the visitor's line on the outsider panel with "U public again". `OutsiderPanel` lists only the members of the newest round that has any, and the house was already in the next one. It depends on timing, so a visitor who has just cashed out can miss that line too. Not changed: `web/src/components` belongs to FIX-5. Suggested: always list the signed-in wallet there. The run is counted as failed in the timings.
+
+**Changed in the keeper:** one daily cap for house and guests together; guests are refilled below three quarters of the target (dollars below 150), not after every transaction; an unchanged balance is opened once, not every 15 s, which would have asked Zama's relayer some 24 times a minute.
+**Changed in `verify:run`:** for a wallet without a recorded wrap it reads from the chain what others wrapped into it. Before, guest-01 failed "no recorded wrap", because the keeper makes the guests' dollars private.
+**In `web/`:** `app/fuel.ts`, `features/round/gas.tsx`, and wording in the wallet chooser and guest note: public keys, test money only, and what is out of gas.
+
+**Unproven or open**
+- Round 27 of the visit was closed and settled by the visitor: the test presses "Finish it yourself". The keeper alone finished round 26.
+- The out-of-gas notices were not seen on the live site, because nothing is out of gas. There is no test for them.
+- A scheduled start has not been seen yet, only manual ones, and no job has reached its 5 h 50 min.
+- GitHub's terms want hosted runners used for the repository's own software. Running this project's demo keeper around the clock is a use GitHub could object to. It costs nothing for a public repository. After judging: `gh workflow disable keeper.yml`.
+- `demo:stage` stops the hosted keeper by itself and `--resume` starts it. A local keeper started by hand beside the hosted one signs with the same keys: disable the workflow first.
+- `pnpm balance` hung for the orchestrator, and my own `tsx` scripts took minutes to start at the same time. All three public RPC hosts answered in 0.1 to 0.5 s then. The D: disk (a hard disk) was 94% busy during another work tree's `pnpm install`; that is the likely cause, not the RPC.

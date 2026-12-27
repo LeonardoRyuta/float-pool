@@ -59,6 +59,16 @@ It does not depend on the number of members: the totals are kept up to date by e
 
 Everybody joins in these rounds. Compute units: Zama's own price table (Hardhat plugin 0.14.1) applied to the transaction's operations, test "close costs the same for 3, 5 and 10 members". Gas: simulated on live BSC testnet state, sim case "close costs the same gas for 3, 5 and 10 members"; not a receipt. All other costs: [`contracts/GAS.md`](../contracts/GAS.md).
 
+## Keys that are public or hosted
+
+All of them belong to test wallets on BSC testnet. None has ever held real money, and none has a right in the contracts that another address lacks.
+
+- **The guest wallets' keys are published on purpose**, in [`web/public/guest-wallets.json`](../web/public/guest-wallets.json) and so on the site: three wallets made for this and used for nothing else. Anyone can open their amounts, spend them, or empty them. The keeper refills them within the daily limit below. Never send real funds to them. An amount joined from a guest wallet is not private from anyone.
+- **The keeper's and the two house wallets' keys are GitHub Actions secrets** of this repository, read only by [`keeper.yml`](../.github/workflows/keeper.yml). Whoever can change workflows here, or GitHub itself, could use them: to spend what those three wallets hold, and to open the house's amounts, which gives a lone visitor's amount away. They cannot touch another member's money.
+- **The deployer's key is on one machine and not hosted.** The hosted keeper can lose no more than the balances of its own three wallets. It hands on at most `KEEPER_TOPUP_DAILY_CAP` test BNB a day; what it spends on its own transactions is not capped, so a visitor who makes many rounds can use it up. Then the site says so and rounds can still be finished by their members.
+- The hosted keeper's log is public. It names addresses, rounds and transactions, and not what the house joined, left or paid with.
+- Before every deploy [`check-dist.mjs`](../tools/check-dist.mjs) looks through the built site for any other key of ours and for e-mail addresses.
+
 ## What we rely on
 
 - **Zama:** the key network decrypts correctly and only what the access control list allows, and its contracts on BSC testnet, which Zama can upgrade, keep working. If it stops, nothing can be read or cashed out until it returns.

@@ -17,7 +17,7 @@ Every run is counted, failures too; median and worst are over the runs that fini
 
 | What | Runs | Failed | Days | Median | Worst | Last run (UTC) |
 |---|---:|---:|---:|---:|---:|---|
-| Show my balance to the figures on screen | 15 | 0 | 1 | 14.7 s | 15.9 s | 2026-12-26T19:35:38.650Z |
+| Show my balance to the figures on screen | 16 | 0 | 2 | 14.7 s | 18.8 s | 2026-12-27T01:04:48.716Z |
 | round closed to settled, by the chain's clock | 8 | 0 | 1 | 19.0 s | 23.0 s | 2026-12-26T19:33:45.008Z |
 | click on Pay to payment sent, injected wallet | 2 | 0 | 1 | 18.5 s | 19.2 s | 2026-12-26T15:49:26.379Z |
 | public exit, all three steps | 2 | 1 | 1 | 36.7 s | 36.7 s | 2026-12-26T15:45:10.000Z |
@@ -36,4 +36,22 @@ Every run is counted, failures too; median and worst are over the runs that fini
 | beat A7, whole test | 3 | 2 | 1 | 41.7 s | 41.7 s | 2026-12-26T19:36:09.323Z |
 | beat A8, whole test | 3 | 2 | 1 | 62.5 s | 62.5 s | 2026-12-26T19:37:16.956Z |
 | beat A9, whole test | 8 | 0 | 1 | 0.3 s | 0.8 s | 2026-12-26T19:37:17.931Z |
+| lone visitor, page load to own balance | 1 | 1 | 1 | none | none | 2026-12-27T01:13:05.014Z |
 <!-- /e2e -->
+
+## One visit to the live site
+
+2026-12-27, a browser test on https://leonardoryuta.github.io/float-pool/ with a guest wallet and nobody else acting; keeper and house ran in GitHub Actions. One run, so no median. Times between transactions are the chain's; the transactions are in [`runs/guest-01.json`](runs/guest-01.json).
+
+| What | Time |
+|---|---:|
+| Page opened to the visitor's own balance after the round (opening the earlier balance, encrypting and joining included) | 98.0 s |
+| House in the open round when the visitor came | yes, no wait |
+| Join to closed by the keeper / settled / everyone paid out | 7 s / 25 s / 34 s |
+| Round closed to both house wallets in the next one | 65 s |
+| Leave to settled (the visitor pressed the button before the keeper did) | 34 s |
+| Cash-out, first transaction to second | 19 s |
+| First join to cash-out done | 2 min 42 s |
+| Keeper job cancelled to the next one's loop started | about 40 s |
+
+The test itself is counted as failed in the table above, with no time: every step of the visit worked, then its last check did not. It wants the visitor's line with "U public again" on the outsider panel, which lists only the members of the newest round, and the house had already taken its seats in the next one.

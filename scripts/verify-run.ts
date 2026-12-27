@@ -57,7 +57,15 @@ const wraps = history.flatMap((r) => r.steps.filter((s) => s.kind === "wrap"));
 const joins = run.steps.filter((s) => s.kind === "join" && s.disclosedByUs?.joinDollarUnits);
 if (joins.length) {
   const total = (actor: string) => wraps.filter((w) => w.actor === actor).reduce((sum, w) => sum + BigInt(w.public.wrappedDollarUnits ?? 0), 0n);
-  const wrong = joins.filter((j) => total(j.actor) <= BigInt(j.disclosedByUs!.joinDollarUnits!));
+  // Somebody else may have made a wallet's dollars private for it (the keeper does so for guest wallets), which is no step
+  // of that wallet. The wrapper itself counts what was wrapped into an address, by whomever.
+  const intoIt = new Map<string, bigint>();
+  for (const { actor } of joins.filter((j) => total(j.actor) === 0n)) {
+    const { address } = run.wallets.find((w) => w.label === actor)!;
+    intoIt.set(actor, ((await env.pc.readContract({ address: run.deployment.dollars, abi: abis.wrapper, functionName: "publicIn", args: [address] })) as bigint) / 10n ** 12n);
+    if (intoIt.get(actor)! > 0n) say(`      ${actor} has no wrap of its own on record; the chain counts ${formatDollars(intoIt.get(actor)!)} wrapped into it`);
+  }
+  const wrong = joins.filter((j) => (total(j.actor) || intoIt.get(j.actor)!) <= BigInt(j.disclosedByUs!.joinDollarUnits!));
   line(wrong.length === 0, wrong.length ? `wrapped no more than they joined with, or no recorded wrap: ${wrong.map((j) => j.actor).join(", ")}` : "no wallet wrapped the amount it joined with");
 }
 line(new Set(wraps.map((w) => w.public.wrappedDollarUnits)).size <= 1, "every wrap is the same public amount");

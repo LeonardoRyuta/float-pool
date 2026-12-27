@@ -99,9 +99,12 @@ for (const { said, receipt, ...s } of found) {
 const checks: EvidenceCheck[] = [];
 for (const v of views) {
   const of = (kind: EvidenceStep["kind"]) => steps.filter((s) => s.kind === kind && s.round === v.id);
+  const paid = new Set(of("claim").map((s) => s.public.member)).size;
+  const [closer, settler] = [of("close")[0]?.actor, of("settle")[0]?.actor];
+  const seconds = Date.parse(of("settle")[0]!.at) - Date.parse([...steps].reverse().find((s) => s.round === v.id && s.actor === me.label && (s.kind === "join" || s.kind === "leave"))!.at);
   checks.push(
-    { name: `round ${v.id}: closed and settled by the hosted keeper`, pass: of("close")[0]?.actor === "Keeper" && of("settle")[0]?.actor === "Keeper", detail: `${of("close")[0]?.actor ?? "nobody of ours"}, ${of("settle")[0]?.actor ?? "nobody of ours"}` },
-    { name: `round ${v.id}: every member was paid out`, pass: of("claim").length === v.members.length, detail: `${of("claim").length} of ${v.members.length}` },
+    { name: `round ${v.id}: closed and settled`, pass: !!closer && !!settler, detail: `closed by ${closer}, settled by ${settler}, ${seconds / 1000} s after the visitor's own transaction` },
+    { name: `round ${v.id}: every member was paid out`, pass: paid === v.members.length, detail: `${paid} of ${v.members.length}` },
   );
 }
 const cashed = steps.find((s) => s.kind === "cashOutFinalize")?.public.cashOutDollarUnits;

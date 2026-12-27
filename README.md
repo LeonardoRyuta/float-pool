@@ -1,5 +1,7 @@
 # Float
 
+**Live on BSC testnet: https://leonardoryuta.github.io/float-pool/** (no wallet and no test BNB needed; [try it in two minutes](#try-it-in-two-minutes))
+
 Float pools dollars into Venus, so members earn its interest and can pay each other, with each member's amount encrypted on chain using the Zama Protocol. In a round, joins and exits cancel out under encryption: in a recorded round on BSC testnet, 300 U went in and 80 U came out, both sealed, and the Venus market got one deposit of 220 U ([the transaction](https://testnet.bscscan.com/tx/0xc7506f358b4ee57027b68c27800511fd01e1fdc14e425114469a0087186700da), [the whole run](evidence/runs/netted-01.json)). All three wallets in that round are ours and we chose the amounts, so that anyone can check the sum.
 
 **Status: deployed on BSC testnet (chain 97), with test dollars, not real money.** Unaudited. The source is verified on Sourcify:
@@ -12,27 +14,39 @@ Float pools dollars into Venus, so members earn its interest and can pay each ot
 
 **Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. [`netted-02.json`](evidence/runs/netted-02.json) is the same sum with four members, played through the page. All wallets in them are ours.
 
-**Live site:** none yet. The same site runs from this repository against BSC testnet, with no key and no setup (Node 22.12 or newer, pnpm 10):
+### Try it in two minutes
+
+1. **Watch, 30 seconds:** [the replay](https://leonardoryuta.github.io/float-pool/#/replay) fetches the transactions of our recorded runs from the chain and compares them with the files in this repository.
+2. **Do it, a minute and a half to your own balance:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet". It is a test wallet of ours that already holds test BNB, private dollars and a balance in the pool. Join with 100, or pay another guest wallet at once.
+3. Two house wallets of ours sit in the open round, so you are its third member. Our keeper closes and settles it: in our one recorded visit to this site the round settled 25 seconds after the join ([`guest-01.json`](evidence/runs/guest-01.json)). If a round has just closed, allow a minute more, because the house takes its seats again and a round stays open for at least 45 seconds. If the keeper is between two jobs, or out of test BNB, "Finish this round" lets you do it yourself.
+4. Open your balance, pay someone, or cash out. "What an outsider sees" is beside it all the time.
+
+You can also connect your own wallet with a little test BNB (our test visitor used about 0.0007 for a first join, a payment and a leave).
+
+**The guest wallets are public on purpose.** Their three keys are in [`guest-wallets.json`](web/public/guest-wallets.json) on the site and in this repository. They hold test funds only, anyone can empty them, and anyone can read what they hold. Never send real funds to them.
+
+### What is running, and when it stops
+
+| On | What it is | Turn it off |
+|---|---|---|
+| The site | GitHub Pages, deployed by [`pages.yml`](.github/workflows/pages.yml) on every push to `main` that changes it | `gh api -X DELETE repos/LeonardoRyuta/float-pool/pages` |
+| The keeper | [`keeper.yml`](.github/workflows/keeper.yml): a GitHub Actions job that looks at the pool every 15 seconds for 5 h 50 min, and is followed by the next one. It signs with three test wallets, kept as Actions secrets. The deployer's key is not among them | `gh workflow disable keeper.yml && gh run list -w keeper.yml --json databaseId,status -q '.[] \| select(.status!="completed").databaseId' \| xargs -n1 gh run cancel` |
+| The guest wallets | Three published test wallets, refilled by the keeper | `git rm web/public/guest-wallets.json && git commit -m "Guest wallets off" && git push` |
+
+- **When test BNB runs out.** A whole guest visit (join, payment, leave, cash-out: two rounds) cost our wallets about 0.0017 test BNB, the guest's refill included. The keeper pays from its own balance and passes on at most `KEEPER_TOPUP_DAILY_CAP` (a repository variable, now 0.005) a day to the house and guest wallets. Nothing refills the keeper by itself. When it cannot pay for one more round its job stops with an error. The site reads those balances from the chain, says that the keeper or the guest wallets are out, and points to the replay, which needs none. Anyone in a round of three can still finish it, and what you added can be taken back.
+- **To refill it,** on the machine with the keys: `pnpm fund keeper --amount 0.01`, then `gh workflow run keeper.yml`.
+- **Between two jobs** nobody of ours closes rounds for about 40 seconds (measured once). If GitHub delays or skips a start it can be longer; until then "Finish this round" is the way on.
+
+### Run the site yourself
+
+The same site runs from this repository against BSC testnet, with no key and no setup (Node 22.12 or newer, pnpm 10):
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm build && pnpm preview    # leave VITE_FLOAT_CHAIN unset; opens on http://localhost:4173/
 ```
 
-- **Without a wallet:** http://localhost:4173/#/replay fetches every transaction of the fifteen recorded runs from the chain and compares it with the file. The home page and the pool figures are read live.
-- **With your own wallet and a little test BNB** (our test visitor used about 0.0007 for a first join, a payment and a leave): http://localhost:4173/#/app. A round needs three members, and no keeper of ours runs around the clock yet. Until it does, a visitor who comes alone can join, take the money back or leave in public, but cannot complete a round.
-
 Measured in this build on BSC testnet, 2026-12-26: a closed round settles in 19 s (median of 8, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
-
-### What is switched off, and what each needs
-
-Each waits for the owner's yes. None of it is needed to run the site locally.
-
-| Off | Needs |
-|---|---|
-| The public site on GitHub Pages | Pages set to "GitHub Actions" in the repository settings, the repository variable `PAGES_APPROVED=true`, then a manual run of the `pages` workflow. No secret |
-| The hosted keeper, which seats two house members so that a lone visitor can finish a round | The Actions secrets `KEEPER_KEY`, `HOUSE1_KEY` and `HOUSE2_KEY` (test wallets), the variable `KEEPER_APPROVED=true`, `gh workflow enable keeper.yml`, and test BNB: about 0.00065 a visitor round. `KEEPER_PAUSED` stops it. Its command lacks `--pay-visitors`, so visitors get no demo payment until that is added |
-| Guest wallets, so that a visitor needs no test BNB | `FLOAT_GUESTS_APPROVED=1 pnpm guests --publish`, which publishes five test keys on purpose, a commit of `web/public/guest-wallets.json`, a rebuild, and a keeper running with `--guests` to refill them |
 
 ## The problem
 
