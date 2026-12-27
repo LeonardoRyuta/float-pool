@@ -8,10 +8,11 @@ const before = { members: ["0xaa", "0xbb", "0xcc"], closedAt: 9_940 };
 
 test("right after a round with the house in it closed, the house is on its way back, and only for so long", () => {
   assert.equal(seats({ ...base, before }), "returning");
+  assert.equal(seats({ ...base, before, house: [...house, "0xEE", "0xFF"] }), "returning", "house wallets of another deployment are on the list too");
   assert.equal(seats({ ...base, before, members: ["0xaa"] }), "enough", "one is back already: the keeper is at work");
   assert.equal(seats({ ...base, before, now: 9_940 + RETURN_SECONDS }), "none");
   assert.equal(seats({ ...base, before, fuelled: false }), "none", "nobody of ours can come without gas");
-  assert.equal(seats({ ...base, before: { ...before, members: ["0xaa", "0xcc", "0xdd"] } }), "none", "only the keeper seats both");
+  assert.equal(seats({ ...base, before: { ...before, members: ["0xaa", "0xcc", "0xdd"] } }), "none", "only the keeper seats two");
   assert.equal(seats({ ...base }), "none");
   assert.equal(seats({ ...base, before, house: [] }), "none", "nothing is known of a house");
 });

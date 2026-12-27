@@ -53,6 +53,7 @@ test.describe("confirmed amounts", () => {
     const { payments } = await record(page, me.address);
     await record(page, me.address, JSON.stringify({ payments: payments.map(({ moved: _, ...p }: { moved?: string }) => p) }));
     await page.reload();
+    await openHistory(page);
     const check = page.getByTestId("check-payment").first();
     await check.click();
     await expect(page.getByText("Sent 7.00", { exact: true })).toBeVisible();

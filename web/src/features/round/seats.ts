@@ -25,7 +25,7 @@ export function seats(i: {
   const missing = i.minMembers - i.members.length - (i.me && sits(i.me, i.members) ? 0 : 1);
   if (missing <= 0 || i.house.some((h) => sits(h, i.members))) return "enough";
   const { before } = i;
-  // Only our keeper seats both house wallets, so where both sat it was running.
-  const wasHere = !!before && i.house.length > 0 && i.house.every((h) => sits(h, before.members));
+  // Only our keeper seats two house wallets, so where two sat it was running. The list may name more than are in use.
+  const wasHere = !!before && i.house.filter((h) => sits(h, before.members)).length >= 2;
   return i.fuelled && wasHere && before.closedAt !== undefined && i.now - before.closedAt < RETURN_SECONDS ? "returning" : "none";
 }
