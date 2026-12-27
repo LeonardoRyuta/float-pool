@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { BaseError, ContractFunctionRevertedError, HttpRequestError, InsufficientFundsError, TimeoutError, UserRejectedRequestError, WaitForTransactionReceiptTimeoutError } from "viem";
 import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
+import { holdRegularReads, PRIVATE } from "../../app/route";
 import { useSigner, type Signer } from "../../app/signer";
 import { recordActivity } from "../../app/stores";
 import { zamaFor } from "../../app/zama";
@@ -18,7 +19,7 @@ const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.del
 const changed = () => listeners.forEach((f) => f());
 
 /** The wait for the input proof on chain 97, as measured in the browser (evidence/timings.md). The local mock is instant, so it promises nothing. */
-const ENCRYPT_USUAL = LOCAL ? undefined : "about 15 s";
+const ENCRYPT_USUAL = LOCAL ? undefined : PRIVATE ? "half a minute to a minute through the mixnet" : "about 15 s";
 
 /** The key network needs a moment after a transaction before it can open a new value. */
 const PATIENCE_MS = 180_000;
@@ -178,6 +179,7 @@ export function useRun() {
       const errorKey = `${signer.address}:${key}`;
       errors.delete(errorKey);
       task = { key, step: first };
+      holdRegularReads(true);
       changed();
       const show = (t: Partial<Task>) => {
         task = { ...task!, ...t };
@@ -196,6 +198,7 @@ export function useRun() {
         return false;
       } finally {
         task = null;
+        holdRegularReads(false);
         changed();
         // Balances are decrypted again only when their handles change (see figures.ts).
         void queries.invalidateQueries({ predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) });

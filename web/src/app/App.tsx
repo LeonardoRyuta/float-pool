@@ -3,6 +3,7 @@ import { useLayoutEffect } from "react";
 import { HashRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { createConfig, WagmiProvider } from "wagmi";
 import { injected } from "wagmi/connectors";
+import { NetworkStrip } from "../components/PrivateNetwork";
 import { TopBar } from "../components/TopBar";
 import { ReplayPage } from "../features/replay";
 import { AppPage } from "../pages/AppPage";
@@ -12,9 +13,11 @@ import { Selftest } from "../pages/Selftest";
 import { CardProvider } from "./card";
 import { CastProvider } from "./cast";
 import { captureMode, chain, transport } from "./env";
+import { PRIVATE } from "./route";
 import { SignerProvider } from "./signer";
 
-const wagmi = createConfig({ chains: [chain], connectors: [injected()], transports: { 97: transport, 31337: transport } });
+// A browser wallet sends through servers of its own, so with the private network on this page does not talk to one.
+const wagmi = createConfig({ chains: [chain], connectors: PRIVATE ? [] : [injected()], multiInjectedProviderDiscovery: !PRIVATE, transports: { 97: transport, 31337: transport } });
 const queries = new QueryClient({ defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: false } } });
 
 /** A link opens the next page at its top. Back and forward are left to the browser. */
@@ -38,6 +41,7 @@ export function App() {
             <CastProvider>
               <CardProvider>
                 <TopBar />
+                <NetworkStrip />
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/app" element={<AppPage />} />

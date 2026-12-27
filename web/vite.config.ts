@@ -20,11 +20,15 @@ const seePackages = (): Plugin => ({
   },
 });
 
+/** Packages that name their licence but ship no text of it. Nym's repository has the text: LICENSES/Apache-2.0.txt. */
+const WITHOUT_TEXT: Record<string, string> = { "@nymproject/mix-fetch": "Apache-2.0", "@nymproject/mix-tunnel": "Apache-2.0" };
+
 /** The notices of the repository, then the full licence text of every package in this build. No text, no build. */
 function notices(): string {
   const parts = [...bundled].map((dir) => {
     const { name, version, license } = JSON.parse(readFileSync(`${dir}/package.json`, "utf8")) as { name: string; version: string; license?: string };
     const texts = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f) && !/\.(js|ts|json)$/.test(f)).map((f) => readFileSync(`${dir}/${f}`, "utf8").trim());
+    if (!texts.length && license && WITHOUT_TEXT[name] === license) texts.push(readFileSync(new URL(`licenses/${license}.txt`, import.meta.url), "utf8").trim());
     return { title: `${name} ${version}`, license, texts };
   });
   const without = parts.filter((p) => !p.texts.length);

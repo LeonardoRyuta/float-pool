@@ -3,11 +3,12 @@
 import { abis, readMember, type Address, type CastInfo, type Deployment, type Hash, type PublicRound, type RoundView } from "@float/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { LOCAL, shownDeployment, pc } from "../../app/env";
+import { EVERY, shownDeployment, pc } from "../../app/env";
+import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
 import { openSession } from "./session";
 
-export const EVERY = LOCAL ? 1500 : 6000;
+export { EVERY };
 export const isZero = (h: Hash | undefined) => !h || /^0x0*$/.test(h);
 
 const asked = new Set<string>();
@@ -54,9 +55,11 @@ export function useFigures() {
     placeholderData: sameWallet(me),
     queryFn: async () => {
       const { zama } = await openSession(signer!, d!);
-      // One after the other: each may ask an injected wallet for a signature.
-      const shareUnits = await zama.userDecrypt(handles!.share, d!.shares);
-      return { shareUnits, privateDollarUnits: await zama.userDecrypt(handles!.dollar, d!.dollars) };
+      const share = zama.userDecrypt(handles!.share, d!.shares);
+      // One after the other: each may ask an injected wallet for a signature. Private network mode has none, and waits longer.
+      if (!PRIVATE) await share;
+      const [shareUnits, privateDollarUnits] = await Promise.all([share, zama.userDecrypt(handles!.dollar, d!.dollars)]);
+      return { shareUnits, privateDollarUnits };
     },
   });
   const received = useQuery({

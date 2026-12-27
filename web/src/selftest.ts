@@ -1,5 +1,7 @@
 // #/selftest: live Venus vU facts from chain, and the time the Zama web SDK needs to encrypt 42.
-import { createPublicClient, createWalletClient, formatUnits, http, parseAbi } from "viem";
+import { plainHttp } from "@float/core";
+import { encryptWorker, PRIVATE } from "./app/route";
+import { createPublicClient, createWalletClient, formatUnits, parseAbi } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { ZamaSDK } from "@zama-fhe/sdk";
@@ -47,7 +49,7 @@ export async function runSelftest(root: HTMLElement) {
   table();
 
   const chain = { ...bscTestnet, rpcUrls: { default: { http: [RPC] } } };
-  const publicClient = createPublicClient({ chain, transport: http(RPC) });
+  const publicClient = createPublicClient({ chain, transport: plainHttp(RPC) });
 
   const market = async () => {
     const read = (functionName: "getCash" | "supplyRatePerBlock") => publicClient.readContract({ address: VTOKEN, abi, functionName });
@@ -68,8 +70,8 @@ export async function runSelftest(root: HTMLElement) {
       createConfig({
         chains: [{ ...zamaBscTestnet, network: RPC }],
         publicClient,
-        walletClient: createWalletClient({ account, chain, transport: http(RPC) }),
-        relayers: { [bscTestnet.id]: web() },
+        walletClient: createWalletClient({ account, chain, transport: plainHttp(RPC) }),
+        relayers: { [bscTestnet.id]: web(PRIVATE ? { offloadWorker: encryptWorker } : {}) },
       }),
     );
     let proofBytes = 0;

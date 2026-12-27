@@ -1,0 +1,119 @@
+// Private network mode on screen: the choice, beside the wallets it depends on, and the state of the connection at the top.
+import { useEffect, useState } from "react";
+import type { Flow } from "@float/core";
+import { REPO } from "../app/env";
+import { chooseRoute, PRIVATE, PRIVATE_POSSIBLE, useRouteState } from "../app/route";
+import { Fold } from "./Fold";
+
+const doc = `${REPO}/blob/main/docs/NYM.md`;
+
+function WhatItDoes() {
+  return (
+    <>
+      <p>
+        <b>What it hides:</b> your internet (IP) address, from the BSC nodes this page asks and from Zama's relayer. Without it they get
+        that address together with your wallet address and with what you read, open and send. With it they see the address of an exit of the
+        Nym mixnet.
+      </p>
+      <p>
+        <b>What it does not hide:</b> your wallet address, who pays whom and each round's net are as public as before, and the nodes and the
+        relayer still see which wallet asks for what. Amounts are sealed by Zama's encryption with it or without it. GitHub, which
+        serves this page, sees your internet address; so do Nym's directory and the Nym gateway you enter by, which can tell that you use Nym
+        but not what you ask for. A link you open, to BscScan or to the faucet, is an ordinary visit.
+      </p>
+      <p data-testid="network-wallets">
+        <b>Only for the wallets inside this page,</b> the guest and the throwaway wallet. A browser wallet such as MetaMask sends through servers
+        of its own, so it cannot be used while this is on.
+      </p>
+    </>
+  );
+}
+
+/** In the wallet chooser, while it is off. */
+export function NetworkChoice() {
+  if (PRIVATE || !PRIVATE_POSSIBLE) return null;
+  return (
+    <Fold id="network-choice" title="Private network: off. It hides your internet address from the chain's nodes and from Zama's relayer">
+      <WhatItDoes />
+      <p>{SPEED}</p>
+      <p><button className="button secondary" data-testid="network-on" onClick={() => chooseRoute("nym")}>Turn it on and reload</button></p>
+    </Fold>
+  );
+}
+
+function useSeconds(running: boolean, since: number): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return Math.max(0, Math.round((now - since) / 1000));
+}
+
+/** One line for each host and way, busiest first. */
+function byHost(flows: readonly Flow[]) {
+  const rows = new Map<string, { way: string; host: string; n: number; failed: number; ms: number[] }>();
+  for (const f of flows) {
+    const way = f.via === "mixnet" ? "Nym mixnet" : f.via === "site" ? "copy on this site" : "refused";
+    const row = rows.get(way + f.host) ?? { way, host: f.host || f.what, n: 0, failed: 0, ms: [] };
+    row.n++;
+    if (f.error) row.failed++;
+    else if (f.ms !== undefined) row.ms.push(f.ms);
+    rows.set(way + f.host, row);
+  }
+  return [...rows.values()].sort((a, b) => b.n - a.n).map((r) => ({ ...r, median: r.ms.sort((a, b) => a - b)[r.ms.length >> 1] }));
+}
+
+/** Under the top bar, while it is on. */
+export function NetworkStrip() {
+  const { phase, since, attempt, setupMs, problem, flows } = useRouteState();
+  const starting = phase === "loading" || phase === "connecting" || phase === "checking";
+  const seconds = useSeconds(PRIVATE && starting, since);
+  if (!PRIVATE) return null;
+  const through = flows.filter((f) => f.via === "mixnet" && f.ms !== undefined && !f.error).length;
+  const stopped = phase === "failed" || phase === "silent";
+  return (
+    <section className={`network ${stopped ? "network-stopped" : ""}`} aria-label="Private network" data-testid="network-strip" data-phase={phase}>
+      <p role="status">
+        {starting && <span className="spinner" aria-hidden="true" />}
+        <b>Private network is on.</b>{" "}
+        {phase === "loading" && `Loading Nym's client, 6.5 MB: ${seconds} s.`}
+        {phase === "connecting" && `Connecting to the Nym mixnet: ${seconds} s. The figures below come once it stands.`}
+        {phase === "checking" && `Connected; waiting for the first answer from the chain's node: ${seconds} s.`}
+        {starting && attempt > 1 && ` This is exit ${attempt}: the one before passed nothing on, so the page reloaded to try another.`}
+        {phase === "ready" && `${through} ${through === 1 ? "answer" : "answers"} came through the Nym mixnet. The browser blocks direct connections to the chain's nodes and to Zama.`}
+        {phase === "failed" && `There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. (${problem})`}
+        {phase === "silent" && "The Nym mixnet has stopped answering. This page has not switched to a direct connection. If you were sending something, look at your activity before you send it again."}
+      </p>
+      {stopped && (
+        <p className="buttons">
+          <button className="button" data-testid="network-retry" onClick={() => chooseRoute("nym")}>Connect again (reloads the page)</button>
+          <button className="button secondary" data-testid="network-direct" onClick={() => chooseRoute("direct")}>Turn it off and connect directly</button>
+        </p>
+      )}
+      <Fold id="network-details" title="What this hides, what it does not, and where this page's requests went">
+        <WhatItDoes />
+        <p>{SPEED}</p>
+        <table className="network-hosts" data-testid="network-hosts">
+          <caption>Since this page was loaded{setupMs !== undefined && ` (the connection took ${(setupMs / 1000).toFixed(1)} s)`}</caption>
+          <thead><tr><th scope="col">Host</th><th scope="col">Way</th><th scope="col">Requests</th><th scope="col">Failed</th><th scope="col">Median</th></tr></thead>
+          <tbody>
+            {byHost(flows).map((r) => (
+              <tr key={r.way + r.host}><td>{r.host}</td><td>{r.way}</td><td>{r.n}</td><td>{r.failed}</td><td>{r.median === undefined ? "" : `${(r.median / 1000).toFixed(1)} s`}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
+          developer tools show it. <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>
+        </p>
+        {!stopped && <p><button className="button secondary" data-testid="network-off" onClick={() => chooseRoute("direct")}>Turn it off and reload</button></p>}
+      </Fold>
+    </section>
+  );
+}
+
+/** Measured on BSC testnet; every run is in docs/NYM.md. */
+const SPEED =
+  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9, a payment 58 instead of 30, and a join about two and a half minutes instead of 39 seconds. Now and then the mixnet needs longer than that.";

@@ -1,0 +1,39 @@
+{
+ "chainId": 97,
+ "route": "direct",
+ "note": "The same steps with private network mode off, for comparison.",
+ "wallet": "0x03d8B5DA4F49a5B55E94c1BaC43BCC29a5Ca370C",
+ "stepMs": {
+  "page to first pool figure": 2029,
+  "show my balance": 8536,
+  "join": 39162,
+  "take back": 3944,
+  "pay": 29559
+ },
+ "transactions": [
+  {
+   "hash": "0x998cf17e68cb07b4b36f09899ef68011e6df650e03c222e3c3f5f2990c0e3def",
+   "title": "Joined",
+   "detail": "25.00",
+   "at": "2026-12-27T16:17:53.581Z"
+  },
+  {
+   "hash": "0xbe08f5b1479de8b58ff1e5c37d39cddb841c1779d95d5c3f14314ad995b88efe",
+   "title": "Took it back",
+   "at": "2026-12-27T16:18:14.755Z"
+  },
+  {
+   "hash": "0x7550872f32439791e078ef4295042a18449b11ca1285f22d4d55fa777d0b6af4",
+   "title": "Paid",
+   "detail": "1.00",
+   "at": "2026-12-27T16:18:31.093Z"
+  }
+ ],
+ "hostsInChromiumsNetLog": {
+  "bsc-testnet-dataseed.bnbchain.org": 2359,
+  "relayer.testnet.zama.org": 54,
+  "zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com": 2,
+  "ethereum-sepolia-rpc.publicnode.com": 13
+ },
+ "requests": []
+}

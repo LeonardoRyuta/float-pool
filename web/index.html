@@ -27,6 +27,27 @@
     }
     window.coi = { quiet: true, shouldRegister: () => coiOn, shouldDeregister: () => !coiOn, coepCredentialless: () => true };
   </script>
+  <script>
+    // Private network mode (docs/NYM.md). Decided here, before anything is loaded: from now on the browser itself refuses
+    // every connection to another host except Nym's directory and gateways. `?route=nym` or `?route=direct` changes the
+    // choice, which this browser keeps. The mock chain (local build) cannot be reached through the mixnet.
+    (() => {
+      const asked = new URLSearchParams(location.search).get("route");
+      let route = asked;
+      try {
+        if (asked === "nym" || asked === "direct") localStorage.setItem("float.route", asked);
+        route = localStorage.getItem("float.route");
+      } catch {}
+      if (route !== "nym" || "%VITE_FLOAT_CHAIN%" === "local") return;
+      window.floatRoute = "nym";
+      const policy = document.createElement("meta");
+      policy.httpEquiv = "Content-Security-Policy";
+      policy.content = "default-src 'self'; script-src 'self' blob: 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; form-action 'none'; " +
+        "connect-src 'self' data: blob: https://validator.nymtech.net wss:";
+      document.head.append(policy);
+    })();
+  </script>
   <script src="coi-serviceworker.min.js"></script>
 </head>
 <body>

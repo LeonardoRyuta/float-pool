@@ -1,5 +1,7 @@
 // Three ways in. The plumbing is app/signer.tsx.
 import { LOCAL, onRescueDemo, shownDeployment } from "../../app/env";
+import { PRIVATE } from "../../app/route";
+import { NetworkChoice } from "../../components/PrivateNetwork";
 import { ReplayHint } from "../../components/ReplayLink";
 import { useSigner } from "../../app/signer";
 import { useReplayFirst } from "../round/company";
@@ -25,8 +27,8 @@ export function WalletChooser() {
           </p>
         </li>
         <li>
-          <button className="button secondary" data-testid="wallet-connect" onClick={() => void connectInjected()}>Connect my wallet</button>
-          <p>{LOCAL ? "Your browser wallet on the local chain." : "Your browser wallet on BSC testnet. You need a little test BNB for fees."}</p>
+          <button className="button secondary" data-testid="wallet-connect" disabled={PRIVATE} onClick={() => void connectInjected()}>Connect my wallet</button>
+          <p>{PRIVATE ? "Not while the private network is on: a browser wallet such as MetaMask sends through servers of its own, which see your internet address." : LOCAL ? "Your browser wallet on the local chain." : "Your browser wallet on BSC testnet. You need a little test BNB for fees."}</p>
         </li>
         <li>
           <button className="button secondary" data-testid="wallet-throwaway" onClick={createThrowaway}>{hasThrowaway ? "Back to my throwaway wallet" : "Create a throwaway wallet in this tab"}</button>
@@ -36,6 +38,7 @@ export function WalletChooser() {
           </p>
         </li>
       </ul>
+      <NetworkChoice />
       {!lonely && <ReplayHint after="instead." />}
     </section>
   );

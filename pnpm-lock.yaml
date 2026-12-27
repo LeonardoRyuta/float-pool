@@ -150,6 +150,9 @@ importers:
       '@float/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@nymproject/mix-fetch':
+        specifier: 3.1.2
+        version: 3.1.2
       '@tanstack/react-query':
         specifier: 5.108.10
         version: 5.108.10(@types/react@19.3.4)(react@19.3.1)
@@ -565,6 +568,13 @@ packages:
     resolution: {integrity: sha512-q4n32/FNKIhQ3zQGGw5CvPF6GTvDCpYwIf7bEY/dZTZbgfDsHyjJwURxUJf3VQuuJj+fDIFl4+KkBVbw4Ef6jA==}
     engines: {node: '>= 12'}
 
+  '@nymproject/mix-fetch@3.1.2':
+    resolution: {integrity: sha512-BRAU5woM/G4YcJ3jF252LPaYLpdxxZCb5B3909Lt4LwxmJp8b0rx6e1q6aljm9s+iNdlaLpZn+TKPGm0lOlmPA==}
+
+  '@nymproject/mix-tunnel@0.3.7':
+    resolution: {integrity: sha512-bbB7A5h8Ckl8QLDXBmIiTRvBCw+LjZiOUMd28ZIrk/iaSyzBvC0/6rHa8XGaP12IAfByn3rq+m4KmcoMbeQ7tw==}
+    engines: {node: '>=22'}
+
   '@openzeppelin/confidential-contracts@0.5.3':
     resolution: {integrity: sha512-de4/+oM8IAaD3IaAOlexZYxupvo4U1rr/SxlfYQ+QveILVrmuyPvE/GlwDCeGdKRsxea22+6ay0CgchTjmlsCA==}
     peerDependencies:
@@ -892,6 +902,10 @@ packages:
 
   eventemitter3@5.0.1:
     resolution: {integrity: sha512-GWkBvjiSZK87ELrYOSESUYeVIc9mvLLf/nXalMOS5dYrgZq9o5OVkbZAVM06CVxYsCwH9BDZFPlQTlPA1j4ahA==}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-equals@6.4.4:
     resolution: {integrity: sha512-/vnng5tjhhCKynETvbDGPQi8hYr1owoZLZZTjQ9+xnTKC55Fhz1MQBo79O4vyaFI3kR8AfkN1BpLpGq8LGPkkQ==}
@@ -1597,6 +1611,14 @@ snapshots:
       '@nomicfoundation/solidity-analyzer-linux-x64-musl': 0.1.2
       '@nomicfoundation/solidity-analyzer-win32-x64-msvc': 0.1.2
 
+  '@nymproject/mix-fetch@3.1.2':
+    dependencies:
+      '@nymproject/mix-tunnel': 0.3.7
+
+  '@nymproject/mix-tunnel@0.3.7':
+    dependencies:
+      fake-indexeddb: 6.2.9
+
   '@openzeppelin/confidential-contracts@0.5.3(@fhevm/solidity@0.14.9)(@openzeppelin/contracts-upgradeable@5.6.1(@openzeppelin/contracts@5.6.1))(@openzeppelin/contracts@5.6.1)':
     dependencies:
       '@fhevm/solidity': 0.14.9
@@ -1849,6 +1871,8 @@ snapshots:
       '@scure/bip39': 1.6.0
 
   eventemitter3@5.0.1: {}
+
+  fake-indexeddb@6.2.9: {}
 
   fast-equals@6.4.4: {}
 

@@ -1,5 +1,6 @@
 import { addressUrl } from "@float/core";
 import { MAIN_POOL_URL, onRescueDemo, REPO, RESCUE_DEMO_URL, rescueDemo, shownDeployment } from "../app/env";
+import { PRIVATE } from "../app/route";
 import { useSigner } from "../app/signer";
 import { ReplayHint } from "./ReplayLink";
 import { IfSomethingFails } from "../features/safety";
@@ -39,7 +40,7 @@ export function LimitsPanel() {
       <p className="proof" data-testid="proof-links">
         <a href={`${REPO}/actions/workflows/ci.yml`} target="_blank" rel="noreferrer">
           {/* shields.io, because GitHub's own badge is blocked on a cross-origin isolated page. */}
-          <img src={CI_BADGE} crossOrigin="anonymous" alt="CI status on GitHub" height="20" />
+          {PRIVATE ? "CI status on GitHub" : <img src={CI_BADGE} crossOrigin="anonymous" alt="CI status on GitHub" height="20" />}
         </a>
         {d?.verified ? (
           <a href={`https://repo.sourcify.dev/97/${d.pool}`} target="_blank" rel="noreferrer">Verified source on Sourcify</a>
@@ -53,6 +54,7 @@ export function LimitsPanel() {
           rescueDemo() && <a data-testid="rescue-demo-link" href={RESCUE_DEMO_URL}>Try a rescue: the demo pool with a two-minute deadline</a>
         )}
         <a data-testid="privacy-link" href={`${REPO}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer">Privacy: who can read what, and what can be worked out</a>
+        <a data-testid="nym-link" href={`${REPO}/blob/main/docs/NYM.md`} target="_blank" rel="noreferrer">Private network: what goes through the Nym mixnet, and how to check it</a>
         <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">Licences of the software in this page</a>
         <a href={`${REPO}#readme`} target="_blank" rel="noreferrer">README</a>
         <a href={REPO} target="_blank" rel="noreferrer">Source code</a>

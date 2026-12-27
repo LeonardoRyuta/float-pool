@@ -2,6 +2,7 @@
 import { allDeployments, freshHttp, registerDeployments, WEB_RPCS_97, type ChainId, type Deployment, type Purpose } from "@float/core";
 import { createPublicClient, http, type PublicClient } from "viem";
 import { bscTestnet, hardhat } from "viem/chains";
+import { PRIVATE } from "./route";
 
 export const CHAIN_ID: ChainId = import.meta.env.VITE_FLOAT_CHAIN === "local" ? 31337 : 97;
 export const LOCAL = CHAIN_ID === 31337;
@@ -10,7 +11,7 @@ export const CHAIN_NAME = LOCAL ? "the local mock chain" : "BSC testnet";
 export const RPC_URL: string =
   import.meta.env.VITE_FLOAT_RPC_URL || (LOCAL ? "http://127.0.0.1:8545" : WEB_RPCS_97[0]);
 /** The next one is asked when one fails, so the site does not hang on one host. */
-export const RPC_URLS = LOCAL ? [RPC_URL] : [RPC_URL, ...WEB_RPCS_97];
+export const RPC_URLS = LOCAL ? [RPC_URL] : [RPC_URL, ...WEB_RPCS_97].filter((url) => !PRIVATE || !url.includes("drpc.org")); // its free plan refuses many reads in one request
 
 // deployments/31337.json exists only after `pnpm local`, so it is picked up if it is there at build time.
 if (LOCAL) {
@@ -19,9 +20,11 @@ if (LOCAL) {
 }
 
 export const chain = { ...(LOCAL ? hardhat : bscTestnet), rpcUrls: { default: { http: RPC_URLS } } };
+/** How often the page reads the chain again. Through the mixnet a read takes a second or more and they queue. */
+export const EVERY = LOCAL ? 1500 : PRIVATE ? 30_000 : 6000;
 /** One transport for every client of the page, so a read never answers from before a transaction the page has seen. */
 export const transport = LOCAL ? http(RPC_URL) : freshHttp(RPC_URLS);
-export const pc = createPublicClient({ chain, transport, pollingInterval: LOCAL ? 200 : 1500 }) as PublicClient;
+export const pc = createPublicClient({ chain, transport, pollingInterval: LOCAL ? 200 : PRIVATE ? 3000 : 1500 }) as PublicClient;
 
 /** Venus's vU market and the U dollar on BSC testnet, for reads before a Float pool exists. */
 export const VENUS_VU = "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90";

@@ -8,6 +8,7 @@ import { useOpenCard } from "../../app/card";
 import { recordedPosition, useCast, useSeen } from "../../app/cast";
 import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
 import { useChainDown, useLiveRate, usePool, usePublicFacts } from "../../app/queries";
+import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
 import { Fold } from "../../components/Fold";
 import { Pending } from "../../components/Pending";
@@ -151,7 +152,7 @@ function Earning({ d, poolUnits }: { d: Deployment; poolUnits: bigint }) {
 }
 
 /** Measured in the browser on BSC testnet: evidence/timings.md, "Show my balance to the figures on screen". */
-const USUAL = LOCAL ? undefined : "about 15 s";
+const USUAL = LOCAL ? undefined : PRIVATE ? "about half a minute through the mixnet" : "about 15 s";
 
 /** As the parts are shown, to the cent, so that the total is always their sum on screen. */
 const cents = (units: bigint) => ((units + 5_000n) / 10_000n) * 10_000n;

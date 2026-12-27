@@ -3,6 +3,7 @@ import { actions, type ZamaClient } from "@float/core";
 import { useCallback } from "react";
 import type { WalletClient } from "viem";
 import { LOCAL, shownDeployment, pc, RPC_URL, RPC_URLS } from "./env";
+import { encryptWorker, PRIVATE } from "./route";
 import { useSigner } from "./signer";
 
 const clients = new WeakMap<WalletClient, Promise<ZamaClient>>();
@@ -38,7 +39,7 @@ export function zamaFor(wc: WalletClient): Promise<ZamaClient> {
   if (!client) {
     client = LOCAL
       ? import("@float/core/local").then((m) => m.createLocalZama(wc, { rpcUrl: RPC_URL })).then(mineBeforeDecrypt)
-      : import("@float/core/web").then((m) => m.createWebZama(wc, { rpcUrls: RPC_URLS }));
+      : import("@float/core/web").then((m) => m.createWebZama(wc, { rpcUrls: RPC_URLS, encryptWorker: PRIVATE ? encryptWorker : undefined }));
     client.catch(() => clients.delete(wc));
     clients.set(wc, client);
   }

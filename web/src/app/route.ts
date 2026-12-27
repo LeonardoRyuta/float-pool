@@ -1,0 +1,150 @@
+// Private network mode: everything this page asks another host for goes through the Nym mixnet, or fails. Off by default.
+// index.html decides it before any code runs, because the browser's own block (Content-Security-Policy) has to be there
+// first; changing it reloads the page. Imported before everything else, so no library keeps the browser's own fetch.
+import { closeOtherWaysOut, expectSlowNetwork, mixnetFetch, WEB_RPCS_97, type Fetch, type Flow } from "@float/core";
+import { focusManager } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import workerUrl from "./encrypt.worker.ts?worker&url";
+import copies from "./zama-keys.json";
+
+export const PRIVATE = (window as { floatRoute?: string }).floatRoute === "nym";
+/** The mock chain runs on this computer, where the mixnet cannot reach it. */
+export const PRIVATE_POSSIBLE = import.meta.env.VITE_FLOAT_CHAIN !== "local";
+
+/** Reloads with the other choice, which this browser then keeps. */
+export function chooseRoute(route: "nym" | "direct") {
+  const url = new URL(location.href);
+  url.searchParams.set("route", route);
+  if (url.href === location.href) location.reload();
+  else location.replace(url);
+}
+
+export type RouteState = {
+  phase: "loading" | "connecting" | "checking" | "ready" | "failed" | "silent";
+  /** Which exit of the mixnet this is, counted from the last one that worked. */
+  attempt: number;
+  since: number;
+  /** Milliseconds from the start of loading until the tunnel stood. */
+  setupMs?: number;
+  problem?: string;
+  flows: readonly Flow[];
+};
+const TRIED = "float.route.tried";
+const ATTEMPTS = 4;
+let state: RouteState = { phase: "loading", since: Date.now(), attempt: Number(sessionStorage.getItem(TRIED) ?? 0) + 1, flows: [] };
+const listeners = new Set<() => void>();
+const change = (next: Partial<RouteState>) => {
+  state = { ...state, ...next };
+  listeners.forEach((f) => f());
+};
+export const useRouteState = () => useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => state);
+
+/** While the member waits for something of their own, the page's regular reads stand back: they would queue in front of it. */
+export const holdRegularReads = (hold: boolean) => PRIVATE && focusManager.setFocused(hold ? false : undefined);
+
+const KEEP = 2_000;
+let flows: Flow[] = [];
+let lastAnswer = Date.now();
+let unanswered = 0;
+let dead = false; // Nym's client says so: only a reload helps
+let news: ReturnType<typeof setTimeout> | undefined;
+function onFlow(flow: Flow) {
+  if (flow.ms === undefined) flows.push(flow);
+  else if (flow.via === "mixnet") {
+    if (flow.error) unanswered++;
+    else [lastAnswer, unanswered] = [Date.now(), 0];
+  }
+  if (flows.length > KEEP) flows = flows.slice(-KEEP);
+  news ??= setTimeout(() => {
+    news = undefined;
+    const silent = unanswered >= 3 && Date.now() - lastAnswer > 60_000;
+    change({ flows: [...flows], ...(state.phase === "ready" && silent && { phase: "silent" }), ...(state.phase === "silent" && !silent && !dead && { phase: "ready" }) });
+  }, 250);
+}
+
+const PROBE = { method: "POST", headers: { "content-type": "application/json" }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' };
+const PROBE_MS = 30_000;
+
+let tunnel: Promise<Fetch> | undefined;
+/**
+ * Loads Nym's client (6.5 MB compressed) and opens the tunnel, once: the client can do it only once in a page. Now and then
+ * it picks an exit that accepts the connection and then passes nothing on. So the tunnel counts as ready when the chain's
+ * node has answered through it; without an answer the page reloads by itself for another exit, a few times. That is never a
+ * way back to a direct connection.
+ */
+function mix(): Promise<Fetch> {
+  return (tunnel ??= (async () => {
+    const started = performance.now();
+    try {
+      const { mixFetch, setupMixTunnel, getTunnelState } = await import("@nymproject/mix-fetch");
+      change({ phase: "connecting" });
+      await setupMixTunnel();
+      const setupMs = Math.round(performance.now() - started);
+      change({ phase: "checking", setupMs });
+      try {
+        await mixFetch(WEB_RPCS_97[0]!, { ...PROBE, signal: AbortSignal.timeout(PROBE_MS) });
+      } catch (error) {
+        if (state.attempt >= ATTEMPTS) throw new Error(`${ATTEMPTS} exits in a row passed nothing on`, { cause: error });
+        sessionStorage.setItem(TRIED, String(state.attempt));
+        location.reload();
+        return await new Promise<never>(() => {});
+      }
+      sessionStorage.removeItem(TRIED);
+      lastAnswer = Date.now();
+      change({ phase: "ready" });
+      setInterval(async () => {
+        if (dead || (await getTunnelState()).state !== "failed") return;
+        dead = true;
+        change({ phase: "silent" });
+      }, 5_000);
+      return mixFetch as Fetch;
+    } catch (error) {
+      sessionStorage.removeItem(TRIED);
+      change({ phase: "failed", problem: String((error as Error)?.message ?? error).slice(0, 200) });
+      throw error;
+    }
+  })());
+}
+
+const own = window.fetch.bind(window);
+/** Zama's public key files are the same for everybody: this site has a copy. One it does not have comes through the mixnet. */
+const copy = (url: URL) => {
+  const file = (copies as Record<string, string>)[url.pathname];
+  return url.host === "zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com" && file ? `${import.meta.env.BASE_URL}zama/${file}` : undefined;
+};
+const routed = mixnetFetch({ mix, own, site: location.origin, copy, onFlow });
+
+if (PRIVATE) {
+  expectSlowNetwork();
+  closeOtherWaysOut(window, routed, (what) => onFlow({ at: Date.now(), via: "refused", host: "", what, up: 0 }));
+  void mix().catch(() => {});
+  // An idle tunnel is dropped after about a minute (nymtech/nym#7558). The page's own reads stop in a hidden tab.
+  setInterval(() => {
+    if (state.phase === "ready" && Date.now() - lastAnswer > 20_000)
+      void routed(WEB_RPCS_97[0]!, PROBE).catch(() => {});
+  }, 10_000);
+}
+
+/**
+ * Zama's encrypt worker, which sends the sealed amount to the relayer. A worker started from a file has no
+ * Content-Security-Policy of the page; one started from a blob inherits it. Its requests come back here over a port.
+ */
+export function encryptWorker(): Worker {
+  const start = URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL(workerUrl, location.href).href)}`], { type: "text/javascript" }));
+  const worker = new Worker(start, { type: "module", name: "zama-fhe-encrypt" });
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = async ({ data: { id, url, init } }) => {
+    try {
+      const r = await routed(url, init);
+      const body = await r.arrayBuffer();
+      port1.postMessage({ id, status: r.status, headers: Object.fromEntries(r.headers), body }, [body]);
+    } catch (error) {
+      port1.postMessage({ id, error: String((error as Error)?.message ?? error) });
+    }
+  };
+  worker.postMessage(port2, [port2]);
+  return worker;
+}
+
+/** For the routing report and the browser test: what went where. */
+Object.assign(window, { floatRouteState: () => state });
