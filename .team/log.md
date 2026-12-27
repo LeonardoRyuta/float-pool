@@ -1631,3 +1631,28 @@ Deviation from the brief: "decryption requested and pending", "decrypted, awaiti
 Checks, all on the final code: `pnpm e2e` on a fresh local chain 97 passed, 77 skipped (they need chain 97 or the recorder); `pnpm e2e clarity replay shell ux truth` on the chain-97 build 93 passed, 34 skipped; `pnpm test` 34; core 45; keeper 17; scripts 26 (`status.test.ts` is 6 of them); `pnpm sim` exit 0; typecheck of root, web, e2e and test; `pnpm build`, check-dist, check:commits.
 
 Not done: the repository description (P2-2). Not tested: a refusal on the live chain, and a slow answer of the real Zama network; both were made on the mock chain (Venus's fail code, held-back requests).
+
+## NYM-1: private network mode over the Nym mixnet (2026-12-27, branch `nym`, not merged)
+
+**GO.** On chain 97, over the mixnet only (Content-Security-Policy on, direct requests refused), a guest wallet that signs in the page opened its balance, joined the open round, took the join back and paid 1.00, twice; a third run did the same directly for comparison. Hashes, times per step, and why the chain itself cannot prove the way: `docs/NYM.md` section 7. Per request and per host: `evidence/nym/`.
+
+Proof that nothing left directly: Chromium's own net log of both mixnet runs holds, besides the page's host, only `validator.nymtech.net` and one gateway on port 9001. The direct run holds the BSC node, Zama's relayer, Zama's file host and the Sepolia node.
+
+Built: `packages/core/src/route.ts` (one fetch for everything, reads in few requests, every other way out throws), `web/src/app/route.ts` (tunnel, connection check with retry, keep-alive, encryption worker under the page's policy), the policy in `web/index.html`, the switch in the wallet chooser and the strip under the top bar, a copy of Zama's public key files, `docs/NYM.md`, `docs/PRIVACY.md`, README, notices.
+
+Found on the way:
+- One of the exits lets small requests through and loses everything above about one packet. A 63-byte probe did not see that. The probe is 4 KB now.
+- A gateway can be down. Both cases: the page reloads for another, up to four tries, then asks. In the last 25 visits 3 needed a second try and all got their figures.
+- Vite's command lock allows one `vite preview` per checkout.
+
+Checks: `pnpm test` 34; core 52 (7 new); keeper 17; scripts 26; `pnpm sim` 34 cases, exit 0; typecheck of test, root, web, e2e; `pnpm build`; check-dist; check:commits; `tools/zama-keys.mjs --check`. `pnpm e2e` on a fresh local chain: 96 passed, 79 skipped, 2 failed, both in `visitor.spec`: the house keeper did not start in time while this computer's disk was saturated (`node -e 1` took 8.7 s). Run again once the disk was calm, both passed (2 of 2). On the chain-97 build `private-network clarity replay shell ux truth`: 95 passed, 35 skipped. The new test failed in its first full run, which is how the exit that loses large requests was found; it passed in the four runs after that.
+
+Transactions: nine, all of guest wallets 2 and 3, about 0.00067 tBNB of the 0.004 allowed. The deployer was not used (0.019886 before and after). **Nothing of this package is left seated**: round 47 is open with house 1 and house 2, as before.
+
+Open:
+- Join and payment were not repeated on the final build. Afterwards came: receipts and blocks kept, fewer round times read, connection check. A top-up of guest 2 and a soak of twelve more payments were planned; the agent's permission check refused them, so they were not done.
+- Guest 2 has 0.000375 tBNB, enough for one more visit (about 0.000235); guests 1 and 3 have about 0.00078.
+- The tab crash of the very first visit is unexplained. It did not come back in more than 60 visits.
+- `wss:` cannot be narrowed in the policy, so a WebSocket opened inside Nym's own worker would not be stopped.
+- Not tried: phones, Firefox, Safari, the live site (not deployed).
+- The site grows from 11.8 to 39.7 MB on the server. Visitors who leave the mode off load 13 KB more.

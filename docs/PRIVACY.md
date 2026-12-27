@@ -66,6 +66,22 @@ The site has no form for the way without a round. A test shows that it works: "v
 - It says which members of a round are house wallets of ours.
 - It keeps your payment list and the amounts you opened in your browser only. There is no server.
 
+## Your internet address
+
+The chain never shows who is behind a wallet address. But the BSC nodes the app asks, and Zama's relayer, get your internet (IP) address together with your wallet address and with what you read, open and send.
+
+The app has a **private network** switch in the wallet chooser, off by default. When it is on, all of those requests go through the [Nym mixnet](https://nym.com/docs) or fail.
+
+| | |
+|---|---|
+| Hides | Your IP address, from the BSC nodes and from Zama's relayer. They see the address of a mixnet exit |
+| Does not hide | Wallet addresses, who pays whom, times and each round's net: as public as before. The nodes and the relayer still see which wallet asks for what |
+| Still see your IP address | GitHub, which serves the site; Nym's directory and entry gateway; any link you open |
+| Not covered | MetaMask and other browser wallets, which send through servers of their own. They cannot be connected while it is on |
+| Too late for | What a wallet asked for over the direct connection before. `?route=nym` in the address starts with it on |
+
+Amounts are sealed by Zama's encryption with it or without it. It is slower: figures, every kind of request, how it is enforced and how to check it are in [NYM.md](NYM.md).
+
 ## On the local mock chain
 
 `pnpm local` uses Zama's cleartext mock. Nothing there is confidential, and the page says so at the top.

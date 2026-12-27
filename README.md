@@ -118,6 +118,12 @@ More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Who can read which value: [docs/PRIVACY.md](docs/PRIVACY.md).
 
+### Private network (Nym mixnet)
+
+FHE seals the amounts. It does not stop a BSC node or Zama's relayer from seeing a member's IP address next to the wallet address. The switch "Private network" in the wallet chooser (off by default) sends every request to them through the Nym mixnet, with Nym's own browser package, or not at all. A join, a payment with its proof upload, and opening a balance have been done that way on BSC testnet, with nothing sent directly to the chain or to Zama.
+
+It covers the wallets that sign inside the page, not MetaMask, and it is slower: about 23 seconds to the first figures instead of 2. It protects network-level metadata only. Every flow, the measurements, the transactions, the limits and how to check it: [docs/NYM.md](docs/NYM.md).
+
 ### What is new
 
 | | What it does |
@@ -128,6 +134,8 @@ Who can read which value: [docs/PRIVACY.md](docs/PRIVACY.md).
 | Float | The same netting, but into a Venus market that is not ours and whose rate moves between closing and settling: the rate is fixed at close with a small margin. A round needs three members, and anyone can rescue a stuck one after an hour. The pool share itself is what people pay with, sealed |
 
 So netting under encryption is not our invention, and neither is a confidential vault share. New, as far as we know, is doing it against a lending market of somebody else's on BNB Chain (Venus, on testnet), and paying people from that position.
+
+Also new in this app: a private network switch that sends its chain reads, transactions and Zama requests through the Nym mixnet, so that a node or the relayer does not get the member's IP address with the wallet address ([docs/NYM.md](docs/NYM.md)).
 
 This is why Float is not a one-way batcher. In a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so a person who is alone in it is exposed. Here someone who leaves alone in a round where others join is covered by their joins: outsiders see only the difference.
 

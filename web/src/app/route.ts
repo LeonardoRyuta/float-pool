@@ -50,6 +50,7 @@ let largeLost = 0; // in a row, of requests larger than one network packet
 let dead = false; // Nym's client says so: only a reload helps
 let news: ReturnType<typeof setTimeout> | undefined;
 function onFlow(flow: Flow) {
+  if (state.phase === "failed") return; // no tunnel: every read fails at once, again and again
   if (flow.ms === undefined) flows.push(flow);
   else if (flow.via === "mixnet") {
     if (flow.error) unanswered++;

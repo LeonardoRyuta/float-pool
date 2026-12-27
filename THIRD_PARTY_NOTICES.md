@@ -709,6 +709,14 @@ Apache License
 
 Copyright (c) Zama. BSD-3-Clause-Clear, as reproduced for @fhevm/sdk above.
 
+### @nymproject/mix-fetch 3.1.2 and @nymproject/mix-tunnel 0.3.7 (Apache-2.0)
+
+Copyright Nym Technologies SA and contributors. Loaded only in private network mode. The packages contain Nym's WebAssembly client and Comlink (Copyright Google LLC, Apache-2.0). They ship no licence file; the text used is the one of the [nymtech/nym](https://github.com/nymtech/nym) repository, [web/licenses/Apache-2.0.txt](web/licenses/Apache-2.0.txt).
+
+### Zama's testnet key files
+
+`web/public/zama/` holds unchanged copies of the public encryption key and the public parameters (CRS) of Zama's testnet, as Zama serves them to everybody. `node tools/zama-keys.mjs --check` compares them.
+
 ## Font
 
 - Archivo, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1. The latin subset is served from web/public/fonts with its licence (OFL.txt).

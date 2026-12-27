@@ -16,6 +16,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 ## Privacy
 
 - Addresses, round membership, times and who paid whom are public.
+- The BSC nodes and Zama's relayer see your internet address with your wallet address, unless you switch on the private network. It is slow and does not cover MetaMask ([NYM.md](NYM.md)).
 - Making dollars private or public shows that amount.
 - The pool total and each round's net are public. With one team in the pool, the total is that team's cash.
 - Three members means three addresses. Whoever controls two seats of three can work out the third amount. Where our keeper has seated house wallets, as it does while it runs for [the live site](https://leonardoryuta.github.io/float-pool/), two of the seats are ours.

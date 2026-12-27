@@ -1,0 +1,162 @@
+# Private network mode: routing report
+
+Off by default. When it is on, every request this web app makes to a BSC node or to Zama goes through the [Nym mixnet](https://nym.com/docs), or it fails. The package is Nym's own [`@nymproject/mix-fetch`](https://www.npmjs.com/package/@nymproject/mix-fetch) 3.1.2.
+
+It protects network-level metadata only. It does not make Float or its users private in general. Amounts are sealed by Zama's encryption with it or without it.
+
+**Why Float has a use for it.** Without it, a BSC node and Zama's relayer get three things in one request: the member's internet (IP) address, the wallet address, and what is being opened or sent. The chain never shows who is behind a wallet address, but these two servers get a strong hint. With the mode on they see the address of a mixnet exit.
+
+| | Sees the member's IP address, mode off | Mode on |
+|---|---|---|
+| BSC nodes | yes, with the wallet address and every read and transaction | no: an exit's address. Still the wallet address and the reads |
+| Zama's relayer | yes, with the wallet address and which values are opened | no: an exit's address. Still the rest |
+| Zama's file host (public key files) | yes | not contacted: this site has a copy |
+| GitHub Pages, which serves the site | yes | yes |
+| Nym's directory and entry gateway | not contacted | yes. They can tell that Nym is used |
+| Anyone reading the chain | no | no. Wallet addresses, who pays whom and each round's net stay public |
+
+## 1. Every outbound flow
+
+| What | Host | Way in this mode |
+|---|---|---|
+| Reads of the pool, balances, blocks, receipts | `bsc-testnet-dataseed.bnbchain.org`; on failure the next node in the list | mixnet |
+| Broadcast of a signed transaction (`eth_sendRawTransaction`) | same | mixnet |
+| Event logs | `bsc-prebsc-dataseed.bnbchain.org` | mixnet |
+| Upload of an encrypted amount with its proof (`/v2/input-proof`) | `relayer.testnet.zama.org` | mixnet |
+| Opening a balance (`/v2/user-decrypt`) and polling for it | same | mixnet |
+| Opening a round's net (`/v2/public-decrypt`), key list (`/v2/keyurl`) | same | mixnet |
+| The read Zama's SDK makes on Ethereum Sepolia | `ethereum-sepolia-rpc.publicnode.com` | mixnet |
+| Zama's two public key files, 4.6 MB, the same for everybody | this site's own copy | **direct**, to the host that already served the page. `node tools/zama-keys.mjs --check` compares the copies with Zama's, byte for byte |
+| The page itself, fonts, code | GitHub Pages | **direct**: the page has to come from somewhere before it can run Nym's client |
+| List of Nym's nodes | `validator.nymtech.net` | **direct**: needed before there is a tunnel |
+| Entry into the mixnet | one Nym gateway, a WebSocket on port 9001 in our runs; which one differs from visit to visit | **direct**: this is the tunnel |
+| A link the visitor opens (BscScan, faucet, this file) | that site | **direct**: an ordinary visit in a new tab |
+
+MetaMask and other browser wallets send through servers of their own, which a page cannot change. So they cannot be connected while the mode is on, and the wallet chooser says so. It covers the guest and the throwaway wallet, which sign inside the page.
+
+## 2. How it is enforced
+
+One function carries every request, [`mixnetFetch`](../packages/core/src/route.ts). Around it are three independent stops:
+
+1. **The code.** `fetch` is replaced in the page and in Zama's encryption worker before any library loads. `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport`, `RTCPeerConnection`, `SharedWorker`, `sendBeacon` and workers started from a file throw `DirectConnectionRefused`.
+2. **The browser.** An inline script in [`index.html`](../web/index.html) sets a Content-Security-Policy before anything loads. It allows connections only to this site, `validator.nymtech.net` and `wss:`.
+3. **No way back by itself.** If the tunnel fails, requests fail. The page says so and offers two buttons: connect again, or turn it off. It never switches to a direct connection alone.
+
+Limits of these stops:
+
+- `wss:` cannot be narrowed to one host, because the gateway differs each time. In the page the code stops a WebSocket. A WebSocket opened inside Nym's own worker is not stopped by us.
+- A Content-Security-Policy in a page does not cover browser extensions or the browser's own services.
+- **What was sent before counts.** The mode is off on a first visit, so the page has asked the nodes directly before anyone can turn it on. To start with it on, open the site with `?route=nym`. A wallet used over the direct connection before has already been seen with that IP address.
+
+## 3. Check it yourself
+
+1. Open <https://leonardoryuta.github.io/float-pool/?route=nym#/app> with the browser's developer tools on the Network tab. (This works once the branch is deployed.)
+2. Choose the guest wallet and press "Show my balance".
+3. Expected hosts in the Network tab: `leonardoryuta.github.io`, `validator.nymtech.net`, one `wss://` gateway. There must be no line for `bnbchain.org`, `zama.org`, `publicnode.com` or `amazonaws.com`.
+4. In the console, `await fetch("https://api.ipify.org").then(r => r.text())` gives the address other servers see. Compare it with the one in an ordinary tab.
+5. In the page, open "What this hides, what it does not, and where this page's requests went" for the count per host.
+
+The same as a test, on BSC testnet, read only, without a wallet of ours. It writes the tables of sections 4 to 6 to `test-results/routing-report.md`:
+
+```bash
+pnpm e2e private-network
+```
+
+The next three sections are one run of that test on 27 December 2026, against a local server with the built site: [`routing-report-20261227.md`](../evidence/nym/routing-report-20261227.md). Section 6 adds three runs before it.
+
+## 4. Address seen from outside
+
+| Way | Address |
+|---|---|
+| Direct | 203.0.113.7 (ours, replaced) |
+| Mixnet | 207.244.254.173 |
+
+PASS: they differ.
+
+The direct address is replaced by an example here. The mixnet's is the exit's, and differs from visit to visit.
+
+## 5. Ways around it, tried in the page
+
+| Tried in the page | Result |
+|---|---|
+| the browser's own fetch, to the BSC node | blocked by the browser |
+| the browser's own fetch, to Zama's relayer | blocked by the browser |
+| fetch in a worker of its own | blocked by the browser |
+| XMLHttpRequest | refused by the page |
+| WebSocket | refused by the page |
+| sendBeacon | refused by the page |
+| a worker from a file | refused by the page |
+| an image | blocked by the browser |
+
+PASS: none went out.
+
+"Blocked by the browser" is the Content-Security-Policy, "refused by the page" our code. The test also counts every host the browser contacted, workers included, while this went on: localhost:4391 (1), validator.nymtech.net (7); WebSocket: nym-exit.is-2.silentriver.foo:9001. A second test cuts off Nym's directory: the page then sends nothing to anybody else and asks before it goes back to a direct connection.
+
+## 6. Time per request
+
+| Request | Mixnet, median of 7 in each of four visits | Direct |
+|---|---:|---:|
+| Read of the pool (`eth_call`) | 616, 738, 1009, 690 ms | 116 to 122 ms |
+| Fee price (`eth_gasPrice`) | 618, 665, 739, 694 ms | 119 to 123 ms |
+| Zama relayer, key list (`GET /v2/keyurl`) | 724, 862, 698, 880 ms | 83 to 106 ms |
+| Logs host (`eth_blockNumber`) | 718, 894, 773, 789 ms | 234 to 235 ms |
+
+The first request to a host is left out: it opens a connection inside the tunnel and takes several seconds.
+
+## 7. Real transactions through the mixnet
+
+BSC testnet, 27 December 2026, one desktop computer, Chromium without a window, guest test wallets of ours that sign in the page. Seconds from the click until the page showed the result. Each column is **one run**, not an average.
+
+| Step | Mixnet, first run | Mixnet, second run | Direct |
+|---|---:|---:|---:|
+| Page to first pool figure | 38.8 | 67.8 | 2.0 |
+| Show my balance (Zama user decryption) | 92.6 | 47.0 | 8.5 |
+| Join the open round with 25 (encrypt, upload, send) | 257.0 | 145.0 | 39.2 |
+| Take it back | 82.2 | 38.3 | 3.9 |
+| Pay 1.00 (encrypt, upload, send) | 124.5 | 58.2 | 29.6 |
+
+| Run | Join | Take back | Payment |
+|---|---|---|---|
+| Mixnet, first | [`0xc73a9e3e`](https://testnet.bscscan.com/tx/0xc73a9e3e125c06710b89e96384150c03a36cec45197678d1e0e537abddca985e) | [`0xdeb2ce08`](https://testnet.bscscan.com/tx/0xdeb2ce0821f46bbb8edc55b30b65f3f21cc6259279a5e18c1662f1c6c95f5b7d) | [`0xcfa222b8`](https://testnet.bscscan.com/tx/0xcfa222b8f885e9b4ca48d710f335d91fe7029c96e0f842bbe2d01c54ec1f79cb) |
+| Mixnet, second | [`0x9ed8f864`](https://testnet.bscscan.com/tx/0x9ed8f8642e4ac9787ae167271b400bdf50f37df5cd0a5df7e267c9bf12b0f3b9) | [`0x1797aa6c`](https://testnet.bscscan.com/tx/0x1797aa6ceb5d8e53ee6e0cb436a61e1a81d725a3275e760c26b664af9b9a6aad) | [`0x4f099cc5`](https://testnet.bscscan.com/tx/0x4f099cc556db1366780483aa53e9e4d8dce559c85b0bfe58258369e17e940dc0) |
+| Direct | [`0x998cf17e`](https://testnet.bscscan.com/tx/0x998cf17e68cb07b4b36f09899ef68011e6df650e03c222e3c3f5f2990c0e3def) | [`0xbe08f5b1`](https://testnet.bscscan.com/tx/0xbe08f5b1479de8b58ff1e5c37d39cddb841c1779d95d5c3f14314ad995b88efe) | [`0x7550872f`](https://testnet.bscscan.com/tx/0x7550872f32439791e078ef4295042a18449b11ca1285f22d4d55fa777d0b6af4) |
+
+The chain does not show which way a transaction came, so the proof is in the browser's own network log (Chromium's `--log-net-log`, below the page, where no page code can hide anything). Besides this site it holds in both mixnet runs only `validator.nymtech.net` and one gateway. In the direct run it holds the BSC node, Zama's relayer, Zama's file host and the Sepolia node. The hosts, and for the mixnet runs every request with its time and size, are in [`evidence/nym/`](../evidence/nym). Request parameters and our IP address are not recorded there.
+
+The second run was faster because of changes made after the first: reads to one host leave in few requests, equal ones once; large answers go apart from small ones; the page's regular reads wait while a member's own action runs. More was changed after the second run (receipts and blocks are kept, fewer round times are read). **Join and payment have not been repeated on the final build**; reading, opening a balance and uploading have:
+
+| Later visits, median (fastest to slowest) | Mixnet | Direct |
+|---|---:|---:|
+| Page to first pool figure, 8 and 5 visits | 22.9 s (20.9 to 52.4) | 2.0 s (1.7 to 2.3) |
+| Show my balance, the same visits | 31.2 s (24.2 to 36.1) | 8.5 s (8.5 to 8.6) |
+| Page to first pool figure on the final connection check, 25 visits, 3 of them on the second try | 20.5 s (13.7 to 54.8) | |
+| Tunnel set-up in those 25 visits | 5.6 s (3.3 to 13.8) | none |
+| Upload of one encrypted amount with its proof, 38 KB, 16 uploads | 12.2 s (7.3 to 19.5) | not measured alone |
+
+Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
+
+## 8. Known limits
+
+- **It is slow**, and it varies from visit to visit. The figures above are from one computer on one day.
+- **Gateways and exits are picked by chance, and some do not work.** We met three kinds: a gateway that was down, an exit that passed nothing on, and an exit that answered small requests while everything larger than about one network packet was lost. So the page counts the tunnel as ready only once a node has answered a 4 KB request through it. Otherwise it reloads for another gateway and exit, up to four tries, and then asks the member. In the last 25 visits 3 needed a second try, and all 25 got their figures.
+- **A page crash we could not explain.** In our first visit the browser tab crashed 44 seconds after the first figure, while a balance was being opened. We do not know the cause and could not make it happen again: not in more than 60 later visits on the same computer, with the browser's error output kept for most of them. Nothing had been sent. If it happens, reload the page.
+- **A long wait can leave a transaction uncertain.** If the answer to a broadcast is lost, the page looks the transaction up by its hash before it says that it failed. If the mixnet has stopped answering altogether, the page asks the member to look at their activity first.
+- An idle tunnel is dropped after about a minute ([nymtech/nym#7558](https://github.com/nymtech/nym/issues/7558)), so the page sends one small request when nothing has been answered for 20 seconds.
+- Another exit needs a reload ([nymtech/nym#7548](https://github.com/nymtech/nym/issues/7548)).
+- Not checked by us: how well the mixnet withstands somebody who watches both ends of it. That is Nym's claim, not ours. An exit cannot read the requests as long as HTTPS holds, but it sees which hosts are asked.
+- The mode is for the web app. The keeper and the scripts connect directly.
+- Not tried: phones, Firefox, Safari.
+
+## 9. Size
+
+`pnpm build`, bytes, and compressed with gzip. Nym's client is loaded only when the mode is on.
+
+| | Before | With this mode |
+|---|---:|---:|
+| Main script, loaded by everybody | 1,487,400 (413,779) | 1,500,829 (419,061) |
+| Nym's client, only in this mode | | 18,447,243 (6,430,512) |
+| Zama's encryption worker, wrapped, only in this mode instead of the usual one | | 4,870,155 (2,850,712) |
+| Copy of Zama's key files, only in this mode | | 4.6 MB |
+| All files of the site | 11,753,805 | 39,715,136 |
+
+Licence of Nym's packages: Apache-2.0, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
