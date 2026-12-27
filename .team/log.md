@@ -1401,7 +1401,7 @@ First run: `clarity.spec` failed on the flashing note above (fixed). `visitor.sp
 
 ```
 pnpm test 33 passing; core 44 pass; keeper 12 pass; scripts 17 pass; build, tsc, check-dist OK
-e2e clarity replay ux shell truth, chain-97 build, read only: 58 passed, 31 skipped, 1 failed (the count of limits above); that test alone after the correction: passed
+e2e clarity replay ux shell truth, chain-97 build, read only: 58 passed, 31 skipped, 1 failed (the count of limits above); ux.spec again after the correction: 3 passed, 8 skipped. Commit 629ea49 lacks an import in ux.spec, so its CI run was cancelled; the next commit has it
 ```
 
-**The live site is built from the newest commit on `main` that touches the site;** the `pages` workflow run names it: `gh run list -w pages.yml --limit 1 --json headSha,conclusion`. At the time of writing that is the commit that adds this note.
+**The live site is built from the newest commit on `main` that touches the site;** the `pages` workflow run names it: `gh run list -w pages.yml --limit 1 --json headSha,conclusion`. At the time of writing it is 629ea49. The commit after it changes only a test and this log, so it does not redeploy.

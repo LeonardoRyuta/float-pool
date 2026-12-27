@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, useTestKey } from "../fixtures";
 import { addToPool, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, seatHouse, shot, tab, visitor, emptyRound } from "../local";
-import { expect, test } from "../fixtures";
+import { expect, LOCAL, test } from "../fixtures";
 
 const money = async (l: Locator) => parseFloat(await l.innerText());
 const screens = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
