@@ -1444,7 +1444,9 @@ These ran against a local preview of the chain-97 build, not the Pages address. 
 
 **Hosted keeper.** Never two at once: staging switches the workflow off and cancels its job; a local keeper without house and top-ups served the filmed round; `--resume` switches the hosted one on again. Schedule: 0 scheduled runs so far. Only the 01:23 slot fell while the workflow was on, and it did not start; at 02:23 and 03:23 my stagings had it off. No overnight behaviour can be concluded from that. All jobs were started by hand; none reached its full 5 h 50 min. A job that starts the next one itself would close the gap, but needs `actions: write`: the owner's decision.
 
-**Gas, test BNB.** Deployer 0.040205 before, 0.029288 after (four stagings, about 0.0027 each). Keeper 0.008424 before, 0.0045 after; house 0.0011 each. A guest visit costs about 0.0017 in all, so the keeper is good for two or three. `pnpm fund keeper --amount 0.005` from the deployer keeps it above 0.0200; not done, it is for the lead to decide.
+**Gas, test BNB.** Deployer 0.040205 before, 0.026299 after: four stagings of about 0.0027 each, and 0.002987 to the keeper at 03:53 UTC (0xfb315442b36abdb6cee0e0f31213f10b54482d094bfbf18f1a7033eb9f51a50e), because the hosted keeper had refilled the house wallets and was down to 0.0020. Keeper 0.008424 before, 0.003590 after that and one more refill. A guest visit costs about 0.0017 in all, so the keeper is good for about two before somebody funds it again.
+
+**CI** on 8a6883b failed in one test of 86: `clarity.spec` looked for "Cy" and also found the page's own random address, which ended in "c" before the badge "you". The test now looks at the start of the line; the site was right.
 
 **Unproven or open**
 - Interest of 0.01 U on the old deposit: expected about 07:45 UTC. Then `pnpm capture --beat A7 --out ../shots/capture-97-final` films it and sends nothing.

@@ -193,7 +193,8 @@ test.describe("clarity", () => {
     await page.addInitScript((c) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels, disclosed: {} }));
     await page.goto("/?capture=1#/app");
     await expect(about).toHaveCount(4); // the cast, and the wallet of this page
-    for (const name of names) await expect(about.filter({ hasText: name })).toContainText("nothing yet.");
+    // By the start of the line: an address that ends in c, before the badge "you", contains "cy" as well.
+    for (const name of names) await expect(about.filter({ hasText: new RegExp(`^\\s*${name}`) })).toContainText("nothing yet.");
     await expect(about.filter({ hasText: "Payer" })).toHaveCount(0);
     await expect(page.getByTestId("nothing-yet")).toHaveCount(0);
     await expect(page.getByTestId("camera-note")).toHaveText("Listed here: only the wallets of this recording.");
