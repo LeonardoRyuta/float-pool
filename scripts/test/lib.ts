@@ -62,6 +62,9 @@ export async function mockChain(t: TestContext) {
 
   const pc = createPublicClient({ chain: hardhat, transport: http(rpcUrl), pollingInterval: 100 }) as PublicClient;
   const rpc = (method: string, params: unknown[]) => pc.request({ method, params } as never);
+  // A clock behind this one means that every decryption permit is refused, with an error that does not say so.
+  const ahead = Number((await pc.getBlock()).timestamp) - Date.now() / 1000;
+  assert.ok(ahead > 10, `the mock chain's clock is ${Math.round(-ahead)} s behind`);
   const act = async (account: Account) => {
     const wc = createWalletClient({ account, chain: hardhat, transport: http(rpcUrl), pollingInterval: 100 });
     const zama = await createLocalZama(wc, { rpcUrl });

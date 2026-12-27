@@ -4,6 +4,7 @@
 import hre from "hardhat";
 import { createPublicClient, createWalletClient, http, parseAbi } from "viem";
 import { hardhat } from "viem/chains";
+import { setAhead } from "../lib/clock.ts";
 import { deployFloat, PARAMS, type Mocks } from "../lib/deploy.ts";
 
 const port = Number(process.env.FLOAT_TEST_PORT);
@@ -24,7 +25,9 @@ for (const account of accounts) {
   await pc.waitForTransactionReceipt({ hash });
 }
 // A block every second even when nobody sends anything. Decryption permits start at the wall clock and the mock ACL
-// compares them with the latest block, so on an idle chain every user decryption would be refused.
+// compares them with the latest block, so on an idle chain every user decryption would be refused. And the clock is set
+// ahead first: a chain that started slowly would stay behind.
+await setAhead(pc);
 await pc.request({ method: "evm_setIntervalMining", params: [1000] } as never);
 const deployment = {
   generation: 1, purpose: "main", label: "Test chain", pool: d.pool, dollars: d.dollars, shares: d.shares, underlying: d.underlying,
