@@ -50,6 +50,11 @@ for (const file of files) {
 const LICENSED = /^(THIRD_PARTY_NOTICES\.md|fonts[\\/]OFL\.txt): /;
 for (const m of mails) if (!LICENSED.test(m)) problems.push(`e-mail address in ${m}`);
 
+// Every bundled package's licence has to travel with it; the build writes them (web/vite.config.ts).
+const notices = existsSync(join(dist, "THIRD_PARTY_NOTICES.md")) ? text(join(dist, "THIRD_PARTY_NOTICES.md")) : "";
+for (const name of ["react-dom", "viem", "wagmi", "zustand", "@fhevm/sdk"])
+  if (!new RegExp(`^### ${name} [\\d.]+ `, "m").test(notices.split("## Every package in this build")[1] ?? "")) problems.push(`THIRD_PARTY_NOTICES.md: no licence text for ${name}`);
+
 console.log(`${files.length} files, ${strings} strings of 64 hex digits checked, ${guests.length} guest wallets published, ${secrets.length} key files compared`);
 if (problems.length) {
   console.error(problems.map((p) => `FAIL ${p}`).join("\n"));

@@ -715,4 +715,4 @@ Copyright (c) Zama. BSD-3-Clause-Clear, as reproduced for @fhevm/sdk above.
 
 ## Web app libraries
 
-- react and react-dom 19.3.1, react-router-dom 7.18.8, wagmi 3.7.12, @tanstack/react-query 5.108.10: MIT, Copyright their authors (licence texts in each package).
+- react and react-dom 19.3.1, react-router-dom 7.18.8, wagmi 3.7.12, @tanstack/react-query 5.108.10: MIT, Copyright their authors. The copy of this file that `pnpm build` puts on the site ends with the full licence text of every package in that build, these and the ones they bring along.
