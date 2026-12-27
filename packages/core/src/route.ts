@@ -96,8 +96,8 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 
 /**
  * Every request through the mixnet costs a second or more and many at once hold each other up, so reads to one JSON-RPC host
- * go in at most `lanes` requests at a time, large answers apart from small ones: what comes up meanwhile waits and leaves together, equal questions once. A
- * transaction never waits and is never merged with anything.
+ * go in at most `lanes` requests at a time, large answers apart from small ones: what comes up meanwhile waits and leaves
+ * together, equal questions once. A transaction never waits and is never merged with anything.
  */
 export function inFewRequests(send: Fetch, { lanes = 2, most = 40, gatherMs = 40 } = {}): Fetch {
   type Host = { url: string; busy: number; queue: Waiting[]; init?: RequestInit; timer?: ReturnType<typeof setTimeout> };

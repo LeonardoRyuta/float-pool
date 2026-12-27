@@ -36,6 +36,10 @@ export function NetworkChoice() {
     <Fold id="network-choice" title="Private network: off. It hides your internet address from the chain's nodes and from Zama's relayer">
       <WhatItDoes />
       <p>{SPEED}</p>
+      <p>
+        Turn it on before you choose a wallet. What a wallet has asked for over the direct connection has already shown your internet address
+        to the nodes and to the relayer. This browser keeps the choice.
+      </p>
       <p><button className="button secondary" data-testid="network-on" onClick={() => chooseRoute("nym")}>Turn it on and reload</button></p>
     </Fold>
   );
@@ -116,4 +120,4 @@ export function NetworkStrip() {
 
 /** Measured on BSC testnet; every run is in docs/NYM.md. */
 const SPEED =
-  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9, a payment 58 instead of 30, and a join about two and a half minutes instead of 39 seconds. Now and then the mixnet needs longer than that.";
+  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9. In one run a payment took 58 seconds instead of 30, and a join two minutes and 25 seconds instead of 39 seconds. Now and then the mixnet needs longer than that.";

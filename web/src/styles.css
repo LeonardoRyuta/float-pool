@@ -223,6 +223,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 /* Private network mode (components/PrivateNetwork.tsx) */
 .network { display: grid; gap: 8px; padding: 12px 40px; background: var(--earn-tint); border-bottom: 1px solid var(--line); font-size: 18px; }
 .network-stopped { background: var(--badge); color: var(--badge-ink); }
+.network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
 .network .fold { border: 0; padding: 0; }
 .network .fold-body { max-width: 1000px; }
 .network .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
