@@ -1,13 +1,13 @@
 // What the second review of the running app asked for: the page says what is true at that moment, and the recorded runs
 // read as a story. One test for each thing.
 import { readdirSync, readFileSync } from "node:fs";
-import { abis, WEB_RPCS_97, type EvidenceRun } from "@float/core";
+import { abis, disclosedKey, dollarsToShares, exchangeRate, WEB_RPCS_97, type EvidenceRun } from "@float/core";
 import type { Page } from "@playwright/test";
 import { createWalletClient, http, parseAbi, toFunctionSelector, type AbiFunction } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
-import { addToPool, as, d, DOLLAR, emptyRound, gas, giveBalance, HOUSE, onLocalChain, openRound, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { addToPool, as, d, dev, DOLLAR, emptyRound, gas, giveBalance, HOUSE, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 
 const opacity = (page: Page, id: string) => page.getByTestId(id).evaluate((e) => {
   let o = 1;
@@ -120,6 +120,60 @@ test.describe("clarity", () => {
     }
     expect(widths[1]! / widths[0]!).toBeGreaterThan(1.3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("a round of only joins, or only exits, says that its total is public; on camera only the staged cast is listed", async ({ page }) => {
+    const cast = [dev(4), dev(5), dev(6)];
+    const names = ["Ana", "Cy", "Dee"];
+    const labels = Object.fromEntries(cast.map((a, i) => [a.address, { label: names[i]! }]));
+    const amounts = (each: bigint[]) => Object.fromEntries(cast.map((a, i) => [a.address, String(each[i]! * DOLLAR)]));
+    await seatHouse(); // an earlier round, with wallets that are not in this cast
+    await joinAs(PAYER, 30n);
+    await (await as(PAYER)).finishRound();
+
+    const { id } = await openRound();
+    for (const [i, dollars] of [120n, 60n, 40n].entries()) await joinAs(cast[i]!, dollars);
+    await (await as(PAYER)).finishRound();
+    await visitor(page, useTestKey, generatePrivateKey(), {
+      labels,
+      disclosed: {
+        [disclosedKey(d.pool, id)]: { joins: amounts([120n, 60n, 40n]), exits: {} },
+        [disclosedKey(d.pool, id + 1)]: { joins: {}, exits: amounts([30n, 20n, 10n]) },
+      },
+    });
+    const caption = (round: number) => panelOf(page, round).getByTestId("moved-vs-seen");
+    await expect(caption(id)).toContainText("220 in, 0 out, each person's amount sealed. Only 220, the sum, was ever decrypted.");
+    await expect(caption(id)).toContainText("In a round with only joins the net is that side's total, so it is public. Behind it are amounts we chose (not readable on chain).");
+    await expect(caption(id)).not.toContainText(/Neither total|220 and 0 are/);
+    await shot(page, "joins-only", panelOf(page, id));
+
+    const rate = await exchangeRate(pc, d.vToken);
+    for (const [i, dollars] of [30n, 20n, 10n].entries()) await (await as(cast[i]!)).leave(dollarsToShares(dollars * DOLLAR, rate));
+    await (await as(PAYER)).finishRound();
+    await expect(caption(id + 1)).toContainText(/0 in, 60 out, each person's amount sealed\. Only (60|59\.99|60\.01), what Venus paid out for all of them, was ever decrypted\./);
+    await expect(caption(id + 1)).toContainText("In a round with only exits the net is that side's total, so it is public.");
+    await expect(caption(id + 1)).not.toContainText(/Neither total|0 and 60 are/);
+    await shot(page, "exits-only", panelOf(page, id + 1));
+
+    // The recording layout. visitor() names the house and the payer too, so the cast is set again without them.
+    const about = page.locator('[data-testid="outsider-worked-out"] .about li');
+    await expect(page.getByTestId("nothing-yet")).toContainText("other wallets: nothing yet");
+    await page.addInitScript((c) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels, disclosed: {} }));
+    await page.goto("/?capture=1#/app");
+    await expect(about).toHaveCount(4); // the cast, and the wallet of this page
+    for (const name of names) await expect(about.filter({ hasText: name })).toContainText("nothing yet.");
+    await expect(about.filter({ hasText: "Payer" })).toHaveCount(0);
+    await expect(page.getByTestId("nothing-yet")).toHaveCount(0);
+    await expect(page.getByTestId("camera-note")).toHaveText("Listed here: only the wallets of this recording.");
+    await shot(page, "camera-panel");
+  });
+
+  test("the limits do not promise that more members hide an amount from someone who knows the others", async ({ page }) => {
+    await page.goto("/#/limits");
+    const limits = page.getByTestId("limits-panel");
+    await expect(limits).toContainText("The same holds in a round of any size for whoever knows every amount but one");
+    await expect(limits).not.toContainText("With four or more members");
+    await shot(page, "limits");
   });
 
   test("with nobody to finish a round with, the page says so before anything is added, and stops when the house is there", async ({ page }) => {

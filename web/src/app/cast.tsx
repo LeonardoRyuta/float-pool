@@ -6,7 +6,7 @@ import { getAddress } from "viem";
 import casts from "../../../evidence/casts.json";
 import fixedWallets from "../../../evidence/wallets.json";
 import localHouse from "../../../tools/local-house.json";
-import { LOCAL, shownDeployment } from "./env";
+import { captureMode, LOCAL, shownDeployment } from "./env";
 import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
@@ -55,6 +55,18 @@ function buildCast(guests: { address: string; label?: string }[]): CastInfo {
     // A broken staging entry only means unlabelled members.
   }
   return cast;
+}
+
+/** The wallets of the cast on camera, in lower case. Only for the recording layout: earlier casts are also called Ana and Ben. */
+export function castOnCamera(): Set<string> | null {
+  if (!captureMode()) return null;
+  try {
+    const staged = JSON.parse(sessionStorage.getItem("float.cast") ?? "null") as Partial<CastInfo> | null;
+    const wallets = Object.keys(staged?.labels ?? {}).map((a) => a.toLowerCase());
+    return wallets.length ? new Set(wallets) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whose wallets are on screen: `all` ours, `some` of them, or none of ours. */
