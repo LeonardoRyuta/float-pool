@@ -36,3 +36,4 @@
   .replay-step { padding: 14px; }
   .replay-card .venus-line { font-size: 30px; }
 }
+.run-details { display: block; font-size: 16px; color: var(--soft); }

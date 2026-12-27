@@ -100,7 +100,8 @@ export function NextStep({ d }: { d: Deployment }) {
         ) : kind === "wait" ? (
           <><b>You are in round {round.id}.</b> It needs {missing} more {missing === 1 ? "member" : "members"} to close.</>
         ) : payout ? (
-          <><b>Round {round.id} is settled.</b> {round.members.length - (unpaid?.length ?? 0)} of {round.members.length} members paid out{owed ? "; yours is still to come" : ", you among them"}.</>
+          <><b>Round {round.id} is settled.</b> {round.members.length - (unpaid?.length ?? 0)} of {round.members.length} members paid out{owed ? "; yours is still to come" : ", you among them"}.{" "}
+          {late ? "Nobody has paid out the rest: press the button, one press pays everyone." : "Nothing to do for now: the rest usually follows in seconds, and if not, a button comes up here."}</>
         ) : keeper && !own ? (
           <>
             <b>{round.state === "open" ? `You are in round ${round.id}.` : `Round ${round.id} is closed.`} Nothing to do for now.</b> Our house wallets

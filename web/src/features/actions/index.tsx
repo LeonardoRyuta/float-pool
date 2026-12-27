@@ -1,7 +1,7 @@
 // What a member can do: add to the pool, pay, leave, cash out, one form at a time. Paying, leaving and cashing out appear
 // once there is a balance to do it with.
 import { formatDollars, HOUSE_RANGES, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
@@ -10,6 +10,7 @@ import { shownDeployment } from "../../app/env";
 import { Fold } from "../../components/Fold";
 import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
+import { useActivity } from "../../app/stores";
 import { short } from "../../components/Who";
 import "./actions.css";
 import { Asks, AsksToAdd, AsksToShow } from "./asks";
@@ -22,14 +23,15 @@ import { useRun, useTask } from "./session";
 
 const WRAP = 1_000_000_000n; // every wallet makes the same 1,000 private, so that amount says nothing about the join
 
-function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean }) {
+/** `start`: a visitor's first step with a guest wallet, so the form comes filled in. */
+function Add({ d, me, primary, start }: { d: Deployment; me: Address; primary: boolean; start: boolean }) {
   const run = useRun();
   const busy = !!useTask();
   const cast = useCast();
   const guest = useSigner().signer?.kind === "guest";
   const facts = usePublicFacts(d, me).data!;
   const { figures } = useFigures();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(start ? "100" : "");
   const [done, setDone] = useState<{ amount: string | null; round: number } | null>(null);
   // True only while the money waits in the round it joined: not after a take-back, a rescue or the settlement.
   const joined = useRound(d, done?.round).data;
@@ -53,14 +55,15 @@ function Add({ d, me, primary }: { d: Deployment; me: Address; primary: boolean 
       onSubmit={async () => {
         if (!units || tooMuch) return;
         setDone(null);
-        const start = first ? "Making 1,000 dollars private" : "Checking your private dollars";
+        const doing = first ? "Making 1,000 dollars private" : "Checking your private dollars";
         let joined: Awaited<ReturnType<typeof addToPool>> | undefined;
-        if (await run("add", start, async (s) => { joined = await addToPool(s, units); })) {
+        if (await run("add", doing, async (s) => { joined = await addToPool(s, units); })) {
           setDone({ amount: joined!.arrived === null ? null : formatDollars(joined!.arrived), round: joined!.round });
           setText("");
         }
       }}
     >
+      {start && !done && <p data-testid="first-step"><b>Start here: join the open round with 100.</b> Any other amount will do as well.</p>}
       <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={setText} />
       {first && <p className="hint">Your wallet makes 1,000 private first (that figure is public), then joins with this amount, sealed.</p>}
       {tooMuch && <p className="warn" role="alert" data-testid="add-refused">{tooMuch}</p>}
@@ -281,9 +284,13 @@ export function ActionsPanel() {
   const round = useRound(d, usePool(d).data?.currentRound).data;
   const run = useRun();
   const busy = !!useTask();
+  const sent = useActivity(signer?.address).length;
+  const begun = useRef<{ me: Address; start: boolean } | null>(null); // decided once: the tab must not change under a result
   if (!d || !signer || !facts || !handles) return null;
 
   const me = signer.address;
+  if (begun.current?.me !== me) begun.current = { me, start: signer.kind === "guest" && sent === 0 };
+  const { start } = begun.current;
   const hasPool = !isZero(handles.share);
   // Nothing made private yet, so adding to the pool starts at the faucet. Someone who was only ever paid may never need it.
   const needsDollars = facts.publicDollars < WRAP && facts.madePrivate === 0n;
@@ -313,7 +320,7 @@ export function ActionsPanel() {
       id: "tab-add", label: needsDollars ? "Get test dollars" : "Add to the pool",
       form: (
         <>
-          {!needsDollars && <Add d={d} me={me} primary={!hasPool} />}
+          {!needsDollars && <Add d={d} me={me} primary={!hasPool || start} start={start} />}
           {needsDollars ? faucet : moreDollars && <Fold title="More test dollars">{faucet}</Fold>}
         </>
       ),
@@ -330,7 +337,8 @@ export function ActionsPanel() {
     ] : []),
   ];
   // Paying is what the pool is for, so it comes first once there is something to pay with.
-  const usual = hasPool ? "tab-pay" : "tab-add";
+  // Not for a visitor who has just taken a guest wallet: their first step is to join a round.
+  const usual = hasPool && !start ? "tab-pay" : "tab-add";
   const shown = picked?.me === me && forms.some((f) => f.id === picked.tab) ? picked.tab : usual;
   if (hasPool) forms.unshift(...forms.splice(1, 1));
   // A new wallet gets fresh state in every form.

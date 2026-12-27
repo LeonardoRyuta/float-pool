@@ -4,8 +4,8 @@ import { LOCAL } from "../app/env";
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** A wallet: our label and team tag if it is one of ours, otherwise the short address tagged "member". */
-export function Who({ address, you }: { address: Address; you?: boolean }) {
+/** A wallet: our label and team tag if it is one of ours, otherwise the short address, tagged "member" unless it has never been in a round. */
+export function Who({ address, you, member = true }: { address: Address; you?: boolean; member?: boolean }) {
   const info = useLabel(address);
   return (
     <span className="who">
@@ -18,7 +18,7 @@ export function Who({ address, you }: { address: Address; you?: boolean }) {
         </a>
       )}
       {you && <span className="tag tag-you">you</span>}
-      <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>
+      {(info || member) && <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>}
     </span>
   );
 }

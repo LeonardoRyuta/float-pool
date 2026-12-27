@@ -84,7 +84,9 @@ export function AppPage() {
   const handles = useHandles(d, signer?.address);
   // Not before the balance is read: a wallet that has money must not flash them.
   // The three steps are for a wallet that has yet to put money in. Someone who was paid, or has joined, needs no beginning.
-  const beginner = !signer || (!!handles && isZero(handles.share));
+  // A guest wallet already holds some, so there it is the visitor who is new: until this browser has sent something from it.
+  const newGuest = signer?.kind === "guest" && sent === 0;
+  const beginner = !signer || newGuest || (!!handles && isZero(handles.share));
   const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
   const inRound = [current.data, previous.data].some(isIn);
   const step = !signer || !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;

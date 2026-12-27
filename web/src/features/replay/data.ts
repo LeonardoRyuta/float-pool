@@ -84,7 +84,15 @@ export const plainWords = (text: string) =>
 export const MAIN_RUNS = ["netted", "held", "rescue"];
 const kindOf = (run: EvidenceRun) => run.name.replace(/-\d+$/, "");
 export const isMain = ({ run, fixture }: Replay) => fixture || MAIN_RUNS.includes(kindOf(run));
-export const titleOf = (run: EvidenceRun) => (kindOf(run) === "proof" ? "Our first round" : run.title);
+export const titleOf = (run: EvidenceRun) => (kindOf(run) === "proof" ? "Our first round" : run.title.replace(/ \(test cast \d+\)$/, "")); // the number is for our scripts
+/** What tells two runs of the same kind apart: when, which round, how many people. */
+export function detailsOf(run: EvidenceRun): string {
+  const ids = roundIds(run);
+  const people = new Set(run.steps.filter((s) => s.kind === "join" || s.kind === "leave").map((s) => s.actor)).size;
+  const day = new Date(run.startedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return [`${day} UTC`, ids.length && `${ids.length > 1 ? "rounds" : "round"} ${ids.join(", ")}`, people && `${people} ${people === 1 ? "member" : "members"}`, kindOf(run) === "netted" && "joins and a leave netted"]
+    .filter(Boolean).join(" · ");
+}
 
 /** What happened, in one line. No figure is written here: those come from the run file, below. */
 const STORIES: Record<string, string> = {

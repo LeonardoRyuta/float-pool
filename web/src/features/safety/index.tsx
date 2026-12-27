@@ -81,7 +81,7 @@ export function WorkedOut() {
     const you = who === signer?.address;
     return {
       first: you || lines.length > 0,
-      row: <li key={who}><Who address={who} you={you} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
+      row: <li key={who}><Who address={who} you={you} member={rounds.some((r) => r.members.some((m) => m.toLowerCase() === who.toLowerCase()))} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
     };
   });
   const rest = camera ? [] : rows.filter((r) => !r.first); // on camera "nothing yet" is said in full

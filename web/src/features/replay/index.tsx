@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { byLead } from "../../app/cast";
 import { LOCAL } from "../../app/env";
 import { Fold } from "../../components/Fold";
-import { FIXTURE_LABEL, isMain, plainWords, replays, resultOf, storyOf, titleOf, type Replay } from "./data";
+import { detailsOf, FIXTURE_LABEL, isMain, plainWords, replays, resultOf, storyOf, titleOf, type Replay } from "./data";
 import { Observer } from "./Observer";
 import { Step, stepQuery } from "./Step";
 import { findStory, Story } from "./Story";
@@ -85,6 +85,7 @@ function RunLink({ replay: { run, fixture }, here }: { replay: Replay; here: boo
   return (
     <Link data-testid="replay-run" aria-current={here ? "page" : undefined} to={`/replay/${encodeURIComponent(run.name)}`}>
       {titleOf(run)}
+      <span className="run-details">{detailsOf(run)}</span>
       {fixture && <span className="fixture-tag">{FIXTURE_LABEL}</span>}
     </Link>
   );

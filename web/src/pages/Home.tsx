@@ -11,7 +11,7 @@ import { HEADLINE, SUBHEAD, TRUST_LINE } from "../app/copy";
 import { Demand } from "../components/Demand";
 import { NetLine } from "../components/NetLine";
 import { hasReplay, ReplayButton } from "../components/ReplayLink";
-import { Reading } from "../components/Reading";
+import { Reading, useLate } from "../components/Reading";
 import { SealedAmount } from "../components/SealedAmount";
 
 /** The recorded public payment, and the recorded sealed payment of the same amount: the two cards are one comparison. */
@@ -54,8 +54,11 @@ export function Home() {
   const openCard = useOpenCard();
   const { plain, sealed } = recordedPayments();
   const amount = usePublicAmount(plain);
+  // With no answer from the chain the card keeps the figure of the recorded run, and says that it does.
+  const late = useLate();
+  const recorded = late && !amount && plain?.public.paidDollarUnits ? `${formatDollars(BigInt(plain.public.paidDollarUnits))} U` : "";
   useSeen(plain || sealed ? true : undefined); // the names on the two cards
-  const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? <Reading text="reading…" /> : `${rate.data.toFixed(2)}% a year`;
+  const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? <Reading inline /> : `${rate.data.toFixed(2)}% a year`;
   const addresses: [string, Address][] = d
     ? [["Float pool", d.pool], ["Private dollars", d.dollars], ["Pool balance", d.shares], ["Venus vU market", d.vToken]]
     : [["Venus vU market", VENUS_VU], ["Test dollar contract", TEST_U]];
@@ -78,8 +81,8 @@ export function Home() {
           id="plain-card"
           kind="in-public"
           title="Paying from Venus, in public"
-          figure={<span className="clear-amount">{plain ? amount ?? <Reading text="reading…" /> : "80.00 U"}</span>}
-          claim={plain ? `${plain.actor} paid ${plain.public.to}. Anyone can read this.` : "Anyone can read this."}
+          figure={<span className="clear-amount">{plain ? amount ?? (recorded || "…") : "80.00 U"}</span>}
+          claim={plain ? `${plain.actor} paid ${plain.public.to}. Anyone can read this.${recorded ? ` Our record of ${plain.at.slice(0, 10)}: the chain is not answering now.` : ""}` : "Anyone can read this."}
           foot={
             plain ? (
               <button className="quiet" onClick={() => openCard(plain.tx)}>What the explorer shows</button>
@@ -108,8 +111,8 @@ export function Home() {
       <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
       <Demand />
       <p className="live-numbers" data-testid="live-numbers">
-        Read from the chain just now. Venus's supply rate: <b>{apr}</b>. In the Float pool:{" "}
-        <b>{!d ? (LOCAL ? "no pool on this chain yet" : "no pool on testnet yet") : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : <Reading text="reading…" />}</b>.{" "}
+        {(LOCAL || rate.data !== undefined) && pool.data ? "Read from the chain just now. " : ""}Venus's supply rate: <b>{apr}</b>. In the Float pool:{" "}
+        <b>{!d ? (LOCAL ? "no pool on this chain yet" : "no pool on testnet yet") : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : <Reading inline />}</b>.{" "}
         <Link to="/limits">All limits, and what happens when something fails</Link>
       </p>
 

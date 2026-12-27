@@ -220,6 +220,28 @@ test.describe("shell", () => {
     await expect(notice).toHaveCount(0);
   });
 
+  test("a link opens the next page at its top", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+    const link = page.getByTestId("live-numbers").getByRole("link");
+    await link.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await link.click();
+    await expect(page.getByTestId("limits-panel")).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("on a large screen nothing a visitor reads is smaller than 18 px, labels 16", async ({ page }) => {
+    await page.goto("/#/app");
+    await expect(page.getByTestId("round-id").first()).toBeVisible({ timeout: 60_000 });
+    const small = await page.evaluate(() => [...document.querySelectorAll("p, li, button, summary, span")].filter((e) =>
+      e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim().length > 25) && parseFloat(getComputedStyle(e).fontSize) < 18)
+      .map((e) => `${getComputedStyle(e).fontSize} ${e.textContent!.slice(0, 60)}`));
+    expect(small).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (process.env.FLOAT_SHOTS_DIR) await page.screenshot({ path: `${process.env.FLOAT_SHOTS_DIR}/large-app.png`, fullPage: true });
+  });
+
   test("the chain does not answer: the page says so", async ({ page }) => {
     await page.route(isRpc, (route) => route.abort());
     await page.goto("/");

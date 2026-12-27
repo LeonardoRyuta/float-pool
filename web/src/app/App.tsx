@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HashRouter, Route, Routes } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { HashRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { createConfig, WagmiProvider } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { TopBar } from "../components/TopBar";
@@ -16,12 +17,23 @@ import { SignerProvider } from "./signer";
 const wagmi = createConfig({ chains: [chain], connectors: [injected()], transports: { 97: transport, 31337: transport } });
 const queries = new QueryClient({ defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: false } } });
 
+/** A link opens the next page at its top. Back and forward are left to the browser. */
+function StartAtTop() {
+  const { pathname } = useLocation();
+  const how = useNavigationType();
+  useLayoutEffect(() => {
+    if (how !== "POP") window.scrollTo(0, 0);
+  }, [pathname, how]);
+  return null;
+}
+
 export function App() {
   if (captureMode()) document.documentElement.classList.add("capture");
   return (
     <WagmiProvider config={wagmi}>
       <QueryClientProvider client={queries}>
         <HashRouter>
+          <StartAtTop />
           <SignerProvider>
             <CastProvider>
               <CardProvider>

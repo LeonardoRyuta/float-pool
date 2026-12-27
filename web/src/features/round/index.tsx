@@ -180,7 +180,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
       {held && refused && round.members.length > 0 && <Held d={d} round={round} />}
       {signer && (
         <div className="round-buttons">
-          {held && round.members.length > 0 && !refused && (
+          {held && mine && !refused && (
             <button className="button secondary" data-testid="close-round" disabled={!!task} onClick={closeOrExplain}>Close round</button>
           )}
           {finishable && (

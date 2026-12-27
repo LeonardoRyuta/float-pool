@@ -92,6 +92,8 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .decrypt caption { text-align: left; font-size: 18px; font-weight: 700; padding-bottom: 6px; }
 .decrypt th, .decrypt td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid #3b5a64; }
 .decrypt th { font-weight: 500; width: 52%; }
+.hidden-list li { flex-wrap: nowrap; align-items: center; }
+.hidden-list .seal { flex: none; }
 .drawer-toggle { display: none; }
 
 /* the one thing to do next: stays in view while the page scrolls */
@@ -154,6 +156,12 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 
 .replay, .selftest { padding: 40px; max-width: 900px; }
 .selftest td, .selftest th { text-align: left; padding: 4px 16px 4px 0; }
+
+/* On a large screen reading text is 18 px and labels are 16. The recording has sizes of its own, below. */
+@media (min-width: 1600px) {
+  :root:not(.capture) :is(.topbar, .signer, .outsider-in, .hint, .field, .fold > summary, .limits-line, .stepper, .rows-internal, .card-foot, .disclosed, .demand p, .quotes blockquote, .decrypt, .house, .delta, .recent-rounds, .wallets p, .run-details), :root:not(.capture) button.quiet:not(.net-line *) { font-size: 18px; }
+  :root:not(.capture) :is(.tag, .state, .quotes figcaption, .example, footer, .worked-out .seal) { font-size: 16px; }
+}
 
 /* phone */
 @media (max-width: 900px) {

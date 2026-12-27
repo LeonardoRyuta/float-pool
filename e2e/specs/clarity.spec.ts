@@ -28,13 +28,14 @@ test.describe("clarity", () => {
     const next = page.getByTestId("next-step");
     await expect(next).toContainText(`Round ${id} is closed.`);
     await keeper.settle(id, await keeper.decryptNet(id));
-    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come.`);
+    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come. Nothing to do for now`);
     await expect(next).not.toContainText(/closed|finish it/);
     await expect(page.getByTestId("next-finish")).toHaveCount(0);
     // It scrolls away with the page instead of covering the result.
     expect(await next.evaluate((e) => getComputedStyle(e).position)).toBe("static");
     await shot(page, "settled-unpaid");
     await expect(page.getByTestId("next-finish")).toHaveText("Pay out this round");
+    await expect(next).toContainText("press the button, one press pays everyone");
     await expect(page.getByTestId("next-finish")).toHaveClass(/secondary/);
     await keeper.claim(id, HOUSE[0].address);
     await expect(next).toContainText("1 of 3 members paid out");
@@ -271,7 +272,14 @@ test.describe("clarity", () => {
     await context.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
     await page.goto(`/?guest=${guests[0]!.address}#/app`);
     await expect(page.getByTestId("signer-address")).toHaveText(guests[0]!.address);
-    await expect(page.getByTestId("tab-pay"), "paying comes first").toHaveAttribute("aria-selected", "true");
+    // QA5: a first step, although this wallet already holds money; and nothing to close in a round it is not in.
+    await expect(page.getByTestId("first-step")).toContainText("Start here: join the open round with 100.");
+    await expect(page.getByTestId("tab-add")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("100");
+    await expect(page.getByTestId("rail-step-2")).toHaveClass("now");
+    await expect(page.getByTestId("close-round")).toHaveCount(0);
+    await shot(page, "guest-first-step");
+    await tab(page, "pay");
     await page.getByTestId("pay-another-guest").click();
     await page.getByTestId("pay-amount").fill("7");
     await page.getByTestId("pay").click();
@@ -349,6 +357,29 @@ test.describe("clarity on recorded runs", () => {
     await shot(page, "replay-instead");
     await replay.click();
     await expect(page.getByTestId("replay-story")).toBeVisible();
+  });
+
+  test("no node answers: the recorded figures stay and are called recorded, and no sentence ends twice", async ({ page }) => {
+    await page.route(isRpc, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByTestId("net-line-recorded")).toContainText("Our record of 2026-12-27: the chain is not answering now.", { timeout: 30_000 });
+    await expect(page.getByTestId("net-line")).toContainText("one deposit of 220.00");
+    await expect(page.getByTestId("plain-card")).toContainText("80.00 U");
+    await expect(page.getByTestId("plain-card")).toContainText("the chain is not answering now");
+    await expect(page.getByTestId("live-numbers")).toContainText("not known, because the chain is not answering");
+    await expect(page.getByTestId("live-numbers")).not.toContainText("just now");
+    expect(await page.locator("main").innerText()).not.toMatch(/[^.]\.\.(?!\.)/);
+    await shot(page, "chain-silent-home");
+  });
+
+  test("the list of runs tells them apart in plain words", async ({ page }) => {
+    await page.goto("/#/replay");
+    const rows = page.getByTestId("replay-run").filter({ visible: true });
+    const texts = await rows.allInnerTexts();
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(texts.join()).not.toMatch(/cast \d/);
+    await expect(rows.filter({ hasText: "round 43" })).toContainText("27 Dec, 03:30 UTC · round 43 · 4 members · joins and a leave netted");
+    await shot(page, "run-list");
   });
 
   test("the site goes on when the first node does not answer", async ({ page }) => {

@@ -43,7 +43,7 @@ export function MyPayments() {
         {payments.map((p) => (
           <li key={p.hash}>
             <time dateTime={p.at}>{new Date(p.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
-            <Who address={p.to} />
+            <Who address={p.to} member={false} />
             {p.moved ? (
               <b>{p.moved === "0" ? "Nothing moved" : `Sent ${formatDollars(BigInt(p.moved))}`}</b>
             ) : (
