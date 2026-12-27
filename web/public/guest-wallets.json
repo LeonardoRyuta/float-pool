@@ -1,0 +1,17 @@
+[
+  {
+    "address": "0x4dA9c1746e437341bB8a242583752574ED608Bc3",
+    "privateKey": "0x64dff597b27b81b56d9ec62faf5ea89853353a6075d8fd84f51aa9736319542c",
+    "label": "Guest 1"
+  },
+  {
+    "address": "0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd",
+    "privateKey": "0xfb302e58ca7673ad4dfdc7f17e9e456468e103699622580103909598e741323d",
+    "label": "Guest 2"
+  },
+  {
+    "address": "0x03d8B5DA4F49a5B55E94c1BaC43BCC29a5Ca370C",
+    "privateKey": "0x885990341831f9fb09c7c83edd9a9fdfafe63c5d93187432bf25f05c132f3e6c",
+    "label": "Guest 3"
+  }
+]

@@ -22,6 +22,7 @@ import { isZero, useHandles } from "../features/actions/figures";
 import { BalanceCard } from "../features/balance";
 import { MyPayments } from "../features/payments";
 import { NoCompany } from "../features/round/company";
+import { OutOfGas } from "../features/round/gas";
 import { NextStep } from "../features/round/next";
 import { WalletChooser } from "../features/wallets";
 
@@ -95,6 +96,7 @@ export function AppPage() {
         <h1>What you see</h1>
         {down && <ChainDown retry={() => void queries.refetchQueries({ type: "active", predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) })} />}
         {onRescueDemo() && <RescueDemoNote />}
+        {d && <OutOfGas />}
         {d && <NoCompany d={d} />}
         {beginner && <Rail current={step} />}
         {signer ? (

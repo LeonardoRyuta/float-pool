@@ -197,7 +197,7 @@ export function BalanceCard() {
       )}
       {signer.kind === "guest" && (
         <p className="warn" data-testid="guest-note">
-          This guest wallet is ours and we hand its key to every visitor, so anyone can open these amounts. Use your own wallet for amounts of your own.
+          This guest wallet is ours and we hand its key to every visitor, so anyone can open these amounts and anyone can spend them. Test money only: never send real funds here. Use your own wallet for amounts of your own.
         </p>
       )}
       {open && !stale && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}

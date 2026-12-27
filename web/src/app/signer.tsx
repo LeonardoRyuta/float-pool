@@ -6,6 +6,7 @@ import { createWalletClient, getAddress, type Address, type Hex, type WalletClie
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWalletClient } from "wagmi";
 import { CHAIN_ID, chain, transport } from "./env";
+import { useFuel, type Fuel } from "./fuel";
 
 export type SignerKind = "injected" | "guest" | "throwaway" | "test";
 export type Signer = { kind: SignerKind; address: Address; walletClient: WalletClient };
@@ -15,6 +16,8 @@ export type GuestWallet = { address: Address; privateKey: Hex; label?: string };
 type SignerApi = {
   signer: Signer | null;
   guests: GuestWallet[];
+  /** Who has test BNB left. Undefined until it is read, and on the mock chain. */
+  fuel: Fuel | undefined;
   connectInjected(): Promise<void>;
   useGuest(): void;
   createThrowaway(): void;
@@ -64,6 +67,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const [own, setOwn] = useState<Signer | null>(stored);
   const [error, setError] = useState<string | null>(null);
   const guests = useGuestWallets();
+  const fuel = useFuel(guests);
   const account = useAccount();
   const { data: injectedClient } = useWalletClient();
   const { connectAsync, connectors } = useConnect();
@@ -106,6 +110,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const api: SignerApi = {
     signer,
     guests: guests ?? [],
+    fuel,
     error: wrongChain ?? error,
     async connectInjected() {
       clear();
@@ -119,7 +124,9 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     useGuest() {
       if (!guests?.length) return;
       clear();
-      const pick = guests[Math.floor(Math.random() * guests.length)]!;
+      const filled = guests.filter((g) => fuel?.guests[g.address] !== false);
+      const from = filled.length ? filled : guests;
+      const pick = from[Math.floor(Math.random() * from.length)]!;
       sessionStorage.setItem(STORE.guest, pick.privateKey);
       setOwn(fromKey("guest", pick.privateKey));
     },

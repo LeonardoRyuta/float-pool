@@ -5,16 +5,19 @@ import { useSigner } from "../../app/signer";
 import "./wallets.css";
 
 export function WalletChooser() {
-  const { guests, useGuest: pickGuest, connectInjected, createThrowaway } = useSigner();
+  const { guests, fuel, useGuest: pickGuest, connectInjected, createThrowaway } = useSigner();
+  const used = !!fuel && guests.length > 0 && guests.every((g) => fuel.guests[g.address] === false);
   return (
     <section className="panel" aria-labelledby="choose-wallet">
       <h2 id="choose-wallet">Choose a wallet</h2>
       <ul className="wallets">
         <li>
-          <button className="button" data-testid="wallet-guest" disabled={guests.length === 0} onClick={pickGuest}>Use a guest wallet</button>
+          <button className="button" data-testid="wallet-guest" disabled={guests.length === 0 || used} onClick={pickGuest}>Use a guest wallet</button>
           <p>
-            {guests.length
-              ? `A test wallet of ours with test BNB${onRescueDemo() ? ". It holds nothing in this demo pool." : " and private dollars in it."} Shared, not private: other visitors use it too. Anyone can empty it; we refill it, up to a daily limit.`
+            {used
+              ? "Not available right now: earlier visitors have used up the test BNB of every guest wallet, and our refill is limited per day."
+              : guests.length
+              ? `A test wallet of ours with test BNB${onRescueDemo() ? ". It holds nothing in this demo pool." : " and private dollars in it."} Shared, not private: other visitors use it too. Its key is published on this site, so anyone can empty it; we refill it, up to a daily limit. Test money only: never send real funds to it.`
               : "Not available right now: no guest wallets are set up on this site."}
           </p>
         </li>

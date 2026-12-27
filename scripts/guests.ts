@@ -1,4 +1,4 @@
-// pnpm guests            create the five guest keys (once) and their wallets file
+// pnpm guests            create the guest keys (once) and their wallets file
 // pnpm guests --status   each guest wallet's test BNB and private dollars
 // pnpm guests --publish  write web/public/guest-wallets.json, which publishes the keys on purpose once committed.
 //                        Needs the human's yes: it refuses unless FLOAT_GUESTS_APPROVED=1.
@@ -10,6 +10,9 @@ import { formatEther } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import * as env from "../keeper/env.js";
 import { guestWallets, PUBLISHED, UNPUBLISHED, type GuestWallet } from "../keeper/guestfile.js";
+
+/** Each needs gas for a visit. More can be added when there is more test BNB: raise this, publish, commit. */
+const GUESTS = 3;
 
 const args = process.argv.slice(2).filter((a) => a !== "--" && a !== "--local");
 if (args.some((a) => a !== "--status" && a !== "--publish")) fail("usage: pnpm guests [--status | --publish]");
@@ -24,7 +27,7 @@ function create(publish: boolean): void {
     fail("publishing the guest keys needs the human's yes (HUMAN_TODO.md); then run with FLOAT_GUESTS_APPROVED=1");
   mkdirSync(join(keysDir(), "guests"), { recursive: true });
   let created = 0;
-  const wallets: GuestWallet[] = [1, 2, 3, 4, 5].map((n) => {
+  const wallets: GuestWallet[] = Array.from({ length: GUESTS }, (_, i) => i + 1).map((n) => {
     const name = `guests/guest${n}`;
     const file = join(keysDir(), `${name}.key`);
     if (!existsSync(file)) {
@@ -32,7 +35,7 @@ function create(publish: boolean): void {
       created++;
     }
     const { address } = loadKey(name); // validates the file
-    // The one place a key leaves its own file: these five are published on purpose (TASKS.md section 2, rule 3).
+    // The one place a key leaves its own file: these are published on purpose (TASKS.md section 2, rule 3).
     return { address, privateKey: readFileSync(file, "utf8").trim() as Hex, label: `Guest ${n}` };
   });
   const target = publish ? PUBLISHED : UNPUBLISHED();

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -27,9 +27,18 @@ function rootFiles(): Plugin {
   };
 }
 
+// The published guest wallets live on BSC testnet. The mock chain has its own (pnpm guests), so its build leaves them out.
+const testnetGuests = (): Plugin => ({
+  name: "float-testnet-guests",
+  apply: "build",
+  closeBundle() {
+    if (process.env.VITE_FLOAT_CHAIN === "local") rmSync(fileURLToPath(new URL("dist/guest-wallets.json", import.meta.url)), { force: true });
+  },
+});
+
 export default defineConfig({
   base: "./",
-  plugins: [rootFiles()],
+  plugins: [rootFiles(), testnetGuests()],
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@zama-fhe/sdk", "@fhevm/sdk"] },
 });
