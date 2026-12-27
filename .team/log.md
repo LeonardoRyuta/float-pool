@@ -1528,3 +1528,49 @@ One earlier full browser run is not counted: the QA agent stopped its chain by m
 - `KEEPER_TOPUP_DAILY_CAP` is 0.005: guests now get at most 0.0025 a day, two to three refills. Raising it is the owner's choice.
 - Zama's key check still uses the SDK's own single Ethereum Sepolia host. Its setting takes an address, not our transport.
 - The page looks 60 rounds back for a member's stuck money, the keeper 80.
+
+## FIX-7: the board's verify findings and QA round 6 (2026-12-27)
+
+Branch `fix7` from 85a23de. No transaction was sent on any public chain, no contract changed, no workflow started or cancelled. Commits are named in the log of the branch; the web items are in one commit ("Web: why there are rounds ...").
+
+| Item | Status | What changed | Evidence |
+|---|---|---|---|
+| 1 why rounds (product-22, story-3) | FIXED | One explanation (`copy.ts`) on the home page and in part 2 of the replay; README and PRIVACY.md say the same at length. The board is right that a round can be skipped: supply at Venus alone, wrap the vU, pay sealed. Said in the README (table), PRIVACY.md, LIMITS.md and on the Limits page | New unit test in `members.test.ts`, mock chain. Not done on BSC testnet, and PRIVACY.md says so |
+| 2 payee's arrival (design-17, product-23, P2-4) | FIXED | "See it as the person you paid" opens the balance by itself: "Received from X: N U" first and large, before that "Reading the last payment you received", then what to do with it. No numbered steps, no "Start here". Any other wallet sees the received line first too, once it asks | `clarity.spec` |
+| 3 "ever decrypted" (story-2) | FIXED | "was made public" in the app, the capture filter and the specs | `golden-path`, `truth`, `clarity.spec` |
+| 4 GhostLend (story-1) | FIXED | One table for round panel and replay, and in the README: GhostLend already nets and opens only net and direction. Read in its source (`GhostGate.sol`), not run | Specs count four rows |
+| 5 earning visible (product-24) | FIXED | Balance card leads with the pool balance, "earning on Venus"; private dollars "not earning" and the sum below. Home: 500.00 U of round 1 is worth 500.0099 U now, from the round's public share price and Venus's rate, nothing decrypted | `clarity.spec` on the chain-97 build |
+| 6 guest's first screen (design-15) | FIXED | The form comes before the balance and is the only main button; its button ends at 668 of 768 px on the chain-97 build | `clarity.spec` |
+| 7 FHE named, delta first (sponsor-16, judge-eye-12) | FIXED | "380.00 U moved, Venus saw 220.00." within 1366x768. FHE named where the netting is explained, home and replay. The cover image is unchanged | `clarity.spec` |
+| 8 next job, health (engineering-15) | FIXED | `next` tries five times, a minute apart. `pnpm health` reads the hosted runs from GitHub's public API (or `gh`), exits 1 when none runs or waits | Keeper tests; `pnpm health` run against the live repository, read only. The retry was not seen on GitHub |
+| 9 cleanup trap (engineering-16, P2-1) | FIXED | A run file that exists or an occupied open round stops a scenario before it touches the keeper. The 2,000 U check and warning are gone | Keeper test on the order of the calls; `scenario cleanup --dry-run` refuses at once |
+| 10 signatures (sponsor-12) | FIXED | One signature for both balances and the pool's pending amounts, valid 30 days; the page's count follows | `tsx scripts/signatures.ts --local`, `ux.spec`; on chain 97 with a published guest key: shares and dollars opened with 1 signature. A real MetaMask was not tried |
+| 11 Zama findings (sponsor-13) | FIXED | Clock skew (`scripts/spike/clock-skew.ts`, run at 0, 10 and 30 s) and equal handles (operands swapped back, the safety test failed, contract restored) replace two weak items, now setup notes. No issue filed upstream | docs/FINDINGS.md |
+| 12 P2-5 replay without RPC | FIXED | The 220.00 is called our record with its date; nothing says "from the chain now" unless it was | `clarity.spec` |
+| 12 P2-6 sizes | FIXED | From 1600 px on addresses and seals on /app are 18 px or more | `clarity.spec` |
+| 12 P2-7 four 400s | FIXED | They were `eth_fillTransaction`, which viem tries before a send and none of our three hosts has. It is answered in the page now | Browser on the chain-97 build with sends blocked: 2 before, 0 after |
+| 12 P2-8 | FIXED | README step 4; `pnpm position` matches wallets by address as well as label. The repository's description is the owner's | by reading |
+| 13 licences (compliance-14) | FIXED | The build appends the full licence text of all 33 bundled packages and fails when one has none; `check-dist` looks for them; linked from the Limits page | `pnpm build`, `check-dist` |
+
+### Checks on the final code
+
+At the commit "Balance card: the link to the join sits in its line ..."; after it only this log and AI_USAGE.md changed.
+
+| Command | Result |
+|---|---|
+| `pnpm e2e`, fresh local mock chain (8746) | 93 passed, 77 skipped (they need chain 97 or a flag), 0 failed |
+| `pnpm e2e clarity replay shell ux truth`, build for chain 97, reads only | 93 passed, 33 skipped, 0 failed |
+| `pnpm test`, `pnpm --filter ./test typecheck` | 34 passing, OK |
+| core, keeper, scripts tests | 45 of 45, 17 of 17, 20 of 20 |
+| `pnpm sim` | 34 of 34 cases (run before the last two web commits; contracts unchanged) |
+| `tsc` for the root, `web`, `e2e`; `pnpm build`; `check-dist`; `check:commits` | OK |
+
+On the way: `/app` was 2.21 screens long against a limit of 2.2 in two runs; the card was tightened, the limit kept.
+
+### Open
+
+- The film was recorded on the earlier screens: the home page, the balance card and the payee's page look different now. `pnpm capture` was not run here (it sends transactions); only its caption filter was changed.
+- A payment between two guests and the payee's page were seen on the mock chain only, because no transaction was allowed on BSC testnet.
+- The keeper job that runs now was started from the old workflow file, so its hand-over has one try, not five.
+- `pnpm scenario` still needs the operator to stop the keeper by hand while the house sits in the open round. It now says that before it touches anything.
+- `web/public/cover.png` does not show the netting difference (judge-eye-12 names it too).
