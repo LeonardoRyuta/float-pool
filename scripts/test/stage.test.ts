@@ -166,7 +166,7 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
   assert.equal(status().state, "stopped");
   const health = await run(["scripts/health.ts", "deployer"]);
   assert.equal(health.code, 1, health.text);
-  assert.match(health.text, /keeper: stopped/);
+  assert.match(health.text, /keeper on this machine: stopped/);
 
   // Money in the funding wallet, but the day's cap is used up: the same.
   await set(deployer.address, parseEther("50"));

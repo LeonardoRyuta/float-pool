@@ -1,9 +1,12 @@
 // pnpm health [wallet]: does Zama's key network answer right now? Public decryption of a fresh handle of anybody's, and
-// user decryption of a balance of ours once a wallet holds one. Also the last status of the keeper that ran on
-// this machine. Sends nothing. Exits 1 when a check failed or was slow, or when the keeper has stopped.
+// user decryption of a balance of ours once a wallet holds one. Also the hosted keeper, as GitHub reports it: since when
+// it runs and whether a successor waits. And the last status of a keeper that ran on this machine. Sends and starts
+// nothing. Exits 1 when a check failed or was slow, or when no hosted keeper runs or waits (on the mock chain: when
+// the local one has stopped).
 import { allDeployments } from "@float/core";
+import { hostedRuns, judgeHosted } from "../keeper/hosted.js";
 import { judgeStatus, readStatus } from "../keeper/status.js";
-import { args, env, fail, finish, say, start, zamaOf } from "./lib/common.js";
+import { args, env, fail, finish, LOCAL, reason, say, start, zamaOf } from "./lib/common.js";
 
 await start("health");
 const names = args.length ? args : ["fay", "ana", "deployer"];
@@ -25,6 +28,11 @@ say(`user decryption (${name}): ${h.userMs === undefined ? "NOT CHECKED" : `${h.
 say(h.detail);
 const keeper = judgeStatus(readStatus());
 say(keeper.line);
-if (!keeper.ok) fail("health: NOT OK, the keeper has stopped");
+if (LOCAL && !keeper.ok) fail("health: NOT OK, the keeper has stopped");
+if (!LOCAL) {
+  const hosted = judgeHosted(await hostedRuns().catch((e) => fail(`health: NOT OK, the state of the hosted keeper could not be read: ${reason(e)}`)));
+  hosted.lines.forEach(say);
+  if (!hosted.ok) fail("health: NOT OK, the hosted keeper has stopped or will not be followed");
+}
 if (!h.ok || [h.publicMs, h.userMs].some((ms) => ms !== undefined && ms > 60_000)) fail("health: NOT OK");
 finish("health: ok");

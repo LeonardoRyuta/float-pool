@@ -83,7 +83,15 @@ jobs:
       - name: Start the next keeper (it waits until this run is over)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run keeper.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        # One refused call must not end the chain: five tries, a minute apart.
+        run: |
+          for try in 1 2 3 4 5; do
+            if gh workflow run keeper.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"; then exit 0; fi
+            echo "::warning::GitHub did not start the next keeper (try $try of 5)."
+            if [ "$try" != 5 ]; then sleep 60; fi
+          done
+          echo "::error::The next keeper was not started. Start it by hand: gh workflow run keeper.yml"
+          exit 1
       # Out of gas, say: without this, failing keepers would follow each other every two minutes.
       - name: After a failure, say so and hold the next one back for 20 minutes
         if: needs.keeper.result != 'success'

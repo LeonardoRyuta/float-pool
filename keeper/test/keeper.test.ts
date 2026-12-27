@@ -6,7 +6,7 @@ import { HOUSE_RANGES } from "@float/core";
 import { refusePersistent } from "../../scripts/lib/persistent.js";
 import { fixedWallets } from "../env.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "../fuel.js";
-import { hostedApproved, startHosted, stopHosted } from "../hosted.js";
+import { hostedApproved, hostedRuns, judgeHosted, startHosted, stopHosted } from "../hosted.js";
 import { recentHouseKeepers } from "../log.js";
 import {
   draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, guestBnb, guestCap, guestPayer, houseMoves, owesVisitor, random, readyToClose, VISITOR_PAY, withoutAmounts, type HouseWallet,
@@ -121,7 +121,7 @@ test("the status line: a stopped keeper is not ok, a silent one is said to be si
   const at = "2027-01-01T00:00:00Z";
   const status = { at, chain: 97, pid: 1, state: "ok", line: "Gas for about 9 more rounds.", house: true, payVisitors: true } as const;
   const now = Date.parse(at) + 15_000;
-  assert.deepEqual(judgeStatus(status, now), { ok: true, line: "keeper: ok, 15 s ago. Gas for about 9 more rounds." });
+  assert.deepEqual(judgeStatus(status, now), { ok: true, line: "keeper on this machine: ok, 15 s ago. Gas for about 9 more rounds." });
   assert.equal(judgeStatus({ ...status, state: "stopped" }, now).ok, false);
   assert.match(judgeStatus(status, now + 3600_000).line, /silent/);
   assert.equal(judgeStatus(null).ok, true);
@@ -233,10 +233,43 @@ test("the workflow: a run starts its successor, the switch ends the chain, and a
   for (const job of [keeper, next]) assert.match(job, /vars\.KEEPER_APPROVED == 'true' && vars\.KEEPER_PAUSED == ''/);
   assert.match(next, /needs: keeper/);
   assert.match(next, /!cancelled\(\) && needs\.keeper\.result != 'skipped'/, "a failure or a time-out does not end the chain; a cancelled run does");
-  assert.match(next, /gh workflow run keeper\.yml/);
+  assert.match(next, /for try in 1 2 3 4 5; do\n\s+if gh workflow run keeper\.yml .*; then exit 0; fi/, "one refused start does not end the chain");
+  assert.match(next, /done\n\s+echo "::error::.*\n\s+exit 1/, "and five of them are not called a success");
   assert.match(next, /permissions:\n {6}actions: write\n {4}\w/, "that right and no other");
   assert.doesNotMatch(next, /secrets\.|uses:|KEY\b/, "no key, and no code of anybody's, beside that right");
   assert.doesNotMatch(keeper, /actions: write|github\.token/);
   const seconds = Number(/--max-seconds (\d+)/.exec(keeper)![1]);
   assert.ok(seconds < Number(/timeout-minutes: (\d+)/.exec(keeper)![1]) * 60 - 300, "over before GitHub ends the job, which would start no successor");
+});
+
+test("the hosted keeper's state is read from GitHub: running, handing over, stopped, switched off", async () => {
+  const now = Date.parse("2027-01-01T06:00:00Z");
+  const run = (id: number, status: string, started: string) =>
+    ({ id, status, conclusion: status === "completed" ? "success" : null, event: "workflow_dispatch", run_started_at: started, updated_at: started, triggering_actor: { login: "github-actions[bot]" } });
+  const [old, working, queued] = [run(1, "completed", "2027-01-01T00:05:00Z"), run(2, "in_progress", "2027-01-01T00:12:00Z"), run(3, "pending", "2027-01-01T05:59:00Z")];
+  const judge = (runs: ReturnType<typeof run>[], workflow = "active") => judgeHosted({ workflow, runs }, now);
+  const alone = judge([working, old]);
+  assert.equal(alone.ok, true);
+  assert.match(alone.lines.join("\n"), /running for 5 h 48 min \(run 2, workflow_dispatch by github-actions\[bot\]\)[^]*successor: none queued[^]*last finished run: 1, success, 5 h 55 min ago/);
+  assert.match(judge([queued, working, old]).lines.join("\n"), /successor: run 3 is pending/);
+  assert.equal(judge([queued, old]).ok, true);
+  const stopped = judge([old]);
+  assert.equal(stopped.ok, false);
+  assert.match(stopped.lines.join("\n"), /NOT RUNNING[^]*start it: gh workflow run keeper\.yml/);
+  assert.equal(judge([working], "disabled_manually").ok, false, "it ends without a successor");
+  assert.equal(judge([]).ok, false);
+
+  const asked: string[] = [];
+  const read = await hostedRuns(async (path) => (asked.push(path), path.endsWith("keeper.yml") ? { state: "active" } : { workflow_runs: [working] }));
+  assert.deepEqual(read, { workflow: "active", runs: [working] });
+  assert.ok(asked.every((path) => path.startsWith("repos/LeonardoRyuta/float-pool/actions/workflows/keeper.yml")));
+});
+
+test("a scenario refuses before it touches the hosted keeper, and no script speaks of a limit on our own deposits", () => {
+  const source = (name: string) => readFileSync(new URL(`../../scripts/${name}.ts`, import.meta.url), "utf8");
+  const scenario = source("scenario");
+  const main = scenario.slice(scenario.indexOf("const total: Plan"));
+  assert.ok(main.indexOf("requireEmptyRound") > 0 && main.indexOf("openRun(") > 0);
+  assert.ok(main.indexOf("await quiet()") > main.indexOf("openRun(") && main.indexOf("await quiet()") > main.indexOf("requireEmptyRound"));
+  for (const name of ["scenario", "rate-log"]) assert.doesNotMatch(source(name), /2[,_]?000n? ?(U|\*)/);
 });

@@ -5,6 +5,7 @@ import { ROOT } from "@float/core/node";
 
 export type Gh = (...args: string[]) => string;
 const WORKFLOW = "keeper.yml";
+export const REPO = "LeonardoRyuta/float-pool";
 
 export const gh: Gh = (...args) => execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
@@ -49,4 +50,54 @@ export async function stopHosted(run: Gh = gh, waitMs = 3000, limitMs = 180_000)
 export function startHosted(run: Gh = gh): void {
   run("workflow", "enable", WORKFLOW);
   run("workflow", "run", WORKFLOW);
+}
+
+// ---------------------------------------------------------------- is it running? (read only: `pnpm health`)
+
+type Run = { id: number; status: string; conclusion: string | null; event: string; run_started_at: string; updated_at: string; triggering_actor?: { login: string } };
+export type HostedRuns = { workflow: string; runs: Run[] };
+type Ask = (path: string) => Promise<unknown>;
+
+/** GitHub's public API, which needs no account; `gh`, when it is signed in, if that refuses (60 requests an hour for one address). */
+const askGitHub: Ask = async (path) => {
+  try {
+    const answer = await fetch(`https://api.github.com/${path}`, { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(20_000) });
+    if (answer.ok) return await answer.json();
+  } catch {
+    // no connection to that host; gh may have one
+  }
+  return JSON.parse(gh("api", path));
+};
+
+export async function hostedRuns(ask: Ask = askGitHub): Promise<HostedRuns> {
+  const at = `repos/${REPO}/actions/workflows/${WORKFLOW}`;
+  const [workflow, list] = (await Promise.all([ask(at), ask(`${at}/runs?per_page=10`)])) as [{ state: string }, { workflow_runs: Run[] }];
+  return { workflow: workflow.state, runs: list.workflow_runs };
+}
+
+const ago = (ms: number) => {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+};
+
+/**
+ * Whether the hosted keeper runs, for how long already, and whether another run waits behind it. A run starts its successor
+ * as its last act, so between two runs one of them is always under way; `ok` is false when none is.
+ */
+export function judgeHosted({ workflow, runs }: HostedRuns, now = Date.now()): { ok: boolean; lines: string[] } {
+  const working = runs.find((r) => r.status === "in_progress");
+  const waiting = runs.find((r) => r.status !== "in_progress" && r.status !== "completed");
+  const last = runs.find((r) => r.status === "completed");
+  const by = (r: Run) => `${r.event}${r.triggering_actor ? ` by ${r.triggering_actor.login}` : ""}`;
+  const lines = [
+    working
+      ? `hosted keeper: running for ${ago(now - Date.parse(working.run_started_at))} (run ${working.id}, ${by(working)}). A run works for 5 h 50 min and then starts the next one.`
+      : waiting ? `hosted keeper: between two runs, run ${waiting.id} is ${waiting.status}` : "hosted keeper: NOT RUNNING",
+    `  successor: ${working && waiting ? `run ${waiting.id} is ${waiting.status}` : working ? "none queued, which is usual until the last minutes of a run" : waiting ? "the one above" : "none queued"}`,
+    last ? `  last finished run: ${last.id}, ${last.conclusion}, ${ago(now - Date.parse(last.updated_at))} ago` : "  no finished run among the last ten",
+  ];
+  const off = workflow !== "active";
+  if (off) lines.push(`  the workflow is switched off (${workflow}): nothing can start the next run`);
+  if (!working && !waiting) lines.push(`  start it: ${off ? `gh workflow enable ${WORKFLOW} && ` : ""}gh workflow run ${WORKFLOW}`);
+  return { ok: !!(working || waiting) && !off, lines };
 }

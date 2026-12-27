@@ -34,8 +34,8 @@ export const readStatus = (): KeeperStatus | null => (existsSync(file()) ? (JSON
 
 /** Whether the keeper is serving, from its last status. A loop writes every 15 s; one slow decryption can take minutes. */
 export function judgeStatus(s: KeeperStatus | null, now = Date.now()): { ok: boolean; line: string } {
-  if (!s) return { ok: true, line: "keeper: has not run on this machine" };
+  if (!s) return { ok: true, line: "keeper on this machine: has not run here" };
   const seconds = Math.round((now - Date.parse(s.at)) / 1000);
-  const line = `keeper: ${s.state}, ${seconds} s ago. ${s.line}`;
+  const line = `keeper on this machine: ${s.state}, ${seconds} s ago. ${s.line}`;
   return { ok: s.state !== "stopped", line: seconds > 600 && s.state !== "stopped" ? `${line} It has been silent for more than ten minutes.` : line };
 }
