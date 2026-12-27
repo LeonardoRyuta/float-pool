@@ -1,0 +1,85 @@
+{
+  "schema": "float.evidence/1",
+  "name": "cashout-04",
+  "title": "Ben cashes out 30 and keeps the rest private (test cast 5)",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-27T02:20:03.000Z",
+  "finishedAt": "2026-12-27T02:20:17.000Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Ben",
+      "address": "0x2b7922479894319e8a149AbbAfE5982F21f97949",
+      "ours": true,
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "kind": "cashOutRequest",
+      "actor": "Ben",
+      "tx": "0x995ee7ecf831007168d4b7aa148769fb058a963c19c86cdc2171ea25a510575d",
+      "block": 150837493,
+      "gasUsed": "581700",
+      "at": "2026-12-27T02:20:03.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount, until the next step"
+      ]
+    },
+    {
+      "n": 2,
+      "kind": "cashOutFinalize",
+      "actor": "Ben",
+      "tx": "0x58b0e19fbc261cbbdbce2ec4a05573bfaceb8c81bb12817afdeb033cffa654db",
+      "block": 150837524,
+      "gasUsed": "424663",
+      "at": "2026-12-27T02:20:17.000Z",
+      "expectStatus": "success",
+      "public": {
+        "cashOutDollarUnits": "30000000"
+      },
+      "hidden": []
+    }
+  ],
+  "rounds": [],
+  "checks": [
+    {
+      "name": "30.00 public dollars arrived",
+      "pass": true,
+      "detail": "30.00 U"
+    },
+    {
+      "name": "Ben made nothing private",
+      "pass": true,
+      "detail": "0.00 U"
+    }
+  ],
+  "notes": "Written from the chain after the browser test that sent these transactions. Decryptions leave no transaction, so they are not listed."
+}
