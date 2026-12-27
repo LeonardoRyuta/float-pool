@@ -292,6 +292,7 @@ export function ActionsPanel() {
   const [picked, setPicked] = useState<{ me: Address; tab: string } | null>(null);
   const round = useRound(d, usePool(d).data?.currentRound).data;
   const replayFirst = useReplayFirst(d);
+  const company = useCompany(d);
   const run = useRun();
   const busy = !!useTask();
   const sent = useActivity(signer?.address).length;
@@ -334,7 +335,7 @@ export function ActionsPanel() {
       id: "tab-add", label: needsDollars ? "Get test dollars" : "Add to the pool",
       form: (
         <>
-          {!needsDollars && <Add d={d} me={me} primary={(!hasPool || start) && !replayFirst} start={start} canPay={hasPool} />}
+          {!needsDollars && <Add d={d} me={me} primary={(!hasPool || start) && !replayFirst && !(company?.unfinished && company.state !== "enough")} start={start} canPay={hasPool} />}
           {needsDollars ? faucet : moreDollars && <Fold title="More test dollars">{faucet}</Fold>}
         </>
       ),

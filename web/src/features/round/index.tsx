@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
 import { captureMode } from "../../app/env";
-import { useChainTime, usePool } from "../../app/queries";
+import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useOwnPending } from "../../app/stores";
 import { Fold } from "../../components/Fold";
@@ -15,13 +15,12 @@ import { takeBack } from "../actions/money";
 import { Progress } from "../actions/parts";
 import { LeaveInPublic } from "../actions/reveal";
 import { useRun, useTask } from "../actions/session";
-import { useRoundTimes } from "../safety/times";
-import { finishRound } from "./finish";
-import { canFinish, useNext, useUnpaid } from "./next";
+import { useRoundStatus } from "./facts";
+import { finishRound, useUnpaid } from "./finish";
+import { canFinish, StatusText, useNext } from "./next";
 import "./round.css";
 
 const same = (a?: string, b?: string) => !!a && a.toLowerCase() === b?.toLowerCase();
-const SLOW_AFTER_S = 120;
 
 function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const cast = useCast();
@@ -127,38 +126,25 @@ function TakeBack({ round }: { round: RoundView }) {
   );
 }
 
-function Slow({ round }: { round: RoundView }) {
-  const now = useChainTime();
-  if (round.rescueOpen || !round.closedAt || !round.deadline || !now || now - round.closedAt < SLOW_AFTER_S) return null;
-  const at = new Date(round.deadline * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return (
-    <p className="warn" role="status" data-testid="slow-state">
-      This takes longer than usual: Zama's network is slow, or Venus refuses the transfer. Your money is safe. If this round is not settled by {at}, anyone can press Rescue and you get your exact
-      amount back.
-    </p>
-  );
-}
-
 export function RoundControls({ deployment: d, round }: { deployment: Deployment; round: RoundView }) {
   const { signer } = useSigner();
   const run = useRun();
   const task = useTask();
   const pool = usePool(d).data;
-  const times = useRoundTimes(d);
   const [refused, setRefused] = useState(false);
   const unpaid = useUnpaid(d, round);
   // The strip at the top already shows the button and its progress for your own round.
   const inStrip = useNext(d)?.round.id === round.id;
+  const status = useRoundStatus(d, round);
   const mine = round.members.some((m) => same(m, signer?.address));
   useEffect(() => setRefused(false), [round.id, mine]);
   const held = round.state === "open" && round.members.length < (pool?.minMembers ?? 3);
   const key = `round-${round.id}`;
-  const usual = times?.count ? `${times.medianSeconds} s, the median of recent rounds` : undefined;
 
   const closeOrExplain = () =>
     run(key, "Asking the pool", async (s) => {
       const answer = await s.a.canClose();
-      if (answer.ok) return finishRound(s, round.id, usual); // someone joined in the meantime
+      if (answer.ok) return finishRound(s, round.id); // someone joined in the meantime
       setRefused(true);
     });
   // While we record, our keeper pays everyone out; the button would be up for the seconds it needs.
@@ -167,15 +153,12 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
   return (
     <>
       {(round.state === "open" || mine) && <HouseTruth d={d} round={round} />}
-      {round.state === "closed" && <Slow round={round} />}
+      {status && !inStrip && !["settled", "paid"].includes(status.phase) && <StatusText status={status} />}
       {round.rescued && (
         <p className="note" data-testid="rescued-note">
           This round was not settled in time and was rescued. If you join again, choose a different amount: this round's net stays
           public, and two nets that differ by one person show that person's amount.
         </p>
-      )}
-      {round.rescueOpen && !round.rescued && (
-        <p className="warn">This round was not settled in time. Rescue returns every member's exact amount; it needs no decryption.</p>
       )}
       {held && refused && round.members.length > 0 && <Held d={d} round={round} />}
       {signer && (
@@ -186,16 +169,15 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
           {finishable && (
             <button
               className={`button ${inStrip || round.state === "settled" ? "secondary" : ""}`} data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
-              onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}
+              onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id))}
             >
-              {round.rescueOpen ? "Rescue this round" : round.state === "settled" ? "Pay out this round" : "Finish this round"}
+              {round.rescueOpen ? "Rescue this round" : round.state === "settled" ? "Pay out this round" : status?.action === "retry" ? "Try to settle it again" : "Finish this round"}
             </button>
           )}
           {round.state === "open" && mine && !(held && refused) && <TakeBack round={round} />}
         </div>
       )}
       {signer && finishable && !inStrip && !task && <AsksToFinish round={round} unpaid={unpaid} />}
-      {!signer && finishable && <p className="hint">Anyone can finish this round. Choose a wallet to press the button.</p>}
       {!inStrip && <Progress of={key} />}
     </>
   );

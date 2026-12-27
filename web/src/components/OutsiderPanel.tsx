@@ -5,6 +5,8 @@ import { useState } from "react";
 import { LOCAL, shownDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
 import { useSigner } from "../app/signer";
+import { useRoundStatus } from "../features/round/facts";
+import type { Status } from "../features/round/status";
 import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
 import { Fold } from "./Fold";
@@ -28,18 +30,16 @@ function Wallet({ d, round, member }: { d: Deployment; round: number; member: Ad
   );
 }
 
-function net(r: RoundView) {
-  if (r.rescued) return "rescued, nothing went to Venus";
-  if (r.rescueOpen) return "closed, not settled in time";
-  if (r.state !== "settled") return r.state === "open" ? "open, nothing decrypted" : "closed, net being decrypted";
+function net(r: RoundView, status: Status | null) {
+  if (r.state !== "settled") return status?.outside;
   const { dollarUnits, out, exact } = venusNet(r);
   return `${exact ? "" : "about "}${formatDollars(dollarUnits)} U ${out ? "out of" : "into"} Venus`;
 }
 
-const Net = ({ r }: { r: RoundView }) => (
+const Net = ({ d, r }: { d: Deployment; r: RoundView }) => (
   <li>
     <span>Round {r.id}: {r.members.length} {r.members.length === 1 ? "member" : "members"}</span>
-    <b>{net(r)}</b>
+    <b>{net(r, useRoundStatus(d, r))}</b>
   </li>
 );
 
@@ -60,10 +60,10 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
           {mine && <Wallet d={d} round={mine.id} member={mine.members.find((m) => m.toLowerCase() === me)!} />}
         </ul>
       )}
-      <ul className="nets">{rounds.slice(0, 3).map((r) => <Net key={r.id} r={r} />)}</ul>
+      <ul className="nets">{rounds.slice(0, 3).map((r) => <Net key={r.id} d={d} r={r} />)}</ul>
       {rounds.length > 3 && (
         <Fold title="Earlier rounds">
-          <ul className="nets">{rounds.slice(3).map((r) => <Net key={r.id} r={r} />)}</ul>
+          <ul className="nets">{rounds.slice(3).map((r) => <Net key={r.id} d={d} r={r} />)}</ul>
         </Fold>
       )}
     </>

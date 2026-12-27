@@ -1,0 +1,279 @@
+// Everything the page says about where a round is. One pure function of what this page can observe: the pool's own state,
+// the chain's clock, and what this page itself has asked for or been refused. docs/STATES.md is its table, written and
+// compared by scripts/test/status.test.ts, so a sentence cannot change without the table.
+//
+// Closing a round makes its net decryptable in the same transaction. After that the difference is asked for and answered
+// off chain: BNB Smart Chain has no event for it, and a settlement that a node refuses beforehand leaves no trace either.
+// So nothing here says that somebody else asks, waits or was refused, nor that nobody does. It says "not settled", which
+// is what the chain shows, and speaks of asking, waiting or a refusal only when this page did it.
+
+export type Viewer = "visitor" | "member" | "other" | "payee";
+/** What this page is doing with the round right now. */
+export type Own = { step: "closing" | "asking" | "answered" | "paying"; seconds: number };
+/** Why the contract refused the settlement this page tried. */
+export type Refusal = { reason: "VenusError" | "VenusShortfall" | "RateMoved"; at: string };
+
+export type Facts = {
+  id: number;
+  state: "open" | "closed" | "settled";
+  rescueOpen?: boolean;
+  rescued?: boolean;
+  members: number;
+  minMembers: number;
+  viewer: Viewer;
+  /** Both house wallets are members. Only our keeper seats two. */
+  house?: boolean;
+  /** Seconds, by the chain's clock, since the last thing that happened to this round there: its close or its settlement. For an open round, since the one before it closed. */
+  since?: number;
+  /** When rescue begins, as a time of day. */
+  rescueAt?: string;
+  /** Members whose money is still in the round. Undefined while that is not read. */
+  unpaid?: number;
+  /** This wallet is one of them. */
+  owed?: boolean;
+  own?: Own;
+  refused?: Refusal;
+  /** The median of recent rounds from close to settlement, in seconds. */
+  usual?: number;
+};
+
+export type Phase = "filling" | "ready" | "closed" | "asking" | "answered" | "refused" | "late" | "rescued" | "settled" | "unpaid" | "paid";
+export type Action = "finish" | "retry" | "payout" | "rescue" | "take-back" | "balance" | "wallet" | null;
+export type Status = {
+  phase: Phase;
+  headline: string;
+  detail: string;
+  /** Said besides, once this page has waited long. */
+  slow?: string;
+  action: Action;
+  /** This page is at work on the round: the button is there and cannot be pressed. */
+  busy: boolean;
+  /** Its last step on the chain is seconds old, so whoever did it may go on by themselves. */
+  recent: boolean;
+  net: string;
+  /** The outsider's column, one line. */
+  outside: string;
+  /** The four steps: how many are done, the name of the one that is next, and whether this page works on it. */
+  steps: { done: number; now: string; spinner: boolean };
+  /** What on the chain, or in this page, makes the sentence true. */
+  because: string[];
+};
+
+/** Something happened to the round so lately that whoever did it may go on by themselves. */
+export const RECENT_S = 60;
+export const SLOW_S = 120;
+const LONG_AGO_S = 600;
+export const span = (s: number) =>
+  s < 90 ? `${Math.max(0, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`;
+const plural = (n: number, one: string, many: string) => `${n} more ${n === 1 ? one : many}`;
+
+export function phaseOf(f: Facts): Phase {
+  if (f.state === "open") return f.members >= f.minMembers ? "ready" : "filling";
+  if (f.state === "settled") return f.unpaid === undefined ? "settled" : f.unpaid > 0 ? "unpaid" : "paid";
+  if (f.rescued) return "rescued";
+  if (f.rescueOpen) return "late";
+  if (f.own?.step === "asking" || f.own?.step === "answered") return f.own.step;
+  return f.refused ? "refused" : "closed";
+}
+
+/** Can somebody press a button that moves this round on? */
+export const unfinished = (s: Status) => ["ready", "closed", "asking", "answered", "refused", "late", "unpaid"].includes(s.phase);
+
+const REFUSED: Record<Refusal["reason"], string> = {
+  VenusError: "Venus refused the transfer",
+  VenusShortfall: "Venus would have paid too little, so the pool refused the settlement",
+  RateMoved: "Venus's rate had moved further than the pool allows since the round closed",
+};
+
+export function statusOf(f: Facts): Status {
+  const phase = phaseOf(f);
+  const { id, members: n, viewer } = f;
+  const mine = viewer === "member";
+  const recent = f.since !== undefined && f.since < RECENT_S;
+  const missing = f.minMembers - n;
+  const keeper = f.house ? " Our keeper does it too, but only while it runs" : "";
+  const rescueLater = f.rescueAt ? `If it is not settled by ${f.rescueAt}, anyone can press Rescue and every member gets their exact amount back.` : "";
+  const press = viewer === "visitor" ? "Choose a wallet to press the button." : "";
+  const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
+  const chain = (fact: string) => `chain: ${fact}`;
+  const page = (fact: string) => `this page: ${fact}`;
+  const base = { busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
+  const act = (action: Action): Action => (viewer === "visitor" && action ? "wallet" : action);
+  const working = f.own?.step === "closing" || f.own?.step === "paying";
+
+  switch (phase) {
+    case "filling":
+      return {
+        ...base, phase,
+        headline: mine ? `You are in round ${id}.` : `Round ${id} has ${n} of ${f.minMembers} members.`,
+        detail: mine
+          ? `It needs ${plural(missing, "member", "members")} to close, and nothing happens until then. You can take your part back at any time.`
+          : missing <= 1
+            ? "One more member and it can close."
+            : `It cannot close with fewer, so what you add waits until ${plural(missing - 1, "member joins", "members join")} besides you.`,
+        action: mine ? "take-back" : null,
+        net: "Nothing is decrypted until the round closes.",
+        outside: "open, nothing decrypted",
+        because: [chain("rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld"), ...(mine ? [chain("membersOf(id) lists this wallet; withdrawPending() is open to it")] : [])],
+      };
+    case "ready":
+      return {
+        ...base, phase, busy: working,
+        headline: working ? `This page is finishing round ${id}.` : mine ? `You are in round ${id}. Next: finish it.` : `Round ${id} can close.`,
+        detail: working
+          ? "It is closing it now."
+          : join(
+              `It has ${n} members, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`,
+              press,
+            ),
+        action: act("finish"),
+        net: "Nothing is decrypted until the round closes.",
+        outside: "open, nothing decrypted",
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(keeper ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
+      };
+    case "closed": {
+      return {
+        ...base, phase,
+        headline: mine ? `Round ${id} is closed. Next: finish it.` : `Round ${id} is closed and waits for someone to finish it.`,
+        detail: join(
+          `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled.`.replace("  ", " "),
+          recent ? "Whoever closed it may go on and settle it; anyone else can finish it as well." : "Anyone can finish it, and then everyone in it is paid out.",
+          keeper && `${keeper.trim()}.`,
+          rescueLater, press,
+        ),
+        action: act("finish"),
+        net: "Net: not on the chain yet. Whoever finishes the round asks Zama's key network for it.",
+        outside: "closed, not settled yet",
+        steps: { done: 2, now: "Next: work out the difference", spinner: false },
+        because: [chain("rounds(id).state is 1, closedAt against the latest block, deadline ahead"), chain("the net's two handles are marked decryptable by close(), and settle() is open to anyone"), "not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said"],
+      };
+    }
+    case "asking": {
+      const slow = f.own!.seconds >= SLOW_S;
+      return {
+        ...base, phase, busy: true,
+        headline: `This page is finishing round ${id}.`,
+        detail: `It has been asking for the difference for ${span(f.own!.seconds)}; Zama's key network has to answer.`,
+        ...(slow && { slow: join(`There is no answer yet${f.usual ? `, and recent rounds took ${span(f.usual)} from closing to settling` : ""}.`, "The members' money stays in the pool.", rescueLater) }),
+        action: act("finish"),
+        net: "Net: this page has asked for it and has no answer yet.",
+        outside: "closed, not settled yet",
+        steps: { done: 2, now: "Working out the difference", spinner: true },
+        because: [chain("rounds(id).state is 1"), page("its own request for the two handles is open, for the time shown"), ...(slow ? [page(`its request has had no answer for ${SLOW_S} s or more`), chain("closedBlock and settledBlock of the last rounds, and deadline")] : [])],
+      };
+    }
+    case "answered":
+      return {
+        ...base, phase, busy: true,
+        headline: `This page is finishing round ${id}.`,
+        detail: "It has the difference, with the signatures of Zama's key network. The settlement is next: it moves the difference between the pool and Venus.",
+        action: act("finish"),
+        net: "Net: this page has it from Zama's key network. It is not on the chain yet.",
+        outside: "closed, not settled yet",
+        steps: { done: 3, now: "Settling with Venus", spinner: true },
+        because: [chain("rounds(id).state is 1"), page("its request was answered with a value and a proof")],
+      };
+    case "refused":
+      return {
+        ...base, phase,
+        headline: `Round ${id} is closed, and its settlement was refused.`,
+        detail: join(
+          `When this page tried at ${f.refused!.at}, ${REFUSED[f.refused!.reason]}. Nothing moved, and the round waits.`,
+          rescueLater, "Until then the settlement can be tried again.",
+          press,
+        ),
+        action: act("retry"),
+        net: "Net: opened by Zama's key network, but not settled with Venus.",
+        outside: "closed, not settled yet",
+        steps: { done: 3, now: "Settlement refused so far", spinner: false },
+        because: [chain("rounds(id).state is still 1, deadline ahead"), page(`settle() reverted with ${f.refused!.reason} at the time shown; a revert undoes every transfer in it`)],
+      };
+    case "late":
+      return {
+        ...base, phase, busy: working,
+        headline: `Round ${id} was not settled in time.`,
+        detail: working ? "This page is returning the money now." : join("Rescue returns every member's exact amount. Anyone can press it.", press),
+        action: act("rescue"),
+        net: "Net: not settled in time, so nothing goes to Venus.",
+        outside: "closed, not settled in time",
+        steps: { done: 2, now: "Not settled in time", spinner: false },
+        because: [chain("rounds(id).state is 1 and the latest block is past its deadline: settle() reverts, rescue() is open"), ...(working ? [page("it has started rescue()")] : [])],
+      };
+    case "rescued":
+      return {
+        ...base, phase,
+        headline: `Round ${id} was rescued.`,
+        detail: "Every member got their exact amount back.",
+        action: null,
+        net: "Net: nothing went to Venus, and every member got their exact amount back. The net itself stays publicly readable.",
+        outside: "rescued, nothing went to Venus",
+        steps: { done: 4, now: "", spinner: false },
+        because: [chain("rounds(id).state is 1, past its deadline, and pendingOf(id, member) is empty for every member")],
+      };
+    case "settled":
+    case "unpaid":
+    case "paid": {
+      const settled = { ...base, phase, net: "", outside: "", steps: { done: 4, now: "", spinner: false } };
+      const seen = chain("rounds(id).state is 2");
+      if (phase === "settled") return { ...settled, headline: `Round ${id} is settled.`, detail: "", action: null, because: [seen, "not read yet: who has been paid, so nothing is said about it"] };
+      if (phase === "paid")
+        return {
+          ...settled, headline: `Round ${id} is settled and paid out.`, detail: mine ? "See what you hold now." : "", action: mine ? "balance" : null,
+          because: [seen, chain("pendingOf(id, member) is empty for every member")],
+        };
+      return {
+        ...settled, busy: working,
+        headline: `Round ${id} is settled.`,
+        detail: join(
+          `${n - f.unpaid!} of ${n} members paid out${mine ? (f.owed ? "; yours is still to come" : ", you among them") : ""}.`,
+          working
+            ? "This page is paying out the rest now."
+            : `${recent ? "Whoever settled it may go on and pay out the rest; anyone else can do it as well" : "The rest waits until someone pays it out, and anyone can"}: one press pays everyone.`,
+          !working && press,
+        ),
+        action: act("payout"),
+        because: [seen, chain("pendingOf(id, member) is not empty for the members counted; claim() is open to anyone"), ...(recent ? [chain("time of settledBlock against the latest block")] : []), ...(working ? [page("it has started claim()")] : [])],
+      };
+    }
+  }
+}
+
+// ---------------------------------------------------------------- could a new round be finished here?
+
+export type OpenFacts = {
+  id: number;
+  members: number;
+  minMembers: number;
+  mine: boolean;
+  /** House wallets in it. */
+  seated: number;
+  /** From seats.ts: "unsure" when the round before closed a moment ago with both house wallets in it. */
+  company: "enough" | "unsure" | "none";
+  before?: number;
+  /** Another round is there to be finished, by anybody or by this visitor. */
+  unfinished: boolean;
+  /** This visitor was in the round that has just closed, or came to see a payment: not looking for a round. */
+  settledIn: boolean;
+};
+export type OpenNote = { form: "panel" | "line"; title?: string; text: string };
+
+/** Said above everything else when a round could not be finished here. Never while there is one to finish: then that comes first. */
+export function openNote(f: OpenFacts): OpenNote | null {
+  if (f.company === "enough" || f.unfinished) return null;
+  if (f.settledIn)
+    return {
+      form: "line",
+      text: `Round ${f.id} cannot be finished right now: it has ${f.members} of ${f.minMembers} members. ${f.company === "unsure" ? "If our keeper is running, our two house wallets take seats about a minute after a close. " : ""}Paying someone needs no round.`,
+    };
+  const missing = f.minMembers - f.members - (f.mine ? 0 : 1);
+  const there = f.members === 0 ? "nobody is" : f.members === 1 ? (f.mine ? "only you are" : "one is") : `${f.members} are`;
+  return {
+    form: "panel",
+    title: "You could not finish a round here right now",
+    text: `A round closes with ${f.minMembers} members, and ${there} in the open one. ${
+      f.company === "unsure"
+        ? `Round ${f.before} has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round ${f.id} about a minute later and this note goes away. If it is not, they do not come.`
+        : `Two house wallets of ours take seats only while our keeper runs, and they are not ${f.seated ? "both " : ""}there now.`
+    } What you add waits in the round until ${plural(missing, "member joins", "members join")} besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round.`,
+  };
+}

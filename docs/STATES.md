@@ -1,0 +1,260 @@
+# What the page says about a round, in every state
+
+Written from the code by `npx tsx scripts/test/states.ts`; do not edit by hand. The words are in [`status.ts`](../web/src/features/round/status.ts), and [`status.test.ts`](../scripts/test/status.test.ts) fails when this file and the code differ, and checks every cell.
+
+**What can be observed.** The pool stores each round's state, the times of its close and settlement, its members and what is not paid out yet. `close()` marks the net as decryptable in its own transaction. Asking Zama's key network for the net, waiting for it and having it all happen off chain: BNB Smart Chain has no event for them. A settlement that a node refuses before it is sent leaves no trace, and one that fails on chain writes no event; the page does not search blocks for one. So of the states "requested and pending", "decrypted, not settled" and "refused", the page knows only what it did itself. When somebody else is at that point, the page says "closed and not settled", which is true, and offers the button.
+
+**"Lately"** means that the round's last step on the chain (its close or its settlement; for an open round the close of the one before) is less than 60 s old by the chain's clock. It is the only sign of somebody else at work, and the page says no more than that they may go on.
+
+Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet cannot be at work, so those rows are missing.
+
+The sentence is in the box at the top (`next-step`) for a member, and for everybody else once a round has waited unfinished and not lately; otherwise in the panel of that round. Settled and paid-out rounds of others show only the tag "settled" there. An empty open round shows "0 of 3 members needed to close". While we record a film (`?capture=1`) the box is for members only and has no pay-out button.
+
+## Open, nobody in it
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet; wallet, not in the round; came to see a payment | either | **Round 46 has 0 of 3 members.** It cannot close with fewer, so what you add waits until 2 more members join besides you. | none | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld |
+
+## Open, below the minimum
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet; wallet, not in the round; came to see a payment | either | **Round 46 has 2 of 3 members.** One more member and it can close. | none | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld |
+| in the round | either | **You are in round 46.** It needs 1 more member to close, and nothing happens until then. You can take your part back at any time. | Take it back; See the round | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld; chain: membersOf(id) lists this wallet; withdrawPending() is open to it |
+
+## Open, minimum reached
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner |
+| in the round | either | **You are in round 46. Next: finish it.** It has 3 members, so it can close, and anyone can do it: press the button now. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner |
+| wallet, not in the round; came to see a payment | either | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner |
+
+## Open, minimum reached, both house wallets in it
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | yes | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Our keeper does it too, but only while it runs. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: both house wallets are in membersOf(id); whether the keeper runs is not on the chain |
+| no wallet | no | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Our keeper does it too, but only while it runs; the last round closed 5 h ago. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: both house wallets are in membersOf(id); whether the keeper runs is not on the chain; chain: closedAt of the round before, against the latest block |
+| in the round | yes | **You are in round 46. Next: finish it.** It has 3 members, so it can close, and anyone can do it: press the button now. Our keeper does it too, but only while it runs. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: both house wallets are in membersOf(id); whether the keeper runs is not on the chain |
+| in the round | no | **You are in round 46. Next: finish it.** It has 3 members, so it can close, and anyone can do it: press the button now. Our keeper does it too, but only while it runs; the last round closed 5 h ago. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: both house wallets are in membersOf(id); whether the keeper runs is not on the chain; chain: closedAt of the round before, against the latest block |
+| wallet, not in the round; came to see a payment | yes | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Our keeper does it too, but only while it runs. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: both house wallets are in membersOf(id); whether the keeper runs is not on the chain |
+| wallet, not in the round; came to see a payment | no | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Our keeper does it too, but only while it runs; the last round closed 5 h ago. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: both house wallets are in membersOf(id); whether the keeper runs is not on the chain; chain: closedAt of the round before, against the latest block |
+
+## Open, minimum reached, this page is closing it
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| in the round; wallet, not in the round; came to see a payment | either | **This page is finishing round 46.** It is closing it now. | Finish this round (greyed: at work) | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; this page: it has started close() |
+
+## Closed, not settled
+
+Off chain, unseen by the page, any of these can be so: nobody has asked for the net; somebody else has asked and waits; somebody else has the net and has not settled; somebody else's settlement was refused. The rows hold in each.
+
+Net line: "Net: not on the chain yet. Whoever finishes the round asks Zama's key network for it.". Outsider's column: "closed, not settled yet". Steps done: 2 of 4, then "Next: work out the difference", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | yes | **Round 46 is closed and waits for someone to finish it.** It closed 12 s ago and is not settled. Whoever closed it may go on and settle it; anyone else can finish it as well. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| no wallet | no | **Round 46 is closed and waits for someone to finish it.** It closed 20 min ago and is not settled. Anyone can finish it, and then everyone in it is paid out. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| in the round | yes | **Round 46 is closed. Next: finish it.** It closed 12 s ago and is not settled. Whoever closed it may go on and settle it; anyone else can finish it as well. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| in the round | no | **Round 46 is closed. Next: finish it.** It closed 20 min ago and is not settled. Anyone can finish it, and then everyone in it is paid out. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| wallet, not in the round; came to see a payment | yes | **Round 46 is closed and waits for someone to finish it.** It closed 12 s ago and is not settled. Whoever closed it may go on and settle it; anyone else can finish it as well. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| wallet, not in the round; came to see a payment | no | **Round 46 is closed and waits for someone to finish it.** It closed 20 min ago and is not settled. Anyone can finish it, and then everyone in it is paid out. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+
+## Closed, not settled, both house wallets in it
+
+Net line: "Net: not on the chain yet. Whoever finishes the round asks Zama's key network for it.". Outsider's column: "closed, not settled yet". Steps done: 2 of 4, then "Next: work out the difference", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | yes | **Round 46 is closed and waits for someone to finish it.** It closed 12 s ago and is not settled. Whoever closed it may go on and settle it; anyone else can finish it as well. Our keeper does it too, but only while it runs. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| no wallet | no | **Round 46 is closed and waits for someone to finish it.** It closed 20 min ago and is not settled. Anyone can finish it, and then everyone in it is paid out. Our keeper does it too, but only while it runs. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| in the round | yes | **Round 46 is closed. Next: finish it.** It closed 12 s ago and is not settled. Whoever closed it may go on and settle it; anyone else can finish it as well. Our keeper does it too, but only while it runs. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| in the round | no | **Round 46 is closed. Next: finish it.** It closed 20 min ago and is not settled. Anyone can finish it, and then everyone in it is paid out. Our keeper does it too, but only while it runs. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| wallet, not in the round; came to see a payment | yes | **Round 46 is closed and waits for someone to finish it.** It closed 12 s ago and is not settled. Whoever closed it may go on and settle it; anyone else can finish it as well. Our keeper does it too, but only while it runs. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+| wallet, not in the round; came to see a payment | no | **Round 46 is closed and waits for someone to finish it.** It closed 20 min ago and is not settled. Anyone can finish it, and then everyone in it is paid out. Our keeper does it too, but only while it runs. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 1, closedAt against the latest block, deadline ahead; chain: the net's two handles are marked decryptable by close(), and settle() is open to anyone; not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said |
+
+## Closed, this page has asked for the net
+
+Net line: "Net: this page has asked for it and has no answer yet.". Outsider's column: "closed, not settled yet". Steps done: 2 of 4, then "Working out the difference", with a spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| in the round; wallet, not in the round; came to see a payment | either | **This page is finishing round 46.** It has been asking for the difference for 8 s; Zama's key network has to answer. | Finish this round (greyed: at work) | chain: rounds(id).state is 1; this page: its own request for the two handles is open, for the time shown |
+
+## Closed, this page has asked and has had no answer for 120 s
+
+Net line: "Net: this page has asked for it and has no answer yet.". Outsider's column: "closed, not settled yet". Steps done: 2 of 4, then "Working out the difference", with a spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| in the round; wallet, not in the round; came to see a payment | either | **This page is finishing round 46.** It has been asking for the difference for 2 min; Zama's key network has to answer. There is no answer yet, and recent rounds took 18 s from closing to settling. The members' money stays in the pool. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. | Finish this round (greyed: at work) | chain: rounds(id).state is 1; this page: its own request for the two handles is open, for the time shown; this page: its request has had no answer for 120 s or more; chain: closedBlock and settledBlock of the last rounds, and deadline |
+
+## Closed, this page has the net and is settling
+
+Net line: "Net: this page has it from Zama's key network. It is not on the chain yet.". Outsider's column: "closed, not settled yet". Steps done: 3 of 4, then "Settling with Venus", with a spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| in the round; wallet, not in the round; came to see a payment | either | **This page is finishing round 46.** It has the difference, with the signatures of Zama's key network. The settlement is next: it moves the difference between the pool and Venus. | Finish this round (greyed: at work) | chain: rounds(id).state is 1; this page: its request was answered with a value and a proof |
+
+## Closed, this page's settlement was refused: VenusError
+
+Net line: "Net: opened by Zama's key network, but not settled with Venus.". Outsider's column: "closed, not settled yet". Steps done: 3 of 4, then "Settlement refused so far", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **Round 46 is closed, and its settlement was refused.** When this page tried at 14:05, Venus refused the transfer. Nothing moved, and the round waits. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Until then the settlement can be tried again. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is still 1, deadline ahead; this page: settle() reverted with VenusError at the time shown; a revert undoes every transfer in it |
+| in the round; wallet, not in the round; came to see a payment | either | **Round 46 is closed, and its settlement was refused.** When this page tried at 14:05, Venus refused the transfer. Nothing moved, and the round waits. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Until then the settlement can be tried again. | Try to settle it again | chain: rounds(id).state is still 1, deadline ahead; this page: settle() reverted with VenusError at the time shown; a revert undoes every transfer in it |
+
+## Closed, this page's settlement was refused: VenusShortfall
+
+Net line: "Net: opened by Zama's key network, but not settled with Venus.". Outsider's column: "closed, not settled yet". Steps done: 3 of 4, then "Settlement refused so far", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **Round 46 is closed, and its settlement was refused.** When this page tried at 14:05, Venus would have paid too little, so the pool refused the settlement. Nothing moved, and the round waits. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Until then the settlement can be tried again. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is still 1, deadline ahead; this page: settle() reverted with VenusShortfall at the time shown; a revert undoes every transfer in it |
+| in the round; wallet, not in the round; came to see a payment | either | **Round 46 is closed, and its settlement was refused.** When this page tried at 14:05, Venus would have paid too little, so the pool refused the settlement. Nothing moved, and the round waits. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Until then the settlement can be tried again. | Try to settle it again | chain: rounds(id).state is still 1, deadline ahead; this page: settle() reverted with VenusShortfall at the time shown; a revert undoes every transfer in it |
+
+## Closed, this page's settlement was refused: RateMoved
+
+Net line: "Net: opened by Zama's key network, but not settled with Venus.". Outsider's column: "closed, not settled yet". Steps done: 3 of 4, then "Settlement refused so far", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **Round 46 is closed, and its settlement was refused.** When this page tried at 14:05, Venus's rate had moved further than the pool allows since the round closed. Nothing moved, and the round waits. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Until then the settlement can be tried again. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is still 1, deadline ahead; this page: settle() reverted with RateMoved at the time shown; a revert undoes every transfer in it |
+| in the round; wallet, not in the round; came to see a payment | either | **Round 46 is closed, and its settlement was refused.** When this page tried at 14:05, Venus's rate had moved further than the pool allows since the round closed. Nothing moved, and the round waits. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back. Until then the settlement can be tried again. | Try to settle it again | chain: rounds(id).state is still 1, deadline ahead; this page: settle() reverted with RateMoved at the time shown; a revert undoes every transfer in it |
+
+## Closed, past the deadline
+
+Net line: "Net: not settled in time, so nothing goes to Venus.". Outsider's column: "closed, not settled in time". Steps done: 2 of 4, then "Not settled in time", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **Round 46 was not settled in time.** Rescue returns every member's exact amount. Anyone can press it. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 1 and the latest block is past its deadline: settle() reverts, rescue() is open |
+| in the round; wallet, not in the round; came to see a payment | either | **Round 46 was not settled in time.** Rescue returns every member's exact amount. Anyone can press it. | Rescue round 46 | chain: rounds(id).state is 1 and the latest block is past its deadline: settle() reverts, rescue() is open |
+
+## Closed, past the deadline, this page is rescuing it
+
+Net line: "Net: not settled in time, so nothing goes to Venus.". Outsider's column: "closed, not settled in time". Steps done: 2 of 4, then "Not settled in time", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| in the round; wallet, not in the round; came to see a payment | either | **Round 46 was not settled in time.** This page is returning the money now. | Rescue round 46 (greyed: at work) | chain: rounds(id).state is 1 and the latest block is past its deadline: settle() reverts, rescue() is open; this page: it has started rescue() |
+
+## Rescued
+
+Net line: "Net: nothing went to Venus, and every member got their exact amount back. The net itself stays publicly readable.". Outsider's column: "rescued, nothing went to Venus". Steps done: 4 of 4, no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet; in the round; wallet, not in the round; came to see a payment | either | **Round 46 was rescued.** Every member got their exact amount back. | none | chain: rounds(id).state is 1, past its deadline, and pendingOf(id, member) is empty for every member |
+
+## Settled, who has been paid is not read yet
+
+Net line: the net and where it went. Outsider's column: the net. Steps done: 4 of 4, no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet; in the round; wallet, not in the round; came to see a payment | either | **Round 46 is settled.**  | none | chain: rounds(id).state is 2; not read yet: who has been paid, so nothing is said about it |
+
+## Settled, two members not paid
+
+Net line: the net and where it went. Outsider's column: the net. Steps done: 4 of 4, no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | yes | **Round 46 is settled.** 1 of 3 members paid out. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block |
+| no wallet | no | **Round 46 is settled.** 1 of 3 members paid out. The rest waits until someone pays it out, and anyone can: one press pays everyone. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone |
+| in the round | yes | **Round 46 is settled.** 1 of 3 members paid out; yours is still to come. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block |
+| in the round | no | **Round 46 is settled.** 1 of 3 members paid out; yours is still to come. The rest waits until someone pays it out, and anyone can: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone |
+| wallet, not in the round; came to see a payment | yes | **Round 46 is settled.** 1 of 3 members paid out. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block |
+| wallet, not in the round; came to see a payment | no | **Round 46 is settled.** 1 of 3 members paid out. The rest waits until someone pays it out, and anyone can: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone |
+
+## Settled, this member paid and another not
+
+Net line: the net and where it went. Outsider's column: the net. Steps done: 4 of 4, no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | yes | **Round 46 is settled.** 2 of 3 members paid out. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block |
+| no wallet | no | **Round 46 is settled.** 2 of 3 members paid out. The rest waits until someone pays it out, and anyone can: one press pays everyone. Choose a wallet to press the button. | Choose a wallet | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone |
+| in the round | yes | **Round 46 is settled.** 2 of 3 members paid out, you among them. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block |
+| in the round | no | **Round 46 is settled.** 2 of 3 members paid out, you among them. The rest waits until someone pays it out, and anyone can: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone |
+| wallet, not in the round; came to see a payment | yes | **Round 46 is settled.** 2 of 3 members paid out. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block |
+| wallet, not in the round; came to see a payment | no | **Round 46 is settled.** 2 of 3 members paid out. The rest waits until someone pays it out, and anyone can: one press pays everyone. | Pay out this round | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone |
+
+## Settled, this page is paying out
+
+Net line: the net and where it went. Outsider's column: the net. Steps done: 4 of 4, no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| in the round | either | **Round 46 is settled.** 1 of 3 members paid out; yours is still to come. This page is paying out the rest now. | Pay out this round (greyed: at work) | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block; this page: it has started claim() |
+| wallet, not in the round; came to see a payment | either | **Round 46 is settled.** 1 of 3 members paid out. This page is paying out the rest now. | Pay out this round (greyed: at work) | chain: rounds(id).state is 2; chain: pendingOf(id, member) is not empty for the members counted; claim() is open to anyone; chain: time of settledBlock against the latest block; this page: it has started claim() |
+
+## Settled, everyone paid
+
+Net line: the net and where it went. Outsider's column: the net. Steps done: 4 of 4, no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet; wallet, not in the round; came to see a payment | either | **Round 46 is settled and paid out.**  | none | chain: rounds(id).state is 2; chain: pendingOf(id, member) is empty for every member |
+| in the round | either | **Round 46 is settled and paid out.** See what you hold now. | Open my balance | chain: rounds(id).state is 2; chain: pendingOf(id, member) is empty for every member |
+
+## The note above everything: could a new round be finished?
+
+Round 47 is open and round 46 is the one before. The note never shows while an earlier round waits to be finished: that one comes first.
+
+| In round 47 | This visitor in it | House could come back | Earlier round unfinished | Was in the last round, or came to see a payment | Note |
+|---|---|---|---|---|---|
+| 0 | no | if the keeper runs | no | no | **You could not finish a round here right now.** A round closes with 3 members, and nobody is in the open one. Round 46 has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round 47 about a minute later and this note goes away. If it is not, they do not come. What you add waits in the round until 2 more members join besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 0 | no | if the keeper runs | no | yes | Round 47 cannot be finished right now: it has 0 of 3 members. If our keeper is running, our two house wallets take seats about a minute after a close. Paying someone needs no round. |
+| 0 | no | if the keeper runs | yes | no | none |
+| 0 | no | if the keeper runs | yes | yes | none |
+| 0 | no | no sign | no | no | **You could not finish a round here right now.** A round closes with 3 members, and nobody is in the open one. Two house wallets of ours take seats only while our keeper runs, and they are not there now. What you add waits in the round until 2 more members join besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 0 | no | no sign | no | yes | Round 47 cannot be finished right now: it has 0 of 3 members. Paying someone needs no round. |
+| 0 | no | no sign | yes | no | none |
+| 0 | no | no sign | yes | yes | none |
+| 1 (a house wallet) | no | if the keeper runs | no | no | **You could not finish a round here right now.** A round closes with 3 members, and one is in the open one. Round 46 has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round 47 about a minute later and this note goes away. If it is not, they do not come. What you add waits in the round until 1 more member joins besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 1 (a house wallet) | no | if the keeper runs | no | yes | Round 47 cannot be finished right now: it has 1 of 3 members. If our keeper is running, our two house wallets take seats about a minute after a close. Paying someone needs no round. |
+| 1 | yes | if the keeper runs | no | no | **You could not finish a round here right now.** A round closes with 3 members, and only you are in the open one. Round 46 has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round 47 about a minute later and this note goes away. If it is not, they do not come. What you add waits in the round until 2 more members join besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 1 | yes | if the keeper runs | no | yes | Round 47 cannot be finished right now: it has 1 of 3 members. If our keeper is running, our two house wallets take seats about a minute after a close. Paying someone needs no round. |
+| 1 (a house wallet) | no | if the keeper runs | yes | no | none |
+| 1 (a house wallet) | no | if the keeper runs | yes | yes | none |
+| 1 | yes | if the keeper runs | yes | no | none |
+| 1 | yes | if the keeper runs | yes | yes | none |
+| 1 (a house wallet) | no | no sign | no | no | **You could not finish a round here right now.** A round closes with 3 members, and one is in the open one. Two house wallets of ours take seats only while our keeper runs, and they are not both there now. What you add waits in the round until 1 more member joins besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 1 (a house wallet) | no | no sign | no | yes | Round 47 cannot be finished right now: it has 1 of 3 members. Paying someone needs no round. |
+| 1 | yes | no sign | no | no | **You could not finish a round here right now.** A round closes with 3 members, and only you are in the open one. Two house wallets of ours take seats only while our keeper runs, and they are not there now. What you add waits in the round until 2 more members join besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 1 | yes | no sign | no | yes | Round 47 cannot be finished right now: it has 1 of 3 members. Paying someone needs no round. |
+| 1 (a house wallet) | no | no sign | yes | no | none |
+| 1 (a house wallet) | no | no sign | yes | yes | none |
+| 1 | yes | no sign | yes | no | none |
+| 1 | yes | no sign | yes | yes | none |
+| 2 | no | not needed | no | no | none |
+| 2 | no | not needed | no | yes | none |
+| 2 | no | not needed | yes | no | none |
+| 2 | no | not needed | yes | yes | none |
+| 2 | yes | if the keeper runs | no | no | **You could not finish a round here right now.** A round closes with 3 members, and 2 are in the open one. Round 46 has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round 47 about a minute later and this note goes away. If it is not, they do not come. What you add waits in the round until 1 more member joins besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 2 | yes | if the keeper runs | no | yes | Round 47 cannot be finished right now: it has 2 of 3 members. If our keeper is running, our two house wallets take seats about a minute after a close. Paying someone needs no round. |
+| 2 | yes | if the keeper runs | yes | no | none |
+| 2 | yes | if the keeper runs | yes | yes | none |
+| 2 | yes | no sign | no | no | **You could not finish a round here right now.** A round closes with 3 members, and 2 are in the open one. Two house wallets of ours take seats only while our keeper runs, and they are not there now. What you add waits in the round until 1 more member joins besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round. |
+| 2 | yes | no sign | no | yes | Round 47 cannot be finished right now: it has 2 of 3 members. Paying someone needs no round. |
+| 2 | yes | no sign | yes | no | none |
+| 2 | yes | no sign | yes | yes | none |
+
+Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); "has just closed" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.

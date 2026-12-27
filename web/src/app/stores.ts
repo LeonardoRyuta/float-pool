@@ -3,6 +3,7 @@
 // Own amounts: a member's own decrypted pending amounts, so the round panel can show their row opened.
 import type { Address, Hash } from "@float/core";
 import { useSyncExternalStore } from "react";
+import type { Refusal } from "../features/round/status";
 import { CHAIN_ID } from "./env";
 
 const listeners = new Set<() => void>();
@@ -55,4 +56,16 @@ export const useOwnPending = (pool: Address, round: number, who: Address) =>
 export function useOwnAmounts(pool: Address, round: number): Kept {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(roundKey(pool, round)));
   return parseKept(raw);
+}
+
+/** A settlement that this page tried and the contract refused. Kept for this tab: the chain has no trace of a refusal that a node said beforehand. */
+const refusalKey = (pool: Address, round: number) => `float.refused.${CHAIN_ID}.${pool}:${round}`.toLowerCase();
+export function recordRefusal(pool: Address, round: number, reason: Refusal["reason"]) {
+  const at = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  sessionStorage.setItem(refusalKey(pool, round), JSON.stringify({ reason, at }));
+  changed();
+}
+export function useRefusal(pool: Address | undefined, round: number | undefined): Refusal | undefined {
+  const raw = useSyncExternalStore(subscribe, () => (pool && round ? sessionStorage.getItem(refusalKey(pool, round)) : null));
+  return raw ? (JSON.parse(raw) as Refusal) : undefined;
 }
