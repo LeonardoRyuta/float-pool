@@ -33,4 +33,4 @@ More on this, with who can work out what: [PRIVACY.md](PRIVACY.md).
 - The recorded runs on BSC testnet ([`evidence/runs/`](../evidence/runs)) use only wallets of ours, with amounts we chose. No outside member has taken part in a round.
 - No second reader for a balance, such as an accountant. A payer can download their own payment list.
 - The short-delay pool meant for trying out a rescue (`?pool=rescue-demo` before the `#`) exists on the local mock chain only. Our keeper and house wallets do not take part in it.
-- Our keeper, which closes rounds and seats the house, runs only in the judging window (planned from 13 January 2027 to about 22 January) and on request. It is a convenience. Without it anyone can press the same buttons, and a round still needs three members.
+- Our keeper, which closes rounds and seats the house, runs only in the judging window (planned from 13 January 2027 to about 22 January) and during the team's own test sessions. It is a convenience. Without it anyone can press the same buttons, and a round still needs three members.
