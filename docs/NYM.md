@@ -44,7 +44,7 @@ One function carries every request, [`mixnetFetch`](../packages/core/src/route.t
 1. **The code.** `fetch` is replaced in the page and in Zama's encryption worker before any request. `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport`, `RTCPeerConnection`, `SharedWorker`, `sendBeacon` and workers started from a file throw `DirectConnectionRefused`.
 2. **The browser.** An inline script in [`index.html`](../web/index.html) sets a Content-Security-Policy before anything loads. It allows connections only to this site, `validator.nymtech.net` and `wss:`.
 3. **No way back by itself.** If the tunnel fails, requests fail. The page says so and offers two buttons: connect again, or turn it off. It never switches to a direct connection alone.
-4. **The choice belongs to the tab.** A private tab stays private through reloads, Back and links, also when another tab of the same browser turns the mode off. Only the button in that tab ends it: it says what becomes visible to whom, asks again, and signs the wallet out before the page reloads. An address can turn the mode on (`?route=nym`), never off. A new tab starts private if the last choice in this browser was private.
+4. **The choice belongs to the tab.** A private tab stays private through reloads, Back and links, also when another tab of the same browser turns the mode off. Only the button in that tab ends it: it says what becomes visible to whom, asks again, and signs the wallet out before the page reloads. An address can turn the mode on (`?route=nym`), never off. A new tab starts private if the last choice in this browser was private. Two things are such a choice: the button, and opening an address with `?route=nym` in a tab that was not private yet. A reload of a tab that is already private is not one, so it does not undo what was turned off in another tab.
 
 Limits of these stops:
 
@@ -55,7 +55,7 @@ Limits of these stops:
 
 ## 3. Check it yourself
 
-1. Open <https://leonardoryuta.github.io/float-pool/?route=nym#/app> with the browser's developer tools on the Network tab. (This works once the branch is deployed.)
+1. Open <https://leonardoryuta.github.io/float-pool/?route=nym#/app> with the browser's developer tools on the Network tab. (Deployed; QA opened it there on 27 December 2026.)
 2. Choose the guest wallet and press "Show my balance".
 3. Expected hosts in the Network tab: `leonardoryuta.github.io`, `validator.nymtech.net`, one `wss://` gateway. There must be no line for `bnbchain.org`, `zama.org`, `publicnode.com` or `amazonaws.com`.
 4. In the console, `await fetch("https://api.ipify.org").then(r => r.text())` gives the address other servers see. Compare it with the one in an ordinary tab.
@@ -154,7 +154,8 @@ Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 - Another exit needs a reload ([nymtech/nym#7548](https://github.com/nymtech/nym/issues/7548)).
 - Not checked by us: how well the mixnet withstands somebody who watches both ends of it. That is Nym's claim, not ours. An exit cannot read the requests as long as HTTPS holds, but it sees which hosts are asked.
 - The mode is for the web app. The keeper and the scripts connect directly.
-- Not tried: phones, Firefox, Safari, and the site on GitHub Pages. Whether Pages compresses a file of 18 MB is not known to us; without that, the first private visit loads 18 MB instead of 6.5.
+- Not tried: phones, Firefox and Safari.
+- GitHub Pages compresses Nym's client. Measured on the live site on 27 December 2026: `dist-CTiKjvMp.js`, `Content-Encoding: gzip`, 6,554,042 bytes instead of 18 MB. To check: `curl -sI -H "accept-encoding: gzip"` on that file under `/float-pool/assets/`.
 
 ## 9. Size
 
@@ -162,10 +163,10 @@ Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 
 | | `main` at 2dea094 | With this mode |
 |---|---:|---:|
-| Main script, loaded by everybody | 1,489,220 (414,543) | 1,504,940 (420,637) |
+| Main script, loaded by everybody | 1,489,220 (414,543) | 1,506,779 (421,074) |
 | Nym's client, only in this mode | | 18,447,243 (6,430,512) |
 | Zama's encryption worker, wrapped, only in this mode instead of the usual one | | 4,870,155 (2,850,712) |
 | Copy of Zama's key files, only in this mode | | 4.6 MB |
-| All files of the site | 11,755,625 | 39,721,138 |
+| All files of the site | 11,755,625 | 39,723,326 |
 
 Licence of Nym's packages: Apache-2.0, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

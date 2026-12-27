@@ -80,6 +80,112 @@ test.describe("private network", () => {
     expect(new URL(page.url()).search).toBe("");
   });
 
+  /** The three pages with figures from the chain, each with the places that say why a figure is missing. */
+  async function missing(page: Page) {
+    const said: string[] = [];
+    await page.goto("/?route=nym#/");
+    for (const id of ["live-numbers", "plain-card", "net-line"]) said.push(await page.getByTestId(id).innerText());
+    await page.goto("/?route=nym#/app");
+    await expect(page.getByTestId("wallet-guest")).toBeVisible();
+    said.push(await page.locator("main").innerText());
+    await page.goto("/?route=nym#/replay");
+    said.push(await page.getByTestId("replay-story").innerText());
+    return said;
+  }
+
+  test("while it connects, the figures wait for the private connection; without one, that is what is missing", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    test.setTimeout(300_000);
+    let cut = () => {};
+    const held = new Promise<void>((done) => (cut = done));
+    await page.route(`https://${DIRECTORY}/**`, (route) => held.then(() => route.abort()).catch(() => {}));
+    await page.goto("/?route=nym#/");
+    await expect(strip(page)).toHaveAttribute("data-phase", "connecting", SLOW);
+    await page.waitForTimeout(12_000); // longer than the patience of the direct mode
+    for (const text of await missing(page)) {
+      expect(text).toMatch(/waiting for the private connection/i);
+      expect(text).not.toMatch(/not answering|did not answer/);
+    }
+    await expect(strip(page)).toHaveAttribute("data-phase", "connecting");
+    cut();
+    await expect(strip(page)).toHaveAttribute("data-phase", "failed", SLOW);
+    await page.waitForTimeout(12_000);
+    for (const text of await missing(page)) {
+      expect(text).toMatch(/no private connection/);
+      expect(text).not.toMatch(/not answering|did not answer|waiting for the private/);
+    }
+    await page.goto("/?route=nym#/app");
+    await expect(page.getByTestId("chain-down")).toContainText("no working private connection", SLOW);
+  });
+
+  test("once it is connected, the chain is called silent only after a patience that fits the mixnet", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    // A stand-in for Nym's client: the connection check is answered, and nothing after it. No mixnet in this test.
+    const { hosts } = contacts(page);
+    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export const setupMixTunnel = async () => {};
+          export const getTunnelState = async () => ({ state: window.stoodIn ?? "ready" });
+          export const mixFetch = (url, init) => String(init?.body ?? "").length >= 4000 ? Promise.resolve(new Response("{}")) : new Promise(() => {});`,
+      }));
+    await page.clock.install();
+    await page.goto("/?route=nym#/");
+    await expect(strip(page)).toHaveAttribute("data-phase", "ready");
+    const live = page.getByTestId("live-numbers");
+    await page.clock.runFor(40_000);
+    await expect(live).toContainText("being read now");
+    await expect(page.getByTestId("net-line-recorded")).toContainText("waiting for the chain's answer through the private connection");
+    expect(await page.locator("main").innerText()).not.toMatch(/not answering/);
+    await page.clock.runFor(6_000);
+    await expect(live).toContainText("not known, because the chain is not answering through the private connection");
+    await expect(page.getByTestId("net-line-recorded")).toContainText("the chain is not answering through the private connection now.");
+    await expect(page.getByTestId("plain-card")).toContainText("the chain is not answering through the private connection now.");
+    // The connection stops: from then on it is the reason, not the chain.
+    await page.evaluate(() => ((window as any).stoodIn = "failed"));
+    await page.clock.runFor(6_000);
+    await expect(strip(page)).toHaveAttribute("data-phase", "silent");
+    await expect(live).toContainText("not known, because the private connection has stopped");
+    expect(await page.locator("main").innerText()).not.toMatch(/not answering/);
+    expect(rpcs(hosts)).toEqual([]);
+  });
+
+  test("an address with ?route=nym is remembered for new tabs, and a reload does not undo another tab's choice", async ({ page: a, context }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    await context.route(`https://${DIRECTORY}/**`, () => {}); // nobody answers: the tabs stay "connecting"
+    const remembered = (p: Page) => p.evaluate(() => localStorage.getItem("float.route"));
+    const tab = async (path: string) => {
+      const p = await context.newPage();
+      const { hosts } = contacts(p, true);
+      await p.goto(path);
+      return { p, hosts };
+    };
+    await a.goto("/?route=direct#/app");
+    expect(await remembered(a)).toBeNull();
+    // As a judge does it: the address first, then the site again in a new tab without it.
+    const b = await tab("/?route=nym#/app");
+    await expect(strip(b.p)).toBeVisible();
+    const c = await tab("/#/app");
+    await expect(strip(c.p)).toBeVisible();
+    expect(new URL(c.p.url()).search).toBe("?route=nym");
+    // C turns it off. B reloads with ?route=nym in its address, stays private, and does not bring the memory back.
+    await c.p.getByTestId("network-details").locator("summary").click();
+    await c.p.getByTestId("network-off").click();
+    await c.p.getByTestId("network-direct").click();
+    await expect(strip(c.p)).toHaveCount(0);
+    await b.p.reload();
+    await expect(strip(b.p)).toBeVisible();
+    expect(await remembered(b.p)).toBeNull();
+    const d = await tab("/#/app");
+    await expect(d.p.getByTestId("wallet-guest")).toBeVisible();
+    await expect(strip(d.p)).toHaveCount(0);
+    // The same address in a tab that is direct is a new choice.
+    await c.p.goto("/?route=nym#/limits");
+    await expect(strip(c.p)).toBeVisible();
+    expect(await remembered(c.p)).toBe("nym");
+    expect(rpcs(b.hosts)).toEqual([]);
+  });
+
   test("a private tab stays private whatever another tab, a link or a reload does", async ({ page: a, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     test.setTimeout(240_000);
