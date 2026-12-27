@@ -141,7 +141,7 @@ test.describe("truth", () => {
 
     const caption = panelOf(page, id).getByTestId("moved-vs-seen");
     await expect(caption).toContainText("300 in, 80 out, both sealed");
-    await expect(caption).toContainText("Only 220 was ever decrypted.");
+    await expect(caption).toContainText("Only 220 was made public.");
     await expect(caption.getByTestId("disclosed-label")).toContainText("amounts we chose (not readable on chain); 2 of 3 read by this browser's own wallets");
     await shot(page, "p1-2", panelOf(page, id));
     // design-6: large enough for a 1080p recording shown at half size, the largest words of the round, and the receipt beside it.

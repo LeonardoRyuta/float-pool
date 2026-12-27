@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useCast } from "../../app/cast";
 import { usePool, useRound, useStuckRounds } from "../../app/queries";
+import { useActivity } from "../../app/stores";
 import { useSigner } from "../../app/signer";
 import { AsksToFinish, AsksToShow } from "../actions/asks";
 import { askForFigures, EVERY, houseOf, useFigures } from "../actions/figures";
@@ -51,11 +52,13 @@ export function useNext(d: Deployment | null): Next | null {
   const { current, previous, unpaid, id } = useLastTwo(d);
   const { wanted, handles } = useFigures();
   const me = signer?.address;
+  // An earlier visitor may have used this guest wallet in the last round: that result is not this visitor's to look at first.
+  const newGuest = useActivity(me).length === 0 && signer?.kind === "guest";
   const stuck = useStuckRounds(d, me, id).find((r) => r.rescueOpen || r.state === "settled");
   if (previous && has(previous, me) && canFinish(previous, min, unpaid)) return { kind: "finish", round: previous, unpaid };
   if (stuck) return { kind: "finish", round: stuck };
   if (current && has(current, me)) return { kind: canFinish(current, min, undefined) ? "finish" : "wait", round: current };
-  if (previous && has(previous, me) && previous.state === "settled" && !wanted && handles) return { kind: "show", round: previous };
+  if (previous && has(previous, me) && previous.state === "settled" && !wanted && handles && !newGuest) return { kind: "show", round: previous };
   return null;
 }
 

@@ -61,7 +61,8 @@ export function useFigures() {
   });
   const received = useQuery({
     queryKey: ["received", d?.pool, me, handles?.received],
-    enabled: wanted && !!figures.data && !!handles?.received,
+    // A connected wallet signs once, for the figures; the others sign by themselves, so what arrived need not wait for them.
+    enabled: wanted && !!handles?.received && (!!figures.data || signer?.kind !== "injected"),
     ...patient,
     placeholderData: sameWallet(me),
     queryFn: async () => (await openSession(signer!, d!)).a.lastReceived(),
@@ -78,6 +79,8 @@ export function useFigures() {
     error: figures.error,
     retry: () => void figures.refetch(),
     received: wanted ? received.data : undefined,
+    /** Payments have arrived and the newest is being opened. */
+    readingReceived: wanted && !!handles?.received && !received.data && received.isPending && !figures.isError,
   };
 }
 

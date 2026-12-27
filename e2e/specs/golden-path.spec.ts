@@ -157,7 +157,7 @@ test.describe("golden path", () => {
     await expect(lines.nth(2)).toHaveText(LOCAL ? "Net 220.00 U into Venus: opened by the mock that stands in for Zama's key network." : "Net 220.00 U into Venus: decrypted by Zama's key network, checked on chain.");
     const caption = round.getByTestId("moved-vs-seen");
     await expect(caption).toContainText("300 in, 80 out, both sealed", SLOW);
-    await expect(caption).toContainText("Only 220 was ever decrypted.");
+    await expect(caption).toContainText("Only 220 was made public.");
     await expect(caption.getByTestId("disclosed-label")).toContainText(`${CHOSEN}; 2 of 4 read by this browser's own wallets`);
     await expect(ana.locator("body")).not.toContainText("moved between");
 
@@ -218,8 +218,8 @@ test.describe("golden path", () => {
     await expect(proof).toContainText(/checked on chain at \d\d:\d\d:\d\d/);
     await picture(ana, "A4", "technical-details", "Ana opens Technical details", [proof, round.getByTestId("delta-table")]);
     const rows = round.getByTestId("delta-table").locator("tr");
-    await expect(rows).toHaveCount(3);
-    for (const [i, name] of ["Zama's confidential vault", "OpenZeppelin's batcher", "Float"].entries()) await expect(rows.nth(i)).toContainText(name);
+    await expect(rows).toHaveCount(4);
+    for (const [i, name] of ["Zama's confidential vault", "OpenZeppelin's batcher", "GhostLend", "Float"].entries()) await expect(rows.nth(i)).toContainText(name);
     // The links point at the functions that do it.
     const source = readFileSync(join(ROOT, "contracts/src/FloatPool.sol"), "utf8").split("\n");
     const body = (name: string) => {

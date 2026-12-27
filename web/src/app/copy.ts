@@ -5,3 +5,7 @@ export const SUBHEAD = "Inside the pool, what each person holds or pays is seale
 /** Has to hold when something fails: `publicExit` needs no other member and no keeper, but Zama opens the amount and Venus pays it out. */
 export const LEAVING_NEEDS = "Leaving still needs Zama's network and Venus.";
 export const TRUST_LINE = `Testnet only. Not real money. Unaudited. You can leave without the other members or us; alone, your amount is public. ${LEAVING_NEEDS}`;
+/** Why there are rounds at all. Shown on the home page and in the replay; the README and docs/PRIVACY.md say the same. */
+export const WHY_A_ROUND =
+  "Paying inside the pool needs no round. Rounds are for moving money into or out of Venus: Venus is public, so whoever goes alone shows their amount. In a round everyone's ins and outs are offset while still encrypted, and only the difference goes to Venus.";
+export const HOW_ENCRYPTED = "The contract does that on encrypted amounts with Zama's FHE (fully homomorphic encryption). Only the difference is decrypted.";

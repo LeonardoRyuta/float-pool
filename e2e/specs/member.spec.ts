@@ -46,7 +46,7 @@ test.describe("member", () => {
     // 1. Own balance: a real user decryption.
     const inPool = await openBalance(page);
     const hidden = await figure(page, "bal-private-dollars");
-    expect(asked.signatures, "one signature per contract").toBeLessThanOrEqual(2);
+    expect(asked.signatures, "one signature for everything").toBeLessThanOrEqual(1);
     await picture(page, BEAT, "own-balance", "Eli presses Show my balance; his wallet signs, nothing is sent", [page.getByTestId("bal-total"), page.locator(".split")]);
 
     // 2. Joins 100; the keeper finishes a round in which one house wallet joins and the other leaves.
@@ -64,7 +64,7 @@ test.describe("member", () => {
     await expect.poll(() => figure(page, "bal-private-dollars"), SLOW).toBeCloseTo(hidden - 100, 1);
     await expect(roundPanel(page, id).getByTestId("round-lines")).toContainText("Exit total: sealed.");
     await picture(page, BEAT, "round-settled", "The keeper closes, settles and pays out; Eli does nothing", [page.getByTestId("bal-total"), roundPanel(page, id).getByTestId("round-lines")]);
-    expect(asked.signatures, "a third signature opens the row in the round").toBeLessThanOrEqual(3);
+    expect(asked.signatures, "the row in the round needs no other").toBeLessThanOrEqual(1);
 
     // 3. Pays Dee 10.
     await tab(page, "pay");

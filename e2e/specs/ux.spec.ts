@@ -33,7 +33,7 @@ test.describe("home", () => {
     await expect(page.getByTestId("limits-panel")).toHaveCount(0);
     await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
     await page.getByTestId("limits-link").click();
-    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(LOCAL ? 16 : 17); // one more where guest wallets are set up, as on the testnet site
+    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(LOCAL ? 17 : 18); // one more where guest wallets are set up, as on the testnet site
     await expect(page.getByTestId("if-fails").locator("li")).toHaveCount(4);
   });
 });
@@ -129,16 +129,19 @@ test.describe("ux", () => {
       await expect(page.getByTestId("add-to-pool-amount")).toBeVisible();
     });
     await page.getByTestId("add-to-pool-amount").fill("100");
-    await kept(forms, "Your wallet will ask 5 times: 3 transactions, 2 signatures (free) to open your own amounts.", 5, async () => {
+    await kept(forms, "Your wallet will ask 4 times: 3 transactions, 1 signature (free) to open your own amounts.", 4, async () => {
       await shot(page, "asks");
       await page.getByTestId("add-to-pool").click();
       await expect(page.getByTestId("added")).toBeVisible();
     });
     await kept(page.getByTestId("next-step"), "Your wallet will ask up to 5 times: 5 transactions.", 5, () => finish(page));
-    await kept(page.getByTestId("next-step"), "Your wallet will ask once: 1 signature (free) to open your own amounts.", 1, async () => {
-      await page.getByTestId("next-balance").click();
-      await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
-    });
+    // The one signature covers both balances and the amounts in the rounds: nothing is asked for here, and nothing announced.
+    await expect(page.getByTestId("next-balance")).toBeVisible();
+    await expect(page.getByTestId("asks").filter({ visible: true })).toHaveCount(1); // the form's own
+    const before = total();
+    await page.getByTestId("next-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    expect(total() - before).toBe(0);
     await page.getByTestId("tab-pay").click();
     await page.getByTestId("pay-to").fill(PAYER.address);
     await page.getByTestId("pay-amount").fill("10");

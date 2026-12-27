@@ -98,7 +98,7 @@ test.describe("hardening", () => {
     const once = asked.signatures;
     await page.waitForTimeout(10_000);
     expect(asked.signatures).toBe(once);
-    expect(once).toBeLessThanOrEqual(2); // one for each balance
+    expect(once).toBe(1); // one for everything this wallet can open
     asked.declines = false;
     await page.locator(".balance").getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");

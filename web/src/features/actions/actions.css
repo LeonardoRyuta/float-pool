@@ -30,6 +30,12 @@
 .updating { font-size: 20px; font-weight: 650; }
 .earned { font-size: 24px; color: var(--earn); }
 .received { font-size: 21px; }
+.was-paid .received { font-size: 34px; font-weight: 650; line-height: 1.25; }
+.can-do { display: grid; gap: 6px; }
+.can-do ul { display: grid; gap: 4px; }
+.balance { gap: 11px; }
+.lead-label { font-weight: 650; margin-bottom: -8px; }
+.guest-note { font-size: 16px; }
 .split { display: flex; flex-wrap: wrap; gap: 4px 32px; }
 .position { display: grid; justify-items: start; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
 

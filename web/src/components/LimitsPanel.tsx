@@ -19,6 +19,7 @@ export const LIMITS = [
   "Three members means three addresses, not three independent people: whoever controls two seats in a round of three can work out the third amount, and on this site two house wallets are ours.",
   "A member can subtract what they know. In a round of three where two join and one leaves, a joiner who paid the leaver can guess what the leaver takes out, and then has the other joiner's amount exactly, from their own and the public net. The same holds in a round of any size for whoever knows every amount but one, for example because they paid several of the members. More members help only against someone who does not know that much: then all that follows is what the amounts they do not know come to together.",
   "Cashing out everything you were paid shows what you were paid. Cashing out in parts adds up.",
+  "A round hides only what goes into or out of Venus. You can also supply at Venus yourself, wrap the vU and pay with it, sealed, without a round; then what you brought in is public.",
   "You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.",
   "If Zama's network stops, your money cannot be read or cashed out until it returns; it can be stuck.",
   "Everyone needs a little BNB for fees, including the person being paid.",
@@ -52,6 +53,7 @@ export function LimitsPanel() {
           rescueDemo() && <a data-testid="rescue-demo-link" href={RESCUE_DEMO_URL}>Try a rescue: the demo pool with a two-minute deadline</a>
         )}
         <a data-testid="privacy-link" href={`${REPO}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer">Privacy: who can read what, and what can be worked out</a>
+        <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">Licences of the software in this page</a>
         <a href={`${REPO}#readme`} target="_blank" rel="noreferrer">README</a>
         <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       </p>

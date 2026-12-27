@@ -53,7 +53,7 @@ function Run({ replay, told }: { replay: Replay; told: boolean }) {
       </p>
       {run.notes && <p className="step-note">{plainWords(run.notes)}</p>}
       <Tally replay={replay} />
-      {told ? <Fold title="Every step of this round, checked against the chain just now" id="replay-evidence">{steps}</Fold> : steps}
+      {told ? <Fold title="Every step of this round, and whether the chain agrees" id="replay-evidence">{steps}</Fold> : steps}
       <Fold title="For auditors: the script's own checks, what an observer can work out, and the sealed totals" id="replay-audit">
         <p className="empty">Pool <code>{run.deployment.pool}</code> ({run.deployment.label}). Run file: evidence/runs/{run.name}.json.</p>
         {run.checks.length > 0 && (
@@ -123,8 +123,8 @@ export function ReplayPage() {
           {chosen?.fixture
             ? "No wallet needed. These transactions never happened: the test harness answers in place of the chain."
             : story
-              ? "Three transactions that wallets of ours sent on BSC testnet. No wallet needed. The round in the middle is read from the chain now."
-              : "No wallet needed. Each recorded transaction is fetched from the chain now and compared with the file."}
+              ? "Three transactions that wallets of ours sent on BSC testnet. No wallet needed."
+              : "No wallet needed. This page asks the chain for each recorded transaction and compares the answer with the file."}
         </p>
       )}
       {all.length === 0 && (

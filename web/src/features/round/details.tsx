@@ -7,6 +7,7 @@ import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LOCAL, pc, REPO } from "../../app/env";
 import { useSigner } from "../../app/signer";
 import { useOwnAmounts } from "../../app/stores";
+import { WhatIsNew } from "../../components/WhatIsNew";
 import { short } from "../../components/Who";
 import { useRoundKinds } from "../actions/figures";
 
@@ -62,7 +63,7 @@ export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView 
       </span>{" "}
       <span className="moved-line">
         Only <b className="moved-net">{plain(seen.seenDollarUnits)}</b>
-        {netted ? " was ever decrypted." : came > 0n ? ", the sum, was ever decrypted." : ", what Venus paid out for all of them, was ever decrypted."}
+        {netted ? " was made public." : came > 0n ? ", the sum, was made public." : ", what Venus paid out for all of them, was made public."}
       </span>{" "}
       <span className="disclosed" data-testid="disclosed-label">
         {netted
@@ -144,23 +145,7 @@ export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView
               <p>{proof.isError ? "The chain did not answer." : "Asking Zama's access control contract…"}</p>
             )}
           </div>
-          <table className="delta" data-testid="delta-table">
-            <caption>What is new here</caption>
-            <tbody>
-              <tr>
-                <th scope="row"><a href="https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design" target="_blank" rel="noreferrer">Zama's confidential vault</a></th>
-                <td>One-way batches: the batch total is decrypted. Its authors list netting deposits against withdrawals under "Where this goes next".</td>
-              </tr>
-              <tr>
-                <th scope="row"><a href="https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol" target="_blank" rel="noreferrer">OpenZeppelin's batcher</a></th>
-                <td>One-way batches between two tokens: the batch total is decrypted.</td>
-              </tr>
-              <tr>
-                <th scope="row">Float</th>
-                <td>Joins are netted against exits under encryption. Only the net and its direction are opened, and only the net goes to a Venus market. The pool share itself can be paid, sealed.</td>
-              </tr>
-            </tbody>
-          </table>
+          <WhatIsNew className="delta" />
           {lines && (
             <p>
               Read the source: <a href={`${source}#L${lines.close}`} target="_blank" rel="noreferrer">close()</a>,{" "}

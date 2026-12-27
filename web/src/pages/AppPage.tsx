@@ -1,7 +1,7 @@
 // Two columns: what you see (left), what an outsider sees (right).
 import { formatDollars, type RoundView } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
 import { Demand } from "../components/Demand";
@@ -27,7 +27,7 @@ import { OutOfGas } from "../features/round/gas";
 import { NextStep } from "../features/round/next";
 import { WalletChooser } from "../features/wallets";
 
-const KIND = { injected: "your wallet", guest: "shared guest wallet, not private: other visitors use it too", throwaway: "throwaway wallet in this tab", test: "test wallet" };
+const KIND = { injected: "your wallet", guest: "shared guest wallet, not private", throwaway: "throwaway wallet in this tab", test: "test wallet" };
 
 /** The chain's public node does not answer: what that means for the money, and a way to ask again. */
 function ChainDown({ retry }: { retry(): void }) {
@@ -85,8 +85,12 @@ export function AppPage() {
   // Not before the balance is read: a wallet that has money must not flash them.
   // The three steps are for a wallet that has yet to put money in. Someone who was paid, or has joined, needs no beginning.
   // A guest wallet already holds some, so there it is the visitor who is new: until this browser has sent something from it.
-  const newGuest = signer?.kind === "guest" && sent === 0;
-  const beginner = !signer || newGuest || (!!handles && isZero(handles.share));
+  const newGuest = signer?.kind === "guest" && !signer.paid && sent === 0;
+  // Their first step is to join, so the form for it comes before the balance. Decided once: nothing may jump after a press.
+  const arrived = useRef<{ me: string; first: boolean } | null>(null);
+  if (signer && arrived.current?.me !== signer.address) arrived.current = { me: signer.address, first: newGuest };
+  const formFirst = !!signer && !!arrived.current?.first;
+  const beginner = !signer || newGuest || (!signer.paid && !!handles && isZero(handles.share));
   const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
   // Somebody else may have used this guest wallet in the last round: once that is over, it says nothing about this visitor.
   const previousOver = previous.data?.state === "settled" || previous.data?.rescued;
@@ -123,6 +127,11 @@ export function AppPage() {
         ) : (
           <WalletChooser />
         )}
+        {signer?.kind === "guest" && (
+          <p className="warn guest-note" data-testid="guest-note">
+            We hand its key to every visitor, so anyone can open these amounts and spend them. Never send real funds here.
+          </p>
+        )}
         {error && <p className="warn" role="alert">{error}</p>}
         {facts && facts.testBnb === 0n && (
           <p className="warn" data-testid="no-gas-note">
@@ -134,8 +143,9 @@ export function AppPage() {
           </p>
         )}
         {d && signer && <NextStep d={d} />}
-        <BalanceCard />
-        <ActionsPanel />
+        {formFirst
+          ? [<ActionsPanel key="actions" />, <BalanceCard key="balance" second />]
+          : [<BalanceCard key="balance" />, <ActionsPanel key="actions" />]}
         {!d && !onRescueDemo() && (
           <section className="panel">
             <h2>{LOCAL ? "There is no pool on this local chain yet" : "The pool is not on the testnet yet"}</h2>

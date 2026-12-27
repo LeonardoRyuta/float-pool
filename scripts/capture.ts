@@ -426,7 +426,7 @@ async function record(): Promise<void> {
     await round.getByTestId("round-net").filter({ hasText: "220.00" }).waitFor();
     await s.show(round.getByTestId("round-lines"));
     // The line the video is built on. It is there only if Ana and Ben share this browser, so stop if it is missing.
-    const caption = round.getByTestId("moved-vs-seen").filter({ hasText: "300 in, 80 out, both sealed" }).filter({ hasText: "Only 220 was ever decrypted." });
+    const caption = round.getByTestId("moved-vs-seen").filter({ hasText: "300 in, 80 out, both sealed" }).filter({ hasText: "Only 220 was made public." });
     await s.wait("the caption", () => caption.waitFor({ timeout: 60_000 }));
     const receipt = round.getByRole("button", { name: /^Sent to Venus/ });
     await s.wait("finding the settlement", () => receipt.waitFor());

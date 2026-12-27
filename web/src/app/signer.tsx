@@ -9,7 +9,8 @@ import { CHAIN_ID, chain, transport } from "./env";
 import { useFuel, type Fuel } from "./fuel";
 
 export type SignerKind = "injected" | "guest" | "throwaway" | "test";
-export type Signer = { kind: SignerKind; address: Address; walletClient: WalletClient };
+/** `paid`: came through "See it as the person you paid", so the page leads with what arrived. */
+export type Signer = { kind: SignerKind; address: Address; walletClient: WalletClient; paid?: boolean };
 /** web/public/guest-wallets.json: written by `pnpm guests`; these keys are published on purpose. */
 export type GuestWallet = { address: Address; privateKey: Hex; label?: string };
 
@@ -35,17 +36,20 @@ export const useSigner = () => useContext(Context)!;
 const STORE = { test: "float.testKey", throwaway: "float.throwaway", guest: "float.guest" } as const;
 /** The key of a throwaway wallet that is not in use right now. It may hold money, so only closing the tab ends it. */
 const KEPT = "float.throwaway.kept";
+/** Set while this tab shows a guest wallet as the person who was just paid. */
+const PAID = "float.paid";
 
 function forgetSigner() {
   const throwaway = sessionStorage.getItem(STORE.throwaway);
   if (throwaway) sessionStorage.setItem(KEPT, throwaway);
-  for (const key of Object.values(STORE)) sessionStorage.removeItem(key);
+  for (const key of [...Object.values(STORE), PAID]) sessionStorage.removeItem(key);
 }
 
 function fromKey(kind: SignerKind, key: string | null): Signer | null {
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
   const account = privateKeyToAccount(key as Hex);
-  return { kind, address: account.address, walletClient: createWalletClient({ account, chain, transport }) };
+  const paid = kind === "guest" && !!sessionStorage.getItem(PAID);
+  return { kind, address: account.address, walletClient: createWalletClient({ account, chain, transport }), paid };
 }
 const stored = () =>
   fromKey("test", sessionStorage.getItem(STORE.test)) ??
@@ -102,9 +106,11 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     if (!guest) return;
     forgetSigner();
     sessionStorage.setItem(STORE.guest, guest.privateKey);
+    if (new URLSearchParams(location.search).has("paid")) sessionStorage.setItem(PAID, "1");
     // Used once: a reload after choosing another wallet must not come back to this one.
     const url = new URL(location.href);
     url.searchParams.delete("guest");
+    url.searchParams.delete("paid");
     history.replaceState(history.state, "", url);
     setOwn(fromKey("guest", guest.privateKey));
   }, [guests]);
@@ -152,7 +158,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     },
     hasThrowaway: !!sessionStorage.getItem(KEPT),
     guestTab: (address) =>
-      guests?.some((g) => g.address.toLowerCase() === address.toLowerCase()) ? `?guest=${address}#/app` : undefined,
+      guests?.some((g) => g.address.toLowerCase() === address.toLowerCase()) ? `?guest=${address}&paid=1#/app` : undefined,
     disconnect() {
       clear();
       wagmiDisconnect();

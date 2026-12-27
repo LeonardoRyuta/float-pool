@@ -175,7 +175,7 @@ test.describe("clarity", () => {
       },
     });
     const caption = (round: number) => panelOf(page, round).getByTestId("moved-vs-seen");
-    await expect(caption(id)).toContainText("220 in, 0 out, each person's amount sealed. Only 220, the sum, was ever decrypted.");
+    await expect(caption(id)).toContainText("220 in, 0 out, each person's amount sealed. Only 220, the sum, was made public.");
     await expect(caption(id)).toContainText("In a round with only joins the net is that side's total, so it is public. Behind it are amounts we chose (not readable on chain).");
     await expect(caption(id)).not.toContainText(/Neither total|220 and 0 are/);
     await shot(page, "joins-only", panelOf(page, id));
@@ -183,7 +183,7 @@ test.describe("clarity", () => {
     const rate = await exchangeRate(pc, d.vToken);
     for (const [i, dollars] of [30n, 20n, 10n].entries()) await (await as(cast[i]!)).leave(dollarsToShares(dollars * DOLLAR, rate));
     await (await as(PAYER)).finishRound();
-    await expect(caption(id + 1)).toContainText(/0 in, 60 out, each person's amount sealed\. Only (60|59\.99|60\.01), what Venus paid out for all of them, was ever decrypted\./);
+    await expect(caption(id + 1)).toContainText(/0 in, 60 out, each person's amount sealed\. Only (60|59\.99|60\.01), what Venus paid out for all of them, was made public\./);
     await expect(caption(id + 1)).toContainText("In a round with only exits the net is that side's total, so it is public.");
     await expect(caption(id + 1)).not.toContainText(/Neither total|0 and 60 are/);
     await shot(page, "exits-only", panelOf(page, id + 1));
@@ -278,6 +278,11 @@ test.describe("clarity", () => {
     await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("100");
     await expect(page.getByTestId("rail-step-2")).toHaveClass("now");
     await expect(page.getByTestId("close-round")).toHaveCount(0);
+    // design-15: at the size of a small laptop the first step is in view, and it is the only main button.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const add = (await page.getByTestId("add-to-pool").boundingBox())!;
+    expect(add.y + add.height).toBeLessThanOrEqual(768);
+    await expect(page.locator(".you .button:not(.secondary):visible")).toHaveText(["Add to the pool"]);
     await shot(page, "guest-first-step");
     await tab(page, "pay");
     await page.getByTestId("pay-another-guest").click();
@@ -286,8 +291,14 @@ test.describe("clarity", () => {
     await expect(page.getByTestId("sent-amount")).toHaveText("Sent 7.00 U to Guest 2");
     const [payee] = await Promise.all([context.waitForEvent("page"), page.getByTestId("see-as-payee").click()]);
     await expect(payee.getByTestId("signer-address")).toHaveText(guests[1]!.address);
-    await payee.getByTestId("show-balance").click();
+    // No button to find, no first steps: what arrived comes first, then what to do with it.
+    await expect(payee.getByTestId("received-reading").or(payee.getByTestId("received-amount")).first()).toBeVisible();
     await expect(payee.getByTestId("received-amount")).toHaveText("Received from Guest 1: 7.00 U");
+    await expect(payee.getByTestId("paid-can-do")).toContainText("What you cash out, anyone can read.");
+    await expect(payee.getByTestId("tab-pay")).toHaveAttribute("aria-selected", "true");
+    for (const id of ["rail-step-1", "first-step", "show-balance"]) await expect(payee.getByTestId(id), id).toHaveCount(0);
+    expect((await payee.getByTestId("received-amount").boundingBox())!.y).toBeLessThan((await payee.getByTestId("bal-lead").boundingBox())!.y);
+    await shot(payee, "payee-arrival");
     await expect(page.getByTestId("signer-address"), "the first tab stays who it was").toHaveText(guests[0]!.address);
   });
 });
@@ -370,6 +381,43 @@ test.describe("clarity on recorded runs", () => {
     await expect(page.getByTestId("live-numbers")).not.toContainText("just now");
     expect(await page.locator("main").innerText()).not.toMatch(/[^.]\.\.(?!\.)/);
     await shot(page, "chain-silent-home");
+  });
+
+  test("no node answers: the replay does not say that it read the chain", async ({ page }) => {
+    await page.route(isRpc, (route) => route.abort());
+    await page.goto("/#/replay");
+    await expect(page.getByTestId("replay-story")).toContainText("The 220.00 is our record of 2026-12-27: the chain is not answering now.", { timeout: 30_000 });
+    await expect(page.getByTestId("replay-tally")).toContainText("0 agree with the chain", { timeout: 60_000 });
+    expect(await page.locator("main").innerText()).not.toMatch(/read from the chain now|checked against the chain|agrees? with the net that the chain shows|just now/);
+  });
+
+  test("the home page: what moved and what Venus saw on the first screen, why there are rounds, and that it earns", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+    const delta = page.getByTestId("net-delta");
+    await expect(delta).toHaveText("380.00 U moved, Venus saw 220.00.");
+    const box = (await delta.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(768);
+    await expect(page.getByTestId("why-rounds")).toContainText("Paying inside the pool needs no round.");
+    await expect(page.getByTestId("why-rounds")).toContainText("Zama's FHE (fully homomorphic encryption). Only the difference is decrypted.");
+    // From the round's public share price and Venus's rate now. It can only grow: 500.0099 on 27 December.
+    const earned = page.getByTestId("earned-line");
+    await expect(earned).toContainText("500.00 U that we put into round 1 on 26 December");
+    const now = Number(/is worth (\d+\.\d{4}) U now/.exec(await earned.innerText())![1]);
+    expect(now).toBeGreaterThanOrEqual(500.0099);
+    expect(now).toBeLessThan(502);
+    await page.goto("/#/replay");
+    await expect(page.getByTestId("story-why")).toContainText("Leaving alone, Ben would have shown his 80.00.");
+    await expect(page.getByTestId("story-why")).toContainText("Zama's FHE");
+  });
+
+  test("on a full screen no address and no seal on /app is smaller than 18 px", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/#/app");
+    await expect(page.locator(".app .seal").first()).toBeVisible();
+    const small = await page.locator(".app code, .app .seal, .app .seal-face").evaluateAll((all) =>
+      all.filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < 18).map((e) => `${e.className || e.tagName}: ${getComputedStyle(e).fontSize}`));
+    expect(small).toEqual([]);
   });
 
   test("the list of runs tells them apart in plain words", async ({ page }) => {

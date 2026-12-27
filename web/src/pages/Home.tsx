@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOpenCard } from "../app/card";
 import { bundledRuns, useSeen } from "../app/cast";
-import { LOCAL, shownDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
+import { LOCAL, REPO, shownDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
 import { useLiveRate, usePool } from "../app/queries";
-import { HEADLINE, SUBHEAD, TRUST_LINE } from "../app/copy";
+import { HEADLINE, HOW_ENCRYPTED, SUBHEAD, TRUST_LINE, WHY_A_ROUND } from "../app/copy";
 import { Demand } from "../components/Demand";
+import { EarnedLine } from "../components/EarnedLine";
 import { NetLine } from "../components/NetLine";
 import { hasReplay, ReplayButton } from "../components/ReplayLink";
 import { Reading, useLate } from "../components/Reading";
@@ -108,6 +109,11 @@ export function Home() {
       </div>
 
       <NetLine />
+      <p className="why" data-testid="why-rounds">
+        <b>Why a round?</b> {WHY_A_ROUND} {HOW_ENCRYPTED}{" "}
+        <a href={`${REPO}/blob/main/contracts/src/FloatPool.sol`} target="_blank" rel="noreferrer">Read the contract</a>
+      </p>
+      <EarnedLine />
       <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
       <Demand />
       <p className="live-numbers" data-testid="live-numbers">

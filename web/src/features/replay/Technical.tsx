@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { pc } from "../../app/env";
 import { Pending } from "../../components/Pending";
+import { WhatIsNew } from "../../components/WhatIsNew";
 import { FIXTURE_LABEL, roundIds, type Replay } from "./data";
 
 function says(total: TotalSeal, nobody: string) {
@@ -39,14 +40,7 @@ export function Technical({ replay }: { replay: Replay }) {
     <section className="panel">
       <h2>Technical details</h2>
       <p>In a round, Zama's key network decrypts only the difference for everyone to read.</p>
-      <table className="decrypt" data-testid="delta-table">
-        <caption>What is new</caption>
-        <tbody>
-          <tr><th scope="row">Zama's vault and OpenZeppelin's batcher</th><td>A sum in one direction.</td></tr>
-          <tr><th scope="row">Float</th><td>Joins are netted against exits under encryption; only the net and its direction are opened.</td></tr>
-          <tr><th scope="row">Float</th><td>The net goes into, or comes out of, a live Venus market, and the pool share is paid on with sealed amounts.</td></tr>
-        </tbody>
-      </table>
+      <WhatIsNew className="decrypt" />
       <button className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Hide the sealed-totals check" : "Check that the totals are sealed"}
       </button>

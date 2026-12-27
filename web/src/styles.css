@@ -35,7 +35,8 @@ button:disabled { opacity: .45; cursor: default; }
 .net-line { font-size: 24px; max-width: 70ch; }
 .net-line button.quiet { font-size: inherit; font-weight: 750; }
 .disclosed { font-size: 16px; color: var(--warn); }
-.trust { max-width: 80ch; }
+.trust, .why, .home > p { max-width: 80ch; }
+.home > .net-line { max-width: 70ch; }
 .pay-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 620px)); gap: 24px; }
 .pay-card { display: grid; grid-template-rows: auto 96px auto 1fr; gap: 8px; padding: 20px 28px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); }
 .pay-card.in-float { border: 3px solid var(--seal); padding: 18px 26px; }
@@ -160,7 +161,9 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 /* On a large screen reading text is 18 px and labels are 16. The recording has sizes of its own, below. */
 @media (min-width: 1600px) {
   :root:not(.capture) :is(.topbar, .signer, .outsider-in, .hint, .field, .fold > summary, .limits-line, .stepper, .rows-internal, .card-foot, .disclosed, .demand p, .quotes blockquote, .decrypt, .house, .delta, .recent-rounds, .wallets p, .run-details), :root:not(.capture) button.quiet:not(.net-line *) { font-size: 18px; }
-  :root:not(.capture) :is(.tag, .state, .quotes figcaption, .example, footer, .worked-out .seal) { font-size: 16px; }
+  :root:not(.capture) code { font-size: 1em; }
+  :root:not(.capture) :is(.seal:not(.seal-large), .seal:not(.seal-large) .seal-face) { font-size: 18px; }
+  :root:not(.capture) :is(.tag, .state, .quotes figcaption, .example, footer) { font-size: 16px; }
 }
 
 /* phone */

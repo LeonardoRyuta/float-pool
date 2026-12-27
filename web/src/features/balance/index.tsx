@@ -1,12 +1,13 @@
-// Your money: sealed until you ask, then opened with one signature and kept current. The figure on top is everything this
-// wallet holds hidden, pool balance and private dollars together. What it put in and earned is shown only when nothing but
-// joins has touched the balance; that it earns, and at what rate, always.
+// Your money: sealed until you ask, then opened with one signature and kept current. The figure on top is what earns, the
+// pool balance; private dollars, which do not, and the sum of both are below it. What it put in and earned is shown only
+// when nothing but joins has touched the balance; that it earns, and at what rate, always.
 import { abis, formatDollars, readRound, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useOpenCard } from "../../app/card";
 import { recordedPosition, useCast, useSeen } from "../../app/cast";
 import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
-import { useChainDown, useLiveRate, usePool } from "../../app/queries";
+import { useChainDown, useLiveRate, usePool, usePublicFacts } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { Fold } from "../../components/Fold";
 import { Pending } from "../../components/Pending";
@@ -153,34 +154,53 @@ const USUAL = LOCAL ? undefined : "about 15 s";
 /** As the parts are shown, to the cent, so that the total is always their sum on screen. */
 const cents = (units: bigint) => ((units + 5_000n) / 10_000n) * 10_000n;
 
-export function BalanceCard() {
+/** What somebody who was just paid can do with it. The words are the limits' words: where an amount becomes public, it says so. */
+function WhatYouCanDo({ gas }: { gas: boolean }) {
+  return (
+    <div className="can-do" data-testid="paid-can-do">
+      <h3>What you can do with it</h3>
+      <ul>
+        <li><b>Leave it:</b> it stays in the pool{LOCAL ? "" : ", on Venus, and earns"}.</li>
+        <li><b>Pay it on:</b> "Pay someone" below. The amount is sealed again.</li>
+        <li><b>Take it out:</b> "Leave the pool" makes it private dollars, then "Cash out" makes them public ones. What you cash out, anyone can read.</li>
+      </ul>
+      {!gas && <p className="hint">Each of these needs a little test BNB for the fee.</p>}
+    </div>
+  );
+}
+
+/** `second`: the form above it holds the first step, so its button is not the main one. */
+export function BalanceCard({ second }: { second?: boolean }) {
   const d = shownDeployment();
   const { signer } = useSigner();
   const rate = usePool(d).data?.exchangeRate;
+  const facts = usePublicFacts(d, signer?.address).data;
   const down = useChainDown(d);
   const cast = useCast();
   const openCard = useOpenCard();
-  const { wanted, handles, figures, updating, failed, error, retry, received } = useFigures();
+  const { wanted, handles, figures, updating, failed, error, retry, received, readingReceived } = useFigures();
   const waiting = useWaitingRounds(d, signer?.address);
   useSeen(received ? Boolean(cast.labels[received.from]) : undefined);
+  // Whoever comes to see what they were paid should not have to ask for it. Only a guest wallet arrives so, and it signs by itself.
+  const paid = signer?.paid ? signer.address : undefined;
+  useEffect(() => {
+    if (paid) askForFigures(paid);
+  }, [paid]);
   if (!d || !signer || !handles || (isZero(handles.share) && isZero(handles.dollar))) return null;
   const open = figures && rate !== undefined;
   const state = wanted && !failed ? "decrypting" : "sealed";
   const from = received && (cast.labels[received.from]?.label ?? short(received.from));
   const stale = !!open && updating && !failed;
   const inPool = open ? sharesToDollars(figures.shareUnits, rate) : 0n;
+  const pool = <b data-testid="bal-pool">{formatDollars(inPool)} U</b>;
+  const dollars = open && <b data-testid="bal-private-dollars">{formatDollars(figures.privateDollarUnits)}</b>;
+  const [inPoolSays, dollarsSay] = [LOCAL ? "In the pool, on Venus" : "In the pool, earning on Venus", "Private dollars, not on Venus and not earning"];
+  // What earns comes first. Someone with nothing in the pool sees their private dollars there.
+  const poolLeads = inPool > 0n;
 
   return (
-    <section className="panel balance" id="balance">
-      <h2>Your hidden money</h2>
-      <div className="balance-line">
-        <span className={`figure ${stale ? "stale" : ""}`} data-testid="bal-total">
-          {open ? `${formatDollars(cents(inPool) + cents(figures.privateDollarUnits))} U` : <SealedAmount state={state} size="large" />}
-        </span>
-        {stale && <span className="updating" data-testid="bal-updating"><Pending step="Updating" usual={USUAL} /></span>}
-        {!wanted && <button className="button" data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
-      </div>
-      {!wanted && <AsksToShow />}
+    <section className={`panel balance ${signer.paid ? "was-paid" : ""}`} id="balance">
+      <h2>{signer.paid ? "You were paid" : "Your hidden money"}</h2>
       {received && (
         <p className="received">
           <span data-testid="received-amount">Received from {from}: <b>{formatDollars(received.dollarValueUnits)} U</b></span>
@@ -188,21 +208,27 @@ export function BalanceCard() {
           {received.hash && <button className="quiet" onClick={() => openCard(received.hash!)}>What the explorer shows</button>}
         </p>
       )}
+      {readingReceived && <p className="received" data-testid="received-reading"><Pending step="Reading the last payment you received" usual={USUAL} /></p>}
+      {signer.paid && received && <WhatYouCanDo gas={!!facts && facts.testBnb > 0n} />}
+      {open && <p className="lead-label">{poolLeads ? inPoolSays : dollarsSay}</p>}
+      <div className="balance-line">
+        <span className={`figure ${stale ? "stale" : ""}`} data-testid="bal-lead">
+          {open ? (poolLeads ? pool : dollars) : <SealedAmount state={state} size="large" />}
+        </span>
+        {stale && <span className="updating" data-testid="bal-updating"><Pending step="Updating" usual={USUAL} /></span>}
+        {!wanted && <button className={`button ${second ? "secondary" : ""}`} data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
+      </div>
+      {!wanted && <AsksToShow />}
+      {open && !stale && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
       {open && (
         <ul className={`split ${stale ? "stale" : ""}`}>
-          <li>In the pool, on Venus: <b data-testid="bal-pool">{formatDollars(inPool)} U</b></li>
-          <li className="private-line">Private dollars, not on Venus: <b data-testid="bal-private-dollars">{formatDollars(figures.privateDollarUnits)}</b></li>
+          <li className="private-line">{poolLeads ? <>{dollarsSay}: {dollars}</> : <>{inPoolSays}: {pool}</>}</li>
+          <li>Together: <b data-testid="bal-total">{formatDollars(cents(inPool) + cents(figures.privateDollarUnits))} U</b></li>
         </ul>
       )}
       {waiting.length > 0 && !stale && (
         <p className="hint" data-testid="bal-waiting">Not counted here: what you have waiting in round {waiting.join(" and ")}.</p>
       )}
-      {signer.kind === "guest" && (
-        <p className="warn" data-testid="guest-note">
-          This guest wallet is ours and we hand its key to every visitor, so anyone can open these amounts and anyone can spend them. Test money only: never send real funds here. Use your own wallet for amounts of your own.
-        </p>
-      )}
-      {open && !stale && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
       {open && !updating && <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />}
       {stale && <p className="hint">These are the figures from before the last change. The new ones are being opened.</p>}
       {wanted && updating && !failed && !open && <Pending step={`${LOCAL ? "The mock" : "Zama's network"} is opening your balance for you`} usual={USUAL} />}

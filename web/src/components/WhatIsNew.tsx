@@ -1,0 +1,35 @@
+// What earlier work already does, and what Float adds to it. One table for the round panel, the replay and the README's readers.
+const ROWS: { name: string; href?: string; says: string }[] = [
+  {
+    name: "Zama's confidential vault", href: "https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design",
+    says: "One-way batches: the batch total is decrypted. Its authors list netting deposits against withdrawals under \"Where this goes next\".",
+  },
+  {
+    name: "OpenZeppelin's batcher", href: "https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol",
+    says: "One-way batches between two tokens: the batch total is decrypted.",
+  },
+  {
+    name: "GhostLend", href: "https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol",
+    says: "Already nets encrypted deposits against withdrawals and opens only the net and its direction, on Sepolia, into a mock vault of its own. If the vault's rate has moved, the batch is cancelled and refunded.",
+  },
+  {
+    name: "Float",
+    says: "The same netting, but into a Venus market that is not ours and whose rate moves between closing and settling. A round needs three members, and anyone can rescue a stuck one after an hour. The pool share itself is what people pay with, sealed.",
+  },
+];
+
+export function WhatIsNew({ className }: { className: string }) {
+  return (
+    <table className={className} data-testid="delta-table">
+      <caption>What is new here, and what is not</caption>
+      <tbody>
+        {ROWS.map((r) => (
+          <tr key={r.name}>
+            <th scope="row">{r.href ? <a href={r.href} target="_blank" rel="noreferrer">{r.name}</a> : r.name}</th>
+            <td>{r.says}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

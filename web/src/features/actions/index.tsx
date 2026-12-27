@@ -292,7 +292,7 @@ export function ActionsPanel() {
   if (begun.current?.me !== me) {
     if (signer.kind === "guest" && !round) return null;
     // Unless another visitor has already put this wallet into the open round.
-    begun.current = { me, start: signer.kind === "guest" && sent === 0 && !round!.members.some((m) => m.toLowerCase() === me.toLowerCase()) };
+    begun.current = { me, start: signer.kind === "guest" && !signer.paid && sent === 0 && !round!.members.some((m) => m.toLowerCase() === me.toLowerCase()) };
   }
   const { start } = begun.current;
   const hasPool = !isZero(handles.share);
