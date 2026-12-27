@@ -4,7 +4,7 @@
 // not have, so every contract, balance and nonce read names the newest block this page has seen, and asks again until a
 // node has it. That holds for other people's transactions too: the page has no receipt of the keeper's settlement, but it
 // has seen the block. Such a read never answers from before an earlier one.
-import { fallback, http, type Transport } from "viem";
+import { fallback, http, MethodNotFoundRpcError, type Transport } from "viem";
 
 const PATIENCE_MS = 12_000;
 const HEAD_AGE_MS = 1_000;
@@ -39,6 +39,8 @@ export function freshRequest(ask: Request, now = () => Date.now(), wait: (ms: nu
   return async function request(args, options) {
     const { method } = args;
     const params = (args.params ?? []) as unknown[];
+    // viem asks for this before it sends, and does without when there is no such method. No public node of chain 97 has it.
+    if (method === "eth_fillTransaction") throw new MethodNotFoundRpcError(new Error("eth_fillTransaction is not available"), { method });
     if (method === "eth_blockNumber") return `0x${(await lookUpHead(options)).toString(16)}`;
     if (method === "eth_getTransactionReceipt") {
       const hash = String(params[0]).toLowerCase();

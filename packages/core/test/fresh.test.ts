@@ -123,3 +123,9 @@ test("a revert is not asked again", async () => {
   await assert.rejects(request({ method: "eth_call", params: [{}, "latest"] }), /reverted/);
   assert.equal(calls, 2);
 });
+
+test("a method that no node of chain 97 has is not asked for", async () => {
+  const { ask, asked } = rpc(() => 0);
+  await assert.rejects(freshRequest(ask)({ method: "eth_fillTransaction", params: [{}] }), { name: "MethodNotFoundRpcError" });
+  assert.deepEqual(asked, []);
+});
