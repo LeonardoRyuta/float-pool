@@ -53,17 +53,21 @@ export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView 
   const label = ours
     ? `amounts we chose ${sealed}${read ? `; ${read} of ${round.members.length} read by this browser's own wallets` : ""}`
     : `amounts read by this browser's own wallets${read < round.members.length ? ", the rest disclosed by us" : ""} ${sealed}`;
+  // With one side empty the public net is the other side's total, so that total is not hidden: only the single amounts are.
+  const netted = came > 0n && went > 0n;
   return (
     <p className="moved" data-testid="moved-vs-seen">
       <span className="moved-line">
-        <b>{plain(came)}</b> in, <b>{plain(went)}</b> out, {came > 0n && went > 0n ? "both sealed." : "each person's amount sealed."}
+        <b>{plain(came)}</b> in, <b>{plain(went)}</b> out, {netted ? "both sealed." : "each person's amount sealed."}
       </span>{" "}
       <span className="moved-line">
         Only <b className="moved-net">{plain(seen.seenDollarUnits)}</b>
-        {came > 0n && went > 0n ? " was ever decrypted." : ", the sum, was ever decrypted."}
+        {netted ? " was ever decrypted." : came > 0n ? ", the sum, was ever decrypted." : ", what Venus paid out for all of them, was ever decrypted."}
       </span>{" "}
       <span className="disclosed" data-testid="disclosed-label">
-        {plain(came)} and {plain(went)} are {label}. Neither total was opened; each member can open their own amount.
+        {netted
+          ? `${plain(came)} and ${plain(went)} are ${label}. Neither total was opened; each member can open their own amount.`
+          : `In a round with only ${came > 0n ? "joins" : "exits"} the net is that side's total, so it is public. Behind it are ${label}. Each member can open their own amount.`}
       </span>
     </p>
   );

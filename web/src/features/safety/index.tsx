@@ -5,7 +5,7 @@ import {
 import { useQueries } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { bundledRuns, useCast } from "../../app/cast";
+import { bundledRuns, castOnCamera, useCast } from "../../app/cast";
 import { LOCAL, onRescueDemo, pc, REPO, rescueWait, shownDeployment } from "../../app/env";
 import { usePool, useRecentRounds } from "../../app/queries";
 import { useSigner } from "../../app/signer";
@@ -54,7 +54,8 @@ export function WorkedOut() {
   const known = useRoundKinds(d, rounds);
   const seen = new Set<Address>([...(signer ? [signer.address] : []), ...rounds.flatMap((r) => r.members)]);
   const house = houseOf(cast);
-  const wallets = [...seen].filter((w) => !house.includes(w));
+  const camera = castOnCamera();
+  const wallets = [...seen].filter((w) => !house.includes(w) && (!camera || camera.has(w.toLowerCase()) || w === signer?.address));
   const amounts = usePublicAmounts(d, wallets, pool?.exchangeRate);
   if (!d) return <div data-testid="worked-out"><p>Nothing yet: there is no pool on {LOCAL ? "this local chain" : "the testnet"}.</p></div>;
 
@@ -83,7 +84,7 @@ export function WorkedOut() {
       row: <li key={who}><Who address={who} you={you} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
     };
   });
-  const rest = rows.filter((r) => !r.first);
+  const rest = camera ? [] : rows.filter((r) => !r.first); // on camera "nothing yet" is said in full
 
   return (
     <div className="worked-out" data-testid="worked-out">
@@ -96,7 +97,8 @@ export function WorkedOut() {
         )}
         {general.map((i) => <li key={i.text}>{i.text}</li>)}
       </ul>
-      <ul className="about">{rows.filter((r) => r.first).map((r) => r.row)}</ul>
+      <ul className="about">{rows.filter((r) => camera || r.first).map((r) => r.row)}</ul>
+      {camera && <p data-testid="camera-note">Listed here: only the wallets of this recording.</p>}
       {rest.length > 0 && (
         <Fold title={`${rest.length} other ${rest.length === 1 ? "wallet" : "wallets"}: nothing yet`} id="nothing-yet">
           <ul className="about">{rest.map((r) => r.row)}</ul>

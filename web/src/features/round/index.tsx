@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
-import { pc } from "../../app/env";
+import { captureMode, pc } from "../../app/env";
 import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useOwnPending } from "../../app/stores";
@@ -166,7 +166,8 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
       if (answer.ok) return finishRound(s, round.id, usual); // someone joined in the meantime
       setRefused(true);
     });
-  const finishable = canFinish(round, pool?.minMembers ?? 3, unpaid);
+  // While we record, our keeper pays everyone out; the button would be up for the seconds it needs.
+  const finishable = canFinish(round, pool?.minMembers ?? 3, unpaid) && !(captureMode() && round.state === "settled");
 
   return (
     <>

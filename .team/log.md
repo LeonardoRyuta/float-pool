@@ -1358,3 +1358,38 @@ Approved by the owner on 2026-12-27: Pages, hosted keeper with three secrets, pu
 - GitHub's terms want hosted runners used for the repository's own software. Running this project's demo keeper around the clock is a use GitHub could object to. It costs nothing for a public repository. After judging: `gh workflow disable keeper.yml`.
 - `demo:stage` stops the hosted keeper by itself and `--resume` starts it. A local keeper started by hand beside the hosted one signs with the same keys: disable the workflow first.
 - `pnpm balance` hung for the orchestrator, and my own `tsx` scripts took minutes to start at the same time. All three public RPC hosts answered in 0.1 to 0.5 s then. The D: disk (a hard disk) was 94% busy during another work tree's `pnpm install`; that is the likely cause, not the RPC.
+## FIX-5: QA round 4 (2026-12-27, branch `fix5`)
+
+Built in a worktree, tested on a local mock chain of its own. Chain 97 was only read; no transaction was sent on chain 97 or 56. Contracts unchanged.
+
+| Finding | Commit | What changed | How verified |
+|---|---|---|---|
+| P0 N-1 one-sided rounds | f735290 | `MovedVersusSeen` branches: "In a round with only joins the net is that side's total, so it is public. Behind it are amounts we chose (not readable on chain). Each member can open their own amount." The same for exits, with "what Venus paid out for all of them" | `clarity.spec` "a round of only joins, or only exits...": both rounds made on the mock chain |
+| P0 N-2 limits page | 952b650 | The sentence on four or more members is gone. "The same holds in a round of any size for whoever knows every amount but one..." Same rule in `docs/LIMITS.md`; agrees with `docs/PRIVACY.md` | `clarity.spec` "the limits do not promise...". The README sentence on the filmed round was read against its amounts: true, not changed |
+| P1 N-3 first beat | 335ef7a, f115f82 | A1 is filmed only once the figure, the proof line and the live numbers are there, checks that headline, cards, proof line and trust line are in the picture, and that the explorer card stays off the proof line. `--beat A1\|A4\|A7\|A9 --out <folder>` records one read-only beat again and rebuilds the cut | A1 and A9 recorded again on chain 97; frames looked at. A9 because it films the corrected limit |
+| P2-3 third beat | 335ef7a, f115f82 | In capture mode no "Pay out this round" after the settlement. The caption goes to the top before the card opens; the script stops if caption, the three lines and the card are not in one picture | `pnpm capture --local`, start to finish, exit 0, 9 beats |
+| P2-4 earlier casts | 335ef7a | In capture mode "What can be worked out" lists the staged cast only, unfolded, and says so: "Listed here: only the wallets of this recording." | `clarity.spec`; the local capture shows "Ben ... nothing yet." |
+| P2-5 "the live site" | 0c2cc90 | `docs/PRIVACY.md`, `LIMITS.md`, `SAFETY.md` say "where our keeper has seated both house wallets" | read |
+| P2-1, P2-2 script | none | List for the pitch writer in the team folder, `verify/round-4/script-drift.md` | |
+| Found on the way | 6d27861 | "You could not finish a round here right now" flashed and went for up to 30 s right after a round closed. It now waits until the round before is read | full browser run failed on it, passes now |
+
+**Open**
+- The chain-97 clips of A2, A3, A6 and A8 are from before these fixes: A2 still shows the false N-1 sentence. They need a new staging (test BNB). Do not publish that cut.
+- The BscScan shots of A1 and A4 still have to be recorded by hand.
+- The new A3 and A6 pictures exist from the mock chain only.
+
+**Checks**
+```
+pnpm test                                        33 passing, exit 0
+pnpm --filter @float/core test                   # pass 44  # fail 0
+keeper/test/*.test.ts                            # pass 12  # fail 0
+scripts/test/*.test.ts                           # pass 17  # fail 0
+tsc (root, web, e2e, test); pnpm check:commits   exit 0; OK
+pnpm sim                                         34 of 34 cases passed
+pnpm e2e, mock chain, fresh, first run           83 passed, 2 failed (below)
+pnpm e2e, mock chain, fresh, after the fix       85 passed, 43 skipped, 0 failed (10.8m), build included
+pnpm e2e clarity replay, chain-97 build, read only   42 passed, 11 skipped, 0 failed
+pnpm capture --local                             exit 0, 9 beats, 116.8 s
+pnpm capture --beat A1, --beat A9 (chain 97)     "Nothing was sent.", cut 135.0 s
+```
+First run: `clarity.spec` failed on the flashing note above (fixed). `visitor.spec` "lone visitor: a guest wallet" waited for a round that was no longer on the page; the unit tests and the simulation ran at the same time on this machine. It passed in the second run without a change; the cause is assumed, not proven.

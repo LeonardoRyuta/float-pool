@@ -203,6 +203,8 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 }
 .capture .app { grid-template-columns: minmax(0, 900px); }
 .capture .card-dialog { width: calc(100vw - 944px); height: auto; max-height: calc(100vh - 344px); margin: 320px 24px 0 auto; border-radius: 10px; box-shadow: none; }
+/* On the home page the card ends above the proof line, which has to stay readable while it is open. */
+.capture:has(.home) .card-dialog { height: fit-content; max-height: 480px; }
 .capture .next, .capture .outsider-in { position: static; }
 .capture .outsider { position: fixed; top: 300px; right: 0; bottom: 0; width: calc(100vw - 920px); overflow: auto; }
 

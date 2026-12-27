@@ -22,6 +22,7 @@ export function NoCompany({ d }: { d: Deployment }) {
   const waited = useHeld(`${pool?.currentRound}`, RESEAT_MS);
   const justClosed = !!before?.closedAt && Date.now() / 1000 - before.closedAt < 60;
   const own = signer && cast.labels[signer.address]; // the staged cast films scenes of its own
+  if (pool && pool.currentRound > 1 && !before) return null; // or it would show for a moment and go again
   if (!pool || !round || round.state !== "open" || onRescueDemo() || (own && own.role !== GUEST_ROLE) || (justClosed && !waited)) return null;
   const has = (who: string) => round.members.some((m) => m.toLowerCase() === who.toLowerCase());
   const mine = !!signer && has(signer.address);

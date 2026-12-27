@@ -1,12 +1,14 @@
-// pnpm capture [--dry-run|--local]
+// pnpm capture [--dry-run|--local] [--out <folder>] [--beat A1|A4|A7|A9]
 // Records beats A1 to A9 on the real page with a freshly staged cast (`pnpm demo:stage --fresh` first): one clip and one
 // screenshot per beat, the waits in cuts.json, and the silent cut demo-cut.mp4. On chain 97 the output is
 // evidence/capture/. The site is FLOAT_SITE_URL, or this tree built and served here. Every action is a real click by a
 // wallet of ours; the keeper runs without the house while this records, and is stopped at the end.
+// --beat records one beat again, on the chain as it is now, and puts it into the recording that --out holds. Only the
+// beats that send nothing can be repeated like this: no staging, no keeper, no gas.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { abis, allDeployments, exchangeRate, readRound, readRoundTxs, sharesToDollars, txUrl, type Hash } from "@float/core";
 import { rpcUrls, setting } from "@float/core/node";
@@ -16,7 +18,26 @@ import { args, DRY, env, fail, finish, LOCAL, outPath, preflight, reason, record
 import { cutBeat, joinCuts, LIMIT, lengthOf, PANE, seconds, segments, type Beat, type Wait } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
 
-if (args.length) fail("usage: pnpm capture [--dry-run|--local]");
+/** The beats that only read. The others pay, join, leave or cash out; A6 shows the panel as it is before Ben's cash-out. */
+const READ_ONLY = ["A1", "A4", "A7", "A9"];
+const USAGE = `usage: pnpm capture [--dry-run|--local] [--out <folder>] [--beat ${READ_ONLY.join("|")}]`;
+const option = (name: string) => {
+  const at = args.indexOf(name);
+  if (at < 0) return undefined;
+  const [, value] = args.splice(at, 2);
+  return value && !value.startsWith("--") ? value : fail(USAGE);
+};
+const only = option("--beat");
+const outOption = option("--out");
+if (args.length) fail(USAGE);
+if (only && !READ_ONLY.includes(only)) fail(`${only} cannot be recorded alone: it sends transactions or needs the cast as it was in mid-recording.\n${USAGE}`);
+const OUT = outOption ? resolve(outOption) : outPath("capture");
+// A full recording empties its folder first, so it only takes one that holds nothing else.
+if (!only && outOption && existsSync(OUT) && readdirSync(OUT).length) fail(`${OUT} is not empty: name a new folder`);
+type Cuts = { round: number; totalSeconds: number; measured: Record<string, string>; beats: (Beat & { faceCamAreaFree: boolean })[] };
+const CUTS = join(OUT, "cuts.json");
+const earlier: Cuts | null = only && existsSync(CUTS) ? JSON.parse(readFileSync(CUTS, "utf8")) : null;
+if (only === "A4" && !earlier) fail(`A4 shows the round of an earlier recording, and there is no ${CUTS}`);
 await start("capture");
 
 const FACE = { x: 1440, y: 0, width: 480, height: 300 };
@@ -30,7 +51,7 @@ const TITLES: Record<string, string> = {
 const TIMEOUT = 300_000;
 
 const stage = readStage();
-if (!stage && !DRY) fail("no staged cast: run `pnpm demo:stage --fresh` first");
+if (!stage && !DRY && (!only || only === "A4")) fail("no staged cast: run `pnpm demo:stage --fresh` first");
 const d = stage && allDeployments(env.CHAIN_ID).find((x) => env.sameAddress(x.pool, stage.pool));
 if (stage && !d) fail(`the staged cast belongs to pool ${stage.pool}, which is not a deployment here: run \`pnpm demo:stage --fresh\` again`);
 const keyOf = (name: CastName) => stage?.keys[name] ?? name;
@@ -40,7 +61,7 @@ const keyOf = (name: CastName) => stage?.keys[name] ?? name;
 const borrow = (pkg: string, name: string) => import(pathToFileURL(createRequire(join(ROOT, pkg, "package.json")).resolve(name)).href);
 const playwright = await borrow("e2e", "@playwright/test");
 const { chromium } = playwright.default ?? playwright;
-const ROUND = d ? Number(await env.pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })) : 0;
+const ROUND = earlier ? earlier.round : d ? Number(await env.pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })) : 0;
 
 /** What a wallet holds in the pool, in dollar units. Its own decryption; sends nothing. */
 async function inPool(name: string): Promise<bigint> {
@@ -54,7 +75,7 @@ async function missing(): Promise<string[]> {
   const out: string[] = [];
   if (spawnSync("ffmpeg", ["-version"]).status !== 0) out.push("ffmpeg is not on the PATH: install it");
   if (!existsSync(chromium.executablePath())) out.push("the browser is not installed: run `pnpm --filter ./e2e exec playwright install chromium`");
-  if (!stage || !d) return out;
+  if (only || !stage || !d) return out;
   const flag = LOCAL ? " --local" : "";
   if (recentHouseKeepers(env.CHAIN_ID, 60).length) out.push("a house keeper was active in the last minute: `pnpm demo:stage --fresh` stops it");
   const { members } = await readRound(env.pc, d, ROUND);
@@ -80,15 +101,19 @@ if (lacking.length) {
   say(`${text}\nA real run would stop here.`);
 }
 
-await preflight({
+if (only) {
+  say(`only ${only}: it reads the chain and sends nothing`);
+  if (DRY) finish("Dry run: nothing recorded.");
+} else await preflight({
   deployer: [], keeper: ["close", "settle", "claim", "claim", "claim", "claim"],
   [keyOf("ana")]: ["pay", "join"], [keyOf("ben")]: ["leave", "cashOutRequest", "cashOutFinalize"], [keyOf("dee")]: ["leave", "takeBack"],
 });
-if (!stage || !d) fail("no staged cast");
+if (!only && (!stage || !d)) fail("no staged cast");
 
-const OUT = outPath("capture");
-rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
+/** One beat is recorded beside the clips it replaces, so a failed take leaves them alone. */
+const WORK = only ? join(OUT, "retake") : OUT;
+rmSync(WORK, { recursive: true, force: true });
+mkdirSync(WORK, { recursive: true });
 const RPC = LOCAL ? setting("FLOAT_LOCAL_RPC") || rpcUrls(31337)[0]! : rpcUrls(97)[0]!;
 
 // ---------------------------------------------------------------- the site, the keeper, the browser
@@ -127,7 +152,7 @@ let pair: any;
 
 async function newContext(): Promise<any> {
   const context = await browser.newContext({ viewport: DESK, serviceWorkers: "block", colorScheme: "light" });
-  await context.addInitScript((c: string) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels: stage!.labels, disclosed: stage!.disclosed }));
+  if (stage) await context.addInitScript((c: string) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels: stage.labels, disclosed: stage.disclosed }));
   return context;
 }
 
@@ -148,7 +173,7 @@ async function open(url: string, person: string | null, phone = false): Promise<
 }
 
 async function film(p: { page: any; close(): Promise<void> }, file: string, size: { width: number; height: number }): Promise<Rec> {
-  await p.page.screencast.start({ path: join(OUT, file), size, quality: 95, fps: 25 });
+  await p.page.screencast.start({ path: join(WORK, file), size, quality: 95, fps: 25 });
   return { ...p, file, t0: Date.now() };
 }
 
@@ -167,12 +192,20 @@ type Scene = {
   paneOff(): Promise<void>;
   show(locator: any): Promise<void>;
   note(text: string): void;
+  /** Seconds since the start; `endAt` leaves out of the clip whatever came after that moment. */
+  now(): number;
+  endAt(s: number): void;
 };
 
-async function beat(id: string, person: string | null, url: string, play: (s: Scene) => Promise<void>): Promise<void> {
-  const main = await film(await open(url, person), `${id}.webm`, DESK);
+/** `ready`: what has to be on the page before filming starts. */
+async function beat(id: string, person: string | null, url: string, play: (s: Scene) => Promise<void>, ready?: (page: any) => Promise<void>): Promise<void> {
+  if (only && only !== id) return;
+  const opened = await open(url, person);
+  await ready?.(opened.page);
+  const main = await film(opened, `${id}.webm`, DESK);
   const waits: Wait[] = [];
   const notes: string[] = [];
+  let last: number | undefined;
   let pane: (Rec & { from: number; to?: number }) | undefined;
   const now = () => (Date.now() - main.t0) / 1000;
   const scene: Scene = {
@@ -195,16 +228,18 @@ async function beat(id: string, person: string | null, url: string, play: (s: Sc
       pane!.to = now();
     },
     show: (l) => l.evaluate((el: Element) => el.scrollIntoView({ block: "center", behavior: "smooth" })),
+    now,
+    endAt: (s) => (last = s),
     note: (text) => (notes.push(text), say(`  ${id}: ${text}`)),
   };
   try {
     await play(scene);
   } catch (error) {
-    await main.page.screenshot({ path: join(OUT, `${id}-failed.png`) }).catch(() => {});
-    await pane?.page.screenshot({ path: join(OUT, `${id}-phone-failed.png`) }).catch(() => {});
+    await main.page.screenshot({ path: join(WORK, `${id}-failed.png`) }).catch(() => {});
+    await pane?.page.screenshot({ path: join(WORK, `${id}-phone-failed.png`) }).catch(() => {});
     throw new Error(`${id} (${TITLES[id]}): ${reason(error)}`);
   }
-  const end = now();
+  const end = last ?? now();
   await main.page.screencast.stop();
   if (pane) await pane.page.screencast.stop();
   const free = await cornerIsFree(main.page);
@@ -213,7 +248,7 @@ async function beat(id: string, person: string | null, url: string, play: (s: Sc
   await main.close();
   await pane?.close();
   beats.push({
-    id, title: TITLES[id]!, clip: main.file, seconds: Math.min(end, seconds(join(OUT, main.file))), waits,
+    id, title: TITLES[id]!, clip: main.file, seconds: Math.min(end, seconds(join(WORK, main.file))), waits,
     ...(pane && { pane: { file: pane.file, from: pane.from, to: pane.to ?? end } }), notes,
   });
   corners[id] = free;
@@ -235,6 +270,18 @@ async function cornerIsFree(page: any): Promise<boolean> {
   }, png);
 }
 
+/** Every one of them wholly inside the picture, and none over another. */
+async function allInFrame(...parts: any[]): Promise<boolean> {
+  const rects: { x: number; y: number; width: number; height: number }[] = [];
+  for (const part of parts) {
+    const r = await part.boundingBox();
+    if (!r || r.x < 0 || r.y < 0 || r.x + r.width > DESK.width || r.y + r.height > DESK.height) return false;
+    if (rects.some((o) => r.x < o.x + o.width && o.x < r.x + r.width && r.y < o.y + o.height && o.y < r.y + r.height)) return false;
+    rects.push(r);
+  }
+  return true;
+}
+
 const box = (content: string) =>
   `<body style="margin:0;font:600 26px system-ui,sans-serif">${content}</body>`;
 
@@ -245,17 +292,19 @@ async function screenshot(id: string, page: any, phone?: any): Promise<void> {
   await canvas.setContent(box(`<img src="${await uri(page)}" style="position:absolute;left:0;top:0">
     ${phone ? `<img src="${await uri(phone)}" width="${PANE.width}" style="position:absolute;left:${PANE.x}px;top:6px;border:6px solid #102a33">` : ""}
     <div style="position:absolute;box-sizing:border-box;left:${FACE.x}px;top:0;width:${FACE.width}px;height:${FACE.height}px;border:4px dashed #b3261e;color:#b3261e;display:grid;place-items:center">face cam</div>`));
-  await canvas.screenshot({ path: join(OUT, `${id}.png`) });
+  await canvas.screenshot({ path: join(WORK, `${id}.png`) });
 }
 
 /** 3 seconds of the real BscScan page, in its own beat page. A bot check is noted, not worked around, and not filmed. */
 async function bscscan(s: Scene, hash: Hash): Promise<void> {
   if (LOCAL) return s.note("no BscScan shot: the local mock chain has no block explorer");
+  const asked = s.now();
   const look = await canvas.context().newPage(); // out of the picture
   const answer = await look.goto(txUrl(hash), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => null);
   const refused = !answer?.ok() || /just a moment|attention required|verify/i.test(await look.title());
   await look.close();
   if (refused) {
+    s.endAt(asked); // the shot is the last of its beat, and asking for it took some seconds
     s.note(`BscScan showed a check to the automated browser: record this shot by hand in a normal window, ${txUrl(hash)}`);
     return;
   }
@@ -287,15 +336,26 @@ async function record(): Promise<void> {
   };
 
   await beat("A1", null, "/", async (s) => {
-    await s.page.getByTestId("plain-card").waitFor();
-    await s.hold(3);
+    const proof = s.page.getByTestId("net-line");
+    const told = (await proof.count()) > 0;
+    if (!told) s.note("no netted run is bundled, so there is no proof line");
+    if (told && !(await allInFrame(s.page.getByTestId("headline"), s.page.getByTestId("plain-card"), s.page.getByTestId("float-card"), proof, s.page.getByTestId("trust-line"))))
+      throw new Error("the headline, both cards, the proof line and the trust line are not all in the picture");
+    await s.hold(4);
     const see = s.page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" });
     if (!(await see.count())) return s.note("no recorded public payment is bundled, so the card shows its example text"), s.hold(3);
     await see.click();
     await readCard(s.page);
+    if (told && !(await allInFrame(card(s.page), proof))) throw new Error("the explorer card covers the proof line");
     await s.hold(3);
     const paid = recordedRuns().flatMap((r) => r.steps).find((x) => x.kind === "plainPay" && x.tx);
     if (paid) await bscscan(s, paid.tx!);
+  }, async (page) => {
+    // Filming starts with the figures on the page, not with "reading". The mock site has no recorded run to show.
+    await page.getByTestId("plain-card").filter({ hasText: /\d+\.\d\d U/ }).waitFor();
+    if (!LOCAL) await page.getByTestId("net-line").waitFor();
+    await page.getByTestId("live-numbers").filter({ hasNotText: "reading" }).waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
   });
 
   await beat("A2", ana, "/app", async (s) => {
@@ -360,24 +420,22 @@ async function record(): Promise<void> {
     // The line the video is built on. It is there only if Ana and Ben share this browser, so stop if it is missing.
     const caption = round.getByTestId("moved-vs-seen").filter({ hasText: "300 in, 80 out, both sealed" }).filter({ hasText: "Only 220 was ever decrypted." });
     await s.wait("the caption", () => caption.waitFor({ timeout: 60_000 }));
-    await s.show(caption);
-    await s.hold(1.5); // the scroll is smooth
-    const seen = await caption.evaluate((el: Element) => {
-      const r = el.getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= innerHeight;
-    });
-    if (!seen) throw new Error("the netted-round caption is outside the picture");
-    s.note(`caption on screen: ${(await caption.innerText()).replace(/\s+/g, " ").trim()}`);
-    await s.hold(5);
     const receipt = round.getByRole("button", { name: /^Sent to Venus/ });
     await s.wait("finding the settlement", () => receipt.waitFor());
+    // The caption at the top and the button that opens the card below it: the click must not scroll the caption away.
+    await caption.evaluate((el: Element) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 24, behavior: "smooth" }));
+    await s.hold(1.5); // the scroll is smooth
+    if (!(await allInFrame(caption, receipt))) throw new Error("the netted-round caption and the settlement's button are not both in the picture");
+    s.note(`caption on screen: ${(await caption.innerText()).replace(/\s+/g, " ").trim()}`);
+    await s.hold(3);
     await receipt.click();
     await readCard(p);
-    await s.hold(4);
+    if (!(await allInFrame(caption, round.getByTestId("round-lines"), card(p)))) throw new Error("the caption and the Venus card are not in one picture");
+    await s.hold(5);
   });
-  await everyonePaid();
+  if (!only) await everyonePaid();
 
-  const { settleTx } = await readRoundTxs(env.pc, d!, ROUND);
+  const settleTx = d && ROUND ? (await readRoundTxs(env.pc, d, ROUND)).settleTx : undefined;
   await beat("A4", ana, "/app", async (s) => {
     const p = s.page;
     const round = p.locator(".round").filter({ hasText: `Round ${ROUND}` }).last();
@@ -547,12 +605,30 @@ async function assemble(): Promise<number> {
   return total;
 }
 
+/** The new clips take the place of the old ones, and the other beats of the recording come back for the cut. */
+function replaceEarlier(): void {
+  for (const file of [`${only}.webm`, `${only}.png`]) renameSync(join(WORK, file), join(OUT, file));
+  rmSync(WORK, { recursive: true, force: true });
+  if (!earlier) return;
+  const [fresh] = beats.splice(0);
+  for (const { faceCamAreaFree, ...b } of earlier.beats) {
+    beats.push(b.id === only ? fresh! : b);
+    if (b.id !== only) corners[b.id] = faceCamAreaFree;
+  }
+}
+
 let failure = "";
 let total = 0;
 try {
   await record();
-  total = await assemble();
-  writeText(join(OUT, "cuts.json"), JSON.stringify({
+  if (only) replaceEarlier();
+  total = !only || earlier ? await assemble() : 0;
+  if (only) {
+    if (earlier) writeText(CUTS, JSON.stringify({
+      ...earlier, totalSeconds: Number(total.toFixed(1)), measured: { ...earlier.measured, ...facts },
+      beats: beats.map((b) => ({ ...b, ...(b.id === only && { recordedAt: new Date().toISOString() }), faceCamAreaFree: corners[b.id] })),
+    }, null, 2) + "\n");
+  } else writeText(CUTS, JSON.stringify({
     chainId: env.CHAIN_ID, simulated: LOCAL, ...(LOCAL && { note: "LOCAL MOCK: a rehearsal of the recording, not the demo" }),
     recordedAt: new Date().toISOString(), site: LOCAL ? "local" : base, round: ROUND, totalSeconds: Number(total.toFixed(1)), measured: facts,
     beats: beats.map((b) => ({ ...b, faceCamAreaFree: corners[b.id] })),
@@ -561,10 +637,11 @@ try {
   failure = reason(error);
 }
 for (const close of closers.reverse()) await Promise.resolve(close()).catch(() => {});
-if (failure) fail(`${failure}\nWhat was recorded so far is in ${shown(OUT)}. Stage a fresh cast before trying again.`);
+if (failure) fail(`${failure}\nWhat was recorded so far is in ${shown(WORK)}. ${only ? "The earlier clips are as they were." : "Stage a fresh cast before trying again."}`);
 const covered = beats.filter((b) => !corners[b.id] && !b.notes.length);
 for (const [k, v] of Object.entries(facts)) say(`measured: ${k}: ${v}`);
-say(`${beats.length} clips and screenshots, demo-cut.mp4 ${total.toFixed(1)} s, in ${shown(OUT)}`);
+if (only && !earlier) finish(`${only} recorded in ${shown(OUT)}. There is no cuts.json beside it, so no cut was made.`);
+say(`${only ? `${only} recorded again; ` : ""}${beats.length} clips and screenshots, demo-cut.mp4 ${total.toFixed(1)} s, in ${shown(OUT)}`);
 if (total > LIMIT) fail(`the cut is longer than ${LIMIT} s`);
 if (covered.length || !existsSync(join(OUT, "demo-cut.mp4"))) fail("the cut is not usable as it is");
-finish(LOCAL ? "LOCAL MOCK rehearsal, not the demo." : "Next: `pnpm demo:stage --resume`");
+finish(only ? "Nothing was sent." : LOCAL ? "LOCAL MOCK rehearsal, not the demo." : "Next: `pnpm demo:stage --resume`");
