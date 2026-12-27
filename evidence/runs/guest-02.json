@@ -1,0 +1,421 @@
+{
+  "schema": "float.evidence/1",
+  "name": "guest-02",
+  "title": "A visitor alone with a guest wallet, on the live site with the hosted keeper",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-27T02:57:22.000Z",
+  "finishedAt": "2026-12-27T03:00:07.000Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Guest 3",
+      "address": "0x03d8B5DA4F49a5B55E94c1BaC43BCC29a5Ca370C",
+      "ours": true,
+      "role": "shared guest wallet, played by our browser test"
+    },
+    {
+      "label": "Keeper",
+      "address": "0x969a8fC18A77289b39f8a7e8Bb28dDe6c9A9B677",
+      "ours": true,
+      "role": "closes, settles and claims rounds"
+    },
+    {
+      "label": "House 1",
+      "address": "0x1f799d91eA6A98201251d89E477F861026c4063d",
+      "ours": true,
+      "role": "house member (ours), seated by the keeper"
+    },
+    {
+      "label": "House 2",
+      "address": "0x8678213432BE3a94Fe76dD07eb78F3EEFf92902F",
+      "ours": true,
+      "role": "house member (ours), seated by the keeper"
+    }
+  ],
+  "steps": [
+    {
+      "kind": "join",
+      "actor": "Guest 3",
+      "tx": "0x9bf5c85f972488217d1b14356702b04e6b9bc6c015aab1d845b8e3711135de04",
+      "block": 150842458,
+      "gasUsed": "1161960",
+      "at": "2026-12-27T02:57:22.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 35,
+      "disclosedByUs": {
+        "joinDollarUnits": "100000000"
+      },
+      "n": 1
+    },
+    {
+      "kind": "close",
+      "actor": "Guest 3",
+      "tx": "0x47cc55446c58fa7b2922dea7563bbc8cd793b4dc0297d849cfb2259f2f834d16",
+      "block": 150842498,
+      "gasUsed": "543083",
+      "at": "2026-12-27T02:57:40.000Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "3"
+      },
+      "hidden": [],
+      "round": 35,
+      "n": 2
+    },
+    {
+      "kind": "settle",
+      "actor": "Keeper",
+      "tx": "0x8336a519d6e50b01a4bae01ac42a29d7d314f5c58920453cc4d5f6e6177d2f6d",
+      "block": 150842536,
+      "gasUsed": "1274136",
+      "at": "2026-12-27T02:57:57.000Z",
+      "expectStatus": "success",
+      "public": {
+        "netSupplyDollarUnits": "129931019"
+      },
+      "hidden": [],
+      "round": 35,
+      "n": 3
+    },
+    {
+      "kind": "claim",
+      "actor": "Guest 3",
+      "tx": "0xeda85ca31e9011b32bfd317e9a655e5e58c7bc563c6e27ebdb595b840ae6353c",
+      "block": 150842542,
+      "gasUsed": "475066",
+      "at": "2026-12-27T02:57:59.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Guest 3"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 35,
+      "n": 4
+    },
+    {
+      "kind": "claim",
+      "actor": "Keeper",
+      "tx": "0xe8dacc078b93f2d65be4795148c9b0326b0311ddbf672e0ee42203a53a98edda",
+      "block": 150842546,
+      "gasUsed": "475066",
+      "at": "2026-12-27T02:58:01.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "House 1"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 35,
+      "n": 5
+    },
+    {
+      "kind": "claim",
+      "actor": "Guest 3",
+      "tx": "0x1feaef7123cc428e34109f109d628f63b8e052368536ddcdeacc924f33c905a7",
+      "block": 150842549,
+      "gasUsed": "29043",
+      "at": "2026-12-27T02:58:03.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "House 1"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 35,
+      "n": 6
+    },
+    {
+      "kind": "claim",
+      "actor": "Guest 3",
+      "tx": "0xe8f4e390ab4e87c01777922e453578ef19fd0a889ce1fd427f28b27472a96992",
+      "block": 150842553,
+      "gasUsed": "475139",
+      "at": "2026-12-27T02:58:04.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "House 2"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 35,
+      "n": 7
+    },
+    {
+      "kind": "leave",
+      "actor": "House 1",
+      "tx": "0x2eac93e42e37c8817fda83d38800eaad14b438896e97a5c8acb27d3b4bc454a5",
+      "block": 150842609,
+      "gasUsed": "1221654",
+      "at": "2026-12-27T02:58:30.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "round": 36,
+      "n": 8
+    },
+    {
+      "kind": "pay",
+      "actor": "Guest 3",
+      "tx": "0xf0fde796a4c7a4f8e290917512a00a4487c5b1695218b552e06e5e27f487f589",
+      "block": 150842612,
+      "gasUsed": "652262",
+      "at": "2026-12-27T02:58:31.000Z",
+      "expectStatus": "success",
+      "public": {
+        "to": "an address nobody has the key of"
+      },
+      "hidden": [
+        "amount paid"
+      ],
+      "disclosedByUs": {
+        "payDollarUnits": "10000000"
+      },
+      "n": 9
+    },
+    {
+      "kind": "join",
+      "actor": "House 2",
+      "tx": "0x92d1357ca60ec14875e369ee13e8b8f248a4bcd83caec85036442fc6b5825050",
+      "block": 150842635,
+      "gasUsed": "1187402",
+      "at": "2026-12-27T02:58:41.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 36,
+      "n": 10
+    },
+    {
+      "kind": "leave",
+      "actor": "Guest 3",
+      "tx": "0x04cfcbf2c4ec0320cfd2d82c2689f2218ca0ed3b9fb94c3b1761f3c3fa2479d3",
+      "block": 150842645,
+      "gasUsed": "984871",
+      "at": "2026-12-27T02:58:46.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount leaving"
+      ],
+      "round": 36,
+      "n": 11
+    },
+    {
+      "kind": "close",
+      "actor": "Guest 3",
+      "tx": "0xaa99c13158468f56ca70198b98eb3e042987ccd52ba7ee9b9443b17e0f955712",
+      "block": 150842683,
+      "gasUsed": "543083",
+      "at": "2026-12-27T02:59:03.000Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "3"
+      },
+      "hidden": [],
+      "round": 36,
+      "n": 12
+    },
+    {
+      "kind": "pay",
+      "actor": "House 1",
+      "tx": "0xde8ada1130f7056abc47eb584f3a04eabe5d78d500e6354bba559c78928fcff5",
+      "block": 150842699,
+      "gasUsed": "611332",
+      "at": "2026-12-27T02:59:10.000Z",
+      "expectStatus": "success",
+      "public": {
+        "to": "Guest 3"
+      },
+      "hidden": [
+        "amount paid"
+      ],
+      "n": 13
+    },
+    {
+      "kind": "settle",
+      "actor": "Keeper",
+      "tx": "0x544d925127804c778226a659cdab081a4a31383860de2059083148bd5aadec15",
+      "block": 150842721,
+      "gasUsed": "1253335",
+      "at": "2026-12-27T02:59:20.000Z",
+      "expectStatus": "success",
+      "public": {
+        "netRedeemShareUnits": "70908213"
+      },
+      "hidden": [],
+      "round": 36,
+      "n": 14
+    },
+    {
+      "kind": "claim",
+      "actor": "Guest 3",
+      "tx": "0x690a43005dddfd625c174ab4f880fc67c9c0de7ad4f46409326635c3f5554aa9",
+      "block": 150842729,
+      "gasUsed": "475139",
+      "at": "2026-12-27T02:59:24.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Guest 3"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 36,
+      "n": 15
+    },
+    {
+      "kind": "claim",
+      "actor": "Keeper",
+      "tx": "0x1b32f8cd3f85c6a626456b67767491265650b23280a64822e79103202fdad568",
+      "block": 150842730,
+      "gasUsed": "475139",
+      "at": "2026-12-27T02:59:25.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "House 1"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 36,
+      "n": 16
+    },
+    {
+      "kind": "claim",
+      "actor": "Guest 3",
+      "tx": "0x6b2676c16cda1a7d46461dca160084b96570462c7c567efab9794622ca69a5f2",
+      "block": 150842735,
+      "gasUsed": "475066",
+      "at": "2026-12-27T02:59:27.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "House 2"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 36,
+      "n": 17
+    },
+    {
+      "kind": "cashOutRequest",
+      "actor": "Guest 3",
+      "tx": "0x15455a40e0fe7d5b066da07d5b2a8e0d7c21e4ee95787b46bd3dd1d9b98caff3",
+      "block": 150842796,
+      "gasUsed": "581724",
+      "at": "2026-12-27T02:59:54.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount, until the next step"
+      ],
+      "n": 18
+    },
+    {
+      "kind": "cashOutFinalize",
+      "actor": "Guest 3",
+      "tx": "0xe7c5bf9c265c96c77dfb031f78127dc78cdfbc5ce5f4bdd6f3ca6738c67a78dd",
+      "block": 150842824,
+      "gasUsed": "424651",
+      "at": "2026-12-27T03:00:07.000Z",
+      "expectStatus": "success",
+      "public": {
+        "cashOutDollarUnits": "25000000"
+      },
+      "hidden": [],
+      "n": 19
+    }
+  ],
+  "rounds": [
+    {
+      "id": 35,
+      "members": [
+        "0x1f799d91eA6A98201251d89E477F861026c4063d",
+        "0x8678213432BE3a94Fe76dD07eb78F3EEFf92902F",
+        "0x03d8B5DA4F49a5B55E94c1BaC43BCC29a5Ca370C"
+      ],
+      "direction": "supply",
+      "net": "129931019",
+      "unit": "dollar",
+      "settleTx": "0x8336a519d6e50b01a4bae01ac42a29d7d314f5c58920453cc4d5f6e6177d2f6d",
+      "venusAmountRaw": "129931019000000000000"
+    },
+    {
+      "id": 36,
+      "members": [
+        "0x1f799d91eA6A98201251d89E477F861026c4063d",
+        "0x8678213432BE3a94Fe76dD07eb78F3EEFf92902F",
+        "0x03d8B5DA4F49a5B55E94c1BaC43BCC29a5Ca370C"
+      ],
+      "direction": "redeem",
+      "net": "70908213",
+      "unit": "share",
+      "settleTx": "0x544d925127804c778226a659cdab081a4a31383860de2059083148bd5aadec15",
+      "venusAmountRaw": "71000559229928327068"
+    }
+  ],
+  "checks": [
+    {
+      "name": "round 35: closed and settled",
+      "pass": true,
+      "detail": "closed by Guest 3, settled by Keeper, 35 s after the visitor's own transaction"
+    },
+    {
+      "name": "round 35: every member was paid out",
+      "pass": true,
+      "detail": "3 of 3"
+    },
+    {
+      "name": "round 36: closed and settled",
+      "pass": true,
+      "detail": "closed by Guest 3, settled by Keeper, 34 s after the visitor's own transaction"
+    },
+    {
+      "name": "round 36: every member was paid out",
+      "pass": true,
+      "detail": "3 of 3"
+    },
+    {
+      "name": "25.00 public dollars arrived",
+      "pass": true,
+      "detail": "25.00 U"
+    }
+  ],
+  "notes": "Written from the chain after a browser test on the live site. The visitor was that test, with nobody else acting; the keeper and the house ran in GitHub Actions. Decryptions leave no transaction, so they are not listed. What the house wallets joined and left with is not disclosed here."
+}

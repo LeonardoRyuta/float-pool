@@ -105,3 +105,8 @@
 {"at":"2026-12-27T02:20:24.063Z","what":"beat A8, whole test","seconds":54.1,"ok":true}
 {"at":"2026-12-27T02:20:24.812Z","what":"beat A9, whole test","seconds":0.7,"ok":true}
 {"at":"2026-12-27T02:20:25.066Z","what":"beat A9, whole test","seconds":0.2,"ok":true}
+{"at":"2026-12-27T02:50:26.179Z","what":"Show my balance to the figures on screen","seconds":9.9,"ok":true}
+{"at":"2026-12-27T02:50:57.853Z","what":"Show my balance to the figures on screen","seconds":8.3,"ok":true}
+{"at":"2026-12-27T02:56:17.868Z","what":"lone visitor, page load to own balance","seconds":null,"ok":false}
+{"at":"2026-12-27T02:56:59.672Z","what":"Show my balance to the figures on screen","seconds":8.3,"ok":true}
+{"at":"2026-12-27T03:00:16.576Z","what":"lone visitor, page load to own balance","seconds":88.4,"ok":true}

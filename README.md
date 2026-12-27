@@ -18,13 +18,13 @@ Float pools dollars into Venus, so members earn its interest and can pay each ot
 | Private dollars (cU) | [`0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5`](https://testnet.bscscan.com/address/0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5) | [exact match](https://repo.sourcify.dev/97/0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5) |
 | Pool shares (cvU) | [`0xe8c123a9261dcfad751a9fc935a9c167f8289ccf`](https://testnet.bscscan.com/address/0xe8c123a9261dcfad751a9fc935a9c167f8289ccf) | [exact match](https://repo.sourcify.dev/97/0xe8c123a9261dcfad751a9fc935a9c167f8289ccf) |
 
-**Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. [`netted-02.json`](evidence/runs/netted-02.json) is the same sum with four members, played through the page. All wallets in them are ours.
+**Recorded runs.** Every one is a list of real transactions in [`evidence/runs/`](evidence/runs); `pnpm verify:run evidence/runs/netted-01.json --observer` checks one against the chain and prints what an outsider can work out from it. [`netted-04.json`](evidence/runs/netted-04.json) is the same sum with four members, played through the page by our browser test. All wallets in them are ours.
 
 ### Try it in two minutes
 
 1. **Watch, 30 seconds:** [the replay](https://leonardoryuta.github.io/float-pool/#/replay) fetches the transactions of our recorded runs from the chain and compares them with the files in this repository.
 2. **Do it, a minute and a half to your own balance:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet". It is a test wallet of ours that already holds test BNB, private dollars and a balance in the pool. Join with 100, or pay another guest wallet at once.
-3. Two house wallets of ours sit in the open round, so you are its third member. Our keeper closes and settles it: in our one recorded visit to this site the round settled 25 seconds after the join ([`guest-01.json`](evidence/runs/guest-01.json)). If a round has just closed, allow a minute more, because the house takes its seats again and a round stays open for at least 45 seconds. If the keeper is between two jobs, or out of test BNB, "Finish this round" lets you do it yourself.
+3. Two house wallets of ours sit in the open round, so you are its third member. While our keeper runs it closes and settles the round, or you press the button first: in our two recorded visits to this site the round settled 25 and 35 seconds after the join ([`guest-01.json`](evidence/runs/guest-01.json), [`guest-02.json`](evidence/runs/guest-02.json)). If a round has just closed, allow a minute more, because the house takes its seats again and a round stays open for at least 45 seconds. If the keeper is off ([it can be](#what-is-running-and-when-it-stops)), "Finish this round" lets you do it yourself, as long as three members are in it; if they are not, the page says so and points to the replay.
 4. Open your balance, pay someone, or cash out. "What an outsider sees" is beside it all the time.
 
 You can also connect your own wallet with a little test BNB (our test visitor used about 0.0007 for a first join, a payment and a leave).
@@ -52,7 +52,7 @@ pnpm install --frozen-lockfile
 pnpm build && pnpm preview    # leave VITE_FLOAT_CHAIN unset; opens on http://localhost:4173/
 ```
 
-Measured in this build on BSC testnet, 2026-12-26: a closed round settles in 19 s (median of 8, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
+Measured in this build on BSC testnet, 2026-12-26 and 27: a closed round settles in 19 s (median of 9, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
 
 ## The problem
 

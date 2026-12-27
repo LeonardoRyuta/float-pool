@@ -1,0 +1,418 @@
+{
+  "schema": "float.evidence/1",
+  "name": "staged-06",
+  "title": "Four people join, then a sealed payment (test cast 7)",
+  "chainId": 97,
+  "simulated": false,
+  "startedAt": "2026-12-27T03:05:29.000Z",
+  "finishedAt": "2026-12-27T03:10:50.000Z",
+  "deployment": {
+    "generation": 2,
+    "purpose": "main",
+    "label": "Float pool",
+    "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+    "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+    "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+    "underlying": "0x180Bc1a9843A65D4116e44886FD3558515a56A49",
+    "vToken": "0x93969F17d4c1C7B22000eA26D5C2766E0f616D90",
+    "deployBlock": 150736800,
+    "deployedAt": "2026-12-26T13:44:07.621Z",
+    "deployTxs": [
+      "0x83f98f38fd89a0cd5551fbcbb7399df47f2ac2672287b43258b320a872285945",
+      "0x0811b2a624959ce1e1183b3e07452c6efb7f1aa0253f5b6c0ed83bb09f8cc377",
+      "0x04e2b0b0aca7ecffec73bb22a357d0146da1a47c7021d69211a69355d587fb05",
+      "0xc7ffeaa1c7bec969933b690e5a4536d8fe00a1e0c5f981bf70008b5fa77f2346",
+      "0x98bdb5fa9aacf94f6b8d138c67bd43e3cd8f92367411afc7eb374fec1ae8e40d"
+    ],
+    "minMembers": 3,
+    "rescueDelay": 3600,
+    "bufferPpm": 20,
+    "verified": true
+  },
+  "wallets": [
+    {
+      "label": "Ana",
+      "address": "0x17788CC8eB4e9e3dB8412bDb74cF08D74B809Eff",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Ben",
+      "address": "0x357b398C6d1A24a46D6b246E563Ea8aBF77280c0",
+      "ours": true,
+      "team": "Team 1",
+      "role": "gets paid; holds gas only, never joins"
+    },
+    {
+      "label": "Cy",
+      "address": "0x82bc64211c0FdB804Db5A39751A9B38936fDd775",
+      "ours": true,
+      "team": "Team 1",
+      "role": "member"
+    },
+    {
+      "label": "Dee",
+      "address": "0xDe6dcbDF918226a0B8576dc391353cD61574595f",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    },
+    {
+      "label": "Eli",
+      "address": "0x74533cC861C49802aD913649710c4054037815AB",
+      "ours": true,
+      "team": "Team 2",
+      "role": "member"
+    },
+    {
+      "label": "Deployer",
+      "address": "0xEc0164163B401837543d433bF28e6691aBfc7df1",
+      "ours": true,
+      "role": "deploys contracts and funds the other wallets"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "kind": "faucet",
+      "actor": "Ana",
+      "tx": "0x7aeea299db904f449921ddb69239bc95e8c39164643b4affb689fae7d0ee2a39",
+      "block": 150843537,
+      "gasUsed": "50672",
+      "at": "2026-12-27T03:05:29.000Z",
+      "expectStatus": "success",
+      "public": {
+        "faucetDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 2,
+      "kind": "wrap",
+      "actor": "Ana",
+      "tx": "0x9987ed3d0201276db87b5014d7f3d41e3c5d141f9c4bdeb5e221834ae8b8b4ab",
+      "block": 150843562,
+      "gasUsed": "401737",
+      "at": "2026-12-27T03:05:40.000Z",
+      "expectStatus": "success",
+      "public": {
+        "wrappedDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 3,
+      "kind": "join",
+      "actor": "Ana",
+      "tx": "0xa59e64bdda55ab698a75c86719635367deab13b3eea5a0a3fa0ea4ee067b372a",
+      "block": 150843615,
+      "gasUsed": "1221614",
+      "at": "2026-12-27T03:06:04.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 38,
+      "disclosedByUs": {
+        "joinDollarUnits": "120000000"
+      }
+    },
+    {
+      "n": 4,
+      "kind": "faucet",
+      "actor": "Cy",
+      "tx": "0x07c74d984219bf98feb6c44bfc44737ab81efce9e8904e73df2c8cafed348852",
+      "block": 150843629,
+      "gasUsed": "50672",
+      "at": "2026-12-27T03:06:10.000Z",
+      "expectStatus": "success",
+      "public": {
+        "faucetDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 5,
+      "kind": "wrap",
+      "actor": "Cy",
+      "tx": "0xee3dbf560d0d7c5822c57f3950b76d450edfb04211f3a2e8832789ffcd67e20a",
+      "block": 150843656,
+      "gasUsed": "401737",
+      "at": "2026-12-27T03:06:22.000Z",
+      "expectStatus": "success",
+      "public": {
+        "wrappedDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 6,
+      "kind": "join",
+      "actor": "Cy",
+      "tx": "0xfc3b274d688557507d995a17dca13c6461c7c57366ede71c6c97db3e21dd54ba",
+      "block": 150843704,
+      "gasUsed": "1161972",
+      "at": "2026-12-27T03:06:44.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 38,
+      "disclosedByUs": {
+        "joinDollarUnits": "90000000"
+      }
+    },
+    {
+      "n": 7,
+      "kind": "faucet",
+      "actor": "Dee",
+      "tx": "0xbc11c9281cf9a971f2b7bc35ac4f541e517d77b9c944db84077a11cad07e44ba",
+      "block": 150843718,
+      "gasUsed": "50672",
+      "at": "2026-12-27T03:06:50.000Z",
+      "expectStatus": "success",
+      "public": {
+        "faucetDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 8,
+      "kind": "wrap",
+      "actor": "Dee",
+      "tx": "0x13fffa57e203b70311bdd0815bf96f7e6331cd64fb874c773e1e23858d5bb750",
+      "block": 150843743,
+      "gasUsed": "401737",
+      "at": "2026-12-27T03:07:02.000Z",
+      "expectStatus": "success",
+      "public": {
+        "wrappedDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 9,
+      "kind": "join",
+      "actor": "Dee",
+      "tx": "0xf0858660946fb66d4f2ce4f78584c5296511a8bfdc731bbdae04dc1f198798ef",
+      "block": 150843792,
+      "gasUsed": "1161972",
+      "at": "2026-12-27T03:07:24.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 38,
+      "disclosedByUs": {
+        "joinDollarUnits": "200000000"
+      }
+    },
+    {
+      "n": 10,
+      "kind": "faucet",
+      "actor": "Eli",
+      "tx": "0x4de848b6c79f133ac34368efbb543964ecf3f4f4ee315303d50738eefbe224af",
+      "block": 150843806,
+      "gasUsed": "50672",
+      "at": "2026-12-27T03:07:30.000Z",
+      "expectStatus": "success",
+      "public": {
+        "faucetDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 11,
+      "kind": "wrap",
+      "actor": "Eli",
+      "tx": "0x53779e177ac04f1bce9f29fe8f757f4728c932a7271dad61be7082c96cfa31bf",
+      "block": 150843822,
+      "gasUsed": "401737",
+      "at": "2026-12-27T03:07:37.000Z",
+      "expectStatus": "success",
+      "public": {
+        "wrappedDollarUnits": "1000000000"
+      },
+      "hidden": []
+    },
+    {
+      "n": 12,
+      "kind": "join",
+      "actor": "Eli",
+      "tx": "0x12ca267c632173de127302afc9bfc639ea75e32629df2056c5976dfd25ea1310",
+      "block": 150843872,
+      "gasUsed": "1161948",
+      "at": "2026-12-27T03:08:00.000Z",
+      "expectStatus": "success",
+      "public": {},
+      "hidden": [
+        "amount joined"
+      ],
+      "round": 38,
+      "disclosedByUs": {
+        "joinDollarUnits": "140000000"
+      }
+    },
+    {
+      "n": 13,
+      "kind": "close",
+      "actor": "Deployer",
+      "tx": "0x5806dd0c5e879f938e4d253458210a8afd2230cd30535d6b38a3fb776eabafa5",
+      "block": 150843883,
+      "gasUsed": "558598",
+      "at": "2026-12-27T03:08:05.000Z",
+      "expectStatus": "success",
+      "public": {
+        "members": "4"
+      },
+      "hidden": [],
+      "round": 38
+    },
+    {
+      "n": 14,
+      "kind": "settle",
+      "actor": "Deployer",
+      "tx": "0x6c7b9ed5ea7e6955eb90b8516d7c044f5f8b0c0aebf04a8e7be2910ce46994ac",
+      "block": 150843923,
+      "gasUsed": "1274124",
+      "at": "2026-12-27T03:08:23.000Z",
+      "expectStatus": "success",
+      "public": {
+        "netSupplyDollarUnits": "550000000"
+      },
+      "hidden": [],
+      "round": 38
+    },
+    {
+      "n": 15,
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0x8aab8f91b8f040e241d15b9e8f8422f1dd2f076f7cd4921cc5edc94cb55b1363",
+      "block": 150843937,
+      "gasUsed": "498923",
+      "at": "2026-12-27T03:08:30.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Ana"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 38
+    },
+    {
+      "n": 16,
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0x8c78f4f2b3a5c0fdbca74ae79860b0a4aa8b54259028a7bd8f1b58e5a7e84a13",
+      "block": 150843950,
+      "gasUsed": "498923",
+      "at": "2026-12-27T03:08:35.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Cy"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 38
+    },
+    {
+      "n": 17,
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0xf19ff6ef30f96283b926f16d2e9c9d616f963a1f879322bee27a60ef534f862f",
+      "block": 150843963,
+      "gasUsed": "498923",
+      "at": "2026-12-27T03:08:41.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Dee"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 38
+    },
+    {
+      "n": 18,
+      "kind": "claim",
+      "actor": "Deployer",
+      "tx": "0xbe27df0b0e4798ca9ad92689f0bc642af5722ccce8b462e9c2f37c467b3bb9f6",
+      "block": 150843977,
+      "gasUsed": "498923",
+      "at": "2026-12-27T03:08:48.000Z",
+      "expectStatus": "success",
+      "public": {
+        "member": "Eli"
+      },
+      "hidden": [
+        "amount paid out"
+      ],
+      "round": 38
+    },
+    {
+      "n": 19,
+      "kind": "pay",
+      "actor": "Ana",
+      "tx": "0x6d86922fdf85513963c7685c18b5df9c950e01050c9206b0602abb95bca1ab3e",
+      "block": 150844248,
+      "gasUsed": "652274",
+      "at": "2026-12-27T03:10:50.000Z",
+      "expectStatus": "success",
+      "public": {
+        "to": "Ben"
+      },
+      "hidden": [
+        "amount paid"
+      ],
+      "disclosedByUs": {
+        "payDollarUnits": "80000000"
+      }
+    }
+  ],
+  "rounds": [
+    {
+      "id": 38,
+      "members": [
+        "0x17788CC8eB4e9e3dB8412bDb74cF08D74B809Eff",
+        "0x82bc64211c0FdB804Db5A39751A9B38936fDd775",
+        "0xDe6dcbDF918226a0B8576dc391353cD61574595f",
+        "0x74533cC861C49802aD913649710c4054037815AB"
+      ],
+      "direction": "supply",
+      "net": "550000000",
+      "unit": "dollar",
+      "settleTx": "0x6c7b9ed5ea7e6955eb90b8516d7c044f5f8b0c0aebf04a8e7be2910ce46994ac",
+      "venusAmountRaw": "550000000000000000000",
+      "movedTotalDisclosed": "550000000"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Venus was supplied 550.00",
+      "pass": true,
+      "detail": "550.00 U"
+    },
+    {
+      "name": "Ben made nothing private",
+      "pass": true,
+      "detail": "0.00 U"
+    },
+    {
+      "name": "our amounts add up to the public net",
+      "pass": true,
+      "detail": "550.00 in and out, Venus saw 550.00"
+    },
+    {
+      "name": "every member was paid out",
+      "pass": true,
+      "detail": "4 of 4"
+    }
+  ],
+  "notes": "Written from the chain after the browser test that sent these transactions. Decryptions leave no transaction, so they are not listed."
+}

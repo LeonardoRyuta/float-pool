@@ -323,7 +323,9 @@ test.describe("golden path", () => {
     if (interest) expect(Math.abs(cents(interest[0]) - (now - 500))).toBeLessThanOrEqual(0.0101);
     else {
       expect(now - 500).toBeLessThanOrEqual(0.0101);
-      expect(text).toContain("No interest to show yet.");
+      const part = /Interest so far: (0\.\d{4}) U, less than one cent\./.exec(text);
+      if (part) expect(Math.abs(Number(part[1]) - (now - 500))).toBeLessThanOrEqual(0.0051); // "Now" is rounded to cents
+      else expect(text).toContain("No interest to show yet.");
       expect(text).toContain(LOCAL ? "This mock market pays none by itself." : "At today's Venus rate");
     }
     await picture(fay, "A7", "position", "Fay presses Show my balance", [own]);
