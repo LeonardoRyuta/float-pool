@@ -21,7 +21,7 @@ export function chooseRoute(route: "nym" | "direct") {
 
 export type RouteState = {
   phase: "loading" | "connecting" | "checking" | "ready" | "failed" | "silent";
-  /** Which exit of the mixnet this is, counted from the last one that worked. */
+  /** Which try this is, counted from the last connection that worked. */
   attempt: number;
   since: number;
   /** Milliseconds from the start of loading until the tunnel stood. */
@@ -46,6 +46,7 @@ const KEEP = 2_000;
 let flows: Flow[] = [];
 let lastAnswer = Date.now();
 let unanswered = 0;
+let largeLost = 0; // in a row, of requests larger than one network packet
 let dead = false; // Nym's client says so: only a reload helps
 let news: ReturnType<typeof setTimeout> | undefined;
 function onFlow(flow: Flow) {
@@ -53,24 +54,27 @@ function onFlow(flow: Flow) {
   else if (flow.via === "mixnet") {
     if (flow.error) unanswered++;
     else [lastAnswer, unanswered] = [Date.now(), 0];
+    if (flow.up > 1_300) largeLost = flow.error ? largeLost + 1 : 0;
   }
   if (flows.length > KEEP) flows = flows.slice(-KEEP);
   news ??= setTimeout(() => {
     news = undefined;
-    const silent = unanswered >= 3 && Date.now() - lastAnswer > 60_000;
+    const silent = largeLost >= 2 || (unanswered >= 3 && Date.now() - lastAnswer > 60_000);
     change({ flows: [...flows], ...(state.phase === "ready" && silent && { phase: "silent" }), ...(state.phase === "silent" && !silent && !dead && { phase: "ready" }) });
   }, 250);
 }
 
 const PROBE = { method: "POST", headers: { "content-type": "application/json" }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' };
-const PROBE_MS = 30_000;
+/** The same question, padded with blanks to more than two network packets: some exits let only small requests through. */
+const LARGE_PROBE = { ...PROBE, body: PROBE.body.padEnd(4_000) };
+const PROBE_MS = 25_000;
 
 let tunnel: Promise<Fetch> | undefined;
 /**
- * Loads Nym's client (6.5 MB compressed) and opens the tunnel, once: the client can do it only once in a page. Now and then
- * it picks an exit that accepts the connection and then passes nothing on. So the tunnel counts as ready when the chain's
- * node has answered through it; without an answer the page reloads by itself for another exit, a few times. That is never a
- * way back to a direct connection.
+ * Loads Nym's client (6.5 MB compressed) and opens the tunnel, once: the client can do it only once in a page. It picks a
+ * gateway and an exit by chance. Now and then the gateway is down, or the exit passes nothing on, or only small requests.
+ * So the tunnel counts as ready when the chain's node has answered a large request through it. If that fails the page
+ * reloads by itself for others, a few times. That is never a way back to a direct connection.
  */
 function mix(): Promise<Fetch> {
   return (tunnel ??= (async () => {
@@ -79,16 +83,8 @@ function mix(): Promise<Fetch> {
       const { mixFetch, setupMixTunnel, getTunnelState } = await import("@nymproject/mix-fetch");
       change({ phase: "connecting" });
       await setupMixTunnel();
-      const setupMs = Math.round(performance.now() - started);
-      change({ phase: "checking", setupMs });
-      try {
-        await mixFetch(WEB_RPCS_97[0]!, { ...PROBE, signal: AbortSignal.timeout(PROBE_MS) });
-      } catch (error) {
-        if (state.attempt >= ATTEMPTS) throw new Error(`${ATTEMPTS} exits in a row passed nothing on`, { cause: error });
-        sessionStorage.setItem(TRIED, String(state.attempt));
-        location.reload();
-        return await new Promise<never>(() => {});
-      }
+      change({ phase: "checking", setupMs: Math.round(performance.now() - started) });
+      await mixFetch(WEB_RPCS_97[0]!, { ...LARGE_PROBE, signal: AbortSignal.timeout(PROBE_MS) });
       sessionStorage.removeItem(TRIED);
       lastAnswer = Date.now();
       change({ phase: "ready" });
@@ -99,8 +95,13 @@ function mix(): Promise<Fetch> {
       }, 5_000);
       return mixFetch as Fetch;
     } catch (error) {
+      if (state.attempt < ATTEMPTS) {
+        sessionStorage.setItem(TRIED, String(state.attempt));
+        location.reload();
+        return await new Promise<never>(() => {});
+      }
       sessionStorage.removeItem(TRIED);
-      change({ phase: "failed", problem: String((error as Error)?.message ?? error).slice(0, 200) });
+      change({ phase: "failed", problem: `${ATTEMPTS} tries, the last one: ${String((error as Error)?.message ?? error).slice(0, 160)}` });
       throw error;
     }
   })());

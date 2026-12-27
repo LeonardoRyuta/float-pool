@@ -85,10 +85,10 @@ export function NetworkStrip() {
         {phase === "loading" && `Loading Nym's client, 6.5 MB: ${seconds} s.`}
         {phase === "connecting" && `Connecting to the Nym mixnet: ${seconds} s. The figures below come once it stands.`}
         {phase === "checking" && `Connected; waiting for the first answer from the chain's node: ${seconds} s.`}
-        {starting && attempt > 1 && ` This is exit ${attempt}: the one before passed nothing on, so the page reloaded to try another.`}
+        {starting && attempt > 1 && ` This is try ${attempt}: the last connection did not work, so the page reloaded to take another.`}
         {phase === "ready" && `${through} ${through === 1 ? "answer" : "answers"} came through the Nym mixnet. The browser blocks direct connections to the chain's nodes and to Zama.`}
         {phase === "failed" && `There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. (${problem})`}
-        {phase === "silent" && "The Nym mixnet has stopped answering. This page has not switched to a direct connection. If you were sending something, look at your activity before you send it again."}
+        {phase === "silent" && "The Nym mixnet has stopped passing this page's requests on. This page has not switched to a direct connection. If you were sending something, look at your activity before you send it again."}
       </p>
       {stopped && (
         <p className="buttons">
