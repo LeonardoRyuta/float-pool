@@ -19,6 +19,7 @@ import { askForFigures, houseOf, isZero, useFigures } from "../actions/figures";
 import { useRecord } from "../actions/member";
 import { whyNotOpened } from "../actions/session";
 import { useWaitingRounds } from "../round/next";
+import { listRounds } from "../round/status";
 
 type Own = { principal: bigint; since: number; joinTx?: Hash };
 
@@ -230,7 +231,7 @@ export function BalanceCard({ second }: { second?: boolean }) {
         </ul>
       )}
       {waiting.length > 0 && !stale && (
-        <p className="hint" data-testid="bal-waiting">Not counted here: what you have waiting in round {waiting.join(" and ")}.</p>
+        <p className="hint" data-testid="bal-waiting">Not counted here: what you have waiting in {listRounds(waiting)}.</p>
       )}
       {open && !updating && <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />}
       {stale && <p className="hint">These are the figures from before the last change. The new ones are being opened.</p>}

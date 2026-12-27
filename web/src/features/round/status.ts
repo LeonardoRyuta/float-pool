@@ -25,8 +25,8 @@ export type Facts = {
   house?: boolean;
   /** Seconds, by the chain's clock, since the last thing that happened to this round there: its close or its settlement. For an open round, since the one before it closed. */
   since?: number;
-  /** Newer rounds have closed after it. */
-  passed?: boolean;
+  /** How many newer rounds have closed after it. */
+  passed?: number;
   /** When rescue begins, as a time of day. */
   rescueAt?: string;
   /** Members whose money is still in the round. Undefined while that is not read. */
@@ -66,8 +66,11 @@ export const RECENT_S = 60;
 export const SLOW_S = 120;
 const LONG_AGO_S = 600;
 export const span = (s: number) =>
-  s < 90 ? `${Math.max(0, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`;
+  s < 0.5 ? "a moment" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`;
 const plural = (n: number, one: string, many: string) => `${n} more ${n === 1 ? one : many}`;
+const memberCount = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
+/** "round 4", "rounds 4 and 5", "rounds 4, 5 and 7" */
+export const listRounds = (ids: number[]) => (ids.length === 1 ? `round ${ids[0]}` : `rounds ${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`);
 
 export function phaseOf(f: Facts): Phase {
   if (f.state === "open") return f.members >= f.minMembers ? "ready" : "filling";
@@ -80,6 +83,11 @@ export function phaseOf(f: Facts): Phase {
 
 /** Can somebody press a button that moves this round on? */
 export const unfinished = (s: Status) => ["ready", "closed", "asking", "answered", "refused", "late", "unpaid"].includes(s.phase);
+/**
+ * Does it come before any talk of a new round? One that only has payouts left does so for whoever is still owed, and for the
+ * minute in which they are likely to happen; not for everybody for as long as one stays unpaid.
+ */
+export const comesFirst = (s: Status, owed: boolean) => unfinished(s) && (s.phase !== "unpaid" || owed || s.recent || s.busy);
 
 const REFUSED: Record<Refusal["reason"], string> = {
   VenusError: "Venus refused the transfer",
@@ -100,14 +108,14 @@ export function statusOf(f: Facts): Status {
   const chain = (fact: string) => `chain: ${fact}`;
   const page = (fact: string) => `this page: ${fact}`;
   const base = { busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
-  const act = (action: Action): Action => (viewer === "visitor" && action ? "wallet" : action);
+  const act = (action: Action): Action => (viewer === "visitor" && action ? (f.own ? null : "wallet") : action); // at work already after "Disconnect"
   const working = f.own?.step === "closing" || f.own?.step === "paying";
 
   switch (phase) {
     case "filling":
       return {
         ...base, phase,
-        headline: mine ? `You are in round ${id}.` : `Round ${id} has ${n} of ${f.minMembers} members.`,
+        headline: mine ? `You are in round ${id}.` : `Round ${id} has ${n} of ${memberCount(f.minMembers)}.`,
         detail: mine
           ? `It needs ${plural(missing, "member", "members")} to close, and nothing happens until then. You can take your part back at any time.`
           : missing <= 1
@@ -125,7 +133,7 @@ export function statusOf(f: Facts): Status {
         detail: working
           ? "It is closing it now."
           : join(
-              `It has ${n} members, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`,
+              `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`,
               press,
             ),
         action: act("finish"),
@@ -138,7 +146,7 @@ export function statusOf(f: Facts): Status {
         ...base, phase,
         headline: mine ? `Round ${id} is closed. Next: finish it.` : `Round ${id} is closed and waits for someone to finish it.`,
         detail: join(
-          `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled${f.passed ? ", though newer rounds have closed since" : ""}.`.replace("  ", " "),
+          `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled${f.passed ? `, though ${f.passed === 1 ? "a newer round has" : "newer rounds have"} closed since` : ""}.`.replace("  ", " "),
           recent ? "Whoever closed it may go on and settle it; anyone else can finish it as well." : "Anyone can finish it, and then everyone in it is paid out.",
           keeper && `${keeper.trim()}.`,
           rescueLater, press,
@@ -147,7 +155,7 @@ export function statusOf(f: Facts): Status {
         net: "Net: not on the chain yet. Whoever finishes the round asks Zama's key network for it.",
         outside: "closed, not settled yet",
         steps: { done: 2, now: "Next: work out the difference", spinner: false },
-        because: [chain("rounds(id).state is 1, closedAt against the latest block, deadline ahead"), ...(f.passed ? [chain("currentRound is two or more ahead of it")] : []), chain("the net's two handles are marked decryptable by close(), and settle() is open to anyone"), "not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said"],
+        because: [chain("rounds(id).state is 1, closedAt against the latest block, deadline ahead"), ...(f.passed ? [chain(`currentRound is ${f.passed + 1} ahead of it`)] : []), chain("the net's two handles are marked decryptable by close(), and settle() is open to anyone"), "not observable: whether somebody has asked for the net, has it, or was refused; so none of that is said"],
       };
     }
     case "asking": {
@@ -156,7 +164,7 @@ export function statusOf(f: Facts): Status {
         ...base, phase, busy: true,
         headline: `This page is finishing round ${id}.`,
         detail: `It has been asking for the difference for ${span(f.own!.seconds)}; Zama's key network has to answer.`,
-        ...(slow && { slow: join(`There is no answer yet${f.usual ? `, and recent rounds took ${span(f.usual)} from closing to settling` : ""}.`, "The members' money stays in the pool.", rescueLater) }),
+        ...(slow && { slow: join(`There is no answer yet${f.usual ? `, and the median from closing to settling has been ${span(f.usual)} lately` : ""}.`, "The members' money stays in the pool.", rescueLater) }),
         action: act("finish"),
         net: "Net: this page has asked for it and has no answer yet.",
         outside: "closed, not settled yet",
@@ -227,7 +235,7 @@ export function statusOf(f: Facts): Status {
         ...settled, busy: working,
         headline: `Round ${id} is settled.`,
         detail: join(
-          `${n - f.unpaid!} of ${n} members paid out${mine ? (f.owed ? "; yours is still to come" : ", you among them") : ""}.`,
+          `${n - f.unpaid!} of ${memberCount(n)} paid out${mine ? (f.owed ? "; yours is still to come" : ", you among them") : ""}.`,
           working
             ? "This page is paying out the rest now."
             : `${recent ? "Whoever settled it may go on and pay out the rest; anyone else can do it as well" : "The rest waits until someone pays it out, and anyone can"}: one press pays everyone.`,
@@ -247,6 +255,8 @@ export type Seen = {
   status: Status;
   /** This wallet is a member. */
   mine: boolean;
+  /** This wallet's money is still in it. */
+  owed: boolean;
   /** The round that is open now. */
   current?: boolean;
   /** It is over, and its member has not looked at the result yet. */
@@ -255,20 +265,19 @@ export type Seen = {
 export type Pick = { id: number; /** Said besides: other rounds that wait. */ also: string };
 
 /**
- * The round for the box at the top. Your own that waits comes first, the oldest before the newer, but one that Venus has just
- * refused this page not before one that can go on. Then the open round you are in, then your result, then anybody's round
+ * The round for the box at the top. Your own that waits comes first: those with your money in them before one that owes only
+ * others, one that can go on before one whose settlement was refused this page, the oldest before the newer. Then the open round you are in, then your result, then anybody's round
  * that has waited a while. `own`: only this wallet's rounds count, for somebody who came to see a payment, and on film.
  */
 export function pickRound(rounds: Seen[], own: boolean): Pick | null {
-  const rank = (r: Seen) => (r.status.busy ? 0 : r.status.phase === "refused" ? 2 : 1);
+  const rank = (r: Seen) => (r.status.busy ? 0 : r.mine && !r.owed ? 3 : r.status.phase === "refused" ? 2 : 1);
   const waiting = rounds
     .filter((r) => unfinished(r.status) && (r.mine || r.status.busy || (!own && !r.current && !r.status.recent)))
     .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
   const first = waiting.find((r) => r.mine) ?? rounds.find((r) => r.mine && r.current) ?? rounds.find((r) => r.mine && r.result) ?? waiting[0];
   if (!first) return null;
   const ids = waiting.filter((r) => r !== first).map((r) => r.id).sort((a, b) => a - b);
-  const names = ids.length > 1 ? `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}` : `${ids[0]}`;
-  return { id: first.id, also: ids.length === 0 ? "" : ids.length === 1 ? `Round ${names} waits to be finished as well, further down.` : `Rounds ${names} wait to be finished as well, further down.` };
+  return { id: first.id, also: ids.length === 0 ? "" : `R${listRounds(ids).slice(1)} ${ids.length === 1 ? "waits" : "wait"} to be finished as well, further down.` };
 }
 
 // ---------------------------------------------------------------- could a new round be finished here?
@@ -296,14 +305,14 @@ export function openNote(f: OpenFacts): OpenNote | null {
   if (f.settledIn)
     return {
       form: "line",
-      text: `Round ${f.id} cannot be finished right now: it has ${f.members} of ${f.minMembers} members. ${f.company === "unsure" ? "If our keeper is running, our two house wallets take seats about a minute after a close. " : ""}Paying someone needs no round.`,
+      text: `Round ${f.id} cannot be finished right now: it has ${f.members} of ${memberCount(f.minMembers)}. ${f.company === "unsure" ? "If our keeper is running, our two house wallets take seats about a minute after a close. " : ""}Paying someone needs no round.`,
     };
   const missing = f.minMembers - f.members - (f.mine ? 0 : 1);
   const there = f.members === 0 ? "nobody is" : f.members === 1 ? (f.mine ? "only you are" : "one is") : `${f.members} are`;
   return {
     form: "panel",
     title: "You could not finish a round here right now",
-    text: `A round closes with ${f.minMembers} members, and ${there} in the open one. ${
+    text: `A round closes with ${memberCount(f.minMembers)}, and ${there} in the open one. ${
       f.company === "unsure"
         ? `Round ${f.before} has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round ${f.id} about a minute later and this note goes away. If it is not, they do not come.`
         : `Two house wallets of ours take seats only while our keeper runs, and they are not ${f.seated ? "both " : ""}there now.`

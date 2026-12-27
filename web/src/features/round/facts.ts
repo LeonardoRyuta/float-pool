@@ -35,7 +35,7 @@ function useJudge(d: Deployment | null): (round: RoundView, known: Known) => Sta
     return statusOf({
       id: round.id, state: round.state, rescueOpen: round.rescueOpen, rescued: round.rescued,
       members: round.members.length, minMembers: pool?.minMembers ?? 3, viewer, house: houses.filter((h) => sits(h, round)).length >= 2,
-      passed: !!pool && round.id < pool.currentRound - 1,
+      passed: pool ? Math.max(0, pool.currentRound - 1 - round.id) : 0,
       since: now !== undefined && last !== undefined ? Math.max(0, now - last) : undefined,
       rescueAt: round.deadline ? new Date(round.deadline * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined,
       unpaid: unpaid?.length, owed: !!unpaid && sits(signer?.address, { members: unpaid }),
@@ -63,7 +63,7 @@ export function useOlder(d: Deployment | null): Judged[] | undefined {
   const refused = useRefusals(d?.pool, older?.map((o) => o.round.id) ?? []);
   const judge = useJudge(d);
   return older?.map(({ round, unpaid, settledAt }) => ({
-    id: round.id, round, unpaid, mine: sits(me, round),
+    id: round.id, round, unpaid, mine: sits(me, round), owed: sits(me, { members: unpaid }),
     status: judge(round, { unpaid, last: round.state === "closed" ? round.closedAt : settledAt, refused: refused(round.id) }),
   }));
 }

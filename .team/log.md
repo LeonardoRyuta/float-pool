@@ -1701,3 +1701,21 @@ The review: 2 P0, 4 P1, 9 P2, verdict "merge after fixes".
 | P2-9 not verified on GitHub Pages | OPEN | Cannot be checked before the deployment. App and docs give both sizes. After the deployment: `curl -sI -H "accept-encoding: gzip"` on the `dist-*.js` file | |
 
 **The core suite does not hang when the contracts are compiled:** CORETIME. Without `pnpm compile` it hung for ever, which is what the reviewer and an earlier run of ours saw: the test's node was already listening when its script failed for want of `contracts/out`, so the process stayed and the test waited. Now it fails at once and says "run `pnpm compile` first", and any other failed start ends after three minutes.
+## FIX-11: QA round 10 (2026-12-27, branch `fix11`)
+
+Branch `fix11` from 1a6ecd3. No transaction on any public chain, no contract changed, no workflow or setting touched.
+
+| Finding | Status | What changed | Evidence |
+|---|---|---|---|
+| P0-1 "newer rounds have closed" after exactly one | FIXED | `passed` is a count: none says nothing, one "a newer round has", more "newer rounds have". Every other count in `status.ts` looked at too: "1 member", "a moment" for less than half a second, and the median is called a median instead of "recent rounds took" | `status.test.ts` "numbers: none, one and more" over counts 0 to 4; rows for one and for two newer rounds in docs/STATES.md; `states.spec` 4 |
+| P2-1 at work after "Disconnect": no row | FIXED | Rows for it; the page has no button then | docs/STATES.md; `status.test.ts` |
+| P2-2 a round that has paid you comes before one that holds your money | FIXED | `pickRound` puts rounds with your money in them first | two new rows, tested |
+| P2-3 one old unpaid payout hides the "could not finish" note for everybody | FIXED | It does so for whoever is owed, and for everybody only in the first minute (`comesFirst`) | `status.test.ts` |
+| P2-4 flaky staging test | FIXED, cause found | see below | |
+| P2-5 "round 2 and 4" | FIXED | "rounds 2 and 4", "rounds 2, 4 and 5" (`listRounds`) | `status.test.ts` |
+
+The flaky test. A chain that starts slowly keeps its clock behind for good. The SDK stamps a decryption permit with this computer's clock, and the mock verifier refuses a stamp later than the last block. Mining a block first, as the tests do, does not help when the block is as late. Measured on the old code with four busy processes and a package install on four cores: the chain was ready after 263 s and 80 s behind. A permit stamped later than the chain's clock gave the very error, with `CleartextErrorStartTimestampInFuture` under it. The failed runs themselves had not recorded that inner reason, so the link to them is the same outer error, the same place and the same load. `pnpm local` had a remedy for this and the test chain (`test/safety/chain.ts`) had not. Now both set the clock 30 s ahead before they are used (`test/lib/clock.ts`). With six busy processes it then stayed 30 to 58 s ahead for the minute measured. The tests stop at once with a plain message if the clock is behind. No retry was added. The real Zama network is not concerned: this is the mock's clock.
+
+Checks on the final code: `pnpm e2e` on a fresh local chain 98 passed, 77 skipped; `pnpm e2e clarity replay shell ux truth` on the chain-97 build 93 passed, 34 skipped; `pnpm test` 34; core 45; keeper 17; scripts 30, first run, with a build beside it; `pnpm sim` 34 PASS, exit 0; typecheck of web, e2e and test; `pnpm build`, check-dist, check:commits. The staging test alone beside six busy processes on four cores: 3 of 3, each taking 5 to 7 minutes where an idle machine needs about one.
+
+Open: on a machine that busy the keeper tests can still run into their own limit of 80 s for one step, as QA saw once ("not within 80 s"); that limit is as it was. The repository description is the owner's.
