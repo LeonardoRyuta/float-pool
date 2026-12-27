@@ -1574,3 +1574,41 @@ On the way: `/app` was 2.21 screens long against a limit of 2.2 in two runs; the
 - The keeper job that runs now was started from the old workflow file, so its hand-over has one try, not five.
 - `pnpm scenario` still needs the operator to stop the keeper by hand while the house sits in the open round. It now says that before it touches anything.
 - `web/public/cover.png` does not show the netting difference (judge-eye-12 names it too).
+
+## FIX-8: QA round 7 (2026-12-27, branch `fix8`)
+
+Branch `fix8` from 9c15ca6. No transaction was sent on any public chain, no contract changed, no workflow, variable or setting touched. The keeper is off by the owner's choice until the judging window; the site has to be true with it on and off, without a new build.
+
+| Finding | Status | What changed | Evidence |
+|---|---|---|---|
+| P0-1 "Nothing to do for now" with the keeper off | FIXED | No timer and no guess left in `next.tsx`. A member of a round of three is told at once "Next: finish it", with the main button. Our keeper is named only as "does it too, but only while it runs", with how long ago the last round closed when that is over ten minutes. "Pay out this round" is there at once too, as the second button | `clarity.spec` "keeper off: a guest joins ...", `ux.spec` "after joining ..." |
+| P0, a round that nobody can finish | FIXED | "You could not finish a round here right now" comes at once, with the replay as the main button; joining is the second one, also for a guest who has chosen a wallet, and the form says that a join would only wait and that paying works. One house wallet alone no longer counts as company. Who joins all the same reads that nothing happens until others come, and can take it back | `clarity.spec` "with nobody ..." on the mock chain and on the chain-97 build (reads stubbed to an empty round), `seats.test.ts` |
+| P1-1 README describes the keeper as running | FIXED | It runs in the judging window (planned 13 to about 22 January 2027) and on request; outside it, recorded rounds and whatever is seated. Said in "Try it", "What is running", LIMITS.md and SAFETY.md | by reading |
+| P2-1 `pnpm health` | FIXED | Reads KEEPER_APPROVED through `gh`; says "switched off on purpose" and gives the command that really starts it; says so when it cannot read the variable. Exit 1 stays | Keeper test; run read only against the repository |
+| P2-2 "We refill it" | FIXED | "Our keeper refills it only while it runs, up to a daily limit", on the card and in README and SAFETY.md | `clarity.spec` |
+| P2-3 stale README sentences | FIXED | One hand-over seen (run 52106283892, started by `github-actions[bot]`, 12:09 UTC, cancelled by us) and one scheduled start (11:17 UTC); nothing more is claimed | `gh run list`, `gh run view` |
+| P2-4 "take seats about a minute later" for 3 minutes | FIXED | Said as a condition, with what happens if the keeper is off. Who was in that round gets it as one line, everybody else as the panel | `clarity.spec` |
+| P2-5 repository description ends "(work in progress)" | NOT DONE | A GitHub setting, so the owner's: `gh repo edit LeonardoRyuta/float-pool --description "Confidential Venus pool on BNB Smart Chain testnet using the Zama Protocol"` | |
+
+The new test found one more: a guest wallet that an earlier visitor had used in the last round was treated as that visitor, and the next one was told to start by joining. It now counts only what this browser sent.
+
+### Checks
+
+On the final code; after it only this log and AI_USAGE.md changed.
+
+| Command | Result |
+|---|---|
+| `pnpm e2e`, fresh local mock chain (8747) | 94 passed, 77 skipped (they need chain 97 or a flag), 0 failed |
+| `pnpm e2e clarity replay shell ux truth`, build for chain 97, reads only | 93 passed, 34 skipped, 0 failed |
+| `pnpm test`, `pnpm --filter ./test typecheck` | 34 passing, OK |
+| core, keeper, scripts tests | 45 of 45, 17 of 17, 20 of 20 |
+| `pnpm sim` | 34 of 34, exit 0 |
+| `tsc` for the root, `web`, `e2e`; `pnpm build`; `check-dist` | OK |
+
+A first full e2e run had one failure: an older test expected "Start here: join" in an empty round, which is what this change stops saying. That test now seats the house first.
+
+### Open
+
+- The texts are on the live site only once this is merged and deployed; no live guest visit was made (no transactions here).
+- Film and capture were not run. While recording (`?capture=1`) the pay-out button stays hidden as before; the banner of a member in a round of three now shows the main button at once.
+- After the window README and LIMITS.md still name its dates; they say "planned".
