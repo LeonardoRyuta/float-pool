@@ -1,9 +1,10 @@
-// The right column: what someone with only a block explorer can work out. Public reads only; no signer, no labels of
-// amounts, nothing decrypted.
+// The right column: what someone with only a block explorer can work out. Public reads only: nothing is signed or
+// decrypted and no amount is labelled. The connected wallet's address only decides whose public line is kept on the page.
 import { formatDollars, venusNet, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
 import { LOCAL, shownDeployment } from "../app/env";
 import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
+import { useSigner } from "../app/signer";
 import { WorkedOut } from "../features/safety";
 import { DecryptTable } from "./DecryptTable";
 import { Fold } from "./Fold";
@@ -44,6 +45,10 @@ const Net = ({ r }: { r: RoundView }) => (
 function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
   const rounds = useRecentRounds(d, pool.currentRound);
   const busy = rounds.find((r) => r.members.length > 0);
+  // The house fills the next round within a minute. Whoever just left or cashed out still finds their own line here.
+  const me = useSigner().signer?.address.toLowerCase();
+  const has = (r: RoundView) => r.members.some((m) => m.toLowerCase() === me);
+  const mine = busy && !has(busy) ? rounds.find(has) : undefined;
   return (
     <>
       <p className="figure">{formatDollars(pool.poolValueDollarUnits)} U</p>
@@ -51,6 +56,7 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
       {busy && (
         <ul className="outside-wallets">
           {busy.members.map((m) => <Wallet key={m} d={d} round={busy.id} member={m} />)}
+          {mine && <Wallet d={d} round={mine.id} member={mine.members.find((m) => m.toLowerCase() === me)!} />}
         </ul>
       )}
       <ul className="nets">{rounds.slice(0, 3).map((r) => <Net key={r.id} r={r} />)}</ul>

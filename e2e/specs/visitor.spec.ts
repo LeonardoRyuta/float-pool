@@ -215,6 +215,9 @@ async function loneVisitor(page: Page): Promise<number> {
   await expect(page.getByTestId("cashed-out")).toContainText("25.00 U arrived", SLOW);
   await expect.poll(async () => parseFloat(await page.getByTestId("bal-public-dollars").innerText()) - before, SLOW).toBeCloseTo(25, 2);
   expect(await newestCard(page, /Cashed out/)).toContain("25.00 U");
+  // The visitor's own public line stays once the house has filled the next round.
+  await expect.poll(async () => (await members(await currentRound())).length, SLOW).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(5_000);
   await expect(page.getByTestId("outsider-public").locator(".outside-wallets li").filter({ hasText: me.slice(0, 6) })).toContainText(/\d+\.\d\d U public again/, SLOW);
   await noFalseClaims(page);
   for (const step of ["Encrypting on your device", "Sending", "Step 2 of 2"]) expect(await pendingSeen(page)).toContain(step);
