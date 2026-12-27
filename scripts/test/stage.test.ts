@@ -265,6 +265,8 @@ test("keeper: a refused settlement is no failure of the keeper; four rounds late
 
   const stuck = await current();
   await join(20_000_000n);
+  const keeper = await act(dev(4));
+  await keeper.close();
   await venus(1n); // Venus returns an error code instead of taking the deposit, as with a full supply cap
   const refused = await once();
   assert.equal(refused.code, 0, refused.text);
@@ -274,7 +276,6 @@ test("keeper: a refused settlement is no failure of the keeper; four rounds late
 
   await venus(0n);
   // Hold the old round back while four others pass it: its own settlement would work again now.
-  const keeper = await act(dev(4));
   for (let n = 0; n < 4; n++) {
     await join(10_000_000n);
     const id = await current();
