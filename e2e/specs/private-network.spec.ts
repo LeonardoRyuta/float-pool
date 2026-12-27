@@ -64,7 +64,7 @@ test.describe("private network", () => {
     page.on("request", (r) => bodies.push((r.postData() ?? "").toLowerCase()));
     await page.getByTestId("network-off").click();
     await expect(page.getByTestId("network-ask")).toContainText("the BSC nodes this page asks and Zama's relayer see your internet address");
-    await expect(page.getByTestId("network-ask-wallet")).toContainText(`${me.slice(0, 6)}`);
+    await expect(page.getByTestId("network-ask-wallet")).toContainText(me.slice(0, 6), { ignoreCase: true });
     await page.getByTestId("network-stay").click();
     await expect(page.getByTestId("network-ask")).toHaveCount(0);
     await expect(strip(page)).toBeVisible();

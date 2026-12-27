@@ -1679,28 +1679,6 @@ Open:
 
 After merging FIX-10 (one import in `queries.ts` had to be put back): `pnpm e2e` on a fresh local chain 99 passed, 79 skipped, none failed; `private-network clarity shell ux truth` on the chain-97 build 58 passed, 35 skipped; scripts 28 of 28; core 52; check-dist. The joins and payments over the mixnet were not repeated on the merged code.
 
-## NYM-2: fixes after the code review of branch `nym` (2026-12-27)
-
-The review: 2 P0, 4 P1, 9 P2, verdict "merge after fixes".
-
-| Finding | Status | What changed | Evidence |
-|---|---|---|---|
-| P0-1 a private tab can reload itself into a direct connection | FIXED | The choice belongs to the tab (`sessionStorage`, and `?route=nym` in the address of a private tab). `localStorage` only decides how a new tab starts, and only ever says private | `private-network.spec`: "a private tab stays private whatever another tab, a link or a reload does" |
-| P0-2 a second tab never connects; retries keep the gateway | FIXED | A Nym client with a random name at every load. Stored keys of closed pages are deleted, those of open tabs are kept (Web Locks). "See it as the person you paid" opens a private tab from a private tab | same spec: "two private tabs work at the same time, and a reload takes another gateway" |
-| P1-1 turning it off exposes the wallet just used | FIXED | Says what becomes visible to whom, names the wallet, asks again, signs the wallet out before the reload | same spec: no request after the switch holds the wallet's address |
-| P1-2 only the faster run quoted | FIXED | App and README give both runs; the app says n = 2 and the date | |
-| P1-3 join and payment not repeated | FINALRUN | | `docs/NYM.md` section 7 |
-| P1-4 `?route=direct` turns it off for good | FIXED | Nothing in an address turns it off; the parameter is ignored and removed | first test above |
-| P2-1, P2-2 resolvers and exit missing | FIXED | Rows in `docs/NYM.md` | |
-| P2-3 "they differ" does not show a Nym exit | FIXED | The test looks the address up among the exits of Nym's directory and fails if it is not there. The three earlier addresses are listed there too | `evidence/nym/` report |
-| P2-4 faucet | FIXED | App, `docs/NYM.md`, `docs/PRIVACY.md` | |
-| P2-5 "before any library loads" | FIXED | "before any request" | |
-| P2-6 the lookup of a lost broadcast also runs with the switch off and in the keeper | STATED | Here: `eth_sendRawTransaction` that fails is looked up by hash up to three times, 1.5 s apart, everywhere `freshRequest` is used, the keeper included. "Already known" is no longer a failure; a real "nonce too low" shows at least 4.5 s later. The hosted keeper is off and was not started; the keeper's 17 tests and the browser tests with a local keeper ran on this code | |
-| P2-7 the switch works during an action | FIXED | Disabled while something is on its way, unless the connection has stopped | P27 |
-| P2-8 sizes | FIXED | Measured again | `docs/NYM.md` section 9 |
-| P2-9 not verified on GitHub Pages | OPEN | Cannot be checked before the deployment. App and docs give both sizes. After the deployment: `curl -sI -H "accept-encoding: gzip"` on the `dist-*.js` file | |
-
-**The core suite does not hang when the contracts are compiled:** CORETIME. Without `pnpm compile` it hung for ever, which is what the reviewer and an earlier run of ours saw: the test's node was already listening when its script failed for want of `contracts/out`, so the process stayed and the test waited. Now it fails at once and says "run `pnpm compile` first", and any other failed start ends after three minutes.
 ## FIX-11: QA round 10 (2026-12-27, branch `fix11`)
 
 Branch `fix11` from 1a6ecd3. No transaction on any public chain, no contract changed, no workflow or setting touched.
@@ -1719,3 +1697,49 @@ The flaky test. A chain that starts slowly keeps its clock behind for good. The 
 Checks on the final code: `pnpm e2e` on a fresh local chain 98 passed, 77 skipped; `pnpm e2e clarity replay shell ux truth` on the chain-97 build 93 passed, 34 skipped; `pnpm test` 34; core 45; keeper 17; scripts 30, first run, with a build beside it; `pnpm sim` 34 PASS, exit 0; typecheck of web, e2e and test; `pnpm build`, check-dist, check:commits. The staging test alone beside six busy processes on four cores: 3 of 3, each taking 5 to 7 minutes where an idle machine needs about one.
 
 Open: on a machine that busy the keeper tests can still run into their own limit of 80 s for one step, as QA saw once ("not within 80 s"); that limit is as it was. The repository description is the owner's.
+
+## NYM-2: fixes after the code review of branch `nym` (2026-12-27)
+
+The review: 2 P0, 4 P1, 9 P2, verdict "merge after fixes".
+
+| Finding | Status | What changed | Evidence |
+|---|---|---|---|
+| P0-1 a private tab can reload itself into a direct connection | FIXED | The choice belongs to the tab (`sessionStorage`, and `?route=nym` in the address of a private tab). `localStorage` only decides how a new tab starts, and only ever says private | `private-network.spec`: "a private tab stays private whatever another tab, a link or a reload does" |
+| P0-2 a second tab never connects; retries keep the gateway | FIXED | A Nym client with a random name at every load. Stored keys of closed pages are deleted, those of open tabs are kept (Web Locks). "See it as the person you paid" opens a private tab from a private tab | same spec: "two private tabs work at the same time, and a reload takes another gateway" |
+| P1-1 turning it off exposes the wallet just used | FIXED | Says what becomes visible to whom, names the wallet, asks again, signs the wallet out before the reload | same spec: no request after the switch holds the wallet's address |
+| P1-2 only the faster run quoted | FIXED | App and README give every run. With the run of P1-3 there are three, so the app says n = 3, the range and the date | |
+| P1-3 join and payment not repeated | DONE | One balance read, one join, one payment on the build of `ee8a753`, in a browser profile used before | `docs/NYM.md` section 7 |
+| P1-4 `?route=direct` turns it off for good | FIXED | Nothing in an address turns it off; the parameter is ignored and removed | first test above |
+| P2-1, P2-2 resolvers and exit missing | FIXED | Rows in `docs/NYM.md` | |
+| P2-3 "they differ" does not show a Nym exit | FIXED | The test looks the address up among the exits of Nym's directory and fails if it is not there. The three earlier addresses are listed there too | `evidence/nym/` report |
+| P2-4 faucet | FIXED | App, `docs/NYM.md`, `docs/PRIVACY.md` | |
+| P2-5 "before any library loads" | FIXED | "before any request" | |
+| P2-6 the lookup of a lost broadcast also runs with the switch off and in the keeper | STATED | Here: `eth_sendRawTransaction` that fails is looked up by hash up to three times, 1.5 s apart, everywhere `freshRequest` is used, the keeper included. "Already known" is no longer a failure; a real "nonce too low" shows at least 4.5 s later. The hosted keeper is off and was not started; the keeper's 17 tests and the browser tests with a local keeper ran on this code | |
+| P2-7 the switch works during an action | FIXED | Disabled while something is on its way, unless the connection has stopped | the run of P1-3: disabled during the join |
+| P2-8 sizes | FIXED | Measured again | `docs/NYM.md` section 9 |
+| P2-9 not verified on GitHub Pages | OPEN | Cannot be checked before the deployment. App and docs give both sizes. After the deployment: `curl -sI -H "accept-encoding: gzip"` on the `dist-*.js` file | |
+
+**The core suite does not hang when the contracts are compiled:** 52 tests in 18 to 43 seconds here (three runs). Without `pnpm compile` it hung for ever, which is what the reviewer and an earlier run of ours saw: the test's node was already listening when its script failed for want of `contracts/out`, so the process stayed and the test waited. Now it fails at once and says "run `pnpm compile` first", and any other failed start ends after three minutes.
+
+### The run on chain 97
+
+Guest 3 pays Guest 2, over the mixnet only, 20:47 to 20:51 UTC.
+
+| Step | Time | Transaction | Fee |
+|---|---:|---|---:|
+| First pool figure | 28.2 s | | |
+| Show my balance | 36.4 s | none | |
+| Join 25 | 84.7 s | `0xa911dbf4c798ce23ac7ab7898b472ab09c30536ae110ab4f52e2cee8fb36f4a6` | 0.0001145 |
+| Pay 1.00 | 53.1 s | `0x2e7da25cb4ecb5a3697e28842625ffbda11f96a45982e7742c1881637e633b96` | 0.0000611 |
+
+Chromium's net log: the page's host, `validator.nymtech.net`, and one gateway for each of the two tabs; nothing else (`evidence/nym/mixnet-20261227-2047.json`). Spent 0.000176 tBNB of the 0.001 allowed. No money was moved between wallets for gas. Guest 3 has 0.000599 left, Guest 2 0.000375, Guest 1 0.000780.
+
+**Guest 3 is seated in round 47**, which is open and now has three members with house 1 and house 2: anyone can close it. There was no take back, because one join and one payment were allowed.
+
+After this run came the sentence with the times in the app and the merge of FIX-11. Neither changes how requests travel.
+
+### Checks, with FIX-11 merged
+
+`pnpm test` 34; core 52; keeper 17; scripts 30; `pnpm sim` 34 cases; `pnpm e2e` on a fresh local chain 99 passed, 81 skipped, none failed; typecheck of root, web, e2e, test, core; `pnpm build`; check-dist; check:commits. `private-network clarity replay shell ux truth` on the chain-97 build: 97 passed, 35 skipped, none failed. Two runs before that one had one failure each, both in the new tests and not in the app: one expected a file of the site to be fetched after a certain moment, the other compared a random wallet address by upper and lower case.
+
+Not done: P2-9. No round was run with the keeper on chain 97, because it is off. Not tested: Firefox, Safari, phones, the live site.

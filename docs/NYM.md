@@ -160,12 +160,12 @@ Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 
 `pnpm build`, bytes, and compressed with gzip. Nym's client is loaded only when the mode is on.
 
-| | Before | With this mode |
+| | `main` at 2dea094 | With this mode |
 |---|---:|---:|
-| Main script, loaded by everybody | 1,487,400 (413,779) | 1,501,152 (419,189) |
+| Main script, loaded by everybody | 1,489,220 (414,543) | 1,504,940 (420,637) |
 | Nym's client, only in this mode | | 18,447,243 (6,430,512) |
 | Zama's encryption worker, wrapped, only in this mode instead of the usual one | | 4,870,155 (2,850,712) |
 | Copy of Zama's key files, only in this mode | | 4.6 MB |
-| All files of the site | 11,753,805 | 39,716,208 |
+| All files of the site | 11,755,625 | 39,721,138 |
 
 Licence of Nym's packages: Apache-2.0, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
