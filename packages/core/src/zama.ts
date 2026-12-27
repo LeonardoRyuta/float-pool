@@ -56,8 +56,22 @@ export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl
     return { values, encoded: result.abiEncodedClearValues as Hex, proof: result.decryptionProof as Hex, ms: Date.now() - started };
   };
 
+  /**
+   * One signature for everything a member can open here (both balances and the pool's pending amounts), instead of one for
+   * each contract as it comes up. The SDK stores it and signs again only for a contract that is not covered.
+   */
+  let signing: Promise<void> | undefined;
+  async function permit(contract: Address): Promise<void> {
+    if (await sdk.permits.hasPermit([contract])) return;
+    const same = (a: Address) => a.toLowerCase() === contract.toLowerCase();
+    const float = allDeployments(pc.chain?.id === 31337 ? 31337 : 97).map((d) => [d.dollars, d.shares, d.pool]).find((all) => all.some(same));
+    signing ??= sdk.permits.grantPermit(float ?? [contract]).finally(() => (signing = undefined));
+    await signing;
+  }
+
   const userDecrypt: ZamaClient["userDecrypt"] = async (handle, contract) => {
     if (ZERO_HANDLE.test(handle)) return 0n; // never written: there is nothing to decrypt
+    await permit(contract);
     const result = await whenClockAccepted(() => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: contract }]));
     const value = Object.values(result)[0];
     if (value === undefined) throw new Error(`no clear value returned for ${handle}`);
