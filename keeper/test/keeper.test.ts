@@ -232,7 +232,7 @@ test("the workflow: a run starts its successor, the switch ends the chain, and a
   const [keeper, next] = jobs.split("\n  next:\n") as [string, string];
   for (const job of [keeper, next]) assert.match(job, /vars\.KEEPER_APPROVED == 'true' && vars\.KEEPER_PAUSED == ''/);
   assert.match(next, /needs: keeper/);
-  assert.match(next, /!cancelled\(\) && \(needs\.keeper\.result == 'success' \|\| needs\.keeper\.result == 'failure'\)/);
+  assert.match(next, /!cancelled\(\) && needs\.keeper\.result != 'skipped'/, "a failure or a time-out does not end the chain; a cancelled run does");
   assert.match(next, /gh workflow run keeper\.yml/);
   assert.match(next, /permissions:\n {6}actions: write\n {4}\w/, "that right and no other");
   assert.doesNotMatch(next, /secrets\.|uses:|KEY\b/, "no key, and no code of anybody's, beside that right");

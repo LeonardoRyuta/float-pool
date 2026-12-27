@@ -70,8 +70,10 @@ jobs:
   # it is a workflow_dispatch: https://docs.github.com/actions/concepts/security/github_token
   next:
     needs: keeper
+    # After any end of the keeper: done, failed, or stopped by GitHub's time limit. Not when it was switched off (skipped), and
+    # not when somebody cancelled the whole run, which is how one stops it: `cancelled()` is about the run, not the job.
     if: >-
-      !cancelled() && (needs.keeper.result == 'success' || needs.keeper.result == 'failure')
+      !cancelled() && needs.keeper.result != 'skipped'
       && vars.KEEPER_APPROVED == 'true' && vars.KEEPER_PAUSED == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -83,6 +85,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run keeper.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
       # Out of gas, say: without this, failing keepers would follow each other every two minutes.
-      - name: After a failure, hold the next one back for 20 minutes
-        if: needs.keeper.result == 'failure'
-        run: sleep 1200
+      - name: After a failure, say so and hold the next one back for 20 minutes
+        if: needs.keeper.result != 'success'
+        run: |
+          echo "::warning::The keeper ended with ${{ needs.keeper.result }}. The next one starts in 20 minutes."
+          sleep 1200
