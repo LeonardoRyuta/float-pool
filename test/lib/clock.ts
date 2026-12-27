@@ -1,6 +1,6 @@
 // The clock of a local mock chain. Its mock verifier refuses a decryption permit stamped later than the last block
 // (CleartextErrorStartTimestampInFuture), and the SDK stamps permits with the wall clock. A chain that took minutes to
-// start on a busy machine stays behind by as much for good: 80 s measured with four busy processes on four cores. Mining a
+// start on a busy machine stays behind by as much for good: 80 s measured on a loaded machine with four cores. Mining a
 // block does not help then, because that block is as late.
 const AHEAD_S = 30;
 
