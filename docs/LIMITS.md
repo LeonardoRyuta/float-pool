@@ -23,6 +23,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 - A member can subtract what they know. In a round with two joiners and one leaver, a joiner who paid the leaver, and assumes that the leaver takes all of it out, works out the other joiner's amount exactly from their own and the public net. The recorded run `netted-01` is such a round: Ana knows her 200, the 80 she paid Ben and the net of 220, so she knows that Cy put in 100. With a fourth member she knows only what the two others put in together: `netted-02` is such a round (Cy 60 and Dee 40). That is so because she knows neither of them; in a round of any size, whoever knows every amount but one has the last one exactly.
 - Cashing out everything you were paid shows what you were paid.
 - Leaving alone shows the amount.
+- A round hides the amount that goes into or out of Venus, and nothing else needs one. Whoever supplies at Venus alone and wraps the vU can pay sealed without any round, but what they brought in is public ([PRIVACY.md](PRIVACY.md#can-you-do-without-a-round)).
 - After a rescue the round's net stays public. Joining again with the same amount can give someone's amount away.
 
 More on this, with who can work out what: [PRIVACY.md](PRIVACY.md).

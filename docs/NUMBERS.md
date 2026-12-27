@@ -69,7 +69,7 @@ Counted by the browser test "judge path" on the local mock chain ([`e2e/specs/vi
 | Get test dollars | 1 |
 | First join: approve, make 1,000 private, join | 3 |
 | Finish a round of three alone: close, settle, three claims | 5, or fewer if someone else is faster |
-| Read your own balance | 0, one signature for each balance, the first time |
+| Read your own balance | 0, one signature, the first time |
 
 ## Confirmations a member's own wallet asks for
 
@@ -80,8 +80,8 @@ A connected wallet asks once for each transaction and once for each signature. C
 | Connect | 0 | 0, one approval |
 | Get test dollars | 1 | 0 |
 | First add to the pool: approve, make 1,000 private, join | 3 | 1 |
-| See your own amount in the round, first time | 0 | 1 |
-| Show my balance, first time | 0 | 1 |
+| See your own amount in the round, first time | 0 | 0 after an add; 1 if nothing was signed before |
+| Show my balance, first time | 0 | 0 after an add; 1 if nothing was signed before |
 | Any of these again, also after a reload | 0 | 0 |
 | Add again | 1 | 0 |
 | Pay someone | 1 | 0 |
@@ -92,7 +92,7 @@ A connected wallet asks once for each transaction and once for each signature. C
 | Finish a round of three alone, if nobody else does | 5 | 0 |
 | Someone who was only paid sees the payment and the balance, first time | 0 | 1 |
 
-So a new member's first visit, from connecting to seeing the balance, is one approval, four transactions and three signatures when the keeper finishes the round. The signatures cost no gas. There are three because there is one for each contract whose values are opened: private dollars, pool and pool share. The Zama SDK keeps each for 30 days in the browser and forgets them when the account changes.
+So a new member's first visit, from connecting to seeing the balance, is one approval, four transactions and one signature when the keeper finishes the round. The signature costs no gas. It covers the three contracts whose values are opened: private dollars, pool and pool share. The Zama SDK keeps it for 30 days in the browser and forgets it when the account changes.
 
 ## Gas the keeper and the house use
 

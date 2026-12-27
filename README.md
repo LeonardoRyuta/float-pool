@@ -39,11 +39,11 @@ You can also connect your own wallet with a little test BNB (our test visitor us
 | The keeper | [`keeper.yml`](.github/workflows/keeper.yml): a GitHub Actions job that looks at the pool every 15 seconds for 5 h 50 min. When it ends it starts the next one. It signs with three test wallets, kept as Actions secrets. The deployer's key is not among them | For good: `gh variable set KEEPER_APPROVED --body false`; the running job ends within 5 h 50 min and nothing follows. At once: `gh workflow disable keeper.yml && gh run list -w keeper.yml --json databaseId,status -q '.[] \| select(.status!="completed").databaseId' \| xargs -n1 gh run cancel` |
 | The guest wallets | Three published test wallets, refilled by the keeper | `git rm web/public/guest-wallets.json && git commit -m "Guest wallets off" && git push` |
 
-- **How the keeper keeps going.** A job runs for 5 h 50 min, below GitHub's limit of six hours. Then a second small job in the same workflow starts the next run, with the token that GitHub gives every job and the one right it needs for that (`actions: write`). It holds no keys and checks out no code. The hourly schedule stays as a backstop, but do not count on it: as of 05:24 UTC on 2026-12-27 GitHub had started nothing from it, although the workflow was on at 01:23 and at 04:23, so every run until then was started by hand. One run starting the next is new on that day and had not been seen on GitHub when this was written: `gh run list -w keeper.yml` shows whether it works. Only one run works at a time; a start in between waits its turn. A run that fails or hits the time limit still starts the next one, 20 minutes later, with a warning on its page. Only a run that somebody cancels starts none; then only the schedule or a start by hand brings the keeper back.
+- **How the keeper keeps going.** A job runs for 5 h 50 min, below GitHub's limit of six hours. Then a second small job in the same workflow starts the next run (five tries, a minute apart), with the token that GitHub gives every job and the one right it needs for that (`actions: write`). It holds no keys and checks out no code. The hourly schedule stays as a backstop, but do not count on it: as of 05:24 UTC on 2026-12-27 GitHub had started nothing from it, although the workflow was on at 01:23 and at 04:23, so every run until then was started by hand. One run starting the next is new on that day and had not been seen on GitHub when this was written: `pnpm health` shows whether it works. Only one run works at a time; a start in between waits its turn. A run that fails or hits the time limit still starts the next one, 20 minutes later, with a warning on its page. Only a run that somebody cancels starts none; then only the schedule or a start by hand brings the keeper back.
 - **Nobody else can start it.** Nothing in it runs on a pull request, and a fork has neither the variable `KEEPER_APPROVED` nor the keys, so there both jobs are skipped.
-- **It can still have gaps,** for example when GitHub itself has an outage. `gh run list -w keeper.yml` shows whether one runs now; `gh workflow run keeper.yml` starts it again. While it is off, the two house wallets keep the seats they have, so one visitor can still finish that round; after it nobody seats them until the keeper is back, and the page says so.
+- **It can still have gaps,** for example when GitHub itself has an outage. `pnpm health` says whether one runs now, for how long already, whether a successor is queued and how the last one ended, and exits 1 when none runs or waits. It reads GitHub's public API, sends and starts nothing, and also opens a balance of ours, so it wants our key files; without them, `gh run list -w keeper.yml` shows the runs. `gh workflow run keeper.yml` starts the keeper again. While it is off, the two house wallets keep the seats they have, so one visitor can still finish that round; after it nobody seats them until the keeper is back, and the page says so.
 - **When test BNB runs out.** A whole guest visit (join, payment, leave, cash-out: two rounds) cost our wallets about 0.0017 test BNB, the guest's refill included. The keeper pays from its own balance and passes on at most `KEEPER_TOPUP_DAILY_CAP` (a repository variable) a day to the house and guest wallets. The guests, whose keys are public, get at most half of that, so emptying them does not use up what the house needs. Nothing refills the keeper by itself. When it cannot pay for one more round its job stops with an error. When only a house wallet is empty, the keeper goes on closing, settling and paying out rounds, but the house takes no seats. The site reads those balances from the chain, says who is out, and points to the replay, which needs none. Anyone in a round of three can still finish it, and what you added can be taken back.
-- **To refill it,** on the machine with the keys: `pnpm fund keeper --amount 0.01`. The next run picks it up; if a failed one is still holding it back, cancel that and use `gh workflow run keeper.yml`.
+- **To refill it,** on the machine with the keys: `pnpm fund keeper --amount 0.01` fills it up to 0.01 (the amount is the level, not what is added). The next run picks it up; if a failed one is still holding it back, cancel that and use `gh workflow run keeper.yml`.
 - **If Venus refuses a round's net** (its market is full, say), the keeper tries again on every pass and rescues the round an hour after it closed; everyone gets back what they brought. Newer rounds go on meanwhile, and the page keeps the refused one in view for its members.
 - **Between two jobs** nobody of ours closes rounds for about a minute or two (40 seconds when measured once, with the next job already waiting); until then "Finish this round" is the way on.
 
@@ -56,7 +56,7 @@ pnpm install --frozen-lockfile
 pnpm build && pnpm preview    # leave VITE_FLOAT_CHAIN unset; opens on http://localhost:4173/
 ```
 
-Measured in this build on BSC testnet, 2026-12-26 and 27: a closed round settles in 19 s (median of 9, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
+Measured in this build on BSC testnet, 2026-12-26 and 27: a closed round settles in 19 s (median of 10, worst 23 s), encrypting an amount takes about 16 s, opening your own balance about 15 s. All runs, failures included: [`evidence/timings.md`](evidence/timings.md).
 
 ## The problem
 
@@ -68,6 +68,20 @@ Float is for people who are paid, or pay colleagues, from dollars that sit on Ve
 ### Why not send a confidential token and leave the savings on Venus?
 
 You can, and the payment is then sealed. But the money you pay with has to leave Venus first, and that withdrawal is public, its amount and its time. The savings themselves stay readable too. In Float the thing you pay with is the pool share itself, so the money stays in Venus while it changes hands, and nobody withdraws anything for a payment.
+
+### Why does a payment pool need rounds?
+
+Paying does not. You send someone pool shares, sealed, at any time, with nobody else involved. Rounds are for the other step, moving money into Venus or out of it. Venus is public, so whoever goes there alone shows their amount. In a round everyone's joins and exits are offset against each other while still encrypted, and only the difference goes to Venus.
+
+You can skip the round, and the contracts let you: supply at Venus yourself, wrap the vU you get in our share contract, and pay with it, sealed. The site has no button for that. What each way costs:
+
+| Way in | What is public | What it needs |
+|---|---|---|
+| Leave the money on Venus and pay from there | Every amount: what you hold, what you pay | Nobody else |
+| Supply yourself, wrap the vU, then pay in shares | The amount you brought in, at your address. Payments are sealed | Nobody else |
+| Join a round | That you joined, what you made private before (the site always makes 1,000), and the round's net | Two more members |
+
+So the round buys one thing: the amount that goes into or out of Venus is hidden too. Taking money out to a public wallet shows that amount on every way. The second way is tested in [`members.test.ts`](test/unit/members.test.ts).
 
 ## How it works
 
@@ -107,15 +121,18 @@ Who can read which value: [docs/PRIVACY.md](docs/PRIVACY.md).
 |---|---|
 | [Zama's confidential vault](https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design) | One-way batches: the batch total is decrypted. Its authors list netting deposits against withdrawals under "Where this goes next" |
 | [OpenZeppelin's batcher](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol) | One-way batches between two tokens: the batch total is decrypted |
-| Float | Joins are netted against exits under encryption. Only the net and its direction are opened, and only the net goes to a Venus market. The pool share can be paid, sealed |
+| [GhostLend](https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol) (Ethereum Sepolia) | Already nets encrypted deposits against withdrawals and opens only the net and its direction, into a mock vault of its own. If the vault's rate has moved in the meantime, the batch is cancelled and refunded. Also has a confidential vault share |
+| Float | The same netting, but into a Venus market that is not ours and whose rate moves between closing and settling: the rate is fixed at close with a small margin. A round needs three members, and anyone can rescue a stuck one after an hour. The pool share itself is what people pay with, sealed |
+
+So netting under encryption is not our invention, and neither is a confidential vault share. New, as far as we know, is doing it against a lending market of somebody else's on BNB Chain (Venus, on testnet), and paying people from that position.
 
 This is why Float is not a one-way batcher. In a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so a person who is alone in it is exposed. Here someone who leaves alone in a round where others join is covered by their joins: outsiders see only the difference.
 
 ### What we found in the Zama BNB stack
 
-1. A plain install of `@fhevm/solidity` (0.13.4) has no BSC testnet settings; 0.14.9 does.
-2. `BatcherConfidential.sol` in `@openzeppelin/confidential-contracts` 0.6.0-rc.0 does not compile against `@fhevm/solidity` 0.14.9.
-3. The `bscTestnet` preset of `@zama-fhe/sdk` 3.10.0 has no vault router address.
+1. With a computer clock a few seconds fast, opening your own balance fails in `@zama-fhe/sdk` 3.10.0, as a `NoCiphertextError`, although the ciphertext is there.
+2. The same FHE operation on the same operands gives the same handle, so an encrypted total can turn out to be readable by its first contributor. Ours was, until we swapped two operands.
+3. `BatcherConfidential.sol` in `@openzeppelin/confidential-contracts` 0.6.0-rc.0 does not compile against `@fhevm/solidity` 0.14.9.
 
 Each with a command that reproduces it: [docs/FINDINGS.md](docs/FINDINGS.md).
 
@@ -172,7 +189,7 @@ Stop the keeper (Ctrl+C), wait one minute, then in the same terminal:
 pnpm demo:stage --fresh       # fresh cast, a settled four-member round, two members waiting in the next
 ```
 
-To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, "Show my balance" opens her 120.00 U; the round panel names Cy and Dee, each waiting with a sealed amount, and the settled round below shows its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
+To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, "Show my balance" opens her 120.00 U in the pool, with 880.00 private dollars below it; the round panel names Cy and Dee, each waiting with a sealed amount, and the settled round below shows its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
 
 When you have seen it:
 
@@ -218,4 +235,4 @@ All code was written since 25 December 2026, inside the event window. The first 
 
 ## Third-party notices and license
 
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists third-party licenses. Float is MIT licensed, see [LICENSE](LICENSE).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists third-party licenses; the build adds the full licence text of every package it bundled to [the copy on the site](https://leonardoryuta.github.io/float-pool/THIRD_PARTY_NOTICES.md). Float is MIT licensed, see [LICENSE](LICENSE).

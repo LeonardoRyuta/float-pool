@@ -18,7 +18,7 @@ The site shows the short form of this table under "Who can read what" ([`Decrypt
 | Pool total, addresses, who joined or left which round, amounts made private or public, who paid whom and when | contract storage and events | Everyone, always |
 | A second reader, such as your accountant | | Not built |
 
-Opening your own balance takes one signature for each of the two balances, the first time, and no transaction. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
+Opening your own balance takes one signature, the first time, and no transaction. That signature covers both balances and your amounts in the rounds for 30 days in that browser. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
 
 You can check the row about totals yourself: "Technical details" under each round asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
 
@@ -50,6 +50,14 @@ This is netting among our own wallets and one visitor. It shows how a round work
 A visitor who joined beside the house gets a payment of 2 to 6 U from a house wallet once the round has settled, at most once in 24 hours for each address. It is a demo payment of ours, so that a judge alone sees what being paid looks like. That it was made is public, like every payment; its amount is sealed.
 
 Where guest wallets are offered, the house also keeps about 50 U of pool balance in each, sent as sealed payments, so that a visitor can pay somebody at once. The guest keys are published, so anyone can open those amounts.
+
+## Can you do without a round?
+
+For paying, yes: a payment is a transfer of pool shares and involves no round. For getting into Venus, also yes, at a price. Anyone can supply to Venus alone, wrap the vU they receive in our share contract (`FloatWrapper.wrap`, open to everyone) and pay with it, sealed, while it earns. The amount supplied and the amount wrapped are then public, at that address. A round hides them: Venus sees only the difference between all joins and all exits.
+
+What a round does not hide: that you took part, the round's net, what you made private beforehand, and what you cash out afterwards. And it needs three members, so it can take longer than going alone.
+
+The site has no form for the way without a round. A test shows that it works: "vU supplied at Venus alone can be wrapped and paid with sealed" in [`members.test.ts`](../test/unit/members.test.ts), on the mock chain. We have not done it on BSC testnet.
 
 ## What the app does about it
 
