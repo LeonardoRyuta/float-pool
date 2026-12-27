@@ -1627,3 +1627,7 @@ Branch `fix9` from 5db8cd9. No transaction on any public chain, no contract chan
 The table is docs/STATES.md: written from the code, and a test fails when the two differ.
 
 Deviation from the brief: "decryption requested and pending", "decrypted, awaiting settle" and "refused" cannot be read from BNB Smart Chain. `close()` marks the net decryptable in its own transaction, the request goes to Zama off chain, and a settlement refused by a node before it is sent leaves no trace. The page knows these three only for itself; for anybody else's it says "closed, not settled". The table says so, and lists what may be going on unseen.
+
+Checks, all on the final code: `pnpm e2e` on a fresh local chain 97 passed, 77 skipped (they need chain 97 or the recorder); `pnpm e2e clarity replay shell ux truth` on the chain-97 build 93 passed, 34 skipped; `pnpm test` 34; core 45; keeper 17; scripts 26 (`status.test.ts` is 6 of them); `pnpm sim` exit 0; typecheck of root, web, e2e and test; `pnpm build`, check-dist, check:commits.
+
+Not done: the repository description (P2-2). Not tested: a refusal on the live chain, and a slow answer of the real Zama network; both were made on the mock chain (Venus's fail code, held-back requests).
