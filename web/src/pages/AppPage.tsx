@@ -11,6 +11,7 @@ import { OutsiderPanel } from "../components/OutsiderPanel";
 import { PositionCard } from "../components/PositionCard";
 import { Rail } from "../components/Rail";
 import { hasReplay } from "../components/ReplayLink";
+import { PRIVATE, useRouteState } from "../app/route";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
@@ -32,6 +33,17 @@ const KIND = { injected: "your wallet", guest: "shared guest wallet, not private
 
 /** The chain's public node does not answer: what that means for the money, and a way to ask again. */
 function ChainDown({ retry }: { retry(): void }) {
+  const { phase } = useRouteState();
+  if (PRIVATE && phase !== "ready")
+    return (
+      <section className="chain-down" role="alert" data-testid="chain-down">
+        <h2>This page has no working private connection</h2>
+        <p>
+          Without it nothing can be read or sent, and the page does not switch to a direct connection by itself. Your money is not
+          affected: the contracts on the chain hold it, not this page.
+        </p>
+      </section>
+    );
   return (
     <section className="chain-down" role="alert" data-testid="chain-down">
       <h2>This page cannot reach {CHAIN_NAME}</h2>

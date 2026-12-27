@@ -6,6 +6,7 @@ import { fixtureDeployment } from "../app/card";
 import { useCast, useSeen } from "../app/cast";
 import { LOCAL, shownDeployment, pc } from "../app/env";
 import { Pending } from "./Pending";
+import { NoAnswer } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
 
 function Row({ row }: { row: CardRow }) {
@@ -56,7 +57,7 @@ export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose()
       </div>
       {!d && <p>There is no Float pool on this chain to read the transaction against yet.</p>}
       {card.isFetching && !card.data && <Pending step="Reading the receipt from the chain" />}
-      {card.isError && <p>The RPC did not answer. Close the card and open it again.</p>}
+      {card.isError && <p><NoAnswer who="The RPC" /> Close the card and open it again.</p>}
       {card.data === null && <p>This node no longer serves a receipt for that transaction.</p>}
       {card.data && (
         <>

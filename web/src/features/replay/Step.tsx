@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LOCAL, pc } from "../../app/env";
 import { Pending } from "../../components/Pending";
+import { NoAnswer } from "../../components/Reading";
 import { SealedAmount } from "../../components/SealedAmount";
 import { entry, FIXTURE_LABEL, labelsOf, plainWords, STEP_TITLES, walletOf, type Replay } from "./data";
 
@@ -32,7 +33,7 @@ function Card({ replay, step }: { replay: Replay; step: EvidenceStep }) {
     queryKey: ["replay-card", fixture, run.name, step.tx],
     queryFn: () => explainTx(pc, run.deployment, step.tx!, labelsOf(run)),
   });
-  if (card.isError) return <p>The RPC did not answer. Close the card and open it again.</p>;
+  if (card.isError) return <p><NoAnswer who="The RPC" /> Close the card and open it again.</p>;
   if (card.data === undefined) return <Pending step="Reading the receipt from the chain" />;
   if (card.data === null) return <p>This node no longer serves a receipt for that transaction.</p>;
   const rows = card.data.rows.filter((r) => r.role !== "internal").sort((a, b) => Number(b.role === "venus") - Number(a.role === "venus"));

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useOpenCard } from "../app/card";
 import { bundledRuns, byLead } from "../app/cast";
 import { pc } from "../app/env";
-import { useLate } from "./Reading";
+import { useWaiting } from "./Reading";
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six"];
 function word(n: number, first = false) {
@@ -44,10 +44,10 @@ export function NetLine() {
     enabled: !!line,
     queryFn: async () => movedVersusSeen(line!.cast, line!.run.deployment, await readRound(pc, line!.run.deployment, line!.id)),
   });
-  const late = useLate();
+  const wait = useWaiting(seen.isError);
   if (!line) return null;
   // No answer from the chain: the figure of the recorded run, called that. A chain that contradicts it still hides the line.
-  const recorded = !seen.data && (late || seen.isError);
+  const recorded = !seen.data && (wait.late || seen.isError);
   if (!recorded && !seen.data?.matchesChain) return null;
   const net = recorded ? line.net : seen.data!.seenDollarUnits;
   return (
@@ -58,7 +58,7 @@ export function NetLine() {
       deposit of{" "}
       <button className="quiet" onClick={() => openCard(line.settleTx)}>{formatDollars(net)}</button>
       {" "}(<a href={txUrl(line.settleTx)} target="_blank" rel="noreferrer" data-testid="net-line-tx">the transaction</a>).
-      {recorded && <span data-testid="net-line-recorded"> Our record of {line.run.startedAt.slice(0, 10)}: the chain is not answering now.</span>}
+      {recorded && <span data-testid="net-line-recorded"> Our record of {line.run.startedAt.slice(0, 10)}: {wait.record}.</span>}
       {fixture && <small> Test fixture, not a real run.</small>}
     </p>
   );

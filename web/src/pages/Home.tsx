@@ -12,7 +12,7 @@ import { Demand } from "../components/Demand";
 import { EarnedLine } from "../components/EarnedLine";
 import { NetLine } from "../components/NetLine";
 import { hasReplay, ReplayButton } from "../components/ReplayLink";
-import { Reading, useLate } from "../components/Reading";
+import { Reading, useWaiting } from "../components/Reading";
 import { SealedAmount } from "../components/SealedAmount";
 
 /** The recorded public payment, and the recorded sealed payment of the same amount: the two cards are one comparison. */
@@ -56,8 +56,8 @@ export function Home() {
   const { plain, sealed } = recordedPayments();
   const amount = usePublicAmount(plain);
   // With no answer from the chain the card keeps the figure of the recorded run, and says that it does.
-  const late = useLate();
-  const recorded = late && !amount && plain?.public.paidDollarUnits ? `${formatDollars(BigInt(plain.public.paidDollarUnits))} U` : "";
+  const wait = useWaiting();
+  const recorded = wait.late && !amount && plain?.public.paidDollarUnits ? `${formatDollars(BigInt(plain.public.paidDollarUnits))} U` : "";
   useSeen(plain || sealed ? true : undefined); // the names on the two cards
   const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? <Reading inline /> : `${rate.data.toFixed(2)}% a year`;
   const addresses: [string, Address][] = d
@@ -83,7 +83,7 @@ export function Home() {
           kind="in-public"
           title="Paying from Venus, in public"
           figure={<span className="clear-amount">{plain ? amount ?? (recorded || "…") : "80.00 U"}</span>}
-          claim={plain ? `${plain.actor} paid ${plain.public.to}. Anyone can read this.${recorded ? ` Our record of ${plain.at.slice(0, 10)}: the chain is not answering now.` : ""}` : "Anyone can read this."}
+          claim={plain ? `${plain.actor} paid ${plain.public.to}. Anyone can read this.${recorded ? ` Our record of ${plain.at.slice(0, 10)}: ${wait.record}.` : ""}` : "Anyone can read this."}
           foot={
             plain ? (
               <button className="quiet" onClick={() => openCard(plain.tx)}>What the explorer shows</button>

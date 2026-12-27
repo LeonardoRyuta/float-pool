@@ -7,6 +7,7 @@ import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LOCAL, pc, REPO } from "../../app/env";
 import { useSigner } from "../../app/signer";
 import { useOwnAmounts } from "../../app/stores";
+import { NoAnswer } from "../../components/Reading";
 import { WhatIsNew } from "../../components/WhatIsNew";
 import { short } from "../../components/Who";
 import { useRoundKinds } from "../actions/figures";
@@ -142,7 +143,7 @@ export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView
                 <p className="hint">Asked {LOCAL ? "the mock chain's stand-in for Zama's" : "Zama's"} access control contract for the pool, every member and the public: checked on chain at {p.at.toLocaleTimeString("en-GB")}.</p>
               </>
             ) : (
-              <p>{proof.isError ? "The chain did not answer." : "Asking Zama's access control contract…"}</p>
+              <p>{proof.isError ? <NoAnswer who="The chain" /> : "Asking Zama's access control contract…"}</p>
             )}
           </div>
           <WhatIsNew className="delta" />
