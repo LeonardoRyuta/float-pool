@@ -190,4 +190,27 @@ describe("who can do and read what", () => {
     assert.equal(await f.read(dollars, "publicOut", [ana]), 120n * DOLLAR * f.DOLLAR_RAW);
     assert.equal((await f.balance(ana)).dollars, 880n * DOLLAR);
   });
+
+  // docs/PRIVACY.md, "Can you do without a round?", rests on this test.
+  it("vU supplied at Venus alone can be wrapped and paid with sealed, without a round; the way in is public", async () => {
+    const erc20 = parseAbi(["function approve(address,uint256) returns (bool)", "function balanceOf(address) view returns (uint256)", "function mint(uint256) returns (uint256)", "function faucet(uint256)"]);
+    const send = async (address: typeof ana, functionName: "approve" | "mint" | "faucet", args: readonly unknown[]) => {
+      const wc = f.wallets.find((w) => w.account.address.toLowerCase() === ana.toLowerCase())!;
+      await f.pc.waitForTransactionReceipt({ hash: await wc.writeContract({ address, abi: erc20, functionName, args } as never), pollingInterval: 20 });
+    };
+    const raw = 100n * DOLLAR * f.DOLLAR_RAW;
+    await send(f.underlying, "faucet", [raw]);
+    await send(f.underlying, "approve", [f.vToken, raw]);
+    await send(f.vToken, "mint", [raw]);
+    const vU = await f.pc.readContract({ address: f.vToken, abi: erc20, functionName: "balanceOf", args: [ana] });
+    await send(f.vToken, "approve", [shares, vU]);
+    await f.tx(ana, shares, "wrap", [ana, vU]);
+    const mine = (await f.balance(ana)).shares;
+    assert.equal(mine, vU / f.SHARE_RAW);
+    assert.ok((await f.read<bigint>(shares, "publicIn", [ana])) > 0n, "what was wrapped is public");
+    await f.pay(ana, ben, 10n * DOLLAR);
+    assert.equal((await f.balance(ben)).shares, 10n * DOLLAR);
+    assert.equal((await f.balance(ana)).shares, mine - 10n * DOLLAR);
+    assert.equal(await f.read(pool, "currentRound"), 1n, "no round was needed");
+  });
 });
