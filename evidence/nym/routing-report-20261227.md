@@ -1,23 +1,23 @@
-# Routing report, 2026-12-27T17:57:45.329Z
+# Routing report, 2026-12-27T19:51:22.376Z
 
-Site: http://localhost:4391/. Tunnel up after 5.8 s. Read only, no transaction.
+Site: http://localhost:4391/. Tunnel up after 3.7 s. Read only, no transaction.
 
 ## 1. Flows
 
 | Host | Way | Requests | What |
 |---|---|---:|---|
-| bsc-testnet-dataseed.bnbchain.org | mixnet | 6 | eth_blockNumber, eth_gasPrice, eth_getBlockByNumber, eth_call, eth_getBalance |
+| bsc-testnet-dataseed.bnbchain.org | mixnet | 4 | eth_blockNumber, eth_gasPrice, eth_getBlockByNumber, eth_call, eth_getBalance |
 
-Hosts the browser itself contacted: localhost:4391 (1), validator.nymtech.net (7); WebSocket: nym-exit.is-2.silentriver.foo:9001
+Hosts the browser itself contacted: localhost:4391 (1), validator.nymtech.net (7); WebSocket: nym-exit.nl-1.silentriver.foo:9001
 
 ## 2. Address seen by api.ipify.org
 
 | Way | Address |
 |---|---|
 | Direct | 203.0.113.7 (ours, replaced) |
-| Mixnet | 207.244.254.173 |
+| Mixnet | 91.226.227.44 |
 
-PASS: they differ.
+PASS: they differ, and Nym's directory lists 91.226.227.44 as exit node 3268, node-10.privacymeow.fyi.
 
 ## 3. Ways around it
 
@@ -38,7 +38,7 @@ PASS: none went out.
 
 | Request | Mixnet | Direct |
 |---|---:|---:|
-| Read of the pool (`eth_call`) | 690 ms | 116 ms |
-| Fee price (`eth_gasPrice`) | 694 ms | 119 ms |
-| Zama relayer, key list (`GET /v2/keyurl`) | 880 ms | 106 ms |
-| Logs host (`eth_blockNumber`) | 789 ms | 234 ms |
+| Read of the pool (`eth_call`) | 749 ms | 122 ms |
+| Fee price (`eth_gasPrice`) | 835 ms | 119 ms |
+| Zama relayer, key list (`GET /v2/keyurl`) | 638 ms | 92 ms |
+| Logs host (`eth_blockNumber`) | 817 ms | 235 ms |

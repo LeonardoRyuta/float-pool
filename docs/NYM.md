@@ -67,16 +67,16 @@ The same as a test, on BSC testnet, read only, without a wallet of ours. It writ
 pnpm e2e private-network
 ```
 
-The next three sections are one run of that test on 27 December 2026, against a local server with the built site: [`routing-report-20261227.md`](../evidence/nym/routing-report-20261227.md). Section 6 adds three runs before it.
+The next three sections are one run of that test on 27 December 2026, against a local server with the built site: [`routing-report-20261227.md`](../evidence/nym/routing-report-20261227.md). Section 6 adds four runs before it.
 
 ## 4. Address seen from outside
 
 | Way | Address |
 |---|---|
 | Direct | 203.0.113.7 (ours, replaced) |
-| Mixnet | 207.244.254.173 |
+| Mixnet | 91.226.227.44 |
 
-PASS: they differ.
+PASS: they differ, and Nym's directory lists 91.226.227.44 as exit node 3268, node-10.privacymeow.fyi.
 
 The page asked the echo service api.ipify.org through the tunnel, the test asked it directly. The direct address is replaced by an example here. The test looks the other one up in Nym's directory and fails if no exit node has it.
 
@@ -95,16 +95,16 @@ The page asked the echo service api.ipify.org through the tunnel, the test asked
 
 PASS: none went out.
 
-"Blocked by the browser" is the Content-Security-Policy, "refused by the page" our code. The test also counts every host the browser contacted, workers included, while this went on: localhost:4391 (1), validator.nymtech.net (7); WebSocket: nym-exit.is-2.silentriver.foo:9001. A second test cuts off Nym's directory: the page then sends nothing to anybody else and asks before it goes back to a direct connection.
+"Blocked by the browser" is the Content-Security-Policy, "refused by the page" our code. The test also counts every host the browser contacted, workers included, while this went on: localhost:4391 (1), validator.nymtech.net (7); WebSocket: nym-exit.nl-1.silentriver.foo:9001. A second test cuts off Nym's directory: the page then sends nothing to anybody else and asks before it goes back to a direct connection. A third switches the mode off in one tab while another reloads by itself. A fourth runs two private tabs at once.
 
 ## 6. Time per request
 
-| Request | Mixnet, median of 7 in each of four visits | Direct |
+| Request | Mixnet, median of 7 in each of five visits | Direct |
 |---|---:|---:|
-| Read of the pool (`eth_call`) | 616, 738, 1009, 690 ms | 116 to 122 ms |
-| Fee price (`eth_gasPrice`) | 618, 665, 739, 694 ms | 119 to 123 ms |
-| Zama relayer, key list (`GET /v2/keyurl`) | 724, 862, 698, 880 ms | 83 to 106 ms |
-| Logs host (`eth_blockNumber`) | 718, 894, 773, 789 ms | 234 to 235 ms |
+| Read of the pool (`eth_call`) | 616, 738, 1009, 690, 749 ms | 116 to 122 ms |
+| Fee price (`eth_gasPrice`) | 618, 665, 739, 694, 835 ms | 119 to 123 ms |
+| Zama relayer, key list (`GET /v2/keyurl`) | 724, 862, 698, 880, 638 ms | 83 to 106 ms |
+| Logs host (`eth_blockNumber`) | 718, 894, 773, 789, 817 ms | 234 to 235 ms |
 
 The first request to a host is left out: it opens a connection inside the tunnel and takes several seconds.
 
@@ -112,29 +112,32 @@ The first request to a host is left out: it opens a connection inside the tunnel
 
 BSC testnet, 27 December 2026, one desktop computer, Chromium without a window, guest test wallets of ours that sign in the page. Seconds from the click until the page showed the result. Each column is **one run**, not an average.
 
-| Step | Mixnet, first run | Mixnet, second run | Direct |
-|---|---:|---:|---:|
-| Page to first pool figure | 38.8 | 67.8 | 2.0 |
-| Show my balance (Zama user decryption) | 92.6 | 47.0 | 8.5 |
-| Join the open round with 25 (encrypt, upload, send) | 257.0 | 145.0 | 39.2 |
-| Take it back | 82.2 | 38.3 | 3.9 |
-| Pay 1.00 (encrypt, upload, send) | 124.5 | 58.2 | 29.6 |
+| Step | Mixnet, first run | Mixnet, second run | Mixnet, third run, after the review | Direct |
+|---|---:|---:|---:|---:|
+| Page to first pool figure | 38.8 | 67.8 | 28.2 | 2.0 |
+| Show my balance (Zama user decryption) | 92.6 | 47.0 | 36.4 | 8.5 |
+| Join the open round with 25 (encrypt, upload, send) | 257.0 | 145.0 | 84.7 | 39.2 |
+| Take it back | 82.2 | 38.3 | not done | 3.9 |
+| Pay 1.00 (encrypt, upload, send) | 124.5 | 58.2 | 53.1 | 29.6 |
 
 | Run | Join | Take back | Payment |
 |---|---|---|---|
 | Mixnet, first | [`0xc73a9e3e`](https://testnet.bscscan.com/tx/0xc73a9e3e125c06710b89e96384150c03a36cec45197678d1e0e537abddca985e) | [`0xdeb2ce08`](https://testnet.bscscan.com/tx/0xdeb2ce0821f46bbb8edc55b30b65f3f21cc6259279a5e18c1662f1c6c95f5b7d) | [`0xcfa222b8`](https://testnet.bscscan.com/tx/0xcfa222b8f885e9b4ca48d710f335d91fe7029c96e0f842bbe2d01c54ec1f79cb) |
 | Mixnet, second | [`0x9ed8f864`](https://testnet.bscscan.com/tx/0x9ed8f8642e4ac9787ae167271b400bdf50f37df5cd0a5df7e267c9bf12b0f3b9) | [`0x1797aa6c`](https://testnet.bscscan.com/tx/0x1797aa6ceb5d8e53ee6e0cb436a61e1a81d725a3275e760c26b664af9b9a6aad) | [`0x4f099cc5`](https://testnet.bscscan.com/tx/0x4f099cc556db1366780483aa53e9e4d8dce559c85b0bfe58258369e17e940dc0) |
+| Mixnet, third | [`0xa911dbf4`](https://testnet.bscscan.com/tx/0xa911dbf4c798ce23ac7ab7898b472ab09c30536ae110ab4f52e2cee8fb36f4a6) | not done | [`0x2e7da25c`](https://testnet.bscscan.com/tx/0x2e7da25cb4ecb5a3697e28842625ffbda11f96a45982e7742c1881637e633b96) |
 | Direct | [`0x998cf17e`](https://testnet.bscscan.com/tx/0x998cf17e68cb07b4b36f09899ef68011e6df650e03c222e3c3f5f2990c0e3def) | [`0xbe08f5b1`](https://testnet.bscscan.com/tx/0xbe08f5b1479de8b58ff1e5c37d39cddb841c1779d95d5c3f14314ad995b88efe) | [`0x7550872f`](https://testnet.bscscan.com/tx/0x7550872f32439791e078ef4295042a18449b11ca1285f22d4d55fa777d0b6af4) |
 
-The chain does not show which way a transaction came, so the proof is in the browser's own network log (Chromium's `--log-net-log`, below the page, where no page code can hide anything). Besides this site it holds in both mixnet runs only `validator.nymtech.net` and one gateway. In the direct run it holds the BSC node, Zama's relayer, Zama's file host and the Sepolia node. The hosts, and for the mixnet runs every request with its time and size, are in [`evidence/nym/`](../evidence/nym). Request parameters and our IP address are not recorded there.
+The chain does not show which way a transaction came, so the proof is in the browser's own network log (Chromium's `--log-net-log`, below the page, where no page code can hide anything). Besides this site it holds in the mixnet runs only `validator.nymtech.net` and one gateway for each tab. In the direct run it holds the BSC node, Zama's relayer, Zama's file host and the Sepolia node. The hosts, and for the mixnet runs every request with its time and size, are in [`evidence/nym/`](../evidence/nym). Request parameters and our IP address are not recorded there.
 
-The second run was faster because of changes made after the first: reads to one host leave in few requests, equal ones once; large answers go apart from small ones; the page's regular reads wait while a member's own action runs. More was changed after the second run (receipts and blocks are kept, fewer round times are read). **Join and payment have not been repeated on the final build**; reading, opening a balance and uploading have:
+The second run was faster because of changes made after the first: reads to one host leave in few requests, equal ones once; large answers go apart from small ones; the page's regular reads wait while a member's own action runs. After the second run receipts and blocks were kept, fewer round times read, and the connection check, the tab's own choice and the new Nym client at every load were added.
+
+The third run used the build with all of that (commit `ee8a753`), in a browser profile with two private visits before it. During the join the button that turns the mode off was disabled. After the payment "See it as the person you paid" opened a second private tab, which was connected after 9.8 seconds while the first went on. There was no take back: the wallet stayed in round 47. After this run only the sentence with these times in the app and changes to what is said about rounds (FIX-11) came in; the way requests take did not change. Three runs show a range, not a typical time.
 
 | Later visits, median (fastest to slowest) | Mixnet | Direct |
 |---|---:|---:|
 | Page to first pool figure, 8 and 5 visits | 22.9 s (20.9 to 52.4) | 2.0 s (1.7 to 2.3) |
 | Show my balance, the same visits | 31.2 s (24.2 to 36.1) | 8.5 s (8.5 to 8.6) |
-| Page to first pool figure on the final connection check, 25 visits, 3 of them on the second try | 20.5 s (13.7 to 54.8) | |
+| Page to first pool figure with the 4 KB connection check, 25 visits, 3 of them on the second try | 20.5 s (13.7 to 54.8) | |
 | Tunnel set-up in those 25 visits | 5.6 s (3.3 to 13.8) | none |
 | Upload of one encrypted amount with its proof, 38 KB, 16 uploads | 12.2 s (7.3 to 19.5) | not measured alone |
 

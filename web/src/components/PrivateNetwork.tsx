@@ -159,4 +159,4 @@ export function NetworkStrip() {
 
 /** Measured on BSC testnet; every run is in docs/NYM.md. */
 const SPEED =
-  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9. In two runs over the mixnet (n = 2) a payment took 58 seconds and 2 minutes 5 seconds, against 30 seconds in one direct run; a join took 2 minutes 25 seconds and 4 minutes 17 seconds, against 39 seconds. It can take longer still.";
+  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9. In three runs over the mixnet (n = 3) a payment took between 53 seconds and 2 minutes 5 seconds, against 30 seconds in one direct run; a join took between 1 minute 25 seconds and 4 minutes 17 seconds, against 39 seconds. It can take longer still.";
