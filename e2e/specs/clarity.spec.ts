@@ -321,6 +321,7 @@ test.describe("clarity", () => {
     });
     await giveBalance(privateKeyToAccount(guests[0]!.privateKey), 50n);
     await gas(guests[1]!.address);
+    await seatHouse(); // in an empty round the first step would not be to join
     await context.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
     await page.goto(`/?guest=${guests[0]!.address}#/app`);
     await expect(page.getByTestId("signer-address")).toHaveText(guests[0]!.address);
