@@ -226,6 +226,7 @@ Amounts are hidden from outsiders, not from everyone and not from arithmetic: th
 - [docs/LIMITS.md](docs/LIMITS.md): every limit in one list.
 - [docs/PRIVACY.md](docs/PRIVACY.md): who can read what, and what can be worked out.
 - [docs/SAFETY.md](docs/SAFETY.md): what can fail, what happens then, and what we rely on.
+- [docs/STATES.md](docs/STATES.md): what the page says about a round in every state, and what makes it true.
 - [docs/NUMBERS.md](docs/NUMBERS.md): settings, gas and costs, each with its source.
 
 ## AI usage

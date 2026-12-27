@@ -114,6 +114,7 @@ export function AppPage() {
         {d && <OutOfGas />}
         {d && <NoCompany d={d} />}
         {beginner && <Rail current={step} />}
+        {d && !signer && <NextStep d={d} />}
         {signer ? (
           <p className="signer">
             <span data-testid="signer-address">{signer.address}</span> <span className="tag">{KIND[signer.kind]}</span>{" "}

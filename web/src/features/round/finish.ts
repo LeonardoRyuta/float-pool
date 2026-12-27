@@ -1,9 +1,13 @@
 // Close, open the net, settle, pay out: one round, by id. Anyone can do any step, so each one checks first whether the
 // keeper or another member got there, and carries on from the state on chain. That also makes it resumable.
-import { abis, formatDollars, readRound, type Address, type Deployment, type Hash, type Net } from "@float/core";
+import { abis, formatDollars, readRound, type Address, type Deployment, type Hash, type Net, type RoundView } from "@float/core";
+import { useQuery } from "@tanstack/react-query";
+import { BaseError, ContractFunctionRevertedError } from "viem";
 import { pc } from "../../app/env";
+import { recordRefusal } from "../../app/stores";
 import type { Session } from "../actions/session";
 import { EVERY, isZero } from "../actions/figures";
+import type { Refusal } from "./status";
 
 /** Members of a round whose money has not been paid out (or rescued) yet. */
 export async function unpaidMembers(d: Deployment, id: number, members: Address[]): Promise<Address[]> {
@@ -13,11 +17,29 @@ export async function unpaidMembers(d: Deployment, id: number, members: Address[
   return members.filter((_, i) => (pending[i] as readonly Hash[]).some((h) => !isZero(h)));
 }
 
-export async function finishRound(s: Session, id: number, usual?: string) {
+/** Venus or its rate stood in the way of a settlement: a later try can end differently. Any other revert is no such thing. */
+function refusalOf(error: unknown): Refusal["reason"] | null {
+  const revert = error instanceof BaseError && (error.walk((e) => e instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null);
+  const name = revert ? revert.data?.errorName : undefined;
+  return name === "VenusError" || name === "VenusShortfall" || name === "RateMoved" ? name : null;
+}
+
+/** Members of a closed round still waiting for their money. */
+export const useUnpaid = (d: Deployment | null, round: RoundView | undefined) =>
+  useQuery({
+    queryKey: ["unpaid", d?.pool, round?.id, round?.state],
+    enabled: !!d && !!round && round.state !== "open",
+    // Once everyone is paid nothing can change.
+    refetchInterval: (q) => (q.state.data?.length === 0 ? false : EVERY),
+    queryFn: () => unpaidMembers(d!, round!.id, round!.members),
+  }).data;
+
+export async function finishRound(s: Session, id: number) {
   const read = () => readRound(pc, s.d, id);
   let round = await read();
 
   if (round.state === "open") {
+    s.at(id, "closing");
     s.step("Closing the round");
     try {
       s.record((await s.a.close()).hash, `Closed round ${id}`);
@@ -28,19 +50,26 @@ export async function finishRound(s: Session, id: number, usual?: string) {
   }
 
   if (round.state === "closed" && !round.rescueOpen) {
-    s.step("Working out the difference", usual);
+    s.at(id, "asking");
+    s.step("Working out the difference");
     const net = await firstOf(s.a.decryptNet(id), async () => (await read()).state === "settled");
     if (net) {
+      s.at(id, "answered");
       s.step("Sending the difference to Venus");
       try {
         s.record((await s.a.settle(id, net)).hash, `Settled round ${id}`, `net ${formatDollars(net.netSupply || net.netRedeem)}`);
       } catch (error) {
-        if ((await read()).state !== "settled") throw error;
+        if ((await read()).state !== "settled") {
+          const reason = refusalOf(error);
+          if (reason) recordRefusal(s.d.pool, id, reason);
+          throw error;
+        }
       }
     }
     round = await read();
   }
 
+  s.at(id, "paying");
   const rescue = round.state !== "settled";
   const mine = (m: Address) => Number(m.toLowerCase() === s.me.toLowerCase());
   const members = [...round.members].sort((a, b) => mine(b) - mine(a)); // your own money first

@@ -1,0 +1,141 @@
+// docs/STATES.md on the screen, for the states that are easy to get wrong: closed with nobody at work, this page waiting
+// for the net, and a refused settlement. Each is looked at by somebody else at the same time, who must not be told a cause.
+import type { Page } from "@playwright/test";
+import { readRound } from "@float/core";
+import { createWalletClient, http, parseAbi } from "viem";
+import { hardhat } from "viem/chains";
+import { expect, isRpc, RPC, test } from "../fixtures";
+import { addToPool, advance, as, d, dev, emptyRound, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, shot, visitor } from "../local";
+
+/** Venus answers every transfer with this error code; 0 is well again. */
+async function venusRefuses(code: bigint) {
+  const wc = createWalletClient({ account: dev(6), chain: hardhat, transport: http(RPC) });
+  await pc.waitForTransactionReceipt({ hash: await wc.writeContract({ address: d.vToken, abi: parseAbi(["function setFailCode(uint256)"]), functionName: "setFailCode", args: [code] }) });
+}
+const rescueAt = async (id: number) => new Date((await readRound(pc, d, id)).deadline! * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const next = (page: Page) => page.getByTestId("next-step");
+
+/** What nobody but the page at work may say, and what QA found above a round that could be finished. */
+async function namesNoCause(page: Page) {
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/network is slow|longer than usual|refuses? the transfer|refused the transfer|being decrypted|waiting for Zama|You could not finish/i);
+  await expect(page.locator(".stepper .spinner")).toHaveCount(0);
+}
+async function onlooker(page: Page, baseURL: string | undefined) {
+  const context = await page.context().browser()!.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1366, height: 768 } });
+  const other = await context.newPage();
+  await other.goto("/#/app");
+  return other;
+}
+
+test.describe("states", () => {
+  onLocalChain();
+  test.use({ viewport: { width: 1366, height: 768 } });
+
+  test("closed and not settled, nobody at work: everyone is told that it waits, and offered to finish it", async ({ page, baseURL }) => {
+    await emptyRound();
+    await visitor(page);
+    await addToPool(page, "100.00");
+    await joinAs(PAYER, 30n);
+    await joinAs(dev(5), 30n);
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    await expect(next(page)).toContainText(`Round ${id} is closed. Next: finish it. It closed`);
+    await expect(next(page)).toContainText("Whoever closed it may go on and settle it; anyone else can finish it as well.");
+    await namesNoCause(page);
+    await advance(200);
+    await expect(next(page)).toContainText(/It closed \d+ (s|min) ago and is not settled\. Anyone can finish it, and then everyone in it is paid out\./);
+    await expect(next(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue and every member gets their exact amount back.`);
+    await expect(page.getByTestId("next-finish")).toHaveClass("button");
+    await expect(page.getByTestId("next-finish")).toBeInViewport();
+    await expect(panelOf(page, id).locator(".stepper")).toContainText("Next: work out the difference");
+    await expect(page.getByTestId("outsider-public")).toContainText("closed, not settled yet");
+    await namesNoCause(page);
+    await shot(page, "states-closed-member");
+
+    // Without a wallet, and with one that is not in the round.
+    const other = await onlooker(page, baseURL);
+    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText("Choose a wallet to press the button.");
+    await expect(next(other)).toBeInViewport();
+    await expect(other.getByTestId("next-finish")).toHaveCount(0);
+    await namesNoCause(other);
+    await shot(other, "states-closed-visitor");
+    await other.goto("about:blank");
+    await visitor(other);
+    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await namesNoCause(other);
+    await other.getByTestId("next-finish").click();
+    await expect(panelOf(other, id).getByTestId("round-state")).toHaveText("settled");
+    await expect(next(page)).toContainText(`Round ${id} is settled and paid out.`);
+    await expect(next(other)).toHaveCount(0);
+    // Only now, with nothing left to finish, is a new round the question.
+    await expect(other.getByTestId("no-company")).toContainText("You could not finish a round here right now");
+    await other.context().close();
+  });
+
+  test("the net is asked for and not answered: this page says that it asks, another says only that the round waits", async ({ page, baseURL }) => {
+    await emptyRound();
+    await visitor(page);
+    await addToPool(page, "100.00");
+    await joinAs(PAYER, 30n);
+    await joinAs(dev(5), 30n);
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    const closed = await readRound(pc, d, id);
+    const nets = [closed.netSupplyHandle!, closed.netRedeemHandle!].map((h) => h.slice(2).toLowerCase());
+    let hold = true;
+    await page.route(isRpc, (route) => {
+      const body = (route.request().postData() ?? "").toLowerCase();
+      return hold && nets.some((h) => body.includes(h)) ? route.abort() : route.continue();
+    });
+    await advance(100);
+    await page.getByTestId("next-finish").click();
+    await expect(next(page)).toContainText(/This page is finishing round \d+\. It has been asking for the difference for \d+ s; Zama's key network has to answer\./);
+    await expect(page.getByTestId("next-finish")).toBeDisabled();
+    await expect(panelOf(page, id).locator(".stepper .spinner")).toHaveCount(1);
+    await expect(panelOf(page, id).getByTestId("round-net")).toHaveText("Net: this page has asked for it and has no answer yet.");
+    await expect(page.getByTestId("slow-state"), "seconds are not long, however old the round is").toHaveCount(0);
+    await expect(page.getByTestId("no-company")).toHaveCount(0);
+    await shot(page, "states-asking");
+    const other = await onlooker(page, baseURL);
+    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await namesNoCause(other);
+    await other.context().close();
+    hold = false;
+    await expect(next(page)).toContainText(`Round ${id} is settled and paid out.`);
+  });
+
+  test("a refused settlement: the page that tried says who refused, when, and from when on rescue helps; it can be tried again", async ({ page, baseURL }) => {
+    await emptyRound();
+    await visitor(page);
+    await addToPool(page, "100.00");
+    await joinAs(PAYER, 30n);
+    await joinAs(dev(5), 30n);
+    const { id } = await openRound();
+    try {
+      await venusRefuses(1n);
+      await page.getByTestId("next-finish").click();
+      const says = new RegExp(`Round ${id} is closed, and its settlement was refused\\. When this page tried at \\d\\d:\\d\\d, Venus refused the transfer\\. Nothing moved`);
+      await expect(next(page)).toContainText(says);
+      await expect(next(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue`);
+      await expect(page.getByTestId("next-finish")).toHaveText("Try to settle it again");
+      await expect(next(page)).toBeInViewport({ ratio: 1 });
+      await expect(panelOf(page, id).locator(".stepper")).toContainText("Settlement refused so far");
+      await expect(page.getByTestId("no-company")).toHaveCount(0);
+      await shot(page, "states-refused");
+      await page.reload();
+      await expect(next(page), "also after a reload").toContainText(says);
+      // Nobody else can see a refusal: the chain has no trace of it.
+      await advance(100);
+      const other = await onlooker(page, baseURL);
+      await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+      await namesNoCause(other);
+      await other.context().close();
+    } finally {
+      await venusRefuses(0n);
+    }
+    await page.getByTestId("next-finish").click();
+    await expect(next(page)).toContainText(`Round ${id} is settled and paid out.`);
+  });
+});

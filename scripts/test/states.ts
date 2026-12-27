@@ -1,0 +1,120 @@
+// Every state a round can be in, for every kind of viewer, and what the page says then. docs/STATES.md is written from
+// here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { openNote, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Status, type Viewer } from "../../web/src/features/round/status.js";
+
+export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
+const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
+
+/** `asked`: what is happening off chain, which the page cannot see. The sentence has to be true in each of them. */
+type State = { key: string; title: string; asked?: string[]; facts: Partial<Facts>; ownOnly?: boolean; member?: Partial<Facts> };
+const closed: Partial<Facts> = { state: "closed", members: 3, rescueAt: "15:02" };
+const settled: Partial<Facts> = { state: "settled", members: 3 };
+export const STATES: State[] = [
+  { key: "empty", title: "Open, nobody in it", facts: { state: "open", members: 0 } },
+  { key: "filling", title: "Open, below the minimum", facts: { state: "open", members: 2 } },
+  { key: "ready", title: "Open, minimum reached", facts: { state: "open", members: 3 } },
+  { key: "ready-house", title: "Open, minimum reached, both house wallets in it", facts: { state: "open", members: 3, house: true } },
+  { key: "closing", title: "Open, minimum reached, this page is closing it", ownOnly: true, facts: { state: "open", members: 3, own: { step: "closing", seconds: 2 } } },
+  { key: "closed", title: "Closed, not settled", facts: closed, asked: ["nobody has asked for the net", "somebody else has asked and waits", "somebody else has the net and has not settled", "somebody else's settlement was refused"] },
+  { key: "closed-house", title: "Closed, not settled, both house wallets in it", facts: { ...closed, house: true } },
+  { key: "asking", title: "Closed, this page has asked for the net", ownOnly: true, facts: { ...closed, own: { step: "asking", seconds: 8 }, usual: 18 } },
+  { key: "asking-long", title: `Closed, this page has asked and has had no answer for ${SLOW_S} s`, ownOnly: true, facts: { ...closed, own: { step: "asking", seconds: 130 }, usual: 18 } },
+  { key: "answered", title: "Closed, this page has the net and is settling", ownOnly: true, facts: { ...closed, own: { step: "answered", seconds: 1 } } },
+  { key: "refused-venus", title: "Closed, this page's settlement was refused: VenusError", facts: { ...closed, refused: { reason: "VenusError", at: "14:05" } } },
+  { key: "refused-short", title: "Closed, this page's settlement was refused: VenusShortfall", facts: { ...closed, refused: { reason: "VenusShortfall", at: "14:05" } } },
+  { key: "refused-rate", title: "Closed, this page's settlement was refused: RateMoved", facts: { ...closed, refused: { reason: "RateMoved", at: "14:05" } } },
+  { key: "late", title: "Closed, past the deadline", facts: { ...closed, rescueOpen: true } },
+  { key: "rescuing", title: "Closed, past the deadline, this page is rescuing it", ownOnly: true, facts: { ...closed, rescueOpen: true, own: { step: "paying", seconds: 3 } } },
+  { key: "rescued", title: "Rescued", facts: { ...closed, rescueOpen: true, rescued: true } },
+  { key: "settled", title: "Settled, who has been paid is not read yet", facts: settled },
+  { key: "unpaid", title: "Settled, two members not paid", facts: { ...settled, unpaid: 2 }, member: { owed: true } },
+  { key: "unpaid-not-me", title: "Settled, this member paid and another not", facts: { ...settled, unpaid: 1 } },
+  { key: "paying", title: "Settled, this page is paying out", ownOnly: true, facts: { ...settled, unpaid: 2, own: { step: "paying", seconds: 3 } }, member: { owed: true } },
+  { key: "paid", title: "Settled, everyone paid", facts: { ...settled, unpaid: 0 } },
+];
+
+export type Cell = { state: State; viewer: Viewer; recent: boolean; facts: Facts; status: Status };
+export const CELLS: Cell[] = STATES.flatMap((state) =>
+  VIEWERS.flatMap((viewer) =>
+    // Without a wallet a page sends nothing, so it is never the one at work. A refusal is remembered for the tab, also after "Disconnect".
+    viewer === "visitor" && state.ownOnly ? [] : [true, false].map((recent) => {
+      const facts = { id: 46, minMembers: 3, members: 3, state: "open", viewer, since: recent ? 12 : state.facts.state === "open" ? 18_000 : 1_200, ...state.facts, ...(viewer === "member" && state.member) } as Facts;
+      return { state, viewer, recent, facts, status: statusOf(facts) };
+    }),
+  ),
+).filter((c) => !(c.viewer === "member" && c.state.key === "empty"));
+
+/** The note above everything: the open round 47 with 0 to 2 others in it, and whether an earlier round waits to be finished. */
+export const NOTES: { facts: OpenFacts; says: string }[] = [0, 1, 2].flatMap((members) =>
+  (["enough", "unsure", "none"] as const).flatMap((company) =>
+    [false, true].flatMap((unfinished) =>
+      [false, true].flatMap((mine) =>
+        [false, true].map((settledIn) => {
+          const facts: OpenFacts = { id: 47, members, minMembers: 3, mine, seated: members === 1 && !mine ? 1 : 0, company, before: 46, unfinished, settledIn };
+          const note = openNote(facts);
+          return { facts, says: note ? `${note.title ? `**${note.title}.** ` : ""}${note.text}` : "" };
+        }),
+      ),
+    ),
+  ),
+  // Whoever is in the round makes it one; with the visitor's own seat two others are enough.
+).filter(({ facts: f }) => !(f.mine && f.members === 0) && (f.company === "enough") === (f.members + (f.mine ? 0 : 1) >= f.minMembers));
+
+const ACTION: Record<string, string> = {
+  finish: "Finish this round", retry: "Try to settle it again", payout: "Pay out this round", rescue: "Rescue round 46", "take-back": "Take it back; See the round", balance: "Open my balance", wallet: "Choose a wallet", null: "none",
+};
+
+/** Rows that say the same are one row, with everybody they are for. */
+function rows(state: State): string[] {
+  const groups = new Map<string, { who: Map<Viewer, boolean[]>; cell: Cell }>();
+  for (const cell of CELLS.filter((c) => c.state === state)) {
+    const { headline, detail, slow, action, busy } = cell.status;
+    const key = JSON.stringify([headline, detail, slow, action, busy]);
+    const g = groups.get(key) ?? { who: new Map(), cell };
+    g.who.set(cell.viewer, [...(g.who.get(cell.viewer) ?? []), cell.recent]);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map(({ who, cell: { status: s } }) => {
+    const spread = [...new Set([...who.values()].map((r) => (r.length === 2 ? "either" : r[0] ? "yes" : "no")))].join(", ");
+    const button = `${ACTION[String(s.action)]}${s.busy ? " (greyed: at work)" : ""}`;
+    return `| ${[...who.keys()].map((v) => WHO[v]).join("; ")} | ${spread} | **${s.headline}** ${[s.detail, s.slow].filter(Boolean).join(" ")} | ${button} | ${s.because.join("; ")} |`;
+  });
+}
+
+export function markdown(): string {
+  const lines = [
+    "# What the page says about a round, in every state",
+    "",
+    "Written from the code by `npx tsx scripts/test/states.ts`; do not edit by hand. The words are in [`status.ts`](../web/src/features/round/status.ts), and [`status.test.ts`](../scripts/test/status.test.ts) fails when this file and the code differ, and checks every cell.",
+    "",
+    "**What can be observed.** The pool stores each round's state, the times of its close and settlement, its members and what is not paid out yet. `close()` marks the net as decryptable in its own transaction. Asking Zama's key network for the net, waiting for it and having it all happen off chain: BNB Smart Chain has no event for them. A settlement that a node refuses before it is sent leaves no trace, and one that fails on chain writes no event; the page does not search blocks for one. So of the states \"requested and pending\", \"decrypted, not settled\" and \"refused\", the page knows only what it did itself. When somebody else is at that point, the page says \"closed and not settled\", which is true, and offers the button.",
+    "",
+    `**"Lately"** means that the round's last step on the chain (its close or its settlement; for an open round the close of the one before) is less than ${RECENT_S} s old by the chain's clock. It is the only sign of somebody else at work, and the page says no more than that they may go on.`,
+    "",
+    "Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet cannot be at work, so those rows are missing.",
+    "",
+    "The sentence is in the box at the top (`next-step`) for a member, and for everybody else once a round has waited unfinished and not lately; otherwise in the panel of that round. Settled and paid-out rounds of others show only the tag \"settled\" there. An empty open round shows \"0 of 3 members needed to close\". While we record a film (`?capture=1`) the box is for members only and has no pay-out button.",
+    "",
+  ];
+  STATES.forEach((state) => {
+    const first = CELLS.find((c) => c.state === state)!.status;
+    lines.push(`## ${state.title}`, "");
+    if (state.asked) lines.push(`Off chain, unseen by the page, any of these can be so: ${state.asked.join("; ")}. The rows hold in each.`, "");
+    lines.push(`Net line: ${first.net ? `"${first.net}"` : "the net and where it went"}. Outsider's column: ${first.outside ? `"${first.outside}"` : "the net"}. Steps done: ${first.steps.done} of 4${first.steps.now ? `, then "${first.steps.now}"` : ""}${first.steps.spinner ? ", with a spinner" : ", no spinner"}.`, "");
+    lines.push("| Who looks | Lately | Sentence | Button | Why it is true |", "|---|---|---|---|---|", ...rows(state), "");
+  });
+  lines.push(
+    "## The note above everything: could a new round be finished?", "",
+    "Round 47 is open and round 46 is the one before. The note never shows while an earlier round waits to be finished: that one comes first.", "",
+    "| In round 47 | This visitor in it | House could come back | Earlier round unfinished | Was in the last round, or came to see a payment | Note |", "|---|---|---|---|---|---|",
+    ...NOTES.map(({ facts: f, says }) => `| ${f.members}${f.seated ? " (a house wallet)" : ""} | ${f.mine ? "yes" : "no"} | ${f.company === "unsure" ? "if the keeper runs" : f.company === "none" ? "no sign" : "not needed"} | ${f.unfinished ? "yes" : "no"} | ${f.settledIn ? "yes" : "no"} | ${says || "none"} |`),
+    "",
+    "Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); \"has just closed\" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.", "",
+  );
+  return lines.join("\n");
+}
+
+export const FILE = new URL("../../docs/STATES.md", import.meta.url);
+if (process.argv[1] === fileURLToPath(import.meta.url)) writeFileSync(FILE, markdown());

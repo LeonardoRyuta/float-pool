@@ -10,11 +10,11 @@ import { setOwnPending, useOwnPending } from "../app/stores";
 import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
+import { useRoundStatus } from "../features/round/facts";
 import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety";
-import { useRoundTimes } from "../features/safety/times";
 import { Fold } from "./Fold";
 import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
@@ -81,14 +81,14 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
 function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const openCard = useOpenCard();
   const txs = useRoundTxs(d, round).data;
-  const at = round.state === "open" ? 0 : round.state === "closed" && !round.rescued ? 2 : 4;
-  const times = useRoundTimes(d);
+  const status = useRoundStatus(d, round);
+  const at = status?.steps.done ?? 0;
   const redeem = (round.netRedeem ?? 0n) > 0n;
   const steps = [
     { label: "Open" },
     { label: "Closed", tx: txs?.closeTx },
-    { label: round.rescued ? "Not settled in time" : "Working out the difference" },
-    { label: round.rescued ? "Returned to every member" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx },
+    { label: round.rescueOpen ? "Not settled in time" : at === 2 && status ? status.steps.now : "Working out the difference" },
+    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx },
   ];
   return (
     <ol className="stepper">
@@ -99,9 +99,7 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
           ) : (
             s.label
           )}
-          {i === at && i === 2 && !round.rescueOpen && (
-            <span className="pending step-wait"><span className="spinner" aria-hidden="true" />{!!times?.count && <small>usually {times.medianSeconds} s</small>}</span>
-          )}
+          {i === at && status?.steps.spinner && <span className="pending step-wait"><span className="spinner" aria-hidden="true" /></span>}
         </li>
       ))}
     </ol>
@@ -110,11 +108,9 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
 
 const OPENED_BY = LOCAL ? "opened by the mock that stands in for Zama's key network" : "decrypted by Zama's key network, checked on chain";
 
-function netText(round: RoundView) {
-  if (round.state === "open") return "Nothing is decrypted until the round closes.";
-  if (round.rescued) return "Net: nothing went to Venus, and every member got their exact amount back. The net itself stays publicly readable.";
-  if (round.rescueOpen) return "Net: not settled in time, so nothing goes to Venus.";
-  if (round.state === "closed") return "Net: waiting for Zama's key network.";
+function Net({ d, round }: { d: Deployment; round: RoundView }) {
+  const status = useRoundStatus(d, round);
+  if (round.state !== "settled") return <>{status?.net}</>;
   const { dollarUnits, out, exact } = venusNet(round);
   return <><strong>Net {!exact && "about "}{formatDollars(dollarUnits)} U {out ? "out of" : "into"} Venus</strong>: {OPENED_BY}.</>;
 }
@@ -175,11 +171,11 @@ export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: Ro
       {settled && <MovedVersusSeen d={d} round={round} />}
       <ul className="lines" data-testid="round-lines">
         <Totals d={d} round={round} />
-        <li className="net" data-testid="round-net">{netText(round)}</li>
+        <li className="net" data-testid="round-net"><Net d={d} round={round} /></li>
       </ul>
       {aside ? <Fold title={`Who was in round ${round.id}, and its receipts`} id="round-rest">{members}</Fold> : members}
       {round.state === "closed" && !round.rescueOpen && (
-        <ReplayHint after="while this one settles." />
+        <ReplayHint after="in the meantime." />
       )}
       <RoundControls deployment={d} round={round} />
       <TechnicalDetails d={d} round={round} />

@@ -1612,3 +1612,22 @@ A first full e2e run had one failure: an older test expected "Start here: join" 
 - The texts are on the live site only once this is merged and deployed; no live guest visit was made (no transactions here).
 - Film and capture were not run. While recording (`?capture=1`) the pay-out button stays hidden as before; the banner of a member in a round of three now shows the main button at once.
 - After the window README and LIMITS.md still name its dates; they say "planned".
+
+## FIX-9: QA round 8 (2026-12-27, branch `fix9`)
+
+Branch `fix9` from 5db8cd9. No transaction on any public chain, no contract changed, no workflow or setting touched.
+
+| Finding | Status | What changed | Evidence |
+|---|---|---|---|
+| P0-1 "You could not finish a round" above "Finish this round" | FIXED | The note is left out while an earlier round waits to be finished. That round comes first in the box at the top, also for a visitor without a wallet or not in it | `states.spec` 1; `status.test.ts`, last test |
+| P0-2 slow Zama, refusing Venus, "being decrypted" with nobody at work | FIXED | Sentence, button, net line, step bar and the outsider's line come from one pure function, `status.ts`. A cause is named only when this page saw it: its own request, open for N s, or its own settlement, reverted with that reason | `states.spec` 1 and 2; `status.test.ts` over 154 cells |
+| P2-1 refused settlement: banner says only "finish it" | FIXED | Who refused, when, that nothing moved, from when rescue is open, and "Try to settle it again". Kept for the tab, so also after a reload | `states.spec` 3 |
+| P2-2 repository description | NOT DONE | The owner's GitHub setting | |
+
+The table is docs/STATES.md: written from the code, and a test fails when the two differ.
+
+Deviation from the brief: "decryption requested and pending", "decrypted, awaiting settle" and "refused" cannot be read from BNB Smart Chain. `close()` marks the net decryptable in its own transaction, the request goes to Zama off chain, and a settlement refused by a node before it is sent leaves no trace. The page knows these three only for itself; for anybody else's it says "closed, not settled". The table says so, and lists what may be going on unseen.
+
+Checks, all on the final code: `pnpm e2e` on a fresh local chain 97 passed, 77 skipped (they need chain 97 or the recorder); `pnpm e2e clarity replay shell ux truth` on the chain-97 build 93 passed, 34 skipped; `pnpm test` 34; core 45; keeper 17; scripts 26 (`status.test.ts` is 6 of them); `pnpm sim` exit 0; typecheck of root, web, e2e and test; `pnpm build`, check-dist, check:commits.
+
+Not done: the repository description (P2-2). Not tested: a refusal on the live chain, and a slow answer of the real Zama network; both were made on the mock chain (Venus's fail code, held-back requests).

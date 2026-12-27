@@ -28,7 +28,7 @@ test.describe("clarity", () => {
     const next = page.getByTestId("next-step");
     await expect(next).toContainText(`Round ${id} is closed.`);
     await keeper.settle(id, await keeper.decryptNet(id));
-    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come. Whoever settled it usually pays out the rest within seconds. If the count stands still, press the button`);
+    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone.`);
     await expect(next).not.toContainText(/closed|finish it/);
     // It scrolls away with the page instead of covering the result.
     expect(await next.evaluate((e) => getComputedStyle(e).position)).toBe("static");

@@ -9,8 +9,10 @@ import { holdRegularReads, PRIVATE } from "../../app/route";
 import { useSigner, type Signer } from "../../app/signer";
 import { recordActivity } from "../../app/stores";
 import { zamaFor } from "../../app/zama";
+import type { Own } from "../round/status";
 
-export type Task = { key: string; phase?: string; step: string; usual?: string };
+/** `round`: the round it works on, what it does there and since when (this computer's clock). */
+export type Task = { key: string; phase?: string; step: string; usual?: string; round?: { id: number; step: Own["step"]; at: number } };
 
 let task: Task | null = null;
 const errors = new Map<string, string>();
@@ -35,6 +37,8 @@ export type Session = {
   /** "Step 1 of 2" in front of whatever the action is doing. */
   phase(text: string | undefined): void;
   step(text: string, usual?: string): void;
+  /** What the action is doing with a round, for the sentences about that round. */
+  at(id: number, step: Own["step"]): void;
   record(hash: Hash, title: string, detail?: string): void;
   /** Called with the hash of every transaction from now on, before its receipt is there. */
   onSent(f: ((hash: Hash) => void) | undefined): void;
@@ -102,6 +106,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     a: actions(context),
     exit: publicExit(context),
     phase: (phase) => show({ phase }),
+    at: (id, step) => show({ round: { id, step, at: Date.now() } }),
     record: (hash, title, detail) => recordActivity(me, { hash, title, detail }),
   };
 }
