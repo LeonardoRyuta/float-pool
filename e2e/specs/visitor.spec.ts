@@ -11,6 +11,7 @@ import { bscTestnet } from "viem/chains";
 import { LOCAL, RPC } from "../fixtures";
 import { gas, noFalseClaims, openHistory, tab } from "../local";
 import { chain, expect, keyFile, keyOf, onEitherChain, openBalance, pendingSeen, pool, recordEncryption, recordSettlement, roundPanel, script, SLOW, test, watchPending, withKeeper } from "../stage";
+import { picture } from "../pictures";
 import { record } from "../timings";
 
 const card = (page: Page) => page.getByTestId("explorer-card");
@@ -180,6 +181,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await expect(round.getByTestId("house-truth")).toContainText("house wallets run by us");
   await expect(round.getByTestId("house-truth")).toContainText(/we can work out/i);
   await expect(page.getByTestId("recent-rounds").first()).toContainText(/Recent rounds: median \d+ s, worst \d+ s|No round has been settled yet/);
+  await picture(page, "Guest", "guest-arrives", "Presses Use a guest wallet; the two house wallets already wait in the round", [page.getByTestId("signer-address"), round.getByTestId("house-truth")]);
   // A shared wallet can still hold what an earlier visitor left in it.
   const held = await page.getByTestId("show-balance").or(page.getByTestId("add-to-pool")).first().waitFor(SLOW).then(async () => ((await page.getByTestId("show-balance").isVisible()) ? openBalance(page) : 0));
 
@@ -188,6 +190,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await expect(roundPanel(page, id).getByTestId("independent-members")).toContainText("Independent members: 0 of 3. Guest wallets do not count: they are ours");
   await expect(roundPanel(page, id).getByTestId("outsider-bound")).toContainText("between");
   await noFalseClaims(page);
+  await picture(page, "Guest", "guest-joined", "Adds 100 to the pool", [page.getByTestId("added"), roundPanel(page, id).getByTestId("own-pending")]);
   await finish(page, id, me); // B5
   // B6. The keeper may have filled this guest wallet's pool balance meanwhile, up to 50.
   await expect.poll(async () => {
@@ -197,6 +200,7 @@ async function loneVisitor(page: Page): Promise<number> {
   const seconds = (Date.now() - loaded) / 1000;
   console.log(`      page load to the visitor's own decrypted balance: ${seconds.toFixed(1)} s`);
   expect(seconds).toBeLessThanOrEqual(180);
+  await picture(page, "Guest", "guest-balance", "Opens the balance after the round has settled", [page.getByTestId("bal-pool"), page.getByTestId("earning")]);
   const again = Date.now();
   await houseSeated(page);
   if (LOCAL) expect((Date.now() - again) / 1000, "the house is back within a minute").toBeLessThanOrEqual(60);
@@ -219,6 +223,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await expect.poll(async () => (await members(await currentRound())).length, SLOW).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(5_000);
   await expect(page.getByTestId("outsider-public").locator(".outside-wallets li").filter({ hasText: me.slice(0, 6) })).toContainText(/\d+\.\d\d U public again/, SLOW);
+  await picture(page, "Guest", "guest-cashed-out", "Leaves the pool with everything and cashes out 25; the outsider column keeps this wallet's line beside the next round", [page.getByTestId("cashed-out"), page.getByTestId("outsider-public").locator(".outside-wallets")]);
   await noFalseClaims(page);
   for (const step of ["Encrypting on your device", "Sending", "Step 2 of 2"]) expect(await pendingSeen(page)).toContain(step);
   return seconds;

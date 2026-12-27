@@ -1,6 +1,7 @@
 // Two columns: what you see (left), what an outsider sees (right).
 import { formatDollars, type RoundView } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
 import { Demand } from "../components/Demand";
@@ -73,6 +74,11 @@ export function AppPage() {
   const current = useRound(d, pool.data?.currentRound);
   const previous = useRound(d, pool.data && pool.data.currentRound > 1 ? pool.data.currentRound - 1 : undefined);
   const facts = usePublicFacts(d, signer?.address).data;
+  // A settlement changes the pool's total and the recent times: read them at once, not at their next turn.
+  const settled = [current.data, previous.data].find((r) => r?.state === "settled")?.id;
+  useEffect(() => {
+    if (settled) for (const key of ["pool", "round-times"]) void queries.invalidateQueries({ queryKey: [key] });
+  }, [settled, queries]);
 
   const sent = useActivity(signer?.address).length;
   const handles = useHandles(d, signer?.address);

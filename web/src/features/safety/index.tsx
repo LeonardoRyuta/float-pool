@@ -140,11 +140,14 @@ export function IfSomethingFails() {
 export function RecentRounds() {
   const d = shownDeployment();
   const times = useRoundTimes(d);
+  const rounds = useRecentRounds(d, usePool(d).data?.currentRound);
   if (!times) return null;
   // The one unsettled round on the main pool is a recorded run of ours: the key network's silence was staged to show a rescue.
   const rescue = bundledRuns.find((r) => r.name.startsWith("rescue") && r.deployment.pool.toLowerCase() === d?.pool.toLowerCase());
   const staged = times.unsettledIds.filter((id) => rescue?.steps.some((s) => s.round === id)).length;
-  const others = times.unsettled - staged;
+  // The times are read less often than the rounds: a round this page already shows as settled is not called unsettled.
+  const done = times.unsettledIds.filter((id) => rounds.some((r) => r.id === id && r.state === "settled")).length;
+  const others = times.unsettled - staged - done;
   return (
     <p className="recent-rounds" data-testid="recent-rounds">
       {times.count === 0

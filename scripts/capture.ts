@@ -168,6 +168,9 @@ async function open(url: string, person: string | null, phone = false): Promise<
   if (person) {
     await page.getByTestId("signer-address").filter({ hasText: env.who(person).address }).waitFor();
     await page.getByTestId("show-balance").waitFor(); // filming starts with the page full, not with "Reading"
+    // "in round N" becomes "joined" or "left" once that is read.
+    await page.locator(".outside-wallets li").first().waitFor({ state: "attached" });
+    await page.waitForFunction(() => [...document.querySelectorAll(".outside-wallets li")].every((l) => /(joined|left) round \d+; made/.test(l.textContent ?? "")));
   }
   return { page, close: () => (paired ? page.close() : context.close()) };
 }
@@ -412,7 +415,12 @@ async function record(): Promise<void> {
     });
     await s.show(round);
     await s.hold(2);
-    await s.wait("the keeper closes, Zama's network decrypts the net, the pool settles", () => round.getByTestId("round-state").filter({ hasText: "settled" }).waitFor());
+    const total = p.getByTestId("outsider-public").locator(".figure");
+    const before = await total.innerText();
+    await s.wait("the keeper closes, Zama's network decrypts the net, the pool settles", async () => {
+      await round.getByTestId("round-state").filter({ hasText: "settled" }).waitFor();
+      await total.filter({ hasNotText: before }).waitFor(); // the pool's total is a second read, some moments later
+    });
     await s.show(round);
     await s.hold(1.5);
     await round.getByTestId("round-net").filter({ hasText: "220.00" }).waitFor();
@@ -507,9 +515,12 @@ async function record(): Promise<void> {
       await s.page.getByTestId("bal-pool").filter({ hasText: /\d/ }).waitFor();
     });
     facts["Fay's balance"] = (await s.page.getByTestId("bal-pool").innerText()).trim();
-    const position = s.page.getByTestId("position-card").or(s.page.getByTestId("position-value")).first();
-    if (await position.count()) await s.show(position);
-    else s.note("no recorded join of Fay is bundled, so there is no position card");
+    // "Put in", "Now" and the interest, or what is being waited for. The recorded join follows.
+    const value = s.page.locator('.balance [data-testid="position-value"], .balance [data-testid="position-card"]');
+    if (LOCAL && !(await value.count())) return s.note("Fay's join is not a recorded run on the mock chain, so there is no position to show"), s.hold(3);
+    await value.filter({ hasText: "Now:" }).waitFor();
+    facts["Fay's position"] = (await value.innerText()).replace(/\s+/g, " ").trim();
+    await s.show(value);
     await s.hold(5);
   });
 

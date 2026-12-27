@@ -42,6 +42,38 @@ test.describe("clarity", () => {
     await expect(next).toContainText(`Round ${id} is settled and paid out.`);
   });
 
+  test("the outsider column never says joined of someone who left, and a settlement moves the pool's total with it", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    await seatHouse();
+    await (await as(PAYER)).leave(dollarsToShares(30n * DOLLAR, await exchangeRate(pc, d.vToken))); // 100 in, 30 out
+    const { id } = await openRound();
+    const memberInfo = toFunctionSelector(abis.pool.find((x) => x.type === "function" && x.name === "memberInfo") as AbiFunction);
+    await page.route(isRpc, async (route) => {
+      const body = route.request().postData() ?? "";
+      if (body.includes(memberInfo.slice(2))) await new Promise((r) => setTimeout(r, 2_000)); // as slow as the testnet can be
+      return route.continue();
+    });
+    await page.addInitScript(() => {
+      const said: string[] = [];
+      Object.assign(window, { outsiderSaid: said });
+      const look = () => document.querySelectorAll(".outside-wallets li").forEach((l) => said.push(l.textContent!));
+      document.addEventListener("DOMContentLoaded", () => new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true }));
+    });
+    await page.goto("/#/app");
+    const short = PAYER.address.slice(0, 6);
+    await expect(page.locator(".outside-wallets li").filter({ hasText: short })).toContainText(`left round ${id}`);
+    const said = (await page.evaluate(() => (window as any).outsiderSaid as string[])).filter((s) => s.includes(short));
+    expect(said.some((s) => s.includes(`in round ${id}`)), "seen before it was read").toBe(true);
+    expect(said.filter((s) => s.includes("joined"))).toEqual([]);
+
+    const total = page.getByTestId("outsider-public").locator(".figure");
+    const before = await total.innerText();
+    await (await as(PAYER)).finishRound();
+    await expect(page.locator(".nets li").filter({ hasText: `Round ${id}:` })).toContainText("Venus");
+    await expect(total).not.toHaveText(before, { timeout: 1_400 });
+    await expect(page.getByTestId("recent-rounds").first()).not.toContainText("not settled");
+  });
+
   test("while a new balance is opened the old one is dimmed and called old", async ({ page }) => {
     await giveBalance(PAYER, 100n);
     const key = generatePrivateKey();

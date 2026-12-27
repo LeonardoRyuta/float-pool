@@ -19,7 +19,8 @@ function Wallet({ d, round, member }: { d: Deployment; round: number; member: Ad
     <li>
       <Who address={member} />
       <span>
-        {did?.joined && did.left ? "joined and left" : did?.left ? "left" : "joined"} round {round}
+        {/* Which side is not known until it is read: say no more than that until then. */}
+        {!did ? "in" : did.joined && did.left ? "joined and left" : did.left ? "left" : "joined"} round {round}
         {facts && `; made ${formatDollars(facts.madePrivate)} U private`}
         {facts && facts.madePublic > 0n && `, ${formatDollars(facts.madePublic)} U public again`}
       </span>
