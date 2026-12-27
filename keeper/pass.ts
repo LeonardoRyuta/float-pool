@@ -9,7 +9,7 @@ import { guestWallets } from "./guestfile.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "./fuel.js";
 import { logger } from "./log.js";
 import {
-  draw, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_TARGET, guestBnb, guestPayer, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, VISITOR_PAY, VISITOR_PAY_DAILY,
+  draw, GUEST_BNB_DAILY_CAP, GUEST_BNB_TARGET, GUEST_POOL_DAILY, GUEST_POOL_LOW, GUEST_POOL_TARGET, GUEST_PRIVATE_LOW, GUEST_PRIVATE_TARGET, guestBnb, guestPayer, houseMoves, owesVisitor, readyToClose, ROUND_MIN_SECONDS, spentToday, VISITOR_PAY, VISITOR_PAY_DAILY,
   type HouseWallet, type Spend,
 } from "./rules.js";
 import { readStage } from "./stage.js";
@@ -23,6 +23,13 @@ const log = logger(env.CHAIN_ID);
 const HOUSE = ["house1", "house2"] as const;
 /** Coins of the mock chain are free and its gas price is higher. */
 const TOPUP_CAP = env.LOCAL ? parseEther("5") : TOPUP_DAILY_CAP;
+/** `name` in test BNB from the environment or .env, if it is lower than `most`: a setting never raises a limit. */
+function atMost(name: string, most: bigint): bigint {
+  const set = setting(name) ? parseEther(setting(name)) : most;
+  return set < most ? set : most;
+}
+/** All test BNB that may be handed to the keeper, the house and the guests in one day. */
+const dailyCap = () => atMost("KEEPER_TOPUP_DAILY_CAP", TOPUP_CAP);
 const LOOKBACK = 3; // unfinished rounds looked at: the previous one, and two before it in case a pass was missed
 
 type State = {
@@ -68,8 +75,8 @@ async function refuel(house: boolean): Promise<Pick<KeeperStatus, "state" | "lin
   const funder = env.hasKey("deployer") ? "deployer" : "keeper";
   const own = levels(PER_ROUND.keeper, gasPrice).low;
   const have = await env.pc.getBalance({ address: env.who(funder).address });
-  const lowered = setting("KEEPER_TOPUP_DAILY_CAP") ? parseEther(setting("KEEPER_TOPUP_DAILY_CAP")) : TOPUP_CAP;
-  const cap = lowered < TOPUP_CAP ? lowered : TOPUP_CAP;
+  const toGuests = funder === "keeper" ? spentToday(readState().guestSpend, new Date()) : 0n; // out of the same wallet
+  const cap = dailyCap() > toGuests ? dailyCap() - toGuests : 0n;
   const plan = planTopUps({
     tanks: tanks.filter((t) => t.name !== funder),
     gasPrice, cap, now: new Date(),
@@ -88,7 +95,7 @@ async function refuel(house: boolean): Promise<Pick<KeeperStatus, "state" | "lin
   const left = Math.min(...tanks.map((t) => roundsLeft(t, gasPrice)));
   const out = empty(tanks, gasPrice).map((t) => t.name);
   const low = tanks.filter((t) => t.have < levels(t.gasPerRound, gasPrice).low).map((t) => t.name);
-  const why = plan.capped ? `the daily top-up cap of ${formatEther(cap)} test BNB is used up` : `the funding wallet (${funder}) has ${formatEther(have)} test BNB`;
+  const why = plan.capped ? `the daily top-up cap of ${formatEther(dailyCap())} test BNB is used up` : `the funding wallet (${funder}) has ${formatEther(have)} test BNB`;
   return {
     out,
     state: out.length ? "stopped" : low.length ? "low" : "ok",
@@ -98,7 +105,7 @@ async function refuel(house: boolean): Promise<Pick<KeeperStatus, "state" | "lin
     roundsLeft: left,
     wallets: tanks.map((t) => ({ name: t.name, address: env.who(t.name).address, wei: String(t.have), roundsLeft: roundsLeft(t, gasPrice) })),
     toppedUpTodayWei: plan.spend.wei,
-    dailyCapWei: String(cap),
+    dailyCapWei: String(dailyCap()),
   };
 }
 
@@ -267,8 +274,16 @@ async function closeWhenReady(house: boolean): Promise<boolean> {
   return true;
 }
 
+const opened = new Map<Hex, bigint>();
+/** A handle never changes its value, so Zama's network is asked once for each and not at every pass. */
+async function openOnce(zama: { userDecrypt(handle: Hex, contract: Address): Promise<bigint> }, handle: Hex, contract: Address): Promise<bigint> {
+  const known = opened.get(handle) ?? (await zama.userDecrypt(handle, contract));
+  opened.set(handle, known);
+  return known;
+}
+
 /**
- * Step 5: each guest wallet up to 0.002 test BNB and 300 private dollars, within the daily BNB cap. With the house, also a
+ * Step 5: each guest wallet up to 0.002 test BNB (GUEST_BNB_TARGET can lower it) and 300 private dollars, within the daily BNB cap. With the house, also a
  * pool balance to pay from, so that a visitor's first act can be a payment: a sealed demo payment of ours, like the others.
  */
 async function topUpGuests(house: boolean): Promise<void> {
@@ -276,16 +291,20 @@ async function topUpGuests(house: boolean): Promise<void> {
   if (guests.length === 0) return;
   const d = env.deployment();
   const keeper = env.who("keeper");
-  const reserve = levels(PER_ROUND.keeper, await env.pc.getGasPrice()).low;
+  const target = env.LOCAL ? GUEST_BNB_TARGET : atMost("GUEST_BNB_TARGET", GUEST_BNB_TARGET);
+  // Two rounds stay in the keeper, besides the gas for what it does here.
+  const reserve = levels(PER_ROUND.keeper, await env.pc.getGasPrice()).round * 5n / 2n;
   for (const guest of guests) {
-    if ((await env.pc.getBalance({ address: keeper.address })) < reserve + GUEST_BNB_TARGET)
+    const now = new Date();
+    const spare = dailyCap() - spentToday(readState().topUpSpend, now);
+    const { send, spend, capped } = guestBnb(
+      await env.pc.getBalance({ address: guest.address }),
+      readState().guestSpend ?? { day: "", wei: "0" },
+      now, target, spare < GUEST_BNB_DAILY_CAP ? spare : GUEST_BNB_DAILY_CAP,
+    );
+    if ((await env.pc.getBalance({ address: keeper.address })) < reserve + send)
       return log("guests not topped up: the keeper keeps its gas for closing rounds");
     await step(`guest ${guest.label}`, async () => {
-      const { send, spend, capped } = guestBnb(
-        await env.pc.getBalance({ address: guest.address }),
-        readState().guestSpend ?? { day: "", wei: "0" },
-        new Date(),
-      );
       if (send > 0n) {
         writeState({ guestSpend: spend }); // counted before sending: a failed send never lets the cap be passed
         await env.sendBnb(keeper, guest.address, send);
@@ -295,12 +314,12 @@ async function topUpGuests(house: boolean): Promise<void> {
       // The guest's balance is read with the guest's own key: it is published.
       const zama = await env.whoIs(`guest ${guest.address}`, guest.privateKey).zama();
       const handle = (await env.pc.readContract({ address: d.dollars, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [guest.address] })) as Hex;
-      const held = await zama.userDecrypt(handle, d.dollars);
-      if (held < GUEST_PRIVATE_TARGET) {
+      const held = await openOnce(zama, handle, d.dollars);
+      if (held < GUEST_PRIVATE_LOW) {
         await wrapFor(guest.address, GUEST_PRIVATE_TARGET - held);
         log("guest dollars", { guest: guest.label, dollarUnits: GUEST_PRIVATE_TARGET - held });
       }
-      if (house) await poolBalanceFor(guest.address, guest.label, await zama.userDecrypt(await env.shareHandle(guest.address), d.shares));
+      if (house) await poolBalanceFor(guest.address, guest.label, await openOnce(zama, await env.shareHandle(guest.address), d.shares));
     }, true);
   }
 }

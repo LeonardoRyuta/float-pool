@@ -4,6 +4,8 @@ export const ROUND_MIN_SECONDS = 45;
 export const GUEST_BNB_TARGET = 2_000_000_000_000_000n; // 0.002
 export const GUEST_BNB_DAILY_CAP = 10_000_000_000_000_000n; // 0.01
 export const GUEST_PRIVATE_TARGET = 300_000_000n; // 300 private dollars
+/** Filled again only below this: every refill is a transaction the keeper pays for. */
+export const GUEST_PRIVATE_LOW = 150_000_000n;
 /** What a guest wallet has in the pool to pay from, dollar units: sent sealed by the house, again once it is below the lower figure. */
 export const GUEST_POOL_TARGET = 50_000_000n;
 export const GUEST_POOL_LOW = 15_000_000n;
@@ -80,12 +82,18 @@ export function readyToClose(i: { members: string[]; house: string[]; minMembers
 
 export type Spend = { day: string; wei: string };
 
-/** How much test BNB a guest wallet gets now, within the daily cap (which restarts each UTC day). */
-export function guestBnb(balance: bigint, spend: Spend, now: Date): { send: bigint; spend: Spend; capped: boolean } {
+/** What was spent today (UTC); yesterday's spending no longer counts. */
+export const spentToday = (spend: Spend | undefined, now: Date): bigint => (spend?.day === now.toISOString().slice(0, 10) ? BigInt(spend.wei) : 0n);
+
+/**
+ * How much test BNB a guest wallet gets now, within the daily cap (which restarts each UTC day). Up to `target`, once
+ * less than three quarters of it is left. Settings can lower `target` and `cap`, never raise them.
+ */
+export function guestBnb(balance: bigint, spend: Spend, now: Date, target = GUEST_BNB_TARGET, dailyCap = GUEST_BNB_DAILY_CAP): { send: bigint; spend: Spend; capped: boolean } {
   const day = now.toISOString().slice(0, 10);
-  const used = spend.day === day ? BigInt(spend.wei) : 0n;
-  const want = balance < GUEST_BNB_TARGET ? GUEST_BNB_TARGET - balance : 0n;
-  const room = GUEST_BNB_DAILY_CAP > used ? GUEST_BNB_DAILY_CAP - used : 0n;
+  const used = spentToday(spend, now);
+  const want = balance < (target * 3n) / 4n ? target - balance : 0n;
+  const room = dailyCap > used ? dailyCap - used : 0n;
   const send = want < room ? want : room;
   return { send, spend: { day, wei: String(used + send) }, capped: want > send };
 }

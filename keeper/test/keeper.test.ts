@@ -146,6 +146,9 @@ test("guest BNB: up to 0.002 each, 0.01 a day, and the cap restarts the next day
   assert.deepEqual([sixth.send, sixth.capped], [0n, true]);
   assert.equal(guestBnb(0n, spend, new Date("2027-01-02T00:00:01Z")).send, GUEST_BNB_TARGET);
   assert.equal(guestBnb(GUEST_BNB_TARGET, spend, day1).capped, false);
+  const none = { day: "", wei: "0" };
+  assert.equal(guestBnb((GUEST_BNB_TARGET * 3n) / 4n, none, day1).send, 0n, "not for every transaction a guest sends");
+  assert.equal(guestBnb(0n, none, day1, 10n, 6n).send, 6n, "a lowered cap and target hold");
 });
 
 test("Fay, Gus and Hal are refused by cleanup; the cast is not", () => {
