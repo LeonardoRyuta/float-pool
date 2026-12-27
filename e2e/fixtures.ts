@@ -1,7 +1,7 @@
 // Shared e2e set-up: our test-key signer, an injected EIP-1193 wallet backed by a viem account, and the staged cast.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test as base, type Page } from "@playwright/test";
+import { test as base, type BrowserContext, type Page } from "@playwright/test";
 import { WEB_RPCS_97 } from "@float/core";
 import { createWalletClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -80,16 +80,38 @@ export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: He
   return asked;
 }
 
+/** The live site is in a folder (/float-pool/): "/#/app" has to stay inside it, in every page a test opens. */
+function stayOnSite(page: Page) {
+  const site = process.env.FLOAT_SITE_URL;
+  if (!site) return;
+  const goto = page.goto.bind(page);
+  page.goto = (url, options) => goto(url.startsWith("/") ? new URL(`.${url}`, site.replace(/\/*$/, "/")).href : url, options);
+}
+function pagesStayOnSite(context: BrowserContext) {
+  const newPage = context.newPage.bind(context);
+  context.newPage = async () => {
+    const page = await newPage();
+    stayOnSite(page);
+    return page;
+  };
+}
+
 /** A freshly staged cast lives outside the repository; hand it to the page when it is there. */
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page, browser }, use) => {
     const file = process.env.FLOAT_KEYS_DIR && join(process.env.FLOAT_KEYS_DIR, "stage.json");
     if (file && existsSync(file))
       await page.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), readFileSync(file, "utf8"));
-    // The live site is in a folder (/float-pool/): "/#/app" has to stay inside it.
-    const goto = page.goto.bind(page);
-    if (process.env.FLOAT_SITE_URL) page.goto = (url, options) => goto(url.startsWith("/") ? new URL(`.${url}`, process.env.FLOAT_SITE_URL!.replace(/\/*$/, "/")).href : url, options);
+    stayOnSite(page);
+    pagesStayOnSite(page.context());
+    const newContext = browser.newContext;
+    browser.newContext = async (options) => {
+      const context = await newContext.call(browser, options);
+      pagesStayOnSite(context);
+      return context;
+    };
     await use(page);
+    browser.newContext = newContext;
   },
 });
 export { expect } from "@playwright/test";
