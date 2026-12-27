@@ -2,9 +2,9 @@
 // somebody has to finish, and the round itself may be a screen further down.
 import type { Address, Deployment, RoundView } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { useCast } from "../../app/cast";
-import { usePool, useRound, useStuckRounds } from "../../app/queries";
+import { captureMode } from "../../app/env";
+import { useChainTime, usePool, useRound, useStuckRounds } from "../../app/queries";
 import { useActivity } from "../../app/stores";
 import { useSigner } from "../../app/signer";
 import { AsksToFinish, AsksToShow } from "../actions/asks";
@@ -62,18 +62,9 @@ export function useNext(d: Deployment | null): Next | null {
   return null;
 }
 
-/** True once `what` has stayed the same for that long on this screen. */
-function useHeld(what: string, ms: number) {
-  const [held, setHeld] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setHeld(what), ms);
-    return () => clearTimeout(timer);
-  }, [what, ms]);
-  return held === what;
-}
-/** A running keeper pays everyone out within a few of its passes, and finishes a round about a minute and a half after it opened. */
-const PAYOUT_MS = 20_000;
-const KEEPER_MS = 90_000;
+const LONG_AGO_S = 600;
+/** "12 min", "5 h", "3 days". */
+const span = (s: number) => (s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`);
 
 export function NextStep({ d }: { d: Deployment }) {
   const next = useNext(d);
@@ -83,8 +74,8 @@ export function NextStep({ d }: { d: Deployment }) {
   const run = useRun();
   const task = useTask();
   const house = houseOf(useCast());
-  const what = `${next?.round.id}:${next?.round.state}`;
-  const [late, overdue] = [useHeld(what, PAYOUT_MS), useHeld(what, KEEPER_MS)];
+  const now = useChainTime();
+  const lastClose = useLastTwo(d).previous?.closedAt;
   if (!next || !signer) return null;
   const { kind, round, unpaid } = next;
   const key = `round-${round.id}`;
@@ -92,35 +83,36 @@ export function NextStep({ d }: { d: Deployment }) {
   const usual = times?.count ? `${times.medianSeconds} s, the median of recent rounds` : undefined;
   const payout = kind === "finish" && round.state === "settled";
   const owed = !!unpaid && has({ ...round, members: unpaid }, signer.address);
-  // Only our keeper seats both house wallets, so where they sit it has been here. Whether it still runs this page cannot know.
-  const keeper = kind === "finish" && !payout && !round.rescueOpen && house.filter((h) => has(round, h)).length >= 2;
-  const own = !keeper || overdue; // the member's own press is the way on
+  const offered = kind === "finish" && !(payout && captureMode()); // while we record, our keeper pays everyone out in those seconds
+  // Whether our keeper runs is not on the chain. So the member's own press is always the way on, and the keeper only a maybe,
+  // named where both house wallets sit: only it seats two.
+  const quiet = now !== undefined && lastClose ? now - lastClose : 0;
+  const keeper = house.filter((h) => has(round, h)).length >= 2 &&
+    ` Our keeper does it too, but only while it runs${round.state === "open" && quiet > LONG_AGO_S ? `; the last round closed ${span(quiet)} ago` : ""}.`;
   return (
     <section className={`next ${payout ? "next-calm" : ""}`} data-testid="next-step" aria-live="polite">
       <p>
         {kind === "show" ? (
           <><b>Round {round.id} is settled and paid out.</b> See what you hold now.</>
         ) : kind === "wait" ? (
-          <><b>You are in round {round.id}.</b> It needs {missing} more {missing === 1 ? "member" : "members"} to close.</>
+          <>
+            <b>You are in round {round.id}.</b> It needs {missing} more {missing === 1 ? "member" : "members"} to close, and nothing happens until
+            then. You can take your part back at any time.
+          </>
         ) : payout ? (
           <><b>Round {round.id} is settled.</b> {round.members.length - (unpaid?.length ?? 0)} of {round.members.length} members paid out{owed ? "; yours is still to come" : ", you among them"}.{" "}
-          {late ? "Nobody has paid out the rest: press the button, one press pays everyone." : "Nothing to do for now: the rest usually follows in seconds, and if not, a button comes up here."}</>
-        ) : keeper && !own ? (
-          <>
-            <b>{round.state === "open" ? `You are in round ${round.id}.` : `Round ${round.id} is closed.`} Nothing to do for now.</b> Our house wallets
-            are in it, so our keeper, when it runs, finishes it by itself, usually in a minute or two.
-          </>
+          Whoever settled it usually pays out the rest within seconds.{offered && " If the count stands still, press the button: one press pays everyone."}</>
         ) : round.state === "open" ? (
-          <><b>You are in round {round.id}. Next: finish it.</b> {keeper ? "Our keeper has not done it. Anyone can" : `It has ${round.members.length} members, so it can close`}.</>
+          <><b>You are in round {round.id}. Next: finish it.</b> It has {round.members.length} members, so it can close, and anyone can do it: press the button now.{keeper}</>
         ) : round.rescueOpen ? (
           <><b>Round {round.id} was not settled in time.</b> Rescue returns every member's exact amount.</>
         ) : (
-          <><b>Round {round.id} is closed. Next: finish it.</b> Then everyone in it is paid out.</>
+          <><b>Round {round.id} is closed. Next: finish it.</b> Then everyone in it is paid out.{keeper}</>
         )}
       </p>
-      {kind === "finish" && (!payout || late || !!task) && (
-        <button className={own && !payout ? "button" : "button secondary"} data-testid="next-finish" disabled={!!task} onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}>
-          {round.rescueOpen ? `Rescue round ${round.id}` : payout ? "Pay out this round" : own ? "Finish this round" : "Finish it yourself"}
+      {(offered || (payout && !!task)) && (
+        <button className={payout ? "button secondary" : "button"} data-testid="next-finish" disabled={!!task} onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id, usual))}>
+          {round.rescueOpen ? `Rescue round ${round.id}` : payout ? "Pay out this round" : "Finish this round"}
         </button>
       )}
       {kind === "wait" && (
@@ -139,7 +131,7 @@ export function NextStep({ d }: { d: Deployment }) {
           Open my balance
         </button>
       )}
-      {kind === "finish" && (!payout || late) && !task && <AsksToFinish round={round} unpaid={unpaid} />}
+      {offered && !task && <AsksToFinish round={round} unpaid={unpaid} />}
       {kind === "show" && <AsksToShow />}
       <Progress of={key} />
     </section>

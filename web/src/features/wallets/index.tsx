@@ -1,15 +1,15 @@
 // Three ways in. The plumbing is app/signer.tsx.
 import { LOCAL, onRescueDemo, shownDeployment } from "../../app/env";
-import { hasReplay, ReplayHint } from "../../components/ReplayLink";
+import { ReplayHint } from "../../components/ReplayLink";
 import { useSigner } from "../../app/signer";
-import { useCompany } from "../round/company";
+import { useReplayFirst } from "../round/company";
 import "./wallets.css";
 
 export function WalletChooser() {
   const { guests, fuel, useGuest: pickGuest, connectInjected, createThrowaway, hasThrowaway } = useSigner();
   const used = !!fuel && guests.length > 0 && guests.every((g) => fuel.guests[g.address] === false);
   // With nobody to finish a round with, the replay above is the thing to do first.
-  const lonely = useCompany(shownDeployment())?.state === "none" && hasReplay;
+  const lonely = useReplayFirst(shownDeployment());
   return (
     <section className="panel" aria-labelledby="choose-wallet">
       <h2 id="choose-wallet">Choose a wallet</h2>
@@ -18,9 +18,9 @@ export function WalletChooser() {
           <button className={`button ${lonely ? "secondary" : ""}`} data-testid="wallet-guest" disabled={guests.length === 0 || used} onClick={pickGuest}>Use a guest wallet</button>
           <p>
             {used
-              ? "Not available right now: earlier visitors have used up the test BNB of every guest wallet, and our refill is limited per day."
+              ? "Not available right now: earlier visitors have used up the test BNB of every guest wallet, and our keeper refills them only while it runs, up to a daily limit."
               : guests.length
-              ? `A test wallet of ours with test BNB${onRescueDemo() ? ". It holds nothing in this demo pool." : " and private dollars in it."} Shared, not private: other visitors use it too. Its key is published on this site, so anyone can empty it; we refill it, up to a daily limit. Test money only: never send real funds to it.`
+              ? `A test wallet of ours with test BNB${onRescueDemo() ? ". It holds nothing in this demo pool." : " and private dollars in it."} Shared, not private: other visitors use it too. Its key is published on this site, so anyone can empty it; our keeper refills it only while it runs, up to a daily limit. Test money only: never send real funds to it.`
               : "Not available right now: no guest wallets are set up on this site."}
           </p>
         </li>

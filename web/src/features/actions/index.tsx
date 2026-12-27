@@ -13,6 +13,7 @@ import { useSigner } from "../../app/signer";
 import { useActivity } from "../../app/stores";
 import { short } from "../../components/Who";
 import "./actions.css";
+import { useCompany, useReplayFirst } from "../round/company";
 import { Asks, AsksToAdd, AsksToShow } from "./asks";
 import { askForFigures, houseOf, isZero, useFigures } from "./figures";
 import { useRecord } from "./member";
@@ -24,13 +25,15 @@ import { useRun, useTask } from "./session";
 const WRAP = 1_000_000_000n; // every wallet makes the same 1,000 private, so that amount says nothing about the join
 
 /** `start`: a visitor's first step with a guest wallet, so the form comes filled in. */
-function Add({ d, me, primary, start }: { d: Deployment; me: Address; primary: boolean; start: boolean }) {
+function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Address; primary: boolean; start: boolean; canPay: boolean }) {
   const run = useRun();
   const busy = !!useTask();
   const cast = useCast();
   const guest = useSigner().signer?.kind === "guest";
   const facts = usePublicFacts(d, me).data!;
   const { figures } = useFigures();
+  const company = useCompany(d);
+  const alone = !!company && company.state !== "enough" && !company.justIn;
   const [text, setText] = useState(start ? "100" : "");
   const [done, setDone] = useState<{ amount: string | null; round: number } | null>(null);
   // True only while the money waits in the round it joined: not after a take-back, a rescue or the settlement.
@@ -63,7 +66,13 @@ function Add({ d, me, primary, start }: { d: Deployment; me: Address; primary: b
         }
       }}
     >
-      {start && !done && <p data-testid="first-step"><b>Start here: join the open round with 100.</b> Any other amount will do as well.</p>}
+      {start && !done && (
+        <p data-testid="first-step">
+          {alone
+            ? <><b>A join would only wait right now:</b> the open round has too few members to finish. {canPay && 'Paying works at once: press "Pay someone".'}</>
+            : <><b>Start here: join the open round with 100.</b> Any other amount will do as well.</>}
+        </p>
+      )}
       <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={setText} />
       {first && <p className="hint">Your wallet makes 1,000 private first (that figure is public), then joins with this amount, sealed.</p>}
       {tooMuch && <p className="warn" role="alert" data-testid="add-refused">{tooMuch}</p>}
@@ -282,6 +291,7 @@ export function ActionsPanel() {
   const { handles, figures, updating } = useFigures();
   const [picked, setPicked] = useState<{ me: Address; tab: string } | null>(null);
   const round = useRound(d, usePool(d).data?.currentRound).data;
+  const replayFirst = useReplayFirst(d);
   const run = useRun();
   const busy = !!useTask();
   const sent = useActivity(signer?.address).length;
@@ -324,7 +334,7 @@ export function ActionsPanel() {
       id: "tab-add", label: needsDollars ? "Get test dollars" : "Add to the pool",
       form: (
         <>
-          {!needsDollars && <Add d={d} me={me} primary={!hasPool || start} start={start} />}
+          {!needsDollars && <Add d={d} me={me} primary={(!hasPool || start) && !replayFirst} start={start} canPay={hasPool} />}
           {needsDollars ? faucet : moreDollars && <Fold title="More test dollars">{faucet}</Fold>}
         </>
       ),

@@ -18,7 +18,7 @@ const opacity = (page: Page, id: string) => page.getByTestId(id).evaluate((e) =>
 test.describe("clarity", () => {
   onLocalChain();
 
-  test("a settled round is not called closed, and paying out is offered only when nobody does it", async ({ page }) => {
+  test("a settled round is not called closed, and paying out is offered at once, as the second thing", async ({ page }) => {
     await visitor(page);
     await seatHouse();
     await addToPool(page, "100.00");
@@ -28,14 +28,12 @@ test.describe("clarity", () => {
     const next = page.getByTestId("next-step");
     await expect(next).toContainText(`Round ${id} is closed.`);
     await keeper.settle(id, await keeper.decryptNet(id));
-    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come. Nothing to do for now`);
+    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come. Whoever settled it usually pays out the rest within seconds. If the count stands still, press the button`);
     await expect(next).not.toContainText(/closed|finish it/);
-    await expect(page.getByTestId("next-finish")).toHaveCount(0);
     // It scrolls away with the page instead of covering the result.
     expect(await next.evaluate((e) => getComputedStyle(e).position)).toBe("static");
     await shot(page, "settled-unpaid");
     await expect(page.getByTestId("next-finish")).toHaveText("Pay out this round");
-    await expect(next).toContainText("press the button, one press pays everyone");
     await expect(page.getByTestId("next-finish")).toHaveClass(/secondary/);
     await keeper.claim(id, HOUSE[0].address);
     await expect(next).toContainText("1 of 3 members paid out");
@@ -215,13 +213,12 @@ test.describe("clarity", () => {
     await emptyRound();
     await page.goto("/#/app");
     const note = page.getByTestId("no-company");
-    // The round with the house in it closed just now, as after every successful visit: no alarm, the house is coming back.
-    await expect(page.getByTestId("house-returning")).toContainText(/our two house wallets take seats in round \d+ about a minute later/, { timeout: 45_000 });
-    await expect(note).toHaveCount(0);
-    await shot(page, "house-returning");
-    await advance(200); // and nobody came
-    await expect(page.getByTestId("house-returning")).toHaveCount(0, { timeout: 45_000 });
+    // Said at once. Whether the house comes back depends on the keeper, and the page says that it does not know.
     await expect(note).toContainText("You could not finish a round here right now", { timeout: 45_000 });
+    await expect(note).toContainText(/If our keeper is running, they take seats in round \d+ about a minute later and this note goes away\. If it is not, they do not come\./);
+    await shot(page, "house-unsure");
+    await advance(200); // and nobody came
+    await expect(note).toContainText("take seats only while our keeper runs, and they are not there now", { timeout: 45_000 });
     await expect(note).toContainText("nobody is in the open one");
     await expect(note).toContainText("until 2 more members join besides you");
     await page.goto("about:blank"); // or the next address would only change the hash
@@ -230,6 +227,61 @@ test.describe("clarity", () => {
     await shot(page, "no-company");
     await seatHouse();
     await expect(note).toHaveCount(0);
+  });
+
+  test("keeper off: a guest joins beside the seated house, is told at once to finish, and does; the next one is told that he cannot", async ({ page, browser, baseURL }) => {
+    const guests = ["Guest 1", "Guest 2"].map((label) => {
+      const privateKey = generatePrivateKey();
+      return { address: privateKeyToAccount(privateKey).address, privateKey, label };
+    });
+    const publish = (p: Page) => p.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+    for (const g of guests) await giveBalance(privateKeyToAccount(g.privateKey), 50n); // what our keeper leaves in them
+    await seatHouse();
+    await advance(5 * 3600); // the house has sat there since the keeper went off
+    await publish(page);
+    await page.goto("/#/app");
+    await expect(page.getByTestId("house-note").first()).toContainText("2 house members (ours)");
+    await expect(page.getByTestId("no-company")).toHaveCount(0);
+    await expect(page.locator(".wallets")).toContainText("our keeper refills it only while it runs");
+    await page.getByTestId("wallet-guest").click();
+    await expect(page.getByTestId("first-step")).toContainText("Start here");
+    await expect(page.getByTestId("add-to-pool")).not.toHaveClass(/secondary/);
+    const me = await page.getByTestId("signer-address").innerText();
+    const { id } = await openRound();
+    await addToPool(page, "100.00");
+    const next = page.getByTestId("next-step");
+    await expect(next).toContainText(`You are in round ${id}. Next: finish it.`, { timeout: 5_000 }); // no waiting for anybody
+    await expect(next).toContainText("Our keeper does it too, but only while it runs; the last round closed 5 h ago.");
+    await expect(next).not.toContainText(/nothing to do/i);
+    await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
+    await expect(page.getByTestId("next-finish")).toHaveClass("button");
+    await shot(page, "keeper-off-joined");
+    await page.getByTestId("next-finish").click();
+    await expect(next).toContainText(`Round ${id} is settled and paid out.`);
+    await expect(page.getByTestId("house-returning")).toContainText(`Round ${id + 1} cannot be finished right now: it has 0 of 3 members.`);
+    await page.getByTestId("next-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("150.00 U");
+    await shot(page, "keeper-off-paid");
+
+    // The next visitor, at once and with the same guest wallet: the house is gone, and nobody will seat it again.
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
+    const second = await context.newPage();
+    await publish(second);
+    await second.goto(`/?guest=${me}#/app`);
+    await expect(second.getByTestId("no-company")).toContainText("You could not finish a round here right now");
+    await expect(second.getByTestId("first-step")).toContainText('A join would only wait right now: the open round has too few members to finish. Paying works at once');
+    // One house wallet alone finishes nothing either.
+    await joinAs(HOUSE[0], 60n);
+    await expect(second.getByTestId("no-company")).toContainText("one is in the open one");
+    // Who joins all the same is told that nothing happens by itself, and can take it back.
+    await addToPool(second, "20.00");
+    await expect(second.getByTestId("next-step")).toContainText(`You are in round ${id + 1}. It needs 1 more member to close, and nothing happens until then. You can take your part back at any time.`);
+    await expect(second.getByTestId("next-finish")).toHaveCount(0);
+    await shot(second, "keeper-off-alone");
+    await second.getByTestId("take-back").click();
+    await expect(second.getByTestId("next-step").filter({ hasText: `You are in round ${id + 1}` })).toHaveCount(0);
+    await context.close();
+    await emptyRound();
   });
 
   test("the limits say that guest keys are shared only where guest wallets are set up", async ({ page }) => {
@@ -366,6 +418,12 @@ test.describe("clarity on recorded runs", () => {
     await expect(replay).toHaveClass("button");
     await expect(page.getByTestId("wallet-guest")).toHaveClass(/secondary/);
     await shot(page, "replay-instead");
+    // Also for a guest who has already chosen a wallet: a join would only wait, so it is not the main button.
+    await page.getByTestId("wallet-guest").click();
+    await expect(page.getByTestId("first-step")).toContainText("A join would only wait right now", { timeout: 60_000 });
+    await expect(page.getByTestId("add-to-pool")).toHaveClass(/secondary/);
+    await expect(replay).toHaveClass("button");
+    await shot(page, "replay-instead-guest");
     await replay.click();
     await expect(page.getByTestId("replay-story")).toBeVisible();
   });
