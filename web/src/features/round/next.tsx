@@ -46,8 +46,8 @@ export function useNext(d: Deployment | null): Next | null {
   const newGuest = useActivity(me).length === 0 && signer?.kind === "guest";
   const rounds: Judged[] = [
     ...older,
-    ...(previous && before ? [{ id: previous.id, round: previous, unpaid, status: before, mine: has(me, previous), result: previous.state === "settled" && !wanted && !!handles && !newGuest }] : []),
-    ...(current && now ? [{ id: current.id, round: current, status: now, mine: has(me, current), current: true }] : []),
+    ...(previous && before ? [{ id: previous.id, round: previous, unpaid, status: before, mine: has(me, previous), owed: before.phase !== "paid" && has(me, previous.state === "settled" ? { members: unpaid ?? [] } : previous), result: previous.state === "settled" && !wanted && !!handles && !newGuest }] : []),
+    ...(current && now ? [{ id: current.id, round: current, status: now, mine: has(me, current), owed: has(me, current), current: true }] : []),
   ];
   const pick = pickRound(rounds, !!signer?.paid || captureMode());
   return pick && { ...rounds.find((r) => r.id === pick.id)!, also: pick.also };

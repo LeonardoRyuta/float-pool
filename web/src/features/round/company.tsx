@@ -10,8 +10,9 @@ import { useActivity } from "../../app/stores";
 import { hasReplay } from "../../components/ReplayLink";
 import { houseOf } from "../actions/figures";
 import { sits, useOlder, useRoundStatus } from "./facts";
+import { useUnpaid } from "./finish";
 import { seats, type Seats } from "./seats";
-import { openNote, unfinished } from "./status";
+import { comesFirst, openNote } from "./status";
 
 type Company = {
   state: Seats; round: RoundView; before?: RoundView; minMembers: number;
@@ -21,7 +22,7 @@ type Company = {
   justIn: boolean;
   /** House wallets in the open round. */
   seated: number;
-  /** The round before, or an older one, is there to be finished: that comes before any new round. */
+  /** The round before, or an older one, is there to be finished (`comesFirst` of status.ts): that comes before any new round. */
   unfinished: boolean;
 };
 
@@ -35,6 +36,7 @@ export function useCompany(d: Deployment | null): Company | null {
   const now = useChainTime();
   const status = useRoundStatus(d, before);
   const older = useOlder(d);
+  const unpaid = useUnpaid(d, before);
   const acted = useActivity(signer?.address).length > 0;
   const own = signer && cast.labels[signer.address];
   if (!pool || !round || !older || round.state !== "open" || now === undefined || onRescueDemo() || (own && own.role !== GUEST_ROLE)) return null;
@@ -46,7 +48,7 @@ export function useCompany(d: Deployment | null): Company | null {
   });
   return {
     state, round, before, minMembers: pool.minMembers, mine: sits(signer?.address, round),
-    unfinished: (!!status && unfinished(status)) || older.some((r) => unfinished(r.status)),
+    unfinished: (!!status && comesFirst(status, sits(signer?.address, { members: unpaid ?? [] }))) || older.some((r) => comesFirst(r.status, r.owed)),
     justIn: state === "unsure" && sits(signer?.address, before) && (signer?.kind !== "guest" || acted), seated: house.filter((h) => sits(h, round)).length,
   };
 }

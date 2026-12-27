@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { pickRound, statusOf, unfinished } from "../../web/src/features/round/status.js";
+import { comesFirst, listRounds, pickRound, statusOf, unfinished } from "../../web/src/features/round/status.js";
 import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
 const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
@@ -17,7 +17,7 @@ test("the table has every phase, viewer and age", () => {
   for (const s of STATES)
     for (const v of VIEWERS) {
       const cells = CELLS.filter((c) => c.state === s && c.viewer === v).length;
-      const impossible = (v === "visitor" && s.ownOnly) || (v === "member" && s.key === "empty");
+      const impossible = v === "member" && s.key === "empty";
       assert.equal(cells, impossible ? 0 : 2, `${s.key} ${v}`);
     }
 });
@@ -32,7 +32,8 @@ test("every cell: a cause is named only where this page has seen it", () => {
     if (!own) assert.equal(c.status.steps.spinner, false, name(c));
     if (c.status.steps.spinner) assert.match(c.status.because.join(), /this page:/, name(c));
     // Waiting for an answer is long only once it has been long.
-    assert.equal(/newer rounds have closed/.test(text), !!c.facts.passed && c.status.phase === "closed", name(c));
+    assert.equal(/a newer round has closed since/.test(text), c.facts.passed === 1 && c.status.phase === "closed", name(c));
+    assert.equal(/newer rounds have closed since/.test(text), (c.facts.passed ?? 0) > 1 && c.status.phase === "closed", name(c));
     assert.equal(!!c.status.slow, own?.step === "asking" && own.seconds >= 120, name(c));
     // Somebody else may go on: said only when the chain shows a step of seconds ago.
     if (/may go on/.test(text)) assert.ok(c.recent && c.facts.state !== "open", name(c));
@@ -46,7 +47,7 @@ test("every cell: money that waits has a way on, and the button fits the state",
   for (const c of CELLS) {
     const { phase, action, busy } = c.status;
     const wants = { filling: c.viewer === "member" ? "take-back" : null, ready: "finish", closed: "finish", asking: "finish", answered: "finish", refused: "retry", late: "rescue", rescued: null, settled: null, unpaid: "payout", paid: c.viewer === "member" ? "balance" : null }[phase];
-    assert.equal(action, c.viewer === "visitor" && wants ? "wallet" : wants, name(c));
+    assert.equal(action, c.viewer === "visitor" && wants ? (busy ? null : "wallet") : wants, name(c));
     assert.equal(busy, !!c.facts.own, name(c));
     if (busy) assert.doesNotMatch(said(c).replace("anyone can press Rescue", ""), /press|Next:/, `at work already: ${name(c)}`);
     if (["closed", "refused"].includes(phase)) assert.match(said(c), /not settled by 15:02, anyone can press Rescue/, name(c));
@@ -61,6 +62,35 @@ test("a figure that is not read yet leaves no hole and no claim", () => {
   assert.doesNotMatch(statusOf({ ...f, state: "settled" }).headline, /paid/);
 });
 
+test("numbers: none, one and more read right wherever a count is in a sentence", () => {
+  const agree = (text: string, what: string) => {
+    assert.doesNotMatch(text, /\b1 (more )?(members|rounds|days|wallets)\b|\b(0|[2-9]|\d\d+) (more )?(member|round|wallet)\b|\b(0|[2-9]) members? joins\b|\b0 (s|min|h|more)\b|\brounds \d+ (has|waits|is)\b/, `${what}: ${text}`);
+    assert.doesNotMatch(text, /undefined|NaN|-\d/, `${what}: ${text}`);
+  };
+  for (const viewer of VIEWERS)
+    for (const state of ["open", "closed", "settled"] as const)
+      for (const minMembers of [1, 2, 3, 4])
+        for (const members of [0, 1, 2, 3, 4])
+          for (const n of [0, 1, 2, 3]) {
+            if (state !== "open" && members < minMembers) continue; // it could not have closed
+            for (const since of [0, 0.4, 1, 59, 60, 100, 5_400, 90_000, 172_800]) {
+              const f = { id: 5, state, members, minMembers, viewer, since, passed: n, unpaid: Math.min(n, members), house: true, rescueAt: "15:02" };
+              const s = statusOf(f);
+              agree(`${s.headline} ${s.detail}`, JSON.stringify(f));
+              if (s.phase === "closed") assert.equal(/newer/.test(s.detail) ? /a newer round has|newer rounds have/.exec(s.detail)![0] : "", ["", "a newer round has", "newer rounds have", "newer rounds have"][n]);
+            }
+            for (const seconds of [0, 1, 130, 5_400]) agree(statusOf({ id: 5, state: "closed", members: 3, minMembers: 3, viewer, usual: n, own: { step: "asking", seconds } }).detail, `asking ${seconds}`);
+          }
+  for (const { facts, says } of NOTES) agree(says, JSON.stringify(facts));
+  assert.deepEqual([[4], [4, 5], [4, 5, 7]].map(listRounds), ["round 4", "rounds 4 and 5", "rounds 4, 5 and 7"]);
+});
+
+test("a round with only payouts left comes before a new one for whoever is owed, not for everybody for good", () => {
+  const unpaid = (since: number) => statusOf({ id: 5, state: "settled", members: 3, minMembers: 3, viewer: "other", unpaid: 1, since });
+  assert.deepEqual([comesFirst(unpaid(12), false), comesFirst(unpaid(600), false), comesFirst(unpaid(600), true)], [true, false, true]);
+  for (const c of CELLS) if (unfinished(c.status) && c.status.phase !== "unpaid") assert.ok(comesFirst(c.status, false), name(c));
+});
+
 test("several rounds: the box is about the right one, and names every other that waits", () => {
   for (const p of PICKS) {
     const pick = pickRound(p.rounds, !!p.own);
@@ -71,7 +101,7 @@ test("several rounds: the box is about the right one, and names every other that
 
 test("an older round that waits is never without a box for its member, a visitor or another wallet", () => {
   for (const c of CELLS.filter((c) => c.facts.passed && c.viewer !== "payee" && !(c.recent && c.viewer !== "member"))) {
-    const seen = { id: 45, status: c.status, mine: c.viewer === "member" };
+    const seen = { id: 45, status: c.status, mine: c.viewer === "member", owed: c.viewer === "member" };
     assert.equal(pickRound([seen], false)?.id, 45, name(c));
     assert.ok(unfinished(c.status), name(c));
   }

@@ -166,7 +166,7 @@ test.describe("states", () => {
     await roundOfOthers();
     await advance(200);
 
-    const says = /closed \d+ min ago and is not settled, though newer rounds have closed since\. Anyone can finish it, and then everyone in it is paid out\./;
+    const says = /closed \d+ min ago and is not settled, though a newer round has closed since\. Anyone can finish it, and then everyone in it is paid out\./;
     await expect(next(page)).toContainText(`Round ${id} is closed. Next: finish it.`);
     await expect(next(page)).toContainText(says);
     await expect(next(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue`);
