@@ -143,12 +143,12 @@ function Pay({ d, me, worth }: { d: Deployment; me: Address; worth?: bigint }) {
       <Asks tx={1} opens={["shares"]} />
       <button className="button" data-testid="pay" disabled={!amount || !!tooMuch || !address || !!badAddress || busy}>Pay</button>
       <Progress of="pay" />
-      {last && last.moved !== "0" && (
+      {last && !busy && last.moved !== "0" && (
         <p className="done">
           <span data-testid="sent-amount">
             {last.moved ? `Sent ${formatDollars(BigInt(last.moved))} U` : "Payment sent"} to {cast.labels[last.to]?.label ?? short(last.to)}
           </span>.{" "}
-          {!last.moved && !busy && "Its amount could not be read back yet: check it in your payments below. "}
+          {!last.moved && "Its amount could not be read back yet: check it in your payments below. "}
           The amount is sealed on the explorer.{" "}
           <button type="button" className="quiet" onClick={() => openCard(last.hash)}>What the explorer shows</button>
           {guestTab(last.to) && <>{" "}<a href={guestTab(last.to)} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a></>}

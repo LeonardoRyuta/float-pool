@@ -82,6 +82,7 @@ export async function pay(s: Session, to: Address, dollarUnits: bigint, sent: (h
   }));
   sent(hash);
   s.phase("Sent");
+  s.step("Reading back what it moved");
   s.patience(30_000);
   await checkPayment(s, hash).catch((error) => console.warn("the payment's amount could not be read", error));
   if (readRecord(s.d.pool, s.me).payments.find((p) => p.hash === hash)?.moved === "0") throw nothingMoved();
