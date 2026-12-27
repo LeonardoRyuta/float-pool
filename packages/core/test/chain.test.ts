@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -38,6 +39,7 @@ async function as(i: number) {
 
 describe("on the local mock chain", () => {
   before(async () => {
+    assert.ok(existsSync(new URL("../../../contracts/out/FloatPool.json", import.meta.url)), "run `pnpm compile` first");
     const port = await freePort();
     rpcUrl = `http://127.0.0.1:${port}`;
     const cwd = fileURLToPath(new URL("../../../test/", import.meta.url));
@@ -52,13 +54,15 @@ describe("on the local mock chain", () => {
       node.stdout!.on("data", read);
       node.stderr!.on("data", read);
       node.on("exit", () => fail(new Error(`the local chain stopped:\n${output}`)));
+      // A script that failed after its node had started keeps running, so its exit alone does not tell.
+      setTimeout(() => { node.kill(); fail(new Error(`the local chain was not ready after 3 minutes.\n${output}`)); }, 180_000).unref();
     });
     ({ deployment: d, accounts } = JSON.parse(ready));
     pc = createPublicClient({ chain: hardhat, transport: http(rpcUrl), pollingInterval: 50 }) as PublicClient;
   });
   after(() => {
     for (const c of clients) c.close();
-    node.kill();
+    node?.kill();
   });
 
   it("readSealProof, recentRoundTimes and publicExit", async (t) => {

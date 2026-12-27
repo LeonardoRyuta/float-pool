@@ -195,7 +195,7 @@ test.describe("private network", () => {
     // 1. Flows: what the page counted, and what the browser really contacted.
     const flows = await page.evaluate(() => (window as any).floatRouteState());
     const site = new URL(baseURL!).host;
-    expect([...hosts.keys()].sort()).toEqual([site, DIRECTORY].sort());
+    expect([...hosts.keys()].filter((h) => h !== site)).toEqual([DIRECTORY]);
     expect(new Set(sockets).size, "one gateway").toBe(1);
 
     // 2. The address an echo service sees, asked by this computer and through the page's tunnel.
