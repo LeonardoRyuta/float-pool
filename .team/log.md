@@ -1453,3 +1453,78 @@ These ran against a local preview of the chain-97 build, not the Pages address. 
 - BscScan shows the recorder a bot check: the A1 and A4 shots on BscScan have to be recorded by hand.
 - Scheduled keeper starts and the handover at 5 h 50 min.
 - Of the two public nodes the scripts use, at least one refused requests (403) for under a minute at 03:37 UTC and a script stopped with "no RPC answered"; the repeat worked.
+
+
+## FIX-6: code review, keeper succession, panel 3 (2026-12-27, branch `fix6`)
+
+Nothing was sent on chain 97 or 56; contracts unchanged; no secret, account or service added; no workflow started or stopped. Not on `main`: merging deploys the site and makes the keeper changes live.
+
+| Finding | Fixed in | How it was checked |
+|---|---|---|
+| A1 typed amount shown as moved | 98fde08, a439521, 7910de8 | Pay, join, leave, cash-out and exit in public now read back what the transaction moved. Zero: "Nothing moved". Unreadable: "amount not checked" with a button, also in the CSV. `confirmed.spec` lets a second session use the same wallet between the page's balance check and its transaction: payment, join and cash-out each move zero and none is shown as sent or arrived |
+| A2 guests use up the daily gas; one empty house wallet ends the job | 514cf1d | `guestCap`: guests get at most half of the cap. Only an empty keeper stops the job. Keeper test (100 drains) and stage test (house wallet empty: the waiting round is still closed and settled, exit 0) |
+| A3 encryption asks one host only | 98fde08 | The SDK reads through our fallback transport. Node, chain 97, throwaway key, first host dead: `encrypted 0xc998d684… 11224 ms`. Browser: a build for chain 97, first host refused 838 times, every send blocked in the test: the page encrypted a payment and got as far as handing over the signed transaction (once by a throwaway test, not in the repo) |
+| A4 refused settlement | 514cf1d, a439521 | Keeper: a contract refusal is logged, not counted as a failed pass; up to 80 older rounds are finished or rescued. Stage test with a mock Venus that refuses, four rounds later: rescued. Page: `confirmed.spec`, the round is on the page two rounds later, with "Rescue round N" on top |
+| P2-1 guest private dollars without a limit | 514cf1d | 12 refills a day |
+| P2-2 ambiguous send | a439521 | Any error after sending, other than a revert, a rejection or no gas, adds that the last step may have gone through. By reading only |
+| P2-3 throwaway key lost | a439521 | The key stays in the tab; `?guest=` is dropped after use. `confirmed.spec` |
+| P2-4 one unfinished cash-out remembered | a439521 | No second one starts before the first is finished; the hash is kept from the moment of sending. `confirmed.spec` |
+| P2-5 `Math.random` | 514cf1d | `crypto.getRandomValues` |
+| P2-6 figures in the public log | 514cf1d | Decimal figures are cut from logged errors, with a test |
+| P2-7 action pinning, key files | f301b7b | `pnpm/action-setup` pinned by commit in all three workflows; key files deleted at the end of the job. GitHub's own `actions/*` stay on their major version: rejected, they are the platform's |
+| B keeper succession | f301b7b, 7abb6bc, f2ecb31 | A second job `next` starts the workflow again after success, failure or a time-out (after the last two 20 minutes later, with a warning on the run's page). A run that somebody cancels starts none: that is how one stops it, and the README says so. It works, only while `KEEPER_APPROVED` is `true`. It alone has `actions: write`, and has no keys and no checkout. No pull request trigger; forks have neither variable nor keys. A test reads the file. **Not seen on GitHub yet** |
+| C false "could not finish" banner | a439521, fd34ccb | `seats.ts`: from the members of the open and the last round and the chain's clock. For 180 s after a close with the house in it: a calm note. Unit test and `clarity.spec` |
+| C replay first when nobody is there | a439521 | `clarity.spec` on the chain-97 build with an empty round |
+| C four-member round leads | a439521, 7abb6bc | Home line, replay story and README use `netted-07`; the three parts are about the same Ben. Browser tests against chain 97 |
+
+While testing, two mistakes of my own were found and fixed: the house list also names wallets of another deployment, so "every house wallet was here" was never true (fd34ccb); "Sent" appeared before the balance followed (7910de8).
+
+### QA round 5
+
+All in dc5c4ee unless noted.
+
+| Finding | What changed | Test |
+|---|---|---|
+| P1-1 keeper never started by the schedule | See B. The README states what was seen: nothing from the schedule by 05:24 UTC on 27 December, although the workflow was on at 04:23 | keeper test; not seen on GitHub |
+| P2-1 scroll position kept | A new page opens at its top; going back is left to the browser | `shell.spec` |
+| P2-2 guest has no first step | The numbered steps stay, "Add to the pool" is open with 100 filled in and "Start here"; "Close round" only for members of the round. A finished round of an earlier visitor with the same guest wallet does not count (a800564) | `clarity.spec` |
+| P2-3 wait or press? | "Nothing to do for now", and when it takes long "press the button, one press pays everyone" | `clarity.spec` |
+| P2-5 no node answers | One full stop; 80.00 and the proof line stay, marked "Our record of (date): the chain is not answering now" | `clarity.spec`, chain-97 build |
+| P2-6 run list | Date, round, members, "joins and a leave netted"; no "test cast" | `clarity.spec` |
+| P2-7 16 px text | From 1600 px width: text 18, labels, quote sources and footer 16. The recording layout is untouched | `shell.spec` |
+| P2-8 test harness | Pages of every browser context stay in the site's folder (9076779) | `shell.spec -g signers` against the live site |
+| "member" for a wallet that never joined | Only for wallets in a round shown | by reading only |
+
+### Checks on the final code
+
+At a800564, the last code commit:
+
+| Command | Result |
+|---|---|
+| `pnpm e2e`, local mock chain (8646) | 93 passed, 74 skipped (they need chain 97 or a flag), 0 failed |
+| `pnpm e2e clarity replay shell ux truth`, build for chain 97, reads only | 90 passed, 33 skipped, 0 failed |
+| `node --import tsx --test scripts/test/*.test.ts` | 20 of 20 |
+| `pnpm build`, `node tools/check-dist.mjs`, `pnpm check:commits` | OK |
+
+At dc5c4ee, one commit earlier (after it only `web/` and one browser test changed):
+
+| Command | Result |
+|---|---|
+| `pnpm test`, `pnpm --filter ./test typecheck` | 33 passing, OK |
+| core tests, keeper tests | 44 of 44, 15 of 15 |
+| sim | 34 of 34 cases |
+
+On the way: the full browser run at dc5c4ee had 2 failures (the guest's steps after another visitor's round; `/app` 2.26 screens long, limit 2.2), both fixed in a800564. The script test for staging failed once in that series because it refuses to run within a minute of a keeper's pass, and the browser tests had just run one; after a pause it passed.
+
+`FLOAT_SITE_URL=https://leonardoryuta.github.io/float-pool pnpm e2e shell.spec`: 11 passed, 3 failed. The 3 test what only this branch has (four-member proof line, scroll to the top, 18 px), and the site is still `main`. **Repeat it after the merge; all 14 should pass.**
+
+One earlier full browser run is not counted: the QA agent stopped its chain by mistake (process 5456). Everything here ran on a fresh one.
+
+### Open
+
+- After a new guest wallet is chosen the page can still say "See what you hold now" about the previous visitor's round, above the first step. True, but a second call to action.
+- The succession is proven on GitHub only by a job reaching its end: look for a `workflow_dispatch` run by `github-actions[bot]` after 5 h 50 min. `actions: write` for that one job is new; the owner should agree to it on merging.
+- The job that runs at merge time is the old one and starts no successor: after merging start the keeper once (`gh run cancel` the old run, `gh workflow run keeper.yml`).
+- `KEEPER_TOPUP_DAILY_CAP` is 0.005: guests now get at most 0.0025 a day, two to three refills. Raising it is the owner's choice.
+- Zama's key check still uses the SDK's own single Ethereum Sepolia host. Its setting takes an address, not our transport.
+- The page looks 60 rounds back for a member's stuck money, the keeper 80.
