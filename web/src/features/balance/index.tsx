@@ -117,7 +117,10 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
   return (
     <div className="position" data-testid={recorded ? "position-value" : "position-card"}>
       {!recorded && <h3>Earning since {new Date(position.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</h3>}
-      <p>Put in: <b>{formatDollars(position.principal)} U</b>. {value}</p>
+      <p>
+        Put in: <b>{formatDollars(position.principal)} U</b>. {value}{" "}
+        {!recorded && position.joinTx && <button className="quiet" onClick={() => openCard(position.joinTx!)}>See the join</button>}
+      </p>
       {earned >= CENT ? (
         <p className="earned" data-testid="interest">
           Interest earned: <b>+{formatDollars(earned)} U</b> in {days < 1 ? "less than a day" : days === 1 ? "1 day" : `${days} days`}
@@ -128,7 +131,6 @@ function Position({ d, me, shareUnits, handle, rate }: { d: Deployment; me: Addr
         <p data-testid="interest-waiting">{waitingForACent(position.principal, now, apr)}</p>
       )}
       {cost}
-      {!recorded && position.joinTx && <button className="quiet" onClick={() => openCard(position.joinTx!)}>See the join</button>}
     </div>
   );
 }
