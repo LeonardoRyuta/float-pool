@@ -1,15 +1,16 @@
-# Disabled on purpose until the repository owner approves publishing the site:
-# manual trigger only, and every job needs the repository variable PAGES_APPROVED=true.
 name: pages
+# The public site: the BSC testnet build of web/, on GitHub Pages. The repository owner approved it on 2026-12-27.
+# Off switch: `gh variable set PAGES_APPROVED --body false` stops new deploys; the README says how to take the site down.
 on:
+  push:
+    branches: [main]
+    paths: ["web/**", "packages/core/**", "evidence/**", "tools/check-dist.mjs", "THIRD_PARTY_NOTICES.md", "pnpm-lock.yaml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     if: vars.PAGES_APPROVED == 'true'
@@ -23,12 +24,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # No key but the published guest keys, and no e-mail address.
+      - run: node tools/check-dist.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

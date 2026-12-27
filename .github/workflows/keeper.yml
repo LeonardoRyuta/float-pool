@@ -1,10 +1,14 @@
 name: keeper
-# The hosted keeper for BSC testnet: closes and settles rounds, seats the two house members and tops up guest wallets.
-# OFF until the human approves it. Enabling needs the secrets KEEPER_KEY, HOUSE1_KEY, HOUSE2_KEY, then the repository
-# variable KEEPER_APPROVED=true, then `gh workflow enable keeper.yml`. KEEPER_PAUSED (any value) is the emergency stop.
+# The hosted keeper for BSC testnet: closes and settles rounds, seats the two house members, tops up the guest wallets.
+# The repository owner approved it on 2026-12-27. A job loops for 5 h 50 m; the next one waits behind it (one waits at a
+# time, so a newer start cancels an older waiting one) and takes over in about a minute.
+# Secrets KEEPER_KEY, HOUSE1_KEY, HOUSE2_KEY: test wallets. The deployer's key is not here, so nothing here can spend it.
+# Variables: KEEPER_APPROVED=true lets it run; KEEPER_TOPUP_DAILY_CAP, test BNB a day the keeper may hand to the house and
+# the guests; GUEST_BNB_TARGET, what a guest is filled up to; ROUND_MIN_MEMBERS (3 if unset).
+# Off: `gh workflow disable keeper.yml`, then `gh run cancel` for the running job. KEEPER_PAUSED (any value) stops new jobs.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,6 +49,10 @@ jobs:
         env:
           FLOAT_KEYS_DIR: ${{ runner.temp }}/float-keys
           KEEPER_PAUSED: ${{ vars.KEEPER_PAUSED }}
+          # Without the variable nothing but gas is spent.
+          KEEPER_TOPUP_DAILY_CAP: ${{ vars.KEEPER_TOPUP_DAILY_CAP || '0.000001' }}
+          GUEST_BNB_TARGET: ${{ vars.GUEST_BNB_TARGET }}
+          ROUND_MIN_MEMBERS: ${{ vars.ROUND_MIN_MEMBERS || '3' }}
         run: pnpm keeper --loop --house --pay-visitors --guests --max-seconds 21000
       - uses: actions/cache/save@v4
         if: always()

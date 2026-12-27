@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Float</title>
+  <script>
+    // GitHub Pages serves this for an address it has no file for. The site has hash routes, so /float-pool/app becomes
+    // /float-pool/#/app. Outside a project page (a local preview) the site is at the root.
+    const base = location.hostname.endsWith(".github.io") ? `/${location.pathname.split("/")[1]}/` : "/";
+    const rest = location.pathname.slice(base.length).replace(/\/+$/, "");
+    location.replace(base + location.search + (location.hash || `#/${rest}`));
+  </script>
+</head>
+<body><p>This page has moved. <a href="https://leonardoryuta.github.io/float-pool/">Open Float</a>.</p></body>
+</html>
