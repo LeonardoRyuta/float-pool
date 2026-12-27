@@ -1,6 +1,7 @@
 // Transactions the caller did not send: a breadcrumb block number -> that block's transactions -> match.
-import { createPublicClient, http, type PublicClient } from "viem";
+import { createPublicClient, type PublicClient } from "viem";
 import { bscTestnet } from "viem/chains";
+import { plainHttp } from "./fresh.js";
 import type { Address, Hash, Hex } from "./types.js";
 
 /** The one public chain 97 host that serves eth_getLogs. The default RPC refuses it. */
@@ -36,7 +37,7 @@ async function transactionsOf(pc: PublicClient, blockNumber: bigint, to: Address
     return (await pc.getBlock({ blockNumber, includeTransactions: true })).transactions as Tx[];
   } catch (error) {
     const client =
-      logs ?? (pc.chain?.id === 97 ? (createPublicClient({ chain: bscTestnet, transport: http(LOGS_RPC_97) }) as PublicClient) : pc);
+      logs ?? (pc.chain?.id === 97 ? (createPublicClient({ chain: bscTestnet, transport: plainHttp(LOGS_RPC_97) }) as PublicClient) : pc);
     const found = await client.getLogs({ address: to, fromBlock: blockNumber, toBlock: blockNumber }).catch(() => {
       throw error;
     });
