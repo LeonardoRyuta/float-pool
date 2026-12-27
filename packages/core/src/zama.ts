@@ -10,7 +10,7 @@ import type { Address, Hash, Hex } from "./types.js";
 export type ZamaClient = {
   encrypt64(value: bigint, contract: Address, user: Address): Promise<{ handle: Hash; proof: Hex; ms: number }>;
   userDecrypt(handle: Hash, contract: Address): Promise<bigint>;
-  /** Whether the signature that `userDecrypt` needs for this contract is already stored. Never asks the wallet. */
+  /** Whether a stored signature already covers what `userDecrypt` needs for this contract. Never asks the wallet. */
   hasPermit(contract: Address): Promise<boolean>;
   publicDecrypt(handles: Hash[]): Promise<{ values: bigint[]; encoded: Hex; proof: Hex; ms: number }>;
   health(): Promise<{ ok: boolean; publicMs?: number; userMs?: number; detail: string }>;

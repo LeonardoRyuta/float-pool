@@ -7,7 +7,7 @@ import { useSigner } from "../../app/signer";
 import { zamaFor } from "../../app/zama";
 import { EVERY, isZero, useHandles } from "./figures";
 
-/** Whose sealed values are opened. The wallet signs once for each, and the signature is kept in this browser. */
+/** Whose sealed values are opened. The first time the wallet signs once for all three, and the signature is kept in this browser. */
 type Opens = "dollars" | "shares" | "pool";
 
 const times = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -27,7 +27,7 @@ export function Asks({ tx = 0, opens = [], upTo }: { tx?: number; opens?: Opens[
     },
   }).data;
   if (!own || (opens.length > 0 && !held)) return null;
-  const signatures = opens.filter((c) => !held![c]).length;
+  const signatures = opens.some((c) => !held![c]) ? 1 : 0;
   const total = tx + signatures;
   if (!total) return null;
   const parts = [tx && times(tx, "transaction"), signatures && `${times(signatures, "signature")} (free) to open your own amounts`].filter(Boolean).join(", ");
