@@ -29,16 +29,26 @@
   </script>
   <script>
     // Private network mode (docs/NYM.md). Decided here, before anything is loaded: from now on the browser itself refuses
-    // every connection to another host except Nym's directory and gateways. `?route=nym` or `?route=direct` changes the
-    // choice, which this browser keeps. The mock chain (local build) cannot be reached through the mixnet.
+    // every connection to another host except Nym's directory and gateways. The choice belongs to the tab. A private tab
+    // stays private through reloads, Back, links and whatever other tabs do, until its member turns it off in it
+    // (chooseRoute in src/app/route.ts). `?route=nym` in the address turns it on; nothing in an address turns it off.
+    // The mock chain (local build) cannot be reached through the mixnet.
     (() => {
-      const asked = new URLSearchParams(location.search).get("route");
-      let route = asked;
-      try {
-        if (asked === "nym" || asked === "direct") localStorage.setItem("float.route", asked);
-        route = localStorage.getItem("float.route");
-      } catch {}
-      if (route !== "nym" || "%VITE_FLOAT_CHAIN%" === "local") return;
+      if ("%VITE_FLOAT_CHAIN%" === "local") return;
+      const saved = (where) => { try { return window[where].getItem("float.route"); } catch { return null; } };
+      const url = new URL(location.href);
+      const tab = saved("sessionStorage");
+      // The browser's own memory (localStorage) is only for a new tab, and only ever says "nym".
+      const on = tab === "nym" || url.searchParams.get("route") === "nym" || (tab !== "direct" && saved("localStorage") === "nym");
+      const route = on ? "nym" : "direct";
+      try { sessionStorage.setItem("float.route", route); } catch {}
+      // The address of a private tab says so: a copy of it, or a link opened from it in a new tab, is private too.
+      if (on) url.searchParams.set("route", "nym");
+      else url.searchParams.delete("route");
+      if (url.href !== location.href) history.replaceState(history.state, "", url);
+      // Back can bring a page out of the browser's memory as it was, without running this again.
+      addEventListener("pageshow", (e) => { if (e.persisted && (saved("sessionStorage") ?? route) !== route) location.reload(); });
+      if (!on) return;
       window.floatRoute = "nym";
       const policy = document.createElement("meta");
       policy.httpEquiv = "Content-Security-Policy";

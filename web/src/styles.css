@@ -227,6 +227,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .network .fold { border: 0; padding: 0; }
 .network .fold-body { max-width: 1000px; }
 .network .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.network-ask { max-width: 1000px; display: grid; gap: 8px; padding: 12px 16px; border: 2px solid var(--line); background: var(--badge); color: var(--badge-ink); }
 .network-hosts { border-collapse: collapse; font-size: 16px; }
 .network-hosts caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
 .network-hosts :is(th, td) { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

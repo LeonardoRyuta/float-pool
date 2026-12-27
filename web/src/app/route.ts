@@ -1,6 +1,6 @@
 // Private network mode: everything this page asks another host for goes through the Nym mixnet, or fails. Off by default.
 // index.html decides it before any code runs, because the browser's own block (Content-Security-Policy) has to be there
-// first; changing it reloads the page. Imported before everything else, so no library keeps the browser's own fetch.
+// first; changing it reloads the page. Imported before the rest of the app, so it is in place before any request.
 import { closeOtherWaysOut, expectSlowNetwork, mixnetFetch, WEB_RPCS_97, type Fetch, type Flow } from "@float/core";
 import { focusManager } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
@@ -11,10 +11,21 @@ export const PRIVATE = (window as { floatRoute?: string }).floatRoute === "nym";
 /** The mock chain runs on this computer, where the mixnet cannot reach it. */
 export const PRIVATE_POSSIBLE = import.meta.env.VITE_FLOAT_CHAIN !== "local";
 
-/** Reloads with the other choice, which this browser then keeps. */
+const ROUTE = "float.route";
+/**
+ * The member's own press, and the only place where private mode ends. It counts for this tab and for tabs opened from now
+ * on. A private tab that is already open keeps its own (index.html).
+ */
 export function chooseRoute(route: "nym" | "direct") {
   const url = new URL(location.href);
-  url.searchParams.set("route", route);
+  sessionStorage.setItem(ROUTE, route);
+  if (route === "nym") {
+    localStorage.setItem(ROUTE, "nym");
+    url.searchParams.set("route", "nym");
+  } else {
+    localStorage.removeItem(ROUTE);
+    url.searchParams.delete("route");
+  }
   if (url.href === location.href) location.reload();
   else location.replace(url);
 }
@@ -70,6 +81,24 @@ const PROBE = { method: "POST", headers: { "content-type": "application/json" },
 const LARGE_PROBE = { ...PROBE, body: PROBE.body.padEnd(4_000) };
 const PROBE_MS = 25_000;
 
+/**
+ * A new Nym client for every load of the page. With the package's fixed name two tabs would share one, and the gateway
+ * closes the second connection of a client; a reload would also keep the gateway it had. A client leaves its keys in the
+ * browser's IndexedDB, so those of pages that are gone are deleted: each page holds a lock with its client's name.
+ */
+async function newClient(): Promise<string> {
+  const id = `float-${crypto.randomUUID()}`;
+  try {
+    void navigator.locks.request(id, () => new Promise(() => {}));
+    const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
+    for (const { name } of await indexedDB.databases()) {
+      const client = name && /float-[\da-f]{8}-[\da-f-]{27}/.exec(name)?.[0];
+      if (client && !held.has(client)) indexedDB.deleteDatabase(name);
+    }
+  } catch { /* a browser without these keeps the old ones */ }
+  return id;
+}
+
 let tunnel: Promise<Fetch> | undefined;
 /**
  * Loads Nym's client (6.5 MB compressed) and opens the tunnel, once: the client can do it only once in a page. It picks a
@@ -83,7 +112,7 @@ function mix(): Promise<Fetch> {
     try {
       const { mixFetch, setupMixTunnel, getTunnelState } = await import("@nymproject/mix-fetch");
       change({ phase: "connecting" });
-      await setupMixTunnel();
+      await setupMixTunnel({ clientId: await newClient() });
       change({ phase: "checking", setupMs: Math.round(performance.now() - started) });
       await mixFetch(WEB_RPCS_97[0]!, { ...LARGE_PROBE, signal: AbortSignal.timeout(PROBE_MS) });
       sessionStorage.removeItem(TRIED);

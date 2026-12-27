@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import type { Flow } from "@float/core";
 import { REPO } from "../app/env";
 import { chooseRoute, PRIVATE, PRIVATE_POSSIBLE, useRouteState } from "../app/route";
+import { useSigner } from "../app/signer";
+import { useTask } from "../features/actions/session";
 import { Fold } from "./Fold";
+import { short } from "./Who";
 
 const doc = `${REPO}/blob/main/docs/NYM.md`;
 
@@ -19,7 +22,8 @@ function WhatItDoes() {
         <b>What it does not hide:</b> your wallet address, who pays whom and each round's net are as public as before, and the nodes and the
         relayer still see which wallet asks for what. Amounts are sealed by Zama's encryption with it or without it. GitHub, which
         serves this page, sees your internet address; so do Nym's directory and the Nym gateway you enter by, which can tell that you use Nym
-        but not what you ask for. A link you open, to BscScan or to the faucet, is an ordinary visit.
+        but not what you ask for. A link you open is an ordinary visit: BscScan sees your internet address with what you look at, and the
+        faucet sees it with the wallet address you give it.
       </p>
       <p data-testid="network-wallets">
         <b>Only for the wallets inside this page,</b> the guest and the throwaway wallet. A browser wallet such as MetaMask sends through servers
@@ -38,7 +42,7 @@ export function NetworkChoice() {
       <p>{SPEED}</p>
       <p>
         Turn it on before you choose a wallet. What a wallet has asked for over the direct connection has already shown your internet address
-        to the nodes and to the relayer. This browser keeps the choice.
+        to the nodes and to the relayer. This tab then stays private until you turn it off in it, and new tabs of this browser start private.
       </p>
       <p><button className="button secondary" data-testid="network-on" onClick={() => chooseRoute("nym")}>Turn it on and reload</button></p>
     </Fold>
@@ -69,6 +73,41 @@ function byHost(flows: readonly Flow[]) {
   return [...rows.values()].sort((a, b) => b.n - a.n).map((r) => ({ ...r, median: r.ms.sort((a, b) => a - b)[r.ms.length >> 1] }));
 }
 
+/** The only way out of private mode: says who sees what from then on, and asks. */
+function TurnOff() {
+  const { signer, disconnect } = useSigner();
+  const [asking, setAsking] = useState(false);
+  const { phase } = useRouteState();
+  // Between sealing and sending, a reload would lose the action. Without a connection there is nothing to wait for.
+  const busy = !!useTask() && phase === "ready";
+  if (!asking)
+    return (
+      <p>
+        <button className="button secondary" data-testid="network-off" disabled={busy} onClick={() => setAsking(true)}>Turn it off…</button>
+        {busy && " Not while something of yours is on its way."}
+      </p>
+    );
+  return (
+    <div className="network-ask" role="alertdialog" aria-label="Turn the private network off?" data-testid="network-ask">
+      <p>
+        <b>Turn it off in this tab?</b> From then on the BSC nodes this page asks and Zama's relayer see your internet address, together with every
+        wallet you use here and with what you read, open and send.
+      </p>
+      {signer && (
+        <p data-testid="network-ask-wallet">
+          <b>That includes {short(signer.address)}, the wallet you are using now.</b> It is signed out first, so nothing is asked for it. If you choose
+          it again over the direct connection, they can connect it with your internet address, and so with what you did privately.
+          {signer.kind === "throwaway" && " Its key stays in this tab."}
+        </p>
+      )}
+      <p className="buttons">
+        <button className="button" data-testid="network-stay" onClick={() => setAsking(false)}>Keep it on</button>
+        <button className="button secondary" data-testid="network-direct" disabled={busy} onClick={() => { disconnect(); chooseRoute("direct"); }}>Turn it off and show my internet address</button>
+      </p>
+    </div>
+  );
+}
+
 /** Under the top bar, while it is on. */
 export function NetworkStrip() {
   const { phase, since, attempt, setupMs, problem, flows } = useRouteState();
@@ -82,7 +121,7 @@ export function NetworkStrip() {
       <p role="status">
         {starting && <span className="spinner" aria-hidden="true" />}
         <b>Private network is on.</b>{" "}
-        {phase === "loading" && `Loading Nym's client, 6.5 MB: ${seconds} s.`}
+        {phase === "loading" && `Loading Nym's client (18 MB, or 6.5 MB if the server compresses it): ${seconds} s.`}
         {phase === "connecting" && `Connecting to the Nym mixnet: ${seconds} s. The figures below come once it stands.`}
         {phase === "checking" && `Connected; waiting for the first answer from the chain's node: ${seconds} s.`}
         {starting && attempt > 1 && ` This is try ${attempt}: the last connection did not work, so the page reloaded to take another.`}
@@ -93,9 +132,9 @@ export function NetworkStrip() {
       {stopped && (
         <p className="buttons">
           <button className="button" data-testid="network-retry" onClick={() => chooseRoute("nym")}>Connect again (reloads the page)</button>
-          <button className="button secondary" data-testid="network-direct" onClick={() => chooseRoute("direct")}>Turn it off and connect directly</button>
         </p>
       )}
+      {stopped && <TurnOff />}
       <Fold id="network-details" title="What this hides, what it does not, and where this page's requests went">
         <WhatItDoes />
         <p>{SPEED}</p>
@@ -112,7 +151,7 @@ export function NetworkStrip() {
           The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
           developer tools show it. <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>
         </p>
-        {!stopped && <p><button className="button secondary" data-testid="network-off" onClick={() => chooseRoute("direct")}>Turn it off and reload</button></p>}
+        {!stopped && <TurnOff />}
       </Fold>
     </section>
   );
@@ -120,4 +159,4 @@ export function NetworkStrip() {
 
 /** Measured on BSC testnet; every run is in docs/NYM.md. */
 const SPEED =
-  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9. In one run a payment took 58 seconds instead of 30, and a join two minutes and 25 seconds instead of 39 seconds. Now and then the mixnet needs longer than that.";
+  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9. In two runs over the mixnet (n = 2) a payment took 58 seconds and 2 minutes 5 seconds, against 30 seconds in one direct run; a join took 2 minutes 25 seconds and 4 minutes 17 seconds, against 39 seconds. It can take longer still.";

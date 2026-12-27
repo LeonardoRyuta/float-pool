@@ -7,6 +7,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWalletClient } from "wagmi";
 import { CHAIN_ID, chain, transport } from "./env";
 import { useFuel, type Fuel } from "./fuel";
+import { PRIVATE } from "./route";
 
 export type SignerKind = "injected" | "guest" | "throwaway" | "test";
 /** `paid`: came through "See it as the person you paid", so the page leads with what arrived. */
@@ -158,7 +159,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     },
     hasThrowaway: !!sessionStorage.getItem(KEPT),
     guestTab: (address) =>
-      guests?.some((g) => g.address.toLowerCase() === address.toLowerCase()) ? `?guest=${address}&paid=1#/app` : undefined,
+      guests?.some((g) => g.address.toLowerCase() === address.toLowerCase()) ? `?guest=${address}&paid=1${PRIVATE ? "&route=nym" : ""}#/app` : undefined,
     disconnect() {
       clear();
       wagmiDisconnect();

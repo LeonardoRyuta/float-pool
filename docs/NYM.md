@@ -13,6 +13,8 @@ It protects network-level metadata only. It does not make Float or its users pri
 | Zama's file host (public key files) | yes | not contacted: this site has a copy |
 | GitHub Pages, which serves the site | yes | yes |
 | Nym's directory and entry gateway | not contacted | yes. They can tell that Nym is used |
+| The mixnet exit, run by an independent operator | not contacted | no. It sees which servers are asked, when and how much, and can link the requests of one page load to each other. It does not see who asks, nor the content as long as HTTPS holds |
+| DNS resolvers (Quad9, Cloudflare or Google) | those of the member's own computer | no: they get an exit's address with the names of the servers asked |
 | Anyone reading the chain | no | no. Wallet addresses, who pays whom and each round's net stay public |
 
 ## 1. Every outbound flow
@@ -26,11 +28,12 @@ It protects network-level metadata only. It does not make Float or its users pri
 | Opening a balance (`/v2/user-decrypt`) and polling for it | same | mixnet |
 | Opening a round's net (`/v2/public-decrypt`), key list (`/v2/keyurl`) | same | mixnet |
 | The read Zama's SDK makes on Ethereum Sepolia | `ethereum-sepolia-rpc.publicnode.com` | mixnet |
+| Names of the hosts above, looked up over HTTPS by Nym's client | Quad9, then Cloudflare, then Google: the package's defaults, read in its documentation, not measured by us | mixnet |
 | Zama's two public key files, 4.6 MB, the same for everybody | this site's own copy | **direct**, to the host that already served the page. `node tools/zama-keys.mjs --check` compares the copies with Zama's, byte for byte |
 | The page itself, fonts, code | GitHub Pages | **direct**: the page has to come from somewhere before it can run Nym's client |
 | List of Nym's nodes | `validator.nymtech.net` | **direct**: needed before there is a tunnel |
-| Entry into the mixnet | one Nym gateway, a WebSocket on port 9001 in our runs; which one differs from visit to visit | **direct**: this is the tunnel |
-| A link the visitor opens (BscScan, faucet, this file) | that site | **direct**: an ordinary visit in a new tab |
+| Entry into the mixnet | one Nym gateway, a WebSocket on port 9001 in our runs; drawn anew at every load of the page | **direct**: this is the tunnel |
+| A link the visitor opens (BscScan, faucet, this file) | that site | **direct**: an ordinary visit in a new tab. BscScan sees the IP address with what is looked at. **The faucet gets the IP address together with the wallet address** typed into it, which matters for a throwaway wallet |
 
 MetaMask and other browser wallets send through servers of their own, which a page cannot change. So they cannot be connected while the mode is on, and the wallet chooser says so. It covers the guest and the throwaway wallet, which sign inside the page.
 
@@ -38,15 +41,17 @@ MetaMask and other browser wallets send through servers of their own, which a pa
 
 One function carries every request, [`mixnetFetch`](../packages/core/src/route.ts). Around it are three independent stops:
 
-1. **The code.** `fetch` is replaced in the page and in Zama's encryption worker before any library loads. `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport`, `RTCPeerConnection`, `SharedWorker`, `sendBeacon` and workers started from a file throw `DirectConnectionRefused`.
+1. **The code.** `fetch` is replaced in the page and in Zama's encryption worker before any request. `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport`, `RTCPeerConnection`, `SharedWorker`, `sendBeacon` and workers started from a file throw `DirectConnectionRefused`.
 2. **The browser.** An inline script in [`index.html`](../web/index.html) sets a Content-Security-Policy before anything loads. It allows connections only to this site, `validator.nymtech.net` and `wss:`.
 3. **No way back by itself.** If the tunnel fails, requests fail. The page says so and offers two buttons: connect again, or turn it off. It never switches to a direct connection alone.
+4. **The choice belongs to the tab.** A private tab stays private through reloads, Back and links, also when another tab of the same browser turns the mode off. Only the button in that tab ends it: it says what becomes visible to whom, asks again, and signs the wallet out before the page reloads. An address can turn the mode on (`?route=nym`), never off. A new tab starts private if the last choice in this browser was private.
 
 Limits of these stops:
 
-- `wss:` cannot be narrowed to one host, because the gateway differs each time. In the page the code stops a WebSocket. A WebSocket opened inside Nym's own worker is not stopped by us.
+- `wss:` cannot be narrowed to one host, because the gateway is another one at every load. In the page the code stops a WebSocket. A WebSocket opened inside Nym's own worker is not stopped by us.
 - A Content-Security-Policy in a page does not cover browser extensions or the browser's own services.
 - **What was sent before counts.** The mode is off on a first visit, so the page has asked the nodes directly before anyone can turn it on. To start with it on, open the site with `?route=nym`. A wallet used over the direct connection before has already been seen with that IP address.
+- **So does what is sent after.** A wallet used privately and chosen again over the direct connection is then seen with the IP address, and what it did privately can be connected with it.
 
 ## 3. Check it yourself
 
@@ -73,7 +78,7 @@ The next three sections are one run of that test on 27 December 2026, against a 
 
 PASS: they differ.
 
-The direct address is replaced by an example here. The mixnet's is the exit's, and differs from visit to visit.
+The page asked the echo service api.ipify.org through the tunnel, the test asked it directly. The direct address is replaced by an example here. The test looks the other one up in Nym's directory and fails if no exit node has it.
 
 ## 5. Ways around it, tried in the page
 
@@ -138,14 +143,15 @@ Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 ## 8. Known limits
 
 - **It is slow**, and it varies from visit to visit. The figures above are from one computer on one day.
-- **Gateways and exits are picked by chance, and some do not work.** We met three kinds: a gateway that was down, an exit that passed nothing on, and an exit that answered small requests while everything larger than about one network packet was lost. So the page counts the tunnel as ready only once a node has answered a 4 KB request through it. Otherwise it reloads for another gateway and exit, up to four tries, and then asks the member. In the last 25 visits 3 needed a second try, and all 25 got their figures.
+- **Gateways and exits are picked by chance, and some do not work.** We met three kinds: a gateway that was down, an exit that passed nothing on, and an exit that answered small requests while everything larger than about one network packet was lost. So the page counts the tunnel as ready only once a node has answered a 4 KB request through it. Otherwise it reloads and draws again, up to four tries, and then asks the member. In 25 visits, each in a fresh browser profile, 3 needed a second try, and all 25 got their figures. The draw can hit the same gateway twice.
+- **A new Nym client at every load.** Nym's package keeps one client under a fixed name unless told otherwise. A second tab then could not connect, a reload kept its gateway, and that gateway could recognise a returning browser. A review found this. Each load now makes a client with a random name, and the stored keys of closed pages are deleted at the next load, where the browser supports it. Two private tabs at once are tested.
 - **A page crash we could not explain.** In our first visit the browser tab crashed 44 seconds after the first figure, while a balance was being opened. We do not know the cause and could not make it happen again: not in more than 60 later visits on the same computer, with the browser's error output kept for most of them. Nothing had been sent. If it happens, reload the page.
 - **A long wait can leave a transaction uncertain.** If the answer to a broadcast is lost, the page looks the transaction up by its hash before it says that it failed. If the mixnet has stopped answering altogether, the page asks the member to look at their activity first.
 - An idle tunnel is dropped after about a minute ([nymtech/nym#7558](https://github.com/nymtech/nym/issues/7558)), so the page sends one small request when nothing has been answered for 20 seconds.
 - Another exit needs a reload ([nymtech/nym#7548](https://github.com/nymtech/nym/issues/7548)).
 - Not checked by us: how well the mixnet withstands somebody who watches both ends of it. That is Nym's claim, not ours. An exit cannot read the requests as long as HTTPS holds, but it sees which hosts are asked.
 - The mode is for the web app. The keeper and the scripts connect directly.
-- Not tried: phones, Firefox, Safari.
+- Not tried: phones, Firefox, Safari, and the site on GitHub Pages. Whether Pages compresses a file of 18 MB is not known to us; without that, the first private visit loads 18 MB instead of 6.5.
 
 ## 9. Size
 

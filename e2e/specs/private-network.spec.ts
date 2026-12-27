@@ -1,7 +1,7 @@
 // Private network mode (docs/NYM.md). On the chain-97 build, read only: nothing here sends a transaction. It needs the real
 // Nym mixnet, so it is slow, and it writes the routing report of the run to test-results/routing-report.md.
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { LOGS_RPC_97 } from "@float/core";
 import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
@@ -11,17 +11,18 @@ const DIRECTORY = "validator.nymtech.net";
 const SLOW = { timeout: 180_000 };
 const strip = (page: Page) => page.getByTestId("network-strip");
 
-/** Every host the browser asks from now on, workers included, and every WebSocket. */
-function contacts(page: Page) {
+/** Every host the browser asks from now on, workers included, and every WebSocket. `only`: this tab, not the whole browser. */
+function contacts(page: Page, only = false) {
   const hosts = new Map<string, number>();
   const sockets: string[] = [];
-  page.context().on("request", (r) => {
+  (only ? page : page.context()).on("request", (r: Request) => {
     const url = new URL(r.url());
     if (/^https?:$/.test(url.protocol)) hosts.set(url.host, (hosts.get(url.host) ?? 0) + 1);
   });
   page.on("websocket", (s) => sockets.push(new URL(s.url()).host));
   return { hosts, sockets };
 }
+const rpcs = (hosts: Map<string, number>) => [...hosts.keys()].filter((h) => isRpc(new URL(`https://${h}`)) || h.endsWith("zama.org"));
 /** Keeps the browser's own fetch where only this test can find it, as a careless library would. */
 const keepNativeFetch = (page: Page) => page.addInitScript(() => ((window as any).nativeFetch = window.fetch.bind(window)));
 
@@ -55,9 +56,119 @@ test.describe("private network", () => {
     await page.goto("/#/limits");
     await expect(strip(page)).toBeVisible();
     await expect(strip(page)).toHaveAttribute("data-phase", "failed", SLOW);
+    await page.goto("/#/app");
+    await page.getByTestId("wallet-throwaway").click();
+    const me = (await page.getByTestId("signer-address").innerText()).toLowerCase();
+    // Turning it off asks first, names the wallet, and signs it out: the nodes do not get it with the address of this computer.
+    const bodies: string[] = [];
+    page.on("request", (r) => bodies.push((r.postData() ?? "").toLowerCase()));
+    await page.getByTestId("network-off").click();
+    await expect(page.getByTestId("network-ask")).toContainText("the BSC nodes this page asks and Zama's relayer see your internet address");
+    await expect(page.getByTestId("network-ask-wallet")).toContainText(`${me.slice(0, 6)}`);
+    await page.getByTestId("network-stay").click();
+    await expect(page.getByTestId("network-ask")).toHaveCount(0);
+    await expect(strip(page)).toBeVisible();
+    expect(rpcs(hosts)).toEqual([]);
+    await page.getByTestId("network-off").click();
     await page.getByTestId("network-direct").click();
     await expect(strip(page)).toHaveCount(0);
-    await expect.poll(() => [...hosts.keys()].some((h) => isRpc(new URL(`https://${h}`)))).toBe(true);
+    await expect.poll(() => rpcs(hosts).length).toBeGreaterThan(0);
+    await expect(page.getByTestId("live-rate")).toContainText(/\d+\.\d{2}% a year/);
+    await expect(page.getByTestId("signer-address")).toHaveCount(0);
+    expect(bodies.length).toBeGreaterThan(3);
+    expect(bodies.filter((b) => b.includes(me.slice(2))), "nothing is asked for the wallet").toEqual([]);
+    expect(new URL(page.url()).search).toBe("");
+  });
+
+  test("a private tab stays private whatever another tab, a link or a reload does", async ({ page: a, context }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    test.setTimeout(240_000);
+    // Nym's directory answers nobody until `cut` is called, then every request to it fails, so that tabs reload by themselves.
+    let cut = () => {};
+    const held = new Promise<void>((done) => (cut = done));
+    await context.route(`https://${DIRECTORY}/**`, (route) => held.then(() => route.abort()).catch(() => {}));
+    await a.goto("/#/app");
+    await expect(strip(a)).toHaveCount(0);
+    await a.getByTestId("network-choice").locator("summary").click();
+    await a.getByTestId("network-on").click();
+    await expect(strip(a)).toBeVisible();
+
+    // B starts private because this browser remembers it. From here on B may never ask a node directly.
+    const b = await context.newPage();
+    const { hosts } = contacts(b, true);
+    await b.goto("/#/app");
+    await expect(strip(b)).toBeVisible();
+    await a.getByTestId("network-details").locator("summary").click();
+    await a.getByTestId("network-off").click();
+    await a.getByTestId("network-direct").click();
+    await expect(strip(a)).toHaveCount(0);
+    await a.evaluate(() => { localStorage.setItem("float.route", "direct"); localStorage.clear(); });
+
+    let loads = 0;
+    b.on("load", () => loads++);
+    cut();
+    await expect(strip(b)).toHaveAttribute("data-phase", "failed", SLOW);
+    expect(loads, "it reloaded by itself").toBeGreaterThanOrEqual(3);
+    await b.reload();
+    await expect(strip(b)).toBeVisible();
+    await b.goto("/?route=direct#/app"); // a link that says otherwise
+    await expect(strip(b)).toBeVisible();
+    expect(new URL(b.url()).search).toBe("?route=nym");
+    await b.goto("about:blank");
+    await b.goto("/#/limits");
+    await expect(strip(b)).toBeVisible();
+    await b.goBack();
+    await b.goBack();
+    await expect(strip(b)).toBeVisible();
+    // Opened from it in a new tab, which starts without a memory of its own.
+    const c = await context.newPage();
+    const fromC = contacts(c, true).hosts;
+    await c.goto(b.url());
+    await expect(strip(c)).toBeVisible();
+    await expect(strip(b)).toHaveAttribute("data-phase", "failed", SLOW);
+    expect([rpcs(hosts), rpcs(fromC)]).toEqual([[], []]);
+    // The tab that chose to be direct is, and a link to `direct` changes nothing for a browser that remembers private.
+    await a.reload();
+    await expect(strip(a)).toHaveCount(0);
+    await a.evaluate(() => localStorage.setItem("float.route", "nym"));
+    const d = await context.newPage();
+    const fromD = contacts(d, true).hosts;
+    await d.goto("/?route=direct#/app");
+    await expect(strip(d)).toBeVisible();
+    expect(await d.evaluate(() => localStorage.getItem("float.route"))).toBe("nym");
+    expect(rpcs(fromD)).toEqual([]);
+  });
+
+  test("two private tabs work at the same time, and a reload takes another gateway", async ({ page: a, context }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    test.setTimeout(900_000);
+    const first = contacts(a, true);
+    await a.goto("/?route=nym#/app");
+    await expect(strip(a)).toHaveAttribute("data-phase", "ready", SLOW);
+    const b = await context.newPage();
+    const second = contacts(b, true);
+    await b.goto("/?route=nym#/app");
+    await expect(strip(b)).toHaveAttribute("data-phase", "ready", SLOW);
+    // Both answer from now on, not only at the start.
+    const chainId = (p: Page) => p.evaluate(async (rpc) => (await (await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' })).json()).result, RPC);
+    for (let i = 0; i < 3; i++) {
+      expect(await Promise.all([chainId(a), chainId(b)])).toEqual(["0x61", "0x61"]);
+      await b.waitForTimeout(10_000);
+    }
+    await expect(strip(a)).toHaveAttribute("data-phase", "ready");
+    await expect(strip(b)).toHaveAttribute("data-phase", "ready");
+    // Gateways are drawn by chance, so the same one can come twice, but not every time.
+    for (let i = 0; i < 4 && new Set(second.sockets).size < 2; i++) {
+      await b.reload();
+      await expect(strip(b)).toHaveAttribute("data-phase", "ready", SLOW);
+    }
+    console.log(`      gateways: tab A ${[...new Set(first.sockets)]}; tab B, over its loads, ${[...new Set(second.sockets)]}`);
+    expect(new Set(second.sockets).size).toBeGreaterThan(1);
+    expect(await chainId(a), "the first tab goes on").toBe("0x61");
+    // What earlier loads left behind is gone; the clients of the two open tabs are not.
+    const clients = async () => new Set((await b.evaluate(async () => (await indexedDB.databases()).map((d) => d.name ?? ""))).map((n) => /float-[\da-f-]{36}/.exec(n)?.[0]).filter(Boolean)).size;
+    await expect.poll(clients).toBe(2);
+    expect([rpcs(first.hosts), rpcs(second.hosts)]).toEqual([[], []]);
   });
 
   test("everything goes through the mixnet and a direct request is refused", async ({ page, baseURL }) => {
@@ -93,6 +204,10 @@ test.describe("private network", () => {
     const through = (await page.evaluate(async (u) => (await fetch(u)).text(), echo)).trim();
     expect(through).toMatch(/^[\da-f.:]+$/i);
     expect(through === direct, "the echo service sees another address").toBe(false);
+    const nodes: { node_id: number; description: { host_information: { ip_address: string[]; hostname?: string }; declared_role: { exit_ipr: boolean } } }[] =
+      (await (await fetch(`https://${DIRECTORY}/api/v1/nym-nodes/described?per_page=3000`)).json()).data;
+    const exit = nodes.find((n) => n.description.declared_role.exit_ipr && n.description.host_information.ip_address.includes(through));
+    expect(exit, `${through} is an exit in Nym's directory`).toBeTruthy();
 
     // 3. Ways around it: each has to end in an error.
     const tried: Record<string, string> = await page.evaluate(async ([rpc, relayer]) => {
@@ -169,7 +284,7 @@ test.describe("private network", () => {
       `# Routing report, ${new Date().toISOString()}`, "", `Site: ${baseURL}. Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s. Read only, no transaction.`, "",
       "## 1. Flows", "", "| Host | Way | Requests | What |", "|---|---|---:|---|", ...[...byHost].map(([k, v]) => `| ${k} | ${v.n} | ${[...v.what].join(", ")} |`),
       "", `Hosts the browser itself contacted: ${[...hosts].filter(([h]) => !/shields/.test(h)).map(([h, n]) => `${h} (${n})`).join(", ")}; WebSocket: ${[...new Set(sockets)].join(", ")}`,
-      "", "## 2. Address seen by api.ipify.org", "", "| Way | Address |", "|---|---|", "| Direct | 203.0.113.7 (ours, replaced) |", `| Mixnet | ${through} |`, "", "PASS: they differ.",
+      "", "## 2. Address seen by api.ipify.org", "", "| Way | Address |", "|---|---|", "| Direct | 203.0.113.7 (ours, replaced) |", `| Mixnet | ${through} |`, "", `PASS: they differ, and Nym's directory lists ${through} as exit node ${exit!.node_id}, ${exit!.description.host_information.hostname}.`,
       "", "## 3. Ways around it", "", "| Tried in the page | Result |", "|---|---|", ...Object.entries(tried).map(([k, v]) => `| ${k} | ${v} |`), "", "PASS: none went out.",
       "", `## 4. Time, median of ${N}, first request to each host left out`, "", "| Request | Mixnet | Direct |", "|---|---:|---:|", ...rows, "",
     ].join("\n");

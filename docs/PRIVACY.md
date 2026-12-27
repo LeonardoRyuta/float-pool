@@ -76,9 +76,11 @@ The app has a **private network** switch in the wallet chooser, off by default. 
 |---|---|
 | Hides | Your IP address, from the BSC nodes and from Zama's relayer. They see the address of a mixnet exit |
 | Does not hide | Wallet addresses, who pays whom, times and each round's net: as public as before. The nodes and the relayer still see which wallet asks for what |
-| Still see your IP address | GitHub, which serves the site; Nym's directory and entry gateway; any link you open |
+| Still see your IP address | GitHub, which serves the site; Nym's directory and entry gateway; any link you open. The faucet gets it with the wallet address you type there |
 | Not covered | MetaMask and other browser wallets, which send through servers of their own. They cannot be connected while it is on |
 | Too late for | What a wallet asked for over the direct connection before. `?route=nym` in the address starts with it on |
+| Undone by | Using the same wallet over the direct connection afterwards: the nodes and the relayer then get its address with your IP address. The page warns, asks, and signs the wallet out when you turn it off |
+| Holds for | The tab. Another tab, a link or a reload cannot turn it off |
 
 Amounts are sealed by Zama's encryption with it or without it. It is slower: figures, every kind of request, how it is enforced and how to check it are in [NYM.md](NYM.md).
 

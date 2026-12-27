@@ -122,7 +122,7 @@ Who can read which value: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 FHE seals the amounts. It does not stop a BSC node or Zama's relayer from seeing a member's IP address next to the wallet address. The switch "Private network" in the wallet chooser (off by default) sends every request to them through the Nym mixnet, with Nym's own browser package, or not at all. A join, a payment with its proof upload, and opening a balance have been done that way on BSC testnet, with nothing sent directly to the chain or to Zama.
 
-It covers the wallets that sign inside the page, not MetaMask, and it is slower: about 23 seconds to the first figures instead of 2. It protects network-level metadata only. Every flow, the measurements, the transactions, the limits and how to check it: [docs/NYM.md](docs/NYM.md).
+It covers the wallets that sign inside the page, not MetaMask, and it is slower: about 23 seconds to the first figures instead of 2, and a join took 145 and 257 seconds in two runs, 39 directly in one. It protects network-level metadata only. Every flow, the measurements, the transactions, the limits and how to check it: [docs/NYM.md](docs/NYM.md).
 
 ### What is new
 
