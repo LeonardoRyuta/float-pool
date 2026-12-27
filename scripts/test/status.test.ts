@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { statusOf, unfinished } from "../../web/src/features/round/status.js";
-import { CELLS, FILE, markdown, NOTES, STATES, VIEWERS } from "./states.js";
+import { pickRound, statusOf, unfinished } from "../../web/src/features/round/status.js";
+import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
 const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
 const name = (c: (typeof CELLS)[number]) => `${c.state.key}, ${c.viewer}, ${c.recent ? "lately" : "long ago"}: ${said(c)}`;
@@ -32,6 +32,7 @@ test("every cell: a cause is named only where this page has seen it", () => {
     if (!own) assert.equal(c.status.steps.spinner, false, name(c));
     if (c.status.steps.spinner) assert.match(c.status.because.join(), /this page:/, name(c));
     // Waiting for an answer is long only once it has been long.
+    assert.equal(/newer rounds have closed/.test(text), !!c.facts.passed && c.status.phase === "closed", name(c));
     assert.equal(!!c.status.slow, own?.step === "asking" && own.seconds >= 120, name(c));
     // Somebody else may go on: said only when the chain shows a step of seconds ago.
     if (/may go on/.test(text)) assert.ok(c.recent && c.facts.state !== "open", name(c));
@@ -58,6 +59,22 @@ test("a figure that is not read yet leaves no hole and no claim", () => {
   const f = { id: 5, state: "closed", members: 3, minMembers: 3, viewer: "other" } as const;
   assert.equal(statusOf(f).detail, "It closed and is not settled. Anyone can finish it, and then everyone in it is paid out.");
   assert.doesNotMatch(statusOf({ ...f, state: "settled" }).headline, /paid/);
+});
+
+test("several rounds: the box is about the right one, and names every other that waits", () => {
+  for (const p of PICKS) {
+    const pick = pickRound(p.rounds, !!p.own);
+    assert.equal(pick?.id ?? null, p.box, p.when);
+    assert.deepEqual((pick?.also.match(/\d+/g) ?? []).map(Number), p.also, p.when);
+  }
+});
+
+test("an older round that waits is never without a box for its member, a visitor or another wallet", () => {
+  for (const c of CELLS.filter((c) => c.facts.passed && c.viewer !== "payee" && !(c.recent && c.viewer !== "member"))) {
+    const seen = { id: 45, status: c.status, mine: c.viewer === "member" };
+    assert.equal(pickRound([seen], false)?.id, 45, name(c));
+    assert.ok(unfinished(c.status), name(c));
+  }
 });
 
 test("the note about a new round never stands above a round that can be finished", () => {

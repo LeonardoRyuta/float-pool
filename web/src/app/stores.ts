@@ -65,7 +65,11 @@ export function recordRefusal(pool: Address, round: number, reason: Refusal["rea
   sessionStorage.setItem(refusalKey(pool, round), JSON.stringify({ reason, at }));
   changed();
 }
-export function useRefusal(pool: Address | undefined, round: number | undefined): Refusal | undefined {
-  const raw = useSyncExternalStore(subscribe, () => (pool && round ? sessionStorage.getItem(refusalKey(pool, round)) : null));
-  return raw ? (JSON.parse(raw) as Refusal) : undefined;
+const refusal = (pool: Address, round: number) => sessionStorage.getItem(refusalKey(pool, round));
+export function useRefusals(pool: Address | undefined, rounds: number[]): (round: number) => Refusal | undefined {
+  useSyncExternalStore(subscribe, () => (pool ? rounds.map((id) => refusal(pool, id)).join() : ""));
+  return (round) => {
+    const raw = pool && refusal(pool, round);
+    return raw ? (JSON.parse(raw) as Refusal) : undefined;
+  };
 }

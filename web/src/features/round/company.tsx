@@ -4,12 +4,12 @@ import type { Deployment, RoundView } from "@float/core";
 import { Link } from "react-router-dom";
 import { GUEST_ROLE, useCast } from "../../app/cast";
 import { onRescueDemo } from "../../app/env";
-import { useChainTime, usePool, useRound, useStuckRounds } from "../../app/queries";
+import { useChainTime, usePool, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useActivity } from "../../app/stores";
 import { hasReplay } from "../../components/ReplayLink";
 import { houseOf } from "../actions/figures";
-import { sits, useRoundStatus } from "./facts";
+import { sits, useOlder, useRoundStatus } from "./facts";
 import { seats, type Seats } from "./seats";
 import { openNote, unfinished } from "./status";
 
@@ -21,7 +21,7 @@ type Company = {
   justIn: boolean;
   /** House wallets in the open round. */
   seated: number;
-  /** The round before, or an older one of this wallet's, is there to be finished: that comes before any new round. */
+  /** The round before, or an older one, is there to be finished: that comes before any new round. */
   unfinished: boolean;
 };
 
@@ -34,10 +34,10 @@ export function useCompany(d: Deployment | null): Company | null {
   const before = useRound(d, pool && pool.currentRound > 1 ? pool.currentRound - 1 : undefined).data;
   const now = useChainTime();
   const status = useRoundStatus(d, before);
-  const stuck = useStuckRounds(d, signer?.address, pool?.currentRound);
+  const older = useOlder(d);
   const acted = useActivity(signer?.address).length > 0;
   const own = signer && cast.labels[signer.address];
-  if (!pool || !round || round.state !== "open" || now === undefined || onRescueDemo() || (own && own.role !== GUEST_ROLE)) return null;
+  if (!pool || !round || !older || round.state !== "open" || now === undefined || onRescueDemo() || (own && own.role !== GUEST_ROLE)) return null;
   if (pool.currentRound > 1 && (!before || before.state === "open")) return null; // read a moment too early: it has closed since
   const house = houseOf(cast);
   const state = seats({
@@ -46,7 +46,7 @@ export function useCompany(d: Deployment | null): Company | null {
   });
   return {
     state, round, before, minMembers: pool.minMembers, mine: sits(signer?.address, round),
-    unfinished: (!!status && unfinished(status)) || stuck.length > 0,
+    unfinished: (!!status && unfinished(status)) || older.some((r) => unfinished(r.status)),
     justIn: state === "unsure" && sits(signer?.address, before) && (signer?.kind !== "guest" || acted), seated: house.filter((h) => sits(h, round)).length,
   };
 }

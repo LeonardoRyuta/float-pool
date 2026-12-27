@@ -14,8 +14,8 @@ import { hasReplay } from "../components/ReplayLink";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
-import { CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
-import { useChainDown, usePool, usePublicFacts, useRound, useStuckRounds } from "../app/queries";
+import { captureMode, CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
+import { useChainDown, usePool, usePublicFacts, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { useActivity } from "../app/stores";
 import { ActionsPanel } from "../features/actions";
@@ -24,6 +24,7 @@ import { BalanceCard } from "../features/balance";
 import { MyPayments } from "../features/payments";
 import { NoCompany } from "../features/round/company";
 import { OutOfGas } from "../features/round/gas";
+import { useOlder } from "../features/round/facts";
 import { NextStep } from "../features/round/next";
 import { WalletChooser } from "../features/wallets";
 
@@ -100,8 +101,8 @@ export function AppPage() {
   // empty or you are only in the old one. Right after a close the answer for it may still say "open"; it is waiting.
   const newFirst = previousOver && !!current.data?.members.length && (isIn(current.data) || !isIn(previous.data));
   const rounds = (newFirst ? [current.data, previous.data] : [previous.data, current.data]).filter((r): r is RoundView => !!r);
-  // Older ones that still hold this wallet's money stay on the page until it is back.
-  const stuck = useStuckRounds(d, signer?.address, pool.data?.currentRound).filter((r) => !rounds.some((x) => x.id === r.id));
+  // Older ones that still hold somebody's money stay on the page until it is paid out: anyone can finish them.
+  const older = (useOlder(d) ?? []).filter((r) => (r.mine || !captureMode()) && !rounds.some((x) => x.id === r.id));
   const cast = useCast();
   useSeen(signer ? Boolean(cast.labels[signer.address]) : undefined);
 
@@ -159,7 +160,7 @@ export function AppPage() {
         )}
         {d && !pool.data && <p><Reading /></p>}
         {d && pool.data && rounds.map((r) => <RoundPanel key={r.id} d={d} round={r} pool={pool.data} aside={newFirst && r === previous.data} />)}
-        {d && pool.data && stuck.map((r) => <RoundPanel key={r.id} d={d} round={r} pool={pool.data} />)}
+        {d && pool.data && older.map(({ round: r }) => <RoundPanel key={r.id} d={d} round={r} pool={pool.data} />)}
         <PositionCard />
         {signer && sent > 0 && (
           <Fold title={`Your activity and payments (${sent})`} id="history">
