@@ -17,7 +17,7 @@ export const LIMITS = [
   "Zama on BNB mainnet is planned for Q1 2027, so this cannot hold real money yet.",
   "The contracts are not audited.",
   "Three members means three addresses, not three independent people: whoever controls two seats in a round of three can work out the third amount, and on this site two house wallets are ours.",
-  "A member can subtract what they know. In a round of three where two join and one leaves, a joiner who paid the leaver can guess what the leaver takes out, and then has the other joiner's amount exactly, from their own and the public net. With four or more members only the others' sum follows.",
+  "A member can subtract what they know. In a round of three where two join and one leaves, a joiner who paid the leaver can guess what the leaver takes out, and then has the other joiner's amount exactly, from their own and the public net. The same holds in a round of any size for whoever knows every amount but one, for example because they paid several of the members. More members help only against someone who does not know that much: then all that follows is what the amounts they do not know come to together.",
   "Cashing out everything you were paid shows what you were paid. Cashing out in parts adds up.",
   "You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.",
   "If Zama's network stops, your money cannot be read or cashed out until it returns; it can be stuck.",
