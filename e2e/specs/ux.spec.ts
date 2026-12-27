@@ -33,7 +33,7 @@ test.describe("home", () => {
     await expect(page.getByTestId("limits-panel")).toHaveCount(0);
     await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
     await page.getByTestId("limits-link").click();
-    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(16); // one more where guest wallets are set up
+    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(LOCAL ? 16 : 17); // one more where guest wallets are set up, as on the testnet site
     await expect(page.getByTestId("if-fails").locator("li")).toHaveCount(4);
   });
 });

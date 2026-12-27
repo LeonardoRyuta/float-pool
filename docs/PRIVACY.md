@@ -33,7 +33,8 @@ Encryption hides the numbers, not the arithmetic around them. The app computes t
 | Any member of a round | What the others in it put in or took out together: the net less their own amount |
 | A member who also knows another member's amount | That amount too can be subtracted. In a round of two joiners and one leaver, a joiner who paid the leaver 80 and assumes that all of it is taken out has the other joiner's amount exactly: the net, less their own amount, plus 80. This needs no second seat |
 | Whoever holds all seats of a round but one | The last member's amount, exactly. Closing is open to anyone, so anyone can seat two wallets beside a target |
-| Us, in a round where our keeper has seated both house wallets | A lone visitor's amount, because both house wallets are ours |
+| Us, in a round where our keeper has seated both house wallets, as it does around the clock on [the live site](https://leonardoryuta.github.io/float-pool/) | A lone visitor's amount, because both house wallets are ours |
+| Anyone, about a guest wallet of the live site | Everything in it: every amount it holds, was paid or joined with. Its key is [published](SAFETY.md#keys-that-are-public-or-hosted) |
 | Anyone, about a member seated with two house wallets | A range, from the net and the published house amounts: joins and exits of 40 to 120 |
 
 Three members means three addresses, not three independent people.

@@ -1358,6 +1358,7 @@ Approved by the owner on 2026-12-27: Pages, hosted keeper with three secrets, pu
 - GitHub's terms want hosted runners used for the repository's own software. Running this project's demo keeper around the clock is a use GitHub could object to. It costs nothing for a public repository. After judging: `gh workflow disable keeper.yml`.
 - `demo:stage` stops the hosted keeper by itself and `--resume` starts it. A local keeper started by hand beside the hosted one signs with the same keys: disable the workflow first.
 - `pnpm balance` hung for the orchestrator, and my own `tsx` scripts took minutes to start at the same time. All three public RPC hosts answered in 0.1 to 0.5 s then. The D: disk (a hard disk) was 94% busy during another work tree's `pnpm install`; that is the likely cause, not the RPC.
+
 ## FIX-5: QA round 4 (2026-12-27, branch `fix5`)
 
 Built in a worktree, tested on a local mock chain of its own. Chain 97 was only read; no transaction was sent on chain 97 or 56. Contracts unchanged.
@@ -1393,3 +1394,14 @@ pnpm capture --local                             exit 0, 9 beats, 116.8 s
 pnpm capture --beat A1, --beat A9 (chain 97)     "Nothing was sent.", cut 135.0 s
 ```
 First run: `clarity.spec` failed on the flashing note above (fixed). `visitor.spec` "lone visitor: a guest wallet" waited for a round that was no longer on the page; the unit tests and the simulation ran at the same time on this machine. It passed in the second run without a change; the cause is assumed, not proven.
+
+### HOST-1, addendum: fix5 merged
+
+`origin/fix5` (c48d92e) merged without conflicts in 2a19165. Then `docs/PRIVACY.md` and `LIMITS.md` got the live URL and the guest keys, `NUMBERS.md` the hosted cap, and `ux.spec` expects 17 limits on the testnet build (the guest limit is listed now that guests are published).
+
+```
+pnpm test 33 passing; core 44 pass; keeper 12 pass; scripts 17 pass; build, tsc, check-dist OK
+e2e clarity replay ux shell truth, chain-97 build, read only: 58 passed, 31 skipped, 1 failed (the count of limits above); that test alone after the correction: passed
+```
+
+**The live site is built from the newest commit on `main` that touches the site;** the `pages` workflow run names it: `gh run list -w pages.yml --limit 1 --json headSha,conclusion`. At the time of writing that is the commit that adds this note.
