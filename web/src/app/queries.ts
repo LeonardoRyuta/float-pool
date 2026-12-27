@@ -3,7 +3,7 @@ import {
   abis, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type RoundView,
 } from "@float/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { EVERY, pc, VENUS_VU } from "./env";
+import { EVERY, LOCAL, pc, VENUS_VU } from "./env";
 
 export const usePool = (d: Deployment | null) =>
   useQuery({ queryKey: ["pool", d?.pool], queryFn: () => readPool(pc, d!), enabled: !!d, refetchInterval: EVERY });
