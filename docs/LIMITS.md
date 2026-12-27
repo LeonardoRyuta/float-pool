@@ -18,7 +18,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 - Addresses, round membership, times and who paid whom are public.
 - Making dollars private or public shows that amount.
 - The pool total and each round's net are public. With one team in the pool, the total is that team's cash.
-- Three members means three addresses. Whoever controls two seats of three can work out the third amount. Where our keeper seats house wallets, as on [the live site](https://leonardoryuta.github.io/float-pool/), two of the seats are ours.
+- Three members means three addresses. Whoever controls two seats of three can work out the third amount. Where our keeper has seated house wallets, as it does while it runs for [the live site](https://leonardoryuta.github.io/float-pool/), two of the seats are ours.
 - The guest wallets of the live site are ours and their keys are published, so nothing in them is private and anyone can empty them.
 - A member can subtract what they know. In a round with two joiners and one leaver, a joiner who paid the leaver, and assumes that the leaver takes all of it out, works out the other joiner's amount exactly from their own and the public net. The recorded run `netted-01` is such a round: Ana knows her 200, the 80 she paid Ben and the net of 220, so she knows that Cy put in 100. With a fourth member she knows only what the two others put in together: `netted-02` is such a round (Cy 60 and Dee 40). That is so because she knows neither of them; in a round of any size, whoever knows every amount but one has the last one exactly.
 - Cashing out everything you were paid shows what you were paid.
@@ -33,4 +33,4 @@ More on this, with who can work out what: [PRIVACY.md](PRIVACY.md).
 - The recorded runs on BSC testnet ([`evidence/runs/`](../evidence/runs)) use only wallets of ours, with amounts we chose. No outside member has taken part in a round.
 - No second reader for a balance, such as an accountant. A payer can download their own payment list.
 - The short-delay pool meant for trying out a rescue (`?pool=rescue-demo` before the `#`) exists on the local mock chain only. Our keeper and house wallets do not take part in it.
-- The keeper that closes rounds and seats the house is a convenience. Without it anyone can press the same buttons, and a round still needs three members.
+- Our keeper, which closes rounds and seats the house, runs only in the judging window (planned from 13 January 2027 to about 22 January) and on request. It is a convenience. Without it anyone can press the same buttons, and a round still needs three members.
