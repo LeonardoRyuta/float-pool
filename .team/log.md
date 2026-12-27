@@ -1643,6 +1643,7 @@ Built: `packages/core/src/route.ts` (one fetch for everything, reads in few requ
 Found on the way:
 - One of the exits lets small requests through and loses everything above about one packet. A 63-byte probe did not see that. The probe is 4 KB now.
 - A gateway can be down. Both cases: the page reloads for another, up to four tries, then asks. In the last 25 visits 3 needed a second try and all got their figures.
+- `tools/check-dist.mjs` hung for minutes on Nym's 18 MB file, because of its e-mail pattern. That would have stopped the deployment. It now takes 25 seconds.
 - Vite's command lock allows one `vite preview` per checkout.
 
 Checks: `pnpm test` 34; core 52 (7 new); keeper 17; scripts 26; `pnpm sim` 34 cases, exit 0; typecheck of test, root, web, e2e; `pnpm build`; check-dist; check:commits; `tools/zama-keys.mjs --check`. `pnpm e2e` on a fresh local chain: 96 passed, 79 skipped, 2 failed, both in `visitor.spec`: the house keeper did not start in time while this computer's disk was saturated (`node -e 1` took 8.7 s). Run again once the disk was calm, both passed (2 of 2). On the chain-97 build `private-network clarity replay shell ux truth`: 95 passed, 35 skipped. The new test failed in its first full run, which is how the exit that loses large requests was found; it passed in the four runs after that.

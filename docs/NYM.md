@@ -153,10 +153,10 @@ Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 
 | | Before | With this mode |
 |---|---:|---:|
-| Main script, loaded by everybody | 1,487,400 (413,779) | 1,500,829 (419,061) |
+| Main script, loaded by everybody | 1,487,400 (413,779) | 1,501,152 (419,189) |
 | Nym's client, only in this mode | | 18,447,243 (6,430,512) |
 | Zama's encryption worker, wrapped, only in this mode instead of the usual one | | 4,870,155 (2,850,712) |
 | Copy of Zama's key files, only in this mode | | 4.6 MB |
-| All files of the site | 11,753,805 | 39,715,136 |
+| All files of the site | 11,753,805 | 39,716,208 |
 
 Licence of Nym's packages: Apache-2.0, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

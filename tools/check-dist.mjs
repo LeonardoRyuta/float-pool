@@ -44,7 +44,7 @@ for (const file of files) {
   const lower = body.toLowerCase();
   if (secrets.some((k) => lower.includes(k))) problems.push(`${name}: holds the contents of a key file`);
   if (/\.(js|css|html|json|md|txt|svg)$/.test(name))
-    for (const mail of new Set(body.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|me|ch|de|uk|fr|eu)\b/gi) ?? [])) mails.add(`${name}: ${mail}`);
+    for (const mail of new Set(body.match(/[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|me|ch|de|uk|fr|eu)\b/gi) ?? [])) mails.add(`${name}: ${mail}`);
 }
 // Addresses of the authors of bundled packages and fonts are public in their license texts; nobody else's belongs here.
 const LICENSED = /^(THIRD_PARTY_NOTICES\.md|fonts[\\/]OFL\.txt): /;
