@@ -38,10 +38,14 @@
       const saved = (where) => { try { return window[where].getItem("float.route"); } catch { return null; } };
       const url = new URL(location.href);
       const tab = saved("sessionStorage");
-      // The browser's own memory (localStorage) is only for a new tab, and only ever says "nym".
-      const on = tab === "nym" || url.searchParams.get("route") === "nym" || (tab !== "direct" && saved("localStorage") === "nym");
+      // The browser's own memory (localStorage) is only for a new tab, and only ever says "nym". An address that makes this
+      // tab private is a choice like the button's, so it is remembered. A tab that was private already remembers nothing
+      // anew: its reload must not undo what was chosen in another tab since.
+      const asked = url.searchParams.get("route") === "nym";
+      const on = tab === "nym" || asked || (tab !== "direct" && saved("localStorage") === "nym");
       const route = on ? "nym" : "direct";
       try { sessionStorage.setItem("float.route", route); } catch {}
+      try { if (asked && tab !== "nym") localStorage.setItem("float.route", "nym"); } catch {}
       // The address of a private tab says so: a copy of it, or a link opened from it in a new tab, is private too.
       if (on) url.searchParams.set("route", "nym");
       else url.searchParams.delete("route");
