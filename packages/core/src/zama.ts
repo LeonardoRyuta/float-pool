@@ -1,5 +1,6 @@
 // One Zama client shape for node, browser and the local cleartext mock. The three entry points differ only in relayer.
 import { ZamaSDK } from "@zama-fhe/sdk";
+import type { FheChain } from "@zama-fhe/sdk/chains";
 import type { PublicClient, WalletClient } from "viem";
 import { parseAbiItem } from "viem";
 import { abis } from "./abis.js";
@@ -15,6 +16,12 @@ export type ZamaClient = {
   health(): Promise<{ ok: boolean; publicMs?: number; userMs?: number; detail: string }>;
   close(): void;
 };
+
+/**
+ * What the Zama SDK reads the host chain through. Given an address, the SDK opens a connection of its own to that one host,
+ * and encrypting stops when it is down; this way its reads go through our transport, which asks the next host.
+ */
+export const overOurHosts = (pc: PublicClient) => ({ request: pc.request }) as unknown as Exclude<FheChain["network"], string>;
 
 const HEALTH_LIMIT_MS = 60_000;
 const ZERO_HANDLE = /^0x0{64}$/;

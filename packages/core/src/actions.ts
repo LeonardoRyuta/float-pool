@@ -296,11 +296,12 @@ export function actions({ pc, wc, zama, d }: ActionContext) {
       return { sent, requestId: event.args.unwrapRequestId };
     },
 
-    async cashOutFinalize(requestId: Hash): Promise<Sent> {
+    /** `dollarUnits`: what arrived in public. An encrypted transfer above the balance moves zero, so it can be less than was asked for. */
+    async cashOutFinalize(requestId: Hash): Promise<Sent & { dollarUnits: bigint }> {
       const handle = await wrapper<Hash>(d.dollars, "unwrapAmount", [requestId]);
       if (isZeroHandle(handle)) throw new Error("this cash-out is unknown or already finished");
       const { values, proof } = await zama.publicDecrypt([handle]);
-      return toToken(d.dollars, "finalizeUnwrap", [requestId, values[0]!, proof]);
+      return { ...(await toToken(d.dollars, "finalizeUnwrap", [requestId, values[0]!, proof])), dollarUnits: values[0]! };
     },
   };
 }

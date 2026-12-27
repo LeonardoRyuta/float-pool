@@ -15,7 +15,7 @@ import { LOGS_RPC_97 } from "./find.js";
 import { freshHttp } from "./fresh.js";
 import type { Address, ChainId } from "./types.js";
 import { createLocalZama } from "./local.js";
-import { zamaClient, type ZamaClient } from "./zama.js";
+import { overOurHosts, zamaClient, type ZamaClient } from "./zama.js";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -68,11 +68,10 @@ export function nodeClients(name: string, chainId: ChainId = 97): { pc: PublicCl
 /** Chain 97 uses Zama's testnet relayer; a wallet on 31337 gets the cleartext mock. */
 export async function createNodeZama(wc: WalletClient): Promise<ZamaClient> {
   if (wc.chain?.id === 31337) return createLocalZama(wc);
-  const rpc = rpcUrls(97)[0]!;
   const pc = createPublicClient({ chain: bscTestnet, transport: transport(97) }) as PublicClient;
   const logs = createPublicClient({ chain: bscTestnet, transport: http(LOGS_RPC_97) }) as PublicClient;
   const sdk = new ZamaSDK(
-    createConfig({ chains: [{ ...zamaBscTestnet, network: rpc }], publicClient: pc, walletClient: wc, relayers: { [bscTestnet.id]: node() } }),
+    createConfig({ chains: [{ ...zamaBscTestnet, network: overOurHosts(pc) }], publicClient: pc, walletClient: wc, relayers: { [bscTestnet.id]: node() } }),
   );
   return zamaClient(sdk, pc, wc, zamaBscTestnet.aclContractAddress as Address, logs);
 }
