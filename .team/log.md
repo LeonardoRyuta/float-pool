@@ -2285,3 +2285,23 @@ Tests outside the owned files whose words changed: `clarity.spec.ts`, `visitor.s
 | CI by hand on the commit after it, run 52358534934 | success: build, test, sim, e2e (113 passed, 104 skipped) |
 
 `?capture=1` at 1920x1080 with the fold closed and open: nothing in the face-cam box. The page was also looked at once against BSC testnet, read only, without a wallet: "nobody has closed it for 21 h". No transaction on any public chain; round 47 is untouched.
+## N5: the full path over the mixnet, script (28 December 2026, branch `n5` from 28f214a, not merged; the real run is later)
+
+`e2e/specs/private-send.spec.ts` pays 1 U, joins, finishes the round (close, open the net, settle, pay out) with the published guest wallets. Skipped unless `FLOAT_NYM_DRY=1` or `FLOAT_NYM_SEND=1` (and `FLOAT_SITE_URL` outside the mock chain). Everything that sends goes through one function that throws in a dry run. It stops before the first transaction on: round 47 without `FLOAT_NYM_ROUND=47`, a named round that is not the open one, test BNB short (says how much), no balance, under 25 private U for a join, under 1 U in the pool to pay from.
+
+The list the numbers are counted from is committed with the report: each request the browser started (method and address without query, cut from Chromium's net log; the full log holds this computer's addresses and is deleted) and each request the page counted. `node tools/nym-count.mjs <file>.json` recounts it; the report embeds that output. A real run that sent something writes to `evidence/nym/`, everything else to `out/nym-send/`.
+
+Our address: "ours, not recorded" unless `FLOAT_SHOW_DIRECT=1`, then the first two parts. Also in the report of `private-network.spec.ts`.
+
+The real run, on 10 January, after funding and the coordinator's word (PowerShell or sh; `FLOAT_KEYS_DIR` unset):
+`FLOAT_SITE_URL=https://leonardoryuta.github.io/float-pool/ FLOAT_SITE_COMMIT=<sha of the last pages run> FLOAT_NYM_SEND=1 pnpm e2e private-send` (add `FLOAT_NYM_ROUND=47` to use round 47). Do not add `--retries`: a retry would send again. Then: remove "on earlier builds" and "not yet exercised" only for what the report shows.
+
+| Command | Result |
+|---|---|
+| mock chain (port 8746), `FLOAT_NYM_SEND=1 pnpm e2e private-send` | 3 passed: full path, 9 transactions with successful receipts in the first full run; with empty wallets it stopped before the first one, naming the missing amounts, nonces unchanged |
+| mock chain, `FLOAT_NYM_DRY=1` | passed, no transaction |
+| no variables | 1 passed (the address test), 2 skipped |
+| live site at 28f214a, `FLOAT_NYM_DRY=1`, real mixnet | passed: connected, balance opened, forms filled, finish button for round 47 there, nothing pressed. 42 requests of the page all through the mixnet; the browser itself asked the site and Nym's directory and opened a gateway. It says a real run would stop: round 47 not named, and Guest 1 is 0.0001047919 test BNB short |
+| live site, `pnpm e2e private-network -g "everything goes through"` | 1 passed, direct address not recorded |
+
+Not verified: any real send over the mixnet, `/v2/public-decrypt` over the mixnet, a join by the other two guests on chain 97, the masked row on a live run. `FLOAT_NYM_SEND=1` was never set against chain 97. No transaction on any public chain; round 47 untouched.
