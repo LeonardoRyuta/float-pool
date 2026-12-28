@@ -227,6 +227,14 @@ test.describe("who can open this, on the mock chain", () => {
     await page.getByTestId("who-address").fill(privateKeyToAccount(generatePrivateKey()).address);
     await page.getByTestId("who-address").press("Enter");
     await expect(page.getByTestId("who-typed").getByTestId("who-answer")).toHaveText("no");
+
+    // The button after a payment leads here: the panel is open already, and closing the card forgets that.
+    await page.goto("about:blank");
+    await page.goto(`/#/app?tx=${hash}&who=1`);
+    await expect(answer(payee)).toHaveText("yes");
+    await expect(card(page).getByTestId("who-can-open")).toHaveAttribute("aria-expanded", "true");
+    await card(page).getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page).toHaveURL(/#\/app$/);
   });
 
   test("paid to a contract: it is on the list, and the panel says that a contract has no key to open it with", async ({ page }) => {

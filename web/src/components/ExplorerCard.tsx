@@ -28,7 +28,8 @@ function Row({ row }: { row: CardRow }) {
   );
 }
 
-export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose(): void }) {
+/** `who`: with "Who can open this?" already open. */
+export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?: boolean; onClose(): void }) {
   const cast = useCast();
   const fixture = fixtureDeployment();
   const d = fixture ?? shownDeployment();
@@ -64,7 +65,7 @@ export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose()
       {card.data && (
         <>
           <ul className="rows">{main.map((r, i) => <Row key={i} row={r} />)}</ul>
-          {card.data.payment && !fixture && <WhoCanOpen hash={hash} payment={card.data.payment} block={card.data.block} />}
+          {card.data.payment && !fixture && <WhoCanOpen start={who} hash={hash} payment={card.data.payment} block={card.data.block} />}
           {internal.length > 0 && (
             <>
               <button className="quiet" data-testid="explorer-internal" aria-expanded={open} onClick={() => setOpen(!open)}>

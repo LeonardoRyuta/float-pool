@@ -177,8 +177,8 @@ function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment;
   );
 }
 
-export function WhoCanOpen({ hash, payment, block }: { hash: string; payment: SealedPayment; block: number }) {
-  const [open, setOpen] = useState(false);
+export function WhoCanOpen({ hash, payment, block, start = false }: { start?: boolean; hash: string; payment: SealedPayment; block: number }) {
+  const [open, setOpen] = useState(start);
   return (
     <>
       <button className="button secondary" data-testid="who-can-open" aria-expanded={open} onClick={() => setOpen(!open)}>Who can open this?</button>
