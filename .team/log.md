@@ -1895,3 +1895,18 @@ Status: done, except one acceptance item that the code contradicts (the logs hos
 | `pnpm build`, `node tools/check-dist.mjs`, typecheck of web and e2e | OK |
 
 Not run: the local mock chain and everything on it (another builder held port 8545); core and keeper tests (nothing they cover changed). No tab crash in any run.
+
+### W2 after QA (qa-2.md: 1 P1, 3 P2), rebased on main with W1
+
+| Finding | Status |
+|---|---|
+| W2-1 (P1) the key files did not go through the mixnet | FIXED in `docs/NYM.md` (first paragraph and the "Off by default" paragraph), both private-mode folds, and the README line about "Zama requests". The routing report and `docs/PRIVACY.md` make no claim that covers those files; left as they are |
+| W2-2 (P2) what differs between the two sides | FIXED: the page's mixnet request counts (315 and 163, `requests[]` with `via: "mixnet"` in the two files), another wallet, earlier builds; the fold says "one join, take-back and payment, run with this off and on" |
+| W2-3 (P2) "not requests" | Wording FIXED: each entry is one URL request the browser started, preflights included (read in the counting function, scratch `nym-scripts/lib.mjs`, `URL_REQUEST_START_JOB`). Counter NOT committed: it needs the raw net logs, which are not in the repository and would have to be checked for our address before they could be |
+| W2-4 (P2) "one gateway" fails after a reload | FIXED: at most one gateway per try of the page's connection; the report now states the try. The committed report of 28 December is from before this edit |
+
+| Command, after the rebase unless said | Result |
+|---|---|
+| `pnpm e2e private-network -g "everything goes through"`, live site, before the rebase | 1 passed, no retry |
+| `node --import tsx --test scripts/test/{film,observer,seats,status,waiting}.test.ts` | 28 passed |
+| `pnpm build`, `node tools/check-dist.mjs`, typecheck of web and e2e, `node tools/nym-count.mjs` | OK; 2,428 and 0, 0 |
