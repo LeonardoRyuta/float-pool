@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { useOpenCard } from "../../app/card";
 import { byLead } from "../../app/cast";
 import { pc } from "../../app/env";
+import { useSigner } from "../../app/signer";
 import { AloneOrRound } from "../../components/AloneOrRound";
 import { useWaiting } from "../../components/Reading";
 import { SealedAmount } from "../../components/SealedAmount";
@@ -49,6 +50,13 @@ function Part(p: { n: number; title: string; children: ReactNode; tx: Hash; run:
   );
 }
 
+/** The way on. It names the guest wallet only while that is what a press leads to: some have test BNB, and no other wallet is in use. */
+function TryIt() {
+  const { signer, guests, fuel } = useSigner();
+  const guest = (!signer || signer.kind === "guest") && guests.some((g) => fuel?.guests[g.address] !== false);
+  return <p><Link className="button" data-testid="replay-try" to="/app">{guest ? "Now try it with a guest wallet" : "Now try it in the app"}</Link></p>;
+}
+
 export function Story({ story: { pay, netted, cash } }: { story: NonNullable<ReturnType<typeof findStory>> }) {
   const { run } = netted;
   const { id, settleTx } = run.rounds[0]!;
@@ -64,26 +72,29 @@ export function Story({ story: { pay, netted, cash } }: { story: NonNullable<Ret
   const wait = useWaiting(seen.isError);
   const silent = wait.late && !seen.data;
   return (
-    <ol className="story" data-testid="replay-story">
-      <Part n={1} title={`${pay.step.actor} paid ${pay.step.public.to}`} tx={pay.step.tx as Hash} run={pay.replay.run.name}>
-        <p className="story-line"><SealedAmount /> <span>on the explorer</span></p>
-        <p>It was <b>{usd(pay.step.disclosedByUs!.payDollarUnits!)}</b>, <span className="disclosed">{CHOSEN}</span>. The money stayed in Venus.</p>
-      </Part>
-      <Part n={2} title="One round, one deposit" tx={settleTx as Hash} run={run.name}>
-        <p className="moved-line" data-testid="story-result">
-          {sum(ours?.joins)} in, {sum(ours?.exits)} out, all sealed. <b className="moved-net">Venus saw {seen.data ? formatDollars(seen.data.seenDollarUnits) : formatDollars(BigInt(run.rounds[0]!.net))}.</b>
-        </p>
-        <p>
-          {pay.step.public.to} left with what he was paid while {WORDS[others] ?? others} others added dollars. In and out are{" "}
-          <span className="disclosed">amounts we chose (not readable on chain)</span>.{" "}
-          {seen.isError || silent ? `The ${formatDollars(BigInt(run.rounds[0]!.net))} is our record of ${run.startedAt.slice(0, 10)}: ${wait.record}.` : !seen.data ? "Reading the round from the chain…" : seen.data.matchesChain ? "They add up to the net that the chain shows." : "They do NOT add up to the net that the chain shows."}
-        </p>
-        <AloneOrRound id="story-why" heading="h3" more={`Leaving alone, ${pay.step.public.to} would have shown his ${sum(ours?.exits)}.`} />
-      </Part>
-      <Part n={3} title={`${cash.step.actor} cashed out part`} tx={cash.step.tx as Hash} run={cash.replay.run.name}>
-        <p className="moved-line">{usd(cash.step.public.cashOutDollarUnits!)}, in public</p>
-        <p>What somebody cashes out, anyone can read. The rest stays sealed.</p>
-      </Part>
-    </ol>
+    <>
+      <ol className="story" data-testid="replay-story">
+        <Part n={1} title={`${pay.step.actor} paid ${pay.step.public.to}`} tx={pay.step.tx as Hash} run={pay.replay.run.name}>
+          <p className="story-line"><SealedAmount /> <span>on the explorer</span></p>
+          <p>It was <b>{usd(pay.step.disclosedByUs!.payDollarUnits!)}</b>, <span className="disclosed">{CHOSEN}</span>. The money stayed in Venus.</p>
+        </Part>
+        <Part n={2} title="One round, one deposit" tx={settleTx as Hash} run={run.name}>
+          <p className="moved-line" data-testid="story-result">
+            {sum(ours?.joins)} in, {sum(ours?.exits)} out, all sealed. <b className="moved-net">Venus saw {seen.data ? formatDollars(seen.data.seenDollarUnits) : formatDollars(BigInt(run.rounds[0]!.net))}.</b>
+          </p>
+          <p>
+            {pay.step.public.to} left with what he was paid while {WORDS[others] ?? others} others added dollars. In and out are{" "}
+            <span className="disclosed">amounts we chose (not readable on chain)</span>.{" "}
+            {seen.isError || silent ? `The ${formatDollars(BigInt(run.rounds[0]!.net))} is our record of ${run.startedAt.slice(0, 10)}: ${wait.record}.` : !seen.data ? "Reading the round from the chain…" : seen.data.matchesChain ? "They add up to the net that the chain shows." : "They do NOT add up to the net that the chain shows."}
+          </p>
+          <AloneOrRound id="story-why" heading="h3" more={`Leaving alone, ${pay.step.public.to} would have shown his ${sum(ours?.exits)}.`} />
+        </Part>
+        <Part n={3} title={`${cash.step.actor} cashed out part`} tx={cash.step.tx as Hash} run={cash.replay.run.name}>
+          <p className="moved-line">{usd(cash.step.public.cashOutDollarUnits!)}, in public</p>
+          <p>What somebody cashes out, anyone can read. The rest stays sealed.</p>
+        </Part>
+      </ol>
+      <TryIt />
+    </>
   );
 }

@@ -224,6 +224,35 @@ test.describe("replay", () => {
     await page.screenshot(process.env.FLOAT_SHOTS ? { path: `${process.env.FLOAT_SHOTS}/wp22-capture.png` } : {});
   });
 
+  test("replay: the story ends in a button to the app, where a wallet is chosen", async ({ page }) => {
+    await page.goto("/#/replay");
+    const on = page.getByTestId("replay-try");
+    await expect(on).toHaveText("Now try it with a guest wallet");
+    await expect(on).toHaveClass("button"); // the primary one
+    const [third, button] = [(await page.getByTestId("story-3").boundingBox())!, (await on.boundingBox())!];
+    expect(button.y - (third.y + third.height), "directly under the third card").toBeLessThan(40);
+    expect(button.y).toBeGreaterThan(third.y + third.height);
+    await on.click();
+    await expect(page.getByTestId("wallet-guest")).toBeVisible();
+    expect(page.url()).toMatch(/#\/app$/);
+  });
+
+  test("replay: that button does not name a guest wallet when none is there", async ({ page }) => {
+    await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: [] }));
+    await page.goto("/#/replay");
+    await expect(page.getByTestId("replay-try")).toHaveText("Now try it in the app");
+  });
+
+  test("replay: nor when no guest wallet has test BNB left", async ({ page }) => {
+    await page.route(isRpc, async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.method !== "eth_getBalance") return route.continue();
+      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: "0x0" } });
+    });
+    await page.goto("/#/replay");
+    await expect(page.getByTestId("replay-try")).toHaveText("Now try it in the app");
+  });
+
   // Every recorded run, against the real RPC.
   const RUNS = new URL("../../evidence/runs/", import.meta.url);
   for (const name of readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)))
