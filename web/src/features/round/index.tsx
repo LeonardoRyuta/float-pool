@@ -51,10 +51,8 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
         {ours}
         {others.length === 0
           ? "If you alone join them, we can work out your amount."
-          : `We can work out ${others.length === 1 ? whose : "what everyone else moved together"}${ours ? ", because both are ours" : ""}.`}
-      </p>
-      <p data-testid="independent-members">
-        Independent members: {independent} of {Math.max(needed, round.members.length)}
+          : `We can work out ${others.length === 1 ? whose : "what everyone else moved together"}${ours ? ", because both are ours" : ""}.`}{" "}
+        <span data-testid="independent-members">Independent members: {independent} of {Math.max(needed, round.members.length)}</span>.
       </p>
       <Fold title="Why this matters">
         <p data-testid="house-truth">
