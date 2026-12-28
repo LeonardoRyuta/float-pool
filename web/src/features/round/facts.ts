@@ -2,7 +2,7 @@
 import type { Address, Deployment, RoundView } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCast } from "../../app/cast";
-import { onRescueDemo, pc } from "../../app/env";
+import { onRescueDemo, pc, rescueWait } from "../../app/env";
 import { useChainTime, useOlderRounds, usePool, useReadySince, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useRefusals } from "../../app/stores";
@@ -39,6 +39,7 @@ function useJudge(d: Deployment | null): (round: RoundView, known: Known) => Sta
       others: round.members.some((m) => !sits(m, { members: houses })), noKeeper: onRescueDemo() || fuel?.keeperOut,
       passed: pool ? Math.max(0, pool.currentRound - 1 - round.id) : 0,
       since: now !== undefined && last !== undefined ? Math.max(0, now - last) : undefined,
+      rescueWait: rescueWait(d),
       rescueAt: round.deadline ? new Date(round.deadline * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined,
       unpaid: unpaid?.length, owed: !!unpaid && sits(signer?.address, { members: unpaid }),
       own, refused, usual: times?.count ? times.medianSeconds : undefined,

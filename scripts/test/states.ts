@@ -54,7 +54,7 @@ export const CELLS: Cell[] = STATES.flatMap((state) =>
   VIEWERS.flatMap((viewer) =>
     // A page can be at work without a wallet too: somebody pressed "Disconnect" meanwhile.
     [true, false].map((recent) => {
-      const facts = { id: 46, minMembers: 3, members: 3, state: "open", viewer, since: recent ? 12 : state.facts.state === "open" ? 18_000 : 1_200, ...state.facts, ...(viewer === "member" && state.member) } as Facts;
+      const facts = { id: 46, minMembers: 3, members: 3, state: "open", viewer, rescueWait: "one hour", since: recent ? 12 : state.facts.state === "open" ? 18_000 : 1_200, ...state.facts, ...(viewer === "member" && state.member) } as Facts;
       return { state, viewer, recent, facts, status: statusOf(facts) };
     }),
   ),
@@ -142,6 +142,8 @@ export function markdown(): string {
     `**"Lately"** means that the round's last step on the chain (its close or its settlement; for an open round the close of the one before) is less than ${RECENT_S} s old by the chain's clock. It is the only sign of somebody else at work, and the page says no more than that they may go on.`,
     "",
     `**Our keeper** cannot be seen on the chain, so the page never says that it is on or off, and gives no reason or date. An open round that has had enough members for more than ${KEEPER_LATE_S / 60} min, one of them not a house wallet, gets the sentence that the keeper is "probably" not running; the time is counted from the newest \`lastActionBlock\` of its members, so the round may have been ready for longer. A closed round that has waited for more than ${KEEPER_LATE_S / 60} min gets only "do not wait for our keeper": Venus may be refusing the settlement, or Zama's network not answering, and the page cannot see either. Both are left out on the rescue demo pool, where our keeper takes no part, and while the notice about its test BNB is there.`,
+    "",
+    "**Finishing can fail.** After the close a round needs Zama's key network for the net, and Venus for the settlement. Whether either will do its part is not on the chain. So no sentence promises that a closed round can be finished or will be paid out: it can be tried, and what follows if it is not settled by the deadline is said beside it. Closing ends the taking back, and a round that can close says so first.",
     "",
     "Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet can be at work when \"Disconnect\" was pressed meanwhile; it has no button then.",
     "",

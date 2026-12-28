@@ -197,7 +197,7 @@ function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
       <Asks tx={1} opens={["shares", "pool"]} />
       <button className="button secondary" data-testid="leave-all" disabled={busy || unclear || !!tooMuch || empty}>Leave the pool</button>
       <Progress of="leave" />
-      {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. Your private dollars arrive when it is finished.</p>}
+      {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.</p>}
       <p className="hint">No need to wait for other members or us: alone it is public. {LEAVING_NEEDS}</p>
       <LeaveInPublic quiet amount={units} disabled={unclear || !!tooMuch || empty} />
     </Move>

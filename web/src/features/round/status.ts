@@ -33,6 +33,8 @@ export type Facts = {
   since?: number;
   /** How many newer rounds have closed after it. */
   passed?: number;
+  /** How long after its close a round can still be settled, in words. After that it can only be rescued. */
+  rescueWait?: string;
   /** When rescue begins, as a time of day. */
   rescueAt?: string;
   /** Members whose money is still in the round. Undefined while that is not read. */
@@ -73,8 +75,9 @@ export const SLOW_S = 120;
 const LONG_AGO_S = 600;
 /** A keeper that runs closes a ready round within minutes; after a failed job the next one comes after 20. */
 export const KEEPER_LATE_S = 1800;
+/** Minutes and more are rounded down, so that "ready for 6 h" is never too much. */
 export const span = (s: number) =>
-  s < 0.5 ? "a moment" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`;
+  s < 0.5 ? "a moment" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.floor(s / 60)} min` : s < 172_800 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86_400)} days`;
 const plural = (n: number, one: string, many: string) => `${n} more ${n === 1 ? one : many}`;
 const memberCount = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 /** "round 4", "rounds 4 and 5", "rounds 4, 5 and 7" */
@@ -109,7 +112,7 @@ export function statusOf(f: Facts): Status {
   const mine = viewer === "member";
   const recent = f.since !== undefined && f.since < RECENT_S;
   const missing = f.minMembers - n;
-  const keeper = f.house ? " Our keeper does it too, but only while it runs" : "";
+  const keeper = f.house ? " Our keeper usually does it too, but only while it runs" : "";
   const rescueLater = f.rescueAt ? `If it is not settled by ${f.rescueAt}, anyone can press Rescue and every member gets their exact amount back.` : "";
   const press = viewer === "visitor" ? "Choose a wallet to press the button." : "";
   const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -129,7 +132,7 @@ export function statusOf(f: Facts): Status {
         ...base, phase,
         headline: mine ? `You are in round ${id}.` : `Round ${id} has ${n} of ${memberCount(f.minMembers)}.`,
         detail: mine
-          ? `It needs ${plural(missing, "member", "members")} to close, and nothing happens until then. You can take your part back at any time.`
+          ? `It needs ${plural(missing, "member", "members")} to close, and nothing happens until then. You can take your part back until it closes.`
           : missing <= 1
             ? "One more member and it can close."
             : `It cannot close with fewer, so what you add waits until ${plural(missing - 1, "member joins", "members join")} besides you.`,
@@ -147,21 +150,25 @@ export function statusOf(f: Facts): Status {
           : join(
               `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${readyLong ? "" : `${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`}`,
               readyLong && `It has been ready for ${span(f.ready!)} and nobody has closed it. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now. Do not wait for it.`,
+              // Zama's network and Venus are needed only after the close, and the page cannot see now whether they will answer.
+              `Once it closes, nobody can take their part back. If it is then not settled within ${f.rescueWait ?? "one hour"}, anyone can press Rescue and every member gets their exact amount back.`,
               press,
             ),
         action: act("finish"),
         net: "Nothing is decrypted until the round closes.",
         outside: "open, nothing decrypted",
-        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(readyLong && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block, and a member is not a house wallet`), "not observable: whether the keeper runs, or why it has not closed the round; hence \"usually\" and \"probably\""] : []), ...(keeper && !readyLong ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && !readyLong && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(working ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block, and a member is not a house wallet`), "not observable: whether the keeper runs, or why it has not closed the round; hence \"usually\" and \"probably\""] : []), ...(keeper && !readyLong ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && !readyLong && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
       };
     case "closed": {
+      // Whether it can be finished now is not on the chain: Venus may refuse the settlement and Zama's network not answer. So
+      // it is only ever something to try.
       return {
         ...base, phase,
-        headline: mine ? `Round ${id} is closed. Next: finish it.` : `Round ${id} is closed and waits for someone to finish it.`,
+        headline: mine ? `Round ${id} is closed. Next: try to finish it.` : `Round ${id} is closed and not finished yet.`,
         detail: join(
           `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled${f.passed ? `, though ${f.passed === 1 ? "a newer round has" : "newer rounds have"} closed since` : ""}.`.replace("  ", " "),
-          recent ? "Whoever closed it may go on and settle it; anyone else can finish it as well." : `${closedLong ? "Do not wait for our keeper: anyone" : "Anyone"} can finish it, and then everyone in it is paid out.`,
-          keeper && !closedLong && `${keeper.trim()}.`,
+          recent ? "Whoever closed it may go on and try to settle it; anyone else can try as well." : `${closedLong ? "Do not wait for our keeper: anyone" : "Anyone"} can try to finish it. Once it is settled, everyone in it can be paid out.`,
+          keeper && !closedLong && "Our keeper usually tries too, but only while it runs.",
           rescueLater, press,
         ),
         action: act("finish"),
@@ -189,7 +196,7 @@ export function statusOf(f: Facts): Status {
       return {
         ...base, phase, busy: true,
         headline: `This page is finishing round ${id}.`,
-        detail: "It has the difference, with the signatures of Zama's key network. The settlement is next: it moves the difference between the pool and Venus.",
+        detail: "It has the difference, with the signatures of Zama's key network. Next it tries the settlement, which moves the difference between the pool and Venus.",
         action: act("finish"),
         net: "Net: this page has it from Zama's key network. It is not on the chain yet.",
         outside: "closed, not settled yet",
@@ -329,6 +336,6 @@ export function openNote(f: OpenFacts): OpenNote | null {
       f.company === "unsure"
         ? `Round ${f.before} has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round ${f.id} about a minute later and this note goes away. If it is not, they do not come.`
         : `Two house wallets of ours take seats only while our keeper runs, and they are not ${f.seated ? "both " : ""}there now.`
-    } What you add waits in the round until ${plural(missing, "member joins", "members join")} besides you. You can take it back at any time. What you already hold is not affected, and paying someone needs no round.`,
+    } What you add waits in the round until ${plural(missing, "member joins", "members join")} besides you. You can take it back until the round closes. What you already hold is not affected, and paying someone needs no round.`,
   };
 }

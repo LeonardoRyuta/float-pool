@@ -251,10 +251,10 @@ test.describe("clarity", () => {
     await addToPool(page, "100.00");
     const next = page.getByTestId("next-step");
     await expect(next).toContainText(`You are in round ${id}. Next: finish it.`, { timeout: 5_000 }); // no waiting for anybody
-    await expect(next).toContainText("Our keeper does it too, but only while it runs; the last round closed 5 h ago.");
+    await expect(next).toContainText("Our keeper usually does it too, but only while it runs; the last round closed 5 h ago.");
     await expect(next).not.toContainText("probably");
     await advance(40 * 60); // a keeper that runs would have closed it long ago
-    await expect(next).toContainText(/It has been ready for 4\d min and nobody has closed it\. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now\. Do not wait for it\./);
+    await expect(next).toContainText(/It has been ready for 4\d min and nobody has closed it\. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now\. Do not wait for it\. Once it closes, nobody can take their part back\. If it is then not settled within one hour, anyone can press Rescue and every member gets their exact amount back\./);
     await expect(next).not.toContainText("only while it runs");
     await expect(next).not.toContainText(/nothing to do/i);
     await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
@@ -279,7 +279,7 @@ test.describe("clarity", () => {
     await expect(second.getByTestId("no-company")).toContainText("one is in the open one");
     // Who joins all the same is told that nothing happens by itself, and can take it back.
     await addToPool(second, "20.00");
-    await expect(second.getByTestId("next-step")).toContainText(`You are in round ${id + 1}. It needs 1 more member to close, and nothing happens until then. You can take your part back at any time.`);
+    await expect(second.getByTestId("next-step")).toContainText(`You are in round ${id + 1}. It needs 1 more member to close, and nothing happens until then. You can take your part back until it closes.`);
     await expect(second.getByTestId("next-finish")).toHaveCount(0);
     await shot(second, "keeper-off-alone");
     await second.getByTestId("take-back").click();

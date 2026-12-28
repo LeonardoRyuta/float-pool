@@ -193,7 +193,7 @@ test.describe("ux", () => {
     for (const who of HOUSE) await (await as(who)).leave(20n * DOLLAR);
     await tab(page, "leave");
     await page.getByTestId("leave-all").click();
-    await expect(page.getByTestId("leaving")).toBeVisible();
+    await expect(page.getByTestId("leaving")).toHaveText("You are in the round, sealed. Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.");
     const exits = await openRound();
     await finish(page);
     await expect(panelOf(page, exits.id).getByTestId("one-sided")).toContainText("Nobody joined in this round, so the net is the exit total: public.");
@@ -216,7 +216,7 @@ test.describe("ux", () => {
     await addToPool(page, "100.00");
     const { id } = await openRound();
     const next = page.getByTestId("next-step");
-    await expect(next).toContainText(`You are in round ${id}. Next: finish it. It has 3 members, so it can close, and anyone can do it: press the button now. Our keeper does it too, but only while it runs`);
+    await expect(next).toContainText(`You are in round ${id}. Next: finish it. It has 3 members, so it can close, and anyone can do it: press the button now. Our keeper usually does it too, but only while it runs`);
     await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
     expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);

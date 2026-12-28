@@ -46,11 +46,11 @@ test.describe("states", () => {
     await joinAs(dev(5), 30n);
     const { id } = await openRound();
     await (await as(PAYER)).close();
-    await expect(next(page)).toContainText(`Round ${id} is closed. Next: finish it. It closed`);
-    await expect(next(page)).toContainText("Whoever closed it may go on and settle it; anyone else can finish it as well.");
+    await expect(next(page)).toContainText(`Round ${id} is closed. Next: try to finish it. It closed`);
+    await expect(next(page)).toContainText("Whoever closed it may go on and try to settle it; anyone else can try as well.");
     await namesNoCause(page);
     await advance(200);
-    await expect(next(page)).toContainText(/It closed \d+ (s|min) ago and is not settled\. Anyone can finish it, and then everyone in it is paid out\./);
+    await expect(next(page)).toContainText(/It closed \d+ (s|min) ago and is not settled\. Anyone can try to finish it\. Once it is settled, everyone in it can be paid out\./);
     await expect(next(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue and every member gets their exact amount back.`);
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
     await expect(page.getByTestId("next-finish")).toBeInViewport();
@@ -61,7 +61,7 @@ test.describe("states", () => {
 
     // Without a wallet, and with one that is not in the round.
     const other = await onlooker(page, baseURL);
-    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText(`Round ${id} is closed and not finished yet.`);
     await expect(next(other)).toContainText("Choose a wallet to press the button.");
     await expect(next(other)).toBeInViewport();
     await expect(other.getByTestId("next-finish")).toHaveCount(0);
@@ -69,12 +69,12 @@ test.describe("states", () => {
     await shot(other, "states-closed-visitor");
     await other.goto("about:blank");
     await visitor(other);
-    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText(`Round ${id} is closed and not finished yet.`);
     await namesNoCause(other);
     // After half an hour it says not to wait for our keeper, and still not why nobody has settled it.
     await advance(35 * 60);
     for (const p of [page, other]) {
-      await expect(next(p)).toContainText(/It closed (3|4)\d min ago and is not settled\. Do not wait for our keeper: anyone can finish it, and then everyone in it is paid out\./);
+      await expect(next(p)).toContainText(/It closed (3|4)\d min ago and is not settled\. Do not wait for our keeper: anyone can try to finish it\. Once it is settled, everyone in it can be paid out\./);
       await expect(next(p)).not.toContainText(/probably|only while it runs/);
       await namesNoCause(p);
     }
@@ -112,7 +112,7 @@ test.describe("states", () => {
     await expect(page.getByTestId("no-company")).toHaveCount(0);
     await shot(page, "states-asking");
     const other = await onlooker(page, baseURL);
-    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText(`Round ${id} is closed and not finished yet.`);
     await namesNoCause(other);
     await other.context().close();
     hold = false;
@@ -142,7 +142,13 @@ test.describe("states", () => {
       // Nobody else can see a refusal: the chain has no trace of it.
       await advance(100);
       const other = await onlooker(page, baseURL);
-      await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+      await expect(next(other)).toContainText(`Round ${id} is closed and not finished yet.`);
+      await namesNoCause(other);
+      // Venus goes on refusing. Nothing may promise that somebody could finish the round, and what comes instead is said.
+      await advance(35 * 60);
+      await expect(next(other)).toContainText(/It closed (3|4)\d min ago and is not settled\. Do not wait for our keeper: anyone can try to finish it\. Once it is settled, everyone in it can be paid out\./);
+      await expect(next(other)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue and every member gets their exact amount back.`);
+      await expect(next(other)).not.toContainText(/can finish|then everyone/);
       await namesNoCause(other);
       await other.context().close();
     } finally {
@@ -173,8 +179,8 @@ test.describe("states", () => {
     await roundOfOthers();
     await advance(200);
 
-    const says = /closed \d+ min ago and is not settled, though a newer round has closed since\. Anyone can finish it, and then everyone in it is paid out\./;
-    await expect(next(page)).toContainText(`Round ${id} is closed. Next: finish it.`);
+    const says = /closed \d+ min ago and is not settled, though a newer round has closed since\. Anyone can try to finish it\. Once it is settled, everyone in it can be paid out\./;
+    await expect(next(page)).toContainText(`Round ${id} is closed. Next: try to finish it.`);
     await expect(next(page)).toContainText(says);
     await expect(next(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue`);
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
@@ -184,7 +190,7 @@ test.describe("states", () => {
     await shot(page, "states-older-member");
 
     const other = await onlooker(page, baseURL);
-    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText(`Round ${id} is closed and not finished yet.`);
     await expect(next(other)).toContainText(says);
     await expect(next(other)).toContainText("Choose a wallet to press the button.");
     await expect(next(other)).toBeInViewport({ ratio: 1 });
@@ -195,7 +201,7 @@ test.describe("states", () => {
     // The member joins the open round too. The older one still comes first, and the open one says where it is.
     await addToPoolAgain(page, "50.00");
     const open = (await openRound()).id;
-    await expect(next(page)).toContainText(`Round ${id} is closed. Next: finish it.`);
+    await expect(next(page)).toContainText(`Round ${id} is closed. Next: try to finish it.`);
     await expect(panelOf(page, open).getByTestId("round-status")).toContainText(`You are in round ${open}. It needs 2 more members to close`);
 
     // That one closes too, and a newer one goes past it: two wait at once, the oldest first.
@@ -212,12 +218,12 @@ test.describe("states", () => {
     // Somebody who is in neither finishes the first; the next takes its place, and nothing says that no round could be finished.
     await other.goto("about:blank");
     await visitor(other);
-    await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText(`Round ${id} is closed and not finished yet.`);
     await other.getByTestId("next-finish").click();
-    await expect(next(other)).toContainText(`Round ${open} is closed and waits for someone to finish it.`);
+    await expect(next(other)).toContainText(`Round ${open} is closed and not finished yet.`);
     await expect(next(other)).not.toContainText("as well, further down");
     await expect(panelOf(other, id)).toHaveCount(0);
-    await expect(next(page)).toContainText(`Round ${open} is closed. Next: finish it.`);
+    await expect(next(page)).toContainText(`Round ${open} is closed. Next: try to finish it.`);
     await expect(other.getByTestId("no-company")).toHaveCount(0);
     await page.getByTestId("next-finish").click();
     await expect(next(other)).toHaveCount(0);

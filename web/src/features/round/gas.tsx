@@ -14,7 +14,7 @@ export function OutOfGas() {
       <p>
         {guestOut && "Another visitor has used it up, and it may not be enough for a join. Disconnect and take another guest wallet, or use your own. "}
         {(fuel.keeperOut || fuel.houseOut) &&
-          `${fuel.keeperOut ? "The keeper wallet cannot pay for one more round, so nobody of ours closes rounds or takes seats until we refill it" : "It cannot pay for one more round, so our house takes no new seats until we refill it. Our keeper, when it runs, still finishes rounds"}. With three members in a round any of them can finish it, and what you add can be taken back.`}
+          `${fuel.keeperOut ? "The keeper wallet cannot pay for one more round, so nobody of ours closes rounds or takes seats until we refill it" : "It cannot pay for one more round, so our house takes no new seats until we refill it. Our keeper, when it runs, still closes rounds and tries to finish them"}. With three members in a round any of them can close it and try to finish it. What you add can be taken back until the round closes.`}
       </p>
       <ReplayHint after="instead: it needs no test BNB." />
     </section>
