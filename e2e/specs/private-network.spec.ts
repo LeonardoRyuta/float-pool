@@ -88,6 +88,7 @@ test.describe("private network", () => {
     await page.goto("/?route=nym#/app");
     await expect(page.getByTestId("wallet-guest")).toBeVisible();
     said.push(await page.locator("main").innerText());
+    await expect(page.getByTestId("still-reading")).toHaveCount(0); // only while the connection stands
     await page.goto("/?route=nym#/replay");
     said.push(await page.getByTestId("replay-story").innerText());
     return said;
@@ -148,6 +149,52 @@ test.describe("private network", () => {
     await expect(live).toContainText("not known, because the private connection has stopped");
     expect(await page.locator("main").innerText()).not.toMatch(/not answering/);
     expect(rpcs(hosts)).toEqual([]);
+  });
+
+  test("while the first answers are on their way, the app page says that more will appear, and stops when they are in", async ({ page, context }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    // The stand-in again. This one passes the page's reads on to the chain's node, by way of this test, while the page lets it.
+    await page.exposeFunction("askNode", async (url: string, body: string) => (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text());
+    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export const setupMixTunnel = async () => {};
+          export const getTunnelState = async () => ({ state: "ready" });
+          export const mixFetch = async (url, init) => {
+            const body = String(init?.body ?? "");
+            if (body.length >= 4000 && !window.answers) return new Response("{}");
+            while (!window.answers) await new Promise((next) => setTimeout(next, 50));
+            return new Response(await window.askNode(String(url), body), { headers: { "content-type": "application/json" } });
+          };`,
+      }));
+    const answers = (on: boolean) => page.evaluate((v) => void ((window as any).answers = v), on);
+    const note = page.getByTestId("still-reading");
+    await page.goto("/?route=nym#/app");
+    await expect(strip(page)).toHaveAttribute("data-phase", "ready");
+    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. More will appear here: who joined or left, and, with a wallet, Pay, join and leave\.$/);
+    await expect(page.locator(".outside-wallets")).toHaveCount(0);
+    await answers(true);
+    await expect(note).toHaveCount(0, SLOW);
+    await expect(page.getByTestId("outsider-public").getByText("in Venus for the whole pool")).toBeVisible();
+    // It does not come back for later reads, and a wallet has first reads of its own.
+    await answers(false);
+    await page.waitForTimeout(3_000);
+    await expect(note).toHaveCount(0);
+    await page.getByTestId("wallet-throwaway").click();
+    await expect(note).toBeVisible();
+    await expect(page.getByTestId("tab-add")).toHaveCount(0);
+    await answers(true);
+    await expect(page.getByTestId("tab-add")).toBeVisible(SLOW);
+    await expect(note).toHaveCount(0, SLOW);
+    // The default mode never says it, however long a read takes.
+    const direct = await context.browser()!.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: "block" });
+    const other = await direct.newPage();
+    await other.route((url) => isRpc(url), () => {});
+    await other.goto("/#/app");
+    await expect(other.getByTestId("wallet-guest")).toBeVisible();
+    await other.waitForTimeout(4_000);
+    await expect(other.getByTestId("still-reading")).toHaveCount(0);
+    await direct.close();
   });
 
   test("an address with ?route=nym is remembered for new tabs, and a reload does not undo another tab's choice", async ({ page: a, context }) => {

@@ -2,7 +2,8 @@
 import {
   abis, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type RoundView,
 } from "@float/core";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { notifyManager, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
 import { EVERY, LOCAL, pc, VENUS_VU } from "./env";
 
 export const usePool = (d: Deployment | null) =>
@@ -12,6 +13,15 @@ export const usePool = (d: Deployment | null) =>
 export function useChainDown(d: Deployment | null): boolean {
   const pool = usePool(d);
   return !!d && (pool.isError || pool.failureCount > 1 || pool.fetchStatus === "paused");
+}
+
+/** What the app page reads to show who joined or left and, with a wallet, what it can do. */
+const FIRST_READS = ["pool", "round", "older", "member", "facts", "handles"];
+/** True while one of these reads, asked for by something on the page, has never been answered. */
+export function useFirstReadMissing(): boolean {
+  const cache = useQueryClient().getQueryCache();
+  const subscribe = useCallback((changed: () => void) => cache.subscribe(notifyManager.batchCalls(changed)), [cache]);
+  return useSyncExternalStore(subscribe, () => cache.getAll().some((q) => FIRST_READS.includes(q.queryKey[0] as string) && q.state.data === undefined && q.isActive()));
 }
 
 export const useLiveRate = (d: Deployment | null) =>

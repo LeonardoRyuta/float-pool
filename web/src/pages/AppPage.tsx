@@ -1,7 +1,7 @@
 // Two columns: what you see (left), what an outsider sees (right).
 import { formatDollars, type RoundView } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
 import { Demand } from "../components/Demand";
@@ -16,7 +16,7 @@ import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
 import { captureMode, CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
-import { useChainDown, usePool, usePublicFacts, useRound } from "../app/queries";
+import { useChainDown, useFirstReadMissing, usePool, usePublicFacts, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { useActivity } from "../app/stores";
 import { ActionsPanel } from "../features/actions";
@@ -56,6 +56,36 @@ function ChainDown({ retry }: { retry(): void }) {
         <span>The page also keeps trying by itself.</span>
       </p>
     </section>
+  );
+}
+
+/**
+ * In private mode the first answers come one by one over up to a minute, and until then parts of this page are thinner or not
+ * there at all. Only while the connection stands: before that, and when it stops, the strip under the top bar says what is wrong.
+ * Once for each wallet: it does not come back for whatever is read later.
+ */
+function StillReading() {
+  const ready = useRouteState().phase === "ready";
+  const missing = useFirstReadMissing();
+  const [time, setTime] = useState<{ from: number; now: number } | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!ready || done) return;
+    // One answer leads to the next question: a gap of less than a second between them is not the end.
+    if (!missing) {
+      const over = setTimeout(() => setDone(true), 1_000);
+      return () => clearTimeout(over);
+    }
+    setTime((t) => t ?? { from: Date.now(), now: Date.now() });
+    const tick = setInterval(() => setTime((t) => t && { ...t, now: Date.now() }), 1_000);
+    return () => clearInterval(tick);
+  }, [ready, missing, done]);
+  if (!ready || done || !time) return null;
+  return (
+    <p className="hint" data-testid="still-reading">
+      Still reading through the mixnet: {Math.round((time.now - time.from) / 1000)} s. More will appear here: who joined or left, and, with a
+      wallet, Pay, join and leave.
+    </p>
   );
 }
 
@@ -123,6 +153,7 @@ export function AppPage() {
       <div className="you">
         <h1>What you see</h1>
         {down && <ChainDown retry={() => void queries.refetchQueries({ type: "active", predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) })} />}
+        {PRIVATE && d && <StillReading key={signer?.address} />}
         {onRescueDemo() && <RescueDemoNote />}
         {d && <OutOfGas />}
         {d && <NoCompany d={d} />}
