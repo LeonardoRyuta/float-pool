@@ -1,13 +1,14 @@
 // A member's full way through private network mode: pay 1 U, join, close, open the round's net, settle, pay everyone out.
 // It SENDS TRANSACTIONS with the published guest wallets, so it is skipped unless one of these is set:
-//   FLOAT_NYM_DRY=1   reads, signatures and the forms filled in; nothing is pressed that sends
+//   FLOAT_NYM_DRY=1   reads, signatures and the forms filled in; nothing is pressed that sends. It wins over the next one
 //   FLOAT_NYM_SEND=1  the real run
-// and, on chain 97, FLOAT_SITE_URL (with FLOAT_SITE_COMMIT). FLOAT_NYM_ROUND=47 allows it to join round 47.
+// and, on chain 97, FLOAT_SITE_URL (the public site) with FLOAT_SITE_COMMIT, which is checked against GitHub's deployment.
+// FLOAT_NYM_ROUND=47 allows it to join round 47.
 // FLOAT_SHOW_DIRECT=1 puts our own address, masked, beside the exit's. A real run on chain 97 writes its report and the
 // list it is counted from to evidence/nym/; a dry run, a run that sent nothing and the mock chain write to out/nym-send/.
 // The mock chain (VITE_FLOAT_CHAIN=local) has no mixnet: there it tries out the steps, not the route.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,9 +21,11 @@ import { GAS } from "../../scripts/lib/gas";
 import { expect, LOCAL, RPC, test } from "../fixtures";
 import * as mock from "../local";
 import { directRow, maskAddress } from "../mask";
+import { deployedCommit, gatewaysOf, modeOf, routeProblems } from "../send-checks";
 
-const SEND = process.env.FLOAT_NYM_SEND === "1";
-const DRY = !SEND && process.env.FLOAT_NYM_DRY === "1";
+const MODE = modeOf(process.env);
+const SEND = MODE === "send";
+const DRY = MODE === "dry";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DIRECTORY = "validator.nymtech.net";
 const ECHO = "https://api.ipify.org";
@@ -57,7 +60,50 @@ function requestsOf(netlog: string): { method: string; url: string }[] {
 }
 
 test.describe("private send", () => {
+  // Never a second try by itself, whatever the command line says: it would send again.
+  test.describe.configure({ retries: 0 });
   if (LOCAL) mock.onLocalChain();
+
+  test("a dry run wins over the send flag", () => {
+    expect(modeOf({ FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "1" })).toBe("dry");
+    expect(modeOf({ FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "true" })).toBe("dry");
+    expect([modeOf({ FLOAT_NYM_SEND: "1" }), modeOf({ FLOAT_NYM_DRY: "1" }), modeOf({})]).toEqual(["send", "dry", "off"]);
+  });
+
+  test("a commit the site was not built from stops the run", async () => {
+    const sha = "de8203100000000000000000000000000000000a";
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 19, minute));
+    const github = (changed: number, state = "success") => (async (url: string) => {
+      if (url.includes("/statuses")) return Response.json([{ state, created_at: at(40).toISOString() }]);
+      if (url.includes("/deployments")) return Response.json([{ sha, created_at: at(39).toISOString(), statuses_url: "x/statuses" }]);
+      return new Response("", { headers: { "last-modified": at(changed).toUTCString() } });
+    }) as typeof fetch;
+    const site = "https://leonardoryuta.github.io/float-pool/";
+    expect(await deployedCommit(site, "de82031", github(39))).toBe(sha);
+    await expect(deployedCommit(site, "28f214a", github(39))).rejects.toThrow(/newest deployment of the site is de82031/);
+    await expect(deployedCommit(site, "0000000-not-a-commit", github(39))).rejects.toThrow(/hex digits/);
+    await expect(deployedCommit(site, undefined, github(39))).rejects.toThrow(/FLOAT_SITE_COMMIT/);
+    await expect(deployedCommit(site, "de82031", github(2))).rejects.toThrow(/is not from the deployment/);
+    await expect(deployedCommit(site, "de82031", github(39, "in_progress"))).rejects.toThrow(/has not succeeded/);
+    await expect(deployedCommit("http://localhost:4173/", "de82031", github(39))).rejects.toThrow(/only/);
+  });
+
+  test("a route with nothing recorded, or a socket to a stranger, does not pass", () => {
+    const gateways = gatewaysOf([{ description: { declared_role: { entry: true }, mixnet_websockets: { wss_port: 9001 }, host_information: { hostname: "gw.example", ip_address: ["192.0.2.1"] } } }]);
+    const good = {
+      site: "site.example", directory: "validator.nymtech.net", gateways,
+      requests: ["https://site.example/", "https://validator.nymtech.net/api", "wss://gw.example:9001/"].map((url) => ({ url })),
+      pages: [{ wallet: "Guest 1", flows: [{ via: "mixnet", host: "node" }, { via: "site", host: "keys" }] }],
+    };
+    expect(routeProblems(good)).toEqual([]);
+    const fails = (change: Partial<typeof good>) => routeProblems({ ...good, ...change }).join("; ");
+    expect(fails({ requests: [] })).toMatch(/no request for the site.*directory.*no gateway socket/);
+    expect(fails({ pages: [{ wallet: "Guest 1", flows: [] }] })).toContain("counted no request");
+    expect(fails({ pages: [] })).toContain("no page was opened");
+    expect(fails({ pages: [{ wallet: "Guest 1", flows: [{ via: "direct", host: "node" }] }] })).toContain("did not go through the mixnet");
+    expect(fails({ requests: [...good.requests, { url: "wss://node.example/" }] })).toContain("somebody else: node.example:443");
+    expect(fails({ requests: [...good.requests, { url: "https://node.example/" }] })).toContain("somebody else: node.example");
+  });
 
   test("no report holds a whole address of ours", () => {
     expect([maskAddress("203.0.113.7"), maskAddress("2001:db8:85a3::8a2e:370:7334")]).toEqual(["203.0.x.x", "2001:db8:x:x"]);
@@ -105,6 +151,10 @@ function guests(): Guest[] {
 }
 
 async function run(base: string, { fund = true } = {}) {
+  if (DRY && process.env.FLOAT_NYM_SEND) console.log("FLOAT_NYM_DRY and FLOAT_NYM_SEND are both set: this is a dry run and sends nothing.");
+  // Before a browser is even started: a wrong commit or address of the site ends the run here.
+  const commit = LOCAL ? undefined : await deployedCommit(base, process.env.FLOAT_SITE_COMMIT);
+  const nodes: any[] = LOCAL ? [] : (await (await fetch(`https://${DIRECTORY}/api/v1/nym-nodes/described?per_page=3000`)).json()).data;
   const d: Deployment = LOCAL ? mock.d : getDeployment("main", 97);
   const chain = LOCAL ? hardhat : bscTestnet;
   if (LOCAL && fund) for (const g of guests()) await mock.giveBalance(privateKeyToAccount(g.privateKey), 60n);
@@ -126,9 +176,12 @@ async function run(base: string, { fund = true } = {}) {
   const flows: (Flow & { wallet: string })[] = [];
   const open: { guest: Guest; context: BrowserContext; page: Page }[] = [];
   const served = new Set<string>();
-  const hashes: { wallet: string; title: string; hash: Hex; status?: string; block?: number }[] = [];
+  const hashes: { wallet: string; title: string; hash: Hex; status?: string; block?: number; at?: string }[] = [];
   const notes: string[] = [];
   let failure: string | undefined;
+  let unshown: string[] = []; // why the route is not shown, in private mode
+  const nonces = new Map<string, number>();
+  const unread: string[] = [];
   let sentSomething = false;
   let exit: { through: string; direct: string; node: string } | undefined;
   let pc!: PublicClient;
@@ -180,6 +233,13 @@ async function run(base: string, { fund = true } = {}) {
   /** The only way anything is sent. */
   async function send(step: string, guest: Guest, page: Page, press: () => Promise<void>, done: () => Promise<boolean>) {
     if (!SEND) throw new Error("a dry run sends nothing");
+    if (!LOCAL && !sentSomething) {
+      // Nothing is sent unless what is to show the route is being written.
+      const counted = await page.evaluate(() => (window as any).floatRouteState?.().flows.length ?? 0);
+      const logged = (() => { try { return statSync(netlog).size; } catch { return 0; } })();
+      if (!counted || !logged) throw new Error(`Stopped before the first transaction: ${counted ? "the browser writes no network log" : "the page counts no requests"}.`);
+    }
+    if (!nonces.size) for (const g of guests()) nonces.set(g.label, await pc.getTransactionCount({ address: g.address }));
     const t = Date.now();
     say(`${guest.label}: ${step}: pressing`);
     sentSomething = true;
@@ -252,7 +312,7 @@ async function run(base: string, { fund = true } = {}) {
         if (g === member && (await sealed(page, "bal-pool")) < UNITS) problems.push(`${g.label} has less than ${PAY} U in the pool to pay from`);
       }
       stop();
-      if (DRY) notes.push(problems.length ? `A real run would stop before the first transaction: ${problems.join("; ")}.` : "A real run would go ahead.");
+      if (DRY) notes.push(problems.length ? `A real run would stop before the first transaction: ${problems.join("; ")}.` : "None of the checks before the first transaction would stop a real run.");
 
       const page = await signedIn(member);
       pc = clientOn(page);
@@ -298,7 +358,6 @@ async function run(base: string, { fund = true } = {}) {
       const direct = (await (await fetch(ECHO)).text()).trim();
       const through = (await page.evaluate(async (u) => (await fetch(u)).text(), ECHO)).trim();
       expect(through === direct, "the echo service sees another address").toBe(false);
-      const nodes: any[] = (await (await fetch(`https://${DIRECTORY}/api/v1/nym-nodes/described?per_page=3000`)).json()).data;
       const node = nodes.find((n) => n.description.declared_role.exit_ipr && n.description.host_information.ip_address.includes(through));
       expect(!!node, "the address through the tunnel is an exit in Nym's directory").toBe(true);
       exit = { through, direct, node: `${node.node_id}, ${node.description.host_information.hostname}` };
@@ -308,28 +367,44 @@ async function run(base: string, { fund = true } = {}) {
     throw error;
   } finally {
     // Whatever happened, what was sent and asked is written down.
+    const pages: { wallet: string; flows: Flow[] }[] = [];
     for (const { guest, page } of open) {
       await page.waitForTimeout(1_000).catch(() => {});
       const got = await page.evaluate((who) => ({
         flows: (window as any).floatRouteState?.().flows ?? [],
         activity: JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("float.activity") && k.toLowerCase().includes(who)) ?? "") ?? "[]"),
-      }), guest.address.toLowerCase()).catch(() => ({ flows: [], activity: [] }));
+      }), guest.address.toLowerCase()).catch(() => (unread.push(guest.label), { flows: [], activity: [] }));
+      pages.push({ wallet: guest.label, flows: got.flows });
       flows.push(...got.flows.map((f: Flow) => ({ ...f, wallet: guest.label })));
       for (const a of [...got.activity].reverse()) hashes.push({ wallet: guest.label, title: a.title, hash: a.hash });
       if (got.flows.length >= 2_000) notes.push(`The page keeps its last 2,000 requests only; ${guest.label}'s list is cut.`);
     }
     for (const h of hashes) {
       const receipt = open[0] && (await clientOn(open[0].page).getTransactionReceipt({ hash: h.hash }).catch(() => undefined));
-      if (receipt) Object.assign(h, { status: receipt.status, block: Number(receipt.blockNumber) });
+      if (!receipt) continue;
+      const block = await clientOn(open[0]!.page).getBlock({ blockNumber: receipt.blockNumber }).catch(() => undefined);
+      Object.assign(h, { status: receipt.status, block: Number(receipt.blockNumber), at: block && new Date(Number(block.timestamp) * 1000).toISOString() });
+    }
+    hashes.sort((a, b) => (a.block ?? Infinity) - (b.block ?? Infinity));
+    const counts: string[] = [];
+    for (const [label, before] of nonces) {
+      const after = await clientOn(open[0]!.page).getTransactionCount({ address: guests().find((g) => g.label === label)!.address }).catch(() => undefined);
+      counts.push(`${label} ${before} and ${after ?? "not read"}`);
     }
     await browser.close();
     let browserRequests: { method: string; url: string }[] = [];
     try { browserRequests = requestsOf(netlog); } catch (error) { notes.push(`The browser's network log could not be read: ${String((error as Error).message)}`); }
     rmSync(scratch, { recursive: true, force: true });
+    if (!LOCAL) {
+      unshown = routeProblems({ requests: browserRequests, pages, site: new URL(base).host, directory: DIRECTORY, gateways: gatewaysOf(nodes) });
+      if (unread.length) unshown.push(`the pages of ${unread.join(", ")} could not be read at the end`);
+      // The site may have been deployed again while this ran.
+      await deployedCommit(base, process.env.FLOAT_SITE_COMMIT).catch((error) => unshown.push(String(error.message)));
+    }
 
     const data = {
       mode: SEND ? "send" : "dry", chainId: chain.id, route: LOCAL ? "direct (mock chain)" : "nym", started: started.toISOString(),
-      site: base, commit: process.env.FLOAT_SITE_COMMIT || "not recorded", served: [...served], round: roundId, steps, transactions: hashes,
+      site: base, commit: commit ?? "none: mock chain", routeProblems: unshown, served: [...served], round: roundId, steps, transactions: hashes,
       browserRequests, flows,
     };
     const json = JSON.stringify(data, null, 1);
@@ -339,23 +414,25 @@ async function run(base: string, { fund = true } = {}) {
     const file = join(ROOT, folder, `${name}.json`);
     writeFileSync(file, json + "\n");
     const count = execFileSync(process.execPath, [join(ROOT, "tools/nym-count.mjs"), file], { encoding: "utf8" });
+    const result = [failure?.replace(/\.$/, ""), ...unshown].filter(Boolean).join("; ");
     const publicDecrypts = flows.filter((f) => f.via === "mixnet" && f.what === "/v2/public-decrypt" && !f.error).length;
     const report = [
       `# ${SEND ? "Private mode, full path" : "DRY RUN, nothing sent: private mode, full path"}, ${started.toISOString()}`, "",
       `- Site: ${base}`,
-      `- Commit the site was built from: ${data.commit}`,
+      LOCAL ? "- Commit: none, a local build" : `- Commit the site was built from: ${commit} (GitHub's newest github-pages deployment; the page served dates from it)`,
       `- Served script: ${data.served.join(", ")}`,
       `- ${LOCAL ? "Mock chain 31337: no mixnet, so this says nothing about the route" : "BSC testnet (chain 97), private network mode on, published guest wallets of ours"}. Chromium without a window on one desktop computer.`,
-      `- Result: ${failure ? `FAILED: ${failure.replace(/\.$/, "")}` : SEND ? "every step done" : "dry run finished"}. ${sentSomething ? "" : "No transaction was sent."}`,
+      `- Result: ${result ? `FAILED: ${result}` : SEND ? "every step done" : "dry run finished"}. ${sentSomething ? "" : "No transaction was sent."}`,
       "", ...notes,
       "", "## Steps", "", "| Step | Wallet | Result | Seconds |", "|---|---|---|---:|", ...steps.map((s) => `| ${s.step} | ${s.wallet} | ${s.result} | ${s.seconds?.toFixed(1) ?? ""} |`),
       "", "## Transactions", "", ...(hashes.length
-        ? ["Listed by the app in each wallet's browser.", "", "| Wallet | What | Transaction | Receipt |", "|---|---|---|---|", ...hashes.map((h) => `| ${h.wallet} | ${h.title} | \`${h.hash}\` | ${h.status ?? "not read"} |`)]
-        : ["None."]),
-      "", ...(LOCAL ? [] : [`Requests for \`/v2/public-decrypt\` through the mixnet that were answered: ${publicDecrypts}.`, ""]),
+        ? ["Listed by the app in each wallet's browser, in the order of their blocks.", "", "| Block time | Wallet | What | Transaction | Receipt |", "|---|---|---|---|---|", ...hashes.map((h) => `| ${h.at ?? "not read"} | ${h.wallet} | ${h.title} | \`${h.hash}\` | ${h.status ?? "not read"} |`)]
+        : ["None listed by the app."]),
+      ...(counts.length ? ["", `Each wallet's count of sent transactions, before the first press and at the end: ${counts.join(", ")}. Guest wallets are public, so others can move these too.`] : []),
+      "", ...(LOCAL ? [] : [`Requests for \`/v2/public-decrypt\` through the mixnet that got a response (of any HTTP status): ${publicDecrypts}.`, ""]),
       "## Address seen by api.ipify.org", "",
       ...(exit ? ["| Way | Address |", "|---|---|", `| Direct | ${directRow(exit.direct)} |`, `| Mixnet | ${exit.through} |`, "", `They differ, and Nym's directory lists ${exit.through} as exit node ${exit.node}.`] : ["Not asked."]),
-      "", "## Counted", "", `\`node tools/nym-count.mjs ${folder}/${name}.json\`. The file holds every request the browser started (method and address without its query, from its own network log) and every request the page itself counted, its reads for this script included.`, "", "```", count.trimEnd(), "```", "",
+      "", "## Counted", "", `\`node tools/nym-count.mjs ${folder}/${name}.json\`. ${unshown.length ? "These counts do NOT show the route; see the result above." : "The file holds every request the browser started (method and address without its query, from its own network log) and the requests each page still held at the end, its reads for this script included: a page that reloads itself for another gateway loses its earlier list, and keeps 2,000 at most."}`, "", "```", count.trimEnd(), "```", "",
     ].join("\n");
     if (exit) expect(report.includes(exit.direct), "our own address stays out of the report").toBe(false);
     writeFileSync(join(ROOT, folder, `${name}.md`), report);
@@ -364,10 +441,6 @@ async function run(base: string, { fund = true } = {}) {
     if (DRY) expect(flows.filter((f) => /eth_sendRawTransaction|input-proof/.test(f.what)), "a dry run sends nothing").toEqual([]);
   }
 
-  // In private mode the browser itself may ask only the site and Nym's directory, and open its gateways.
-  if (!LOCAL) {
-    const data = JSON.parse(readFileSync(join(ROOT, folder, `${name}.json`), "utf8"));
-    const hosts = new Set<string>(data.browserRequests.filter((r: { url: string }) => r.url.startsWith("http")).map((r: { url: string }) => new URL(r.url).host));
-    expect([...hosts].filter((h) => h !== new URL(base).host && h !== DIRECTORY)).toEqual([]);
-  }
+  // Written first, then failed: a run that cannot show its route is not a pass.
+  expect(unshown, "what keeps the route from being shown").toEqual([]);
 }

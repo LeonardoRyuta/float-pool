@@ -8,6 +8,7 @@ import { LOGS_RPC_97 } from "@float/core";
 import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { directRow } from "../mask";
+import { deployedCommit } from "../send-checks";
 
 const RELAYER = "https://relayer.testnet.zama.org/v2/keyurl";
 const DIRECTORY = "validator.nymtech.net";
@@ -479,6 +480,9 @@ test.describe("private network", () => {
     await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no", SLOW);
     await page.getByTestId("explorer-card").getByRole("button", { name: "Close" }).click();
 
+    // A commit given for the report is checked against the site's deployment, not believed.
+    const commit = process.env.FLOAT_SITE_COMMIT ? await deployedCommit(baseURL!, process.env.FLOAT_SITE_COMMIT) : "not recorded";
+
     // 1. Flows: what the page counted, and what the browser really contacted.
     const served = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean).map((u) => new URL(u).pathname));
     const flows = await page.evaluate(() => (window as any).floatRouteState());
@@ -578,7 +582,7 @@ test.describe("private network", () => {
     const report = [
       `# Routing report, ${new Date().toISOString()}`, "",
       `- Site: ${baseURL}`,
-      `- Commit the site was built from: ${process.env.FLOAT_SITE_COMMIT || "not recorded"}`,
+      `- Commit the site was built from: ${commit}`,
       `- Served script: ${served.join(", ")}`,
       `- Measured by \`e2e/specs/private-network.spec.ts\`: Chromium without a window on one desktop computer, chain 97. Try ${info.retry + 1} of the test in this run.`,
       `- Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s, on try ${flows.attempt} of the page's own connection.`,

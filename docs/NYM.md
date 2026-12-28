@@ -72,7 +72,7 @@ FLOAT_SITE_URL=https://leonardoryuta.github.io/float-pool/ FLOAT_SITE_COMMIT=<co
 
 Without `FLOAT_SITE_URL` it builds the site and runs against a local server. Leave `FLOAT_KEYS_DIR` unset.
 
-The full path (pay, join, close, open the net, settle, pay out) is `e2e/specs/private-send.spec.ts`. It sends transactions, so it is skipped unless `FLOAT_NYM_SEND=1` is set; `FLOAT_NYM_DRY=1` fills in the forms and sends nothing. It has not been run for real yet.
+The full path (pay, join, close, open the net, settle, pay out) is `e2e/specs/private-send.spec.ts`. It sends transactions, so it is skipped unless `FLOAT_NYM_SEND=1` is set; `FLOAT_NYM_DRY=1` fills in the forms and sends nothing, also when the other is set. Against the public site it first checks `FLOAT_SITE_COMMIT` against GitHub's deployment of it, and it fails if it cannot show which way the requests went. It has not been run for real yet.
 
 The next three sections are from [`routing-report-20261228-live.md`](../evidence/nym/routing-report-20261228-live.md): 28 December 2026, the public site, built from commit `9e43c6c` (served script `index-BLkU5Af9.js`), Chromium without a window on one desktop computer. **It covers opening the app page with the mode on, choosing a guest wallet and opening its balance.** It does not cover joining, taking back, paying or opening a round's net: no transaction was sent for it. Join, take back and payment over the mixnet are in section 7, on earlier builds.
 
