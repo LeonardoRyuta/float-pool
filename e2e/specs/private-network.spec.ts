@@ -175,17 +175,24 @@ test.describe("private network", () => {
     const note = page.getByTestId("still-reading");
     await page.goto("/?route=nym#/app");
     await expect(strip(page)).toHaveAttribute("data-phase", "ready");
-    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. More will appear here: who joined or left, and, with a wallet, Pay, join and leave\.$/);
+    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. Not here yet: the rounds, who joined or left, where each round stands, earlier rounds, the rest of what can be worked out and how long rounds take\.$/);
     await expect(page.locator(".outside-wallets")).toHaveCount(0);
     await answers(true);
     await expect(note).toHaveCount(0, SLOW);
+    // Only now, with everything on the page: nothing comes after the line has gone.
     await expect(page.getByTestId("outsider-public").getByText("in Venus for the whole pool")).toBeVisible();
+    await expect(page.getByTestId("recent-rounds").first()).toBeVisible({ timeout: 500 });
+    const length = () => page.locator("main").evaluate((e) => (e as HTMLElement).innerText.length);
+    const whole = await length();
+    await page.waitForTimeout(4_000);
+    expect(Math.abs((await length()) - whole), "figures may change by a digit, no part may come").toBeLessThan(20);
     // It does not come back for later reads, and a wallet has first reads of its own.
     await answers(false);
     await page.waitForTimeout(3_000);
     await expect(note).toHaveCount(0);
     await page.getByTestId("wallet-throwaway").click();
-    await expect(note).toBeVisible();
+    await expect(note).toContainText("Not here yet: what this wallet can do");
+    await expect(note, "what is on the page already is not named").not.toContainText(/who joined|earlier rounds/);
     await expect(page.getByTestId("tab-add")).toHaveCount(0);
     await answers(true);
     await expect(page.getByTestId("tab-add")).toBeVisible(SLOW);
@@ -231,6 +238,9 @@ test.describe("private network", () => {
     await expect.poll(async () => (await did.allTextContents()).every((t) => /^(joined|left|joined and left)$/.test(t)), SLOW).toBe(true);
     expect(slow.filter((s) => s === "transaction"), "nothing was looked up for a receipt").toEqual([]);
     await expect(page.locator(".outside-wallets li").first()).toContainText(/(joined|left) round \d+/, SLOW);
+    const note = page.getByTestId("still-reading");
+    await expect(note, "it names what is still missing").toContainText("earlier rounds");
+    await expect(note, "and not what is on the page").not.toContainText(/the rounds,|who joined or left/);
     // One row's receipt, wherever it is on the page.
     const row = rows.filter({ visible: true }).first();
     await row.getByRole("button", { name: "Receipt" }).click();
