@@ -2,14 +2,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, isRpc, useTestKey } from "../fixtures";
-import { addToPool, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, seatHouse, shot, tab, visitor, emptyRound } from "../local";
+import { addToPool, advance, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, seatHouse, shot, tab, visitor, emptyRound } from "../local";
 import { expect, LOCAL, test } from "../fixtures";
 
 const money = async (l: Locator) => parseFloat(await l.innerText());
-/** The page's length once it has been the same for half a second: what is read from the chain comes in piece by piece. */
+/** The page's length once it has been the same for a second: what is read from the chain comes in piece by piece. */
 const screens = (page: Page) => page.evaluate(async () => {
   const height = () => document.documentElement.scrollHeight;
-  for (let was = height(), since = performance.now(); performance.now() - since < 500; ) {
+  for (let was = height(), since = performance.now(); performance.now() - since < 1_000; ) {
     await new Promise((r) => setTimeout(r, 50));
     if (height() !== was) [was, since] = [height(), performance.now()];
   }
@@ -379,6 +379,44 @@ test.describe("ux", () => {
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await page.getByTestId("next-finish").click();
     await expect(page.getByTestId("next-step")).toContainText(`Round ${id} is settled and paid out.`);
+  });
+
+  test("the app is about two screens long while a round that can close waits above a settled one", async ({ browser, baseURL }) => {
+    // The live page as visitors have met it: two house wallets and a guest in the open round, the other guest in the settled one below.
+    const guests = [1, 2].map((n) => {
+      const privateKey = generatePrivateKey();
+      return { address: privateKeyToAccount(privateKey).address, privateKey, label: `Guest ${n}` };
+    });
+    const [inside, outside] = guests.map((g) => privateKeyToAccount(g.privateKey));
+    await giveBalance(inside!, 100n);
+    await giveBalance(outside!, 100n);
+    await seatHouse();
+    await joinAs(inside!, 30n);
+    await advance(5 * 3600);
+    const { id } = await openRound();
+    const cases = { "no wallet": undefined, "a guest who is not in the round": outside, "a guest who is": inside };
+    const lengths: Record<string, number> = {};
+    for (const [who, account] of Object.entries(cases)) {
+      const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1440, height: 900 } });
+      const page = await context.newPage();
+      await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+      await page.goto(`/${account ? `?guest=${account.address}` : ""}#/app`);
+      await expect(page.getByTestId("round-id"), "the open round first").toHaveText([`Round ${id}`, `Round ${id - 1}`]);
+      await expect(page.getByTestId("round-state")).toHaveText(["open", "settled"]);
+      await expect(page.getByTestId("recent-rounds").first()).toBeVisible();
+      await expect(page.getByTestId("round-status").first()).toContainText("nobody has closed it for 5 h.");
+      if (account) await expect(page.getByTestId("pay")).toBeVisible();
+      lengths[who] = await screens(page);
+      // Nothing that somebody has to know before a press is folded away for it.
+      await expect(page.getByText("Once it closes, nobody can take their part back.").filter({ visible: true })).not.toHaveCount(0);
+      if (account) await expect(page.getByTestId("guest-note")).toBeVisible();
+      else await expect(page.locator(".wallets")).toContainText("Its key is published on this site, so anyone can empty it");
+      await shot(page, `n2-length-${who.replace(/\W+/g, "-")}`);
+      await context.close();
+    }
+    console.log(`      /app at 1440 x 900, a ready round above a settled one: ${Object.entries(lengths).map(([who, l]) => `${who} ${l.toFixed(2)}`).join(", ")}`);
+    for (const [who, length] of Object.entries(lengths)) expect(length, who).toBeLessThanOrEqual(2.2);
+    await (await as(PAYER)).finishRound(); // later specs count on an open round without members
   });
 
   test("the app is about two screens long, with and without a wallet", async ({ page }) => {
