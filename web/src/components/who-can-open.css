@@ -1,0 +1,16 @@
+.who-can-open { display: grid; gap: 14px; margin-top: 14px; }
+.who-can-open table { width: 100%; border-collapse: collapse; }
+.who-can-open caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.who-can-open th { text-align: left; font-weight: 400; padding: 7px 12px 7px 0; }
+.who-can-open th span { color: var(--soft); font-size: 16px; }
+.who-can-open td { text-align: right; white-space: nowrap; vertical-align: top; padding: 7px 0; }
+.who-can-open tr { border-top: 1px solid var(--line); }
+.who-can-open .hint { margin-top: 6px; }
+.who-can-open code { overflow-wrap: anywhere; }
+.may-yes { color: var(--earn); }
+.may-unknown { color: var(--soft); }
+.who-ask { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.who-ask .field { flex: 1 1 220px; }
+.who-ask > :is(p, div) { flex: 1 0 100%; }
+.who-ask .who-wrong { color: var(--warn); }
+.who-line { display: flex; justify-content: space-between; gap: 12px; }

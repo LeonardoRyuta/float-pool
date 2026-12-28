@@ -8,6 +8,7 @@ import { LOCAL, shownDeployment, pc } from "../app/env";
 import { Pending } from "./Pending";
 import { NoAnswer } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
+import { WhoCanOpen } from "./WhoCanOpen";
 
 function Row({ row }: { row: CardRow }) {
   const venus = row.role === "venus";
@@ -41,6 +42,7 @@ export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose()
     queryKey: ["card", d?.pool, hash, Object.keys(labels).length],
     queryFn: () => explainTx(pc, d!, hash, labels),
     enabled: !!d,
+    placeholderData: (before) => (before?.hash === hash ? before : undefined), // names that load later do not empty the card
   });
   const rows = card.data?.rows ?? [];
   const main = rows.filter((r) => r.role !== "internal").sort((a, b) => Number(b.role === "venus") - Number(a.role === "venus"));
@@ -62,6 +64,7 @@ export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose()
       {card.data && (
         <>
           <ul className="rows">{main.map((r, i) => <Row key={i} row={r} />)}</ul>
+          {card.data.payment && !fixture && <WhoCanOpen hash={hash} payment={card.data.payment} />}
           {internal.length > 0 && (
             <>
               <button className="quiet" data-testid="explorer-internal" aria-expanded={open} onClick={() => setOpen(!open)}>
