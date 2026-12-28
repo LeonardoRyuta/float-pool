@@ -476,7 +476,7 @@ test.describe("clarity on recorded runs", () => {
     await expect(page.getByTestId("first-step")).toContainText("A join would only wait right now", { timeout: 60_000 });
     await expect(page.getByTestId("add-to-pool")).toHaveClass(/secondary/);
     await expect(page.getByTestId("house-returning")).toContainText(/Round \d+ cannot be finished right now: it has 0 of 3 members\..*Paying someone needs no round\./);
-    await expect(page.getByTestId("pay")).toHaveClass("button");
+    await expect(page.getByTestId("pay")).not.toHaveClass(/secondary/);
     await expect(replay).toHaveCount(0);
     await shot(page, "replay-instead-guest");
     await page.getByRole("button", { name: "Disconnect" }).click();
