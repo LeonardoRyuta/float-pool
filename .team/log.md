@@ -2108,3 +2108,12 @@ Not run: the full browser suite, golden path x3, a look at the deployed site. No
 - W6-6: the round's total stays on the replay; the consent sentence in the session sheet says so. W6-7: the sheet says an agent runs every command, and lists the other sentences to correct.
 
 Tests: core 59/59; `independent replay.spec clarity shell.spec ux truth` on chain 97, read only, 109 passed, 34 skipped; `independent` on the local build (no chain) 8 passed. With a simulated file put in `evidence/runs/` and the our-wallet filter off for the run (every real round so far is ours), the same specs passed, except one that failed because the copy reused round 43's number and passed once renumbered. File and edit removed. Not run: the full suite, the 29 `verify:run` calls again (the core test validates all 29 files).
+
+## W6 last fix round: the re-test at 8cd9917
+
+- W6-8: an outside run's public figures are allowed by kind of step (faucet, wrap, head count, the round's net, a name), whoever sent the transaction. A round a member finished can be recorded.
+- W6-9: the site loads `guest-wallets.json` with a glob again, so without the file it builds and runs; the core test reads it only if it is there, and a test keeps a static import out of `web/src`.
+- W6-11: an amount under any other public key, and a `team` or `role` that is not text, are refused.
+- W6-10, left as it is: a bad run file is hidden by the site and fails `verify:run` and the core test, not the build. Making the build fail means loading core's TypeScript in `web/vite.config.ts`, too much for a last round. The session sheet now says to look at the home line after the deploy.
+
+Tests: typecheck root, web, e2e; core 64/64; 29 of 29 `verify:run --observer`; `independent replay.spec clarity` on chain 97, read only, 92 passed, 14 skipped. Recorder copy with the "ours" refusal off, `--dry-run`: rounds 27 (a member finished), 43 and 46 pass. With the guest file moved away: `pnpm build` ok, home, replay and app load. Temporary files removed; nothing sent. Not run: the full suite (main's `ux.spec.ts:233` is being fixed elsewhere).
