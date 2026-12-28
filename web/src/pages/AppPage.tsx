@@ -182,7 +182,7 @@ export function AppPage() {
           <p className="warn" data-testid="no-gas-note">
             This wallet has no test BNB for gas.{" "}
             {LOCAL
-              ? "Use one of the funded test accounts of the local chain: the README says how."
+              ? "Use one of the funded test accounts of the local chain: docs/OPERATIONS.md says how."
               : <><a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get some from the faucet</a>.</>}
             {hasReplay && <>{" "}Or <span data-testid="replay-button"><a href="#/replay">watch a real round</a></span>.</>}
           </p>

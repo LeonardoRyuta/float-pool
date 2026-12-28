@@ -58,7 +58,7 @@ It matters because in a batch that only goes in or only goes out, the published 
 
 | Question | Answer | Check it |
 |---|---|---|
-| **Status** | BSC testnet only. Nobody has audited the code. No outside member has taken part in a round: every wallet in the recorded runs is ours | [LIMITS.md](docs/LIMITS.md#not-there-yet) |
+| **Status** | BSC testnet only. Nobody has audited the code. On 28 December 2026 every member of rounds 1 to 47 was a test wallet of ours. The guest wallets' keys are public, so the chain cannot show who used one | [LIMITS.md](docs/LIMITS.md#not-there-yet) |
 | **Zama** | | |
 | "Use case: Does confidentiality unlock something that wasn't possible before?" | As far as we know, yes, on BNB Chain: paying from a position in a public lending market without showing the amount or withdrawing first | [What is new](#what-is-new) |
 | "Would the application break if the data were public?" | Yes. It would still move money, but its one purpose would be gone: each amount would be readable, as in this payment of 80 U that we made in public for comparison | [the transaction](https://testnet.bscscan.com/tx/0xd7e94340e53e6fa4c4bb94b192b9838a732967ad3a5de3f9aba8f4e89f9baf8e) |
@@ -76,10 +76,10 @@ It matters because in a batch that only goes in or only goes out, the published 
 
 1. **Watch:** [the replay](https://leonardoryuta.github.io/float-pool/#/replay) fetches the transactions of our recorded runs from the chain and compares them with the files in this repository.
 2. **Do it:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet". It is a test wallet of ours, set up with test BNB, private dollars and a balance in the pool. Join with 100, or pay another guest wallet, which needs no round.
-3. **Try to finish the round.** It can be closed once it has three members; if two house wallets of ours sit in it, you are the third. "Finish this round" then sends the steps from your wallet. We cannot promise that it settles: that depends on Zama's network and on Venus. If it does not, see step 5 of [How it works](#how-it-works).
+3. **Try to finish the round.** It can be closed once it has three members. The page shows who sits in it; house wallets are ours, and they count. "Finish this round" then sends the steps from your wallet. We cannot promise that it settles: that depends on Zama's network and on Venus. If it does not, see step 5 of [How it works](#how-it-works).
 4. Open your balance, pay someone, or cash out. "What an outsider sees" is beside it.
 
-**Our keeper is not always on.** It closes and settles rounds and seats the two house wallets. We switched it off on 27 December 2026; it is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only in our own test sessions. While it is off, a new round needs two more people. [Its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml) shows whether it runs now, and [docs/OPERATIONS.md](docs/OPERATIONS.md#what-is-running-and-when-it-stops) what it does. In two recorded visits with the keeper on, the round settled 25 and 35 seconds after the join ([times](evidence/timings.md#two-visits-to-the-live-site)).
+**Our keeper is not always on.** It closes and settles rounds and seats the two house wallets. We switched it off on 27 December 2026; it is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only in our own test sessions. While it is off, nobody of ours seats the house in a new round, and a round needs three members. [Its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml) shows whether it runs now, and [docs/OPERATIONS.md](docs/OPERATIONS.md#what-is-running-and-when-it-stops) what it does. In two recorded visits with the keeper on, the round settled 25 and 35 seconds after the join ([times](evidence/timings.md#two-visits-to-the-live-site)).
 
 **The guest wallets are public on purpose.** Their three keys are in [`guest-wallets.json`](web/public/guest-wallets.json), on the site and here. They hold test funds only, anyone can empty them, and anyone can read what they hold. Never send real funds to them. You can also connect your own wallet with a little test BNB for gas.
 

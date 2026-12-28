@@ -24,13 +24,13 @@ What they build on, not ours:
 |---|---|
 | The Venus market vU ("Venus United Stables") | [`0x93969F17d4c1C7B22000eA26D5C2766E0f616D90`](https://testnet.bscscan.com/address/0x93969F17d4c1C7B22000eA26D5C2766E0f616D90) |
 | Its test dollar U ("United Stables"), a BEP-20 token | [`0x180Bc1a9843A65D4116e44886FD3558515a56A49`](https://testnet.bscscan.com/address/0x180Bc1a9843A65D4116e44886FD3558515a56A49) |
-| BNB Chain's public testnet nodes, asked first by the site and the scripts | `bsc-testnet-dataseed.bnbchain.org`, then the others in [`chains.ts`](../packages/core/src/chains.ts) |
+| BNB Chain's public testnet nodes, asked first by the site and the scripts | `bsc-testnet-dataseed.bnbchain.org`, then the others in [`chains.ts`](../packages/core/src/chains.ts); the site's last one, dRPC, is another operator's |
 
 ## What is running, and when it stops
 
 **The site does not depend on the keeper. The keeper runs only at times:** we switched it off on 27 December 2026. It is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only during the team's own test sessions. While it is off, visitors see the recorded rounds, can try to pay from a guest wallet, and can try to close and settle a round that has three members. Whether that works depends on Zama's and Venus's services. The site needs no change when the keeper goes on or off: it reads who is seated from the chain. Whether it runs now is on [its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml).
 
-| On | What it is | Turn it off |
+| Part | What it is | How to turn it off |
 |---|---|---|
 | The site | GitHub Pages, deployed by [`pages.yml`](../.github/workflows/pages.yml) on every push to `main` that changes it | `gh api -X DELETE repos/LeonardoRyuta/float-pool/pages` |
 | The keeper | [`keeper.yml`](../.github/workflows/keeper.yml): a GitHub Actions job, switched on only for the times above. While on, it looks at the pool every 15 seconds for 5 h 50 min, and when it ends it starts the next one. It signs with three test wallets, kept as Actions secrets. The deployer's key is not among them | `gh variable set KEEPER_APPROVED --body false`; the running job ends within 5 h 50 min and nothing follows. At once: `gh workflow disable keeper.yml && gh run list -w keeper.yml --json databaseId,status -q '.[] \| select(.status!="completed").databaseId' \| xargs -n1 gh run cancel` |

@@ -296,7 +296,7 @@ const funded: CapacityInput = {
   gasPrice: 100_000_000n,
 };
 
-test("a visit costs our wallets about 0.0017 test BNB at 0.1 gwei, as the README says", () => {
+test("a visit costs our wallets about 0.0017 test BNB at 0.1 gwei, as docs/OPERATIONS.md says", () => {
   const total = (VISIT_GAS.guest + VISIT_GAS.house + VISIT_GAS.keeper) * funded.gasPrice;
   assert.ok(total > bnb("0.0016") && total < bnb("0.0018"), String(total));
 });
