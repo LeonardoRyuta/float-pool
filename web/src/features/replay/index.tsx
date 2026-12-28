@@ -47,11 +47,11 @@ function Run({ replay, told }: { replay: Replay; told: boolean }) {
     <>
       <h2 className="run-title">{told ? `The evidence for part 2: ${titleOf(run)}` : titleOf(run)}</h2>
       {!told && resultOf(run) && <p className="run-result" data-testid="run-result">{resultOf(run)}</p>}
-      {!told && storyOf(run) && <p className="run-story" data-testid="run-story">{storyOf(run)}</p>}
+      {(!told || outsiders) && storyOf(run) && (
+        <p className="run-story" data-testid="run-story">{outsiders ? <span data-testid="outsiders-label">{storyOf(run)}</span> : storyOf(run)}</p>
+      )}
       <p>
-        {outsiders
-          ? <span data-testid="outsiders-label">The members are people we asked. We sent them test BNB. We do not know their amounts.</span>
-          : <span data-testid="ours-label">All wallets in this run are ours (test wallets).</span>} Recorded {run.startedAt.slice(0, 10)} on{" "}
+        {!outsiders && <><span data-testid="ours-label">All wallets in this run are ours (test wallets).</span>{" "}</>}Recorded {run.startedAt.slice(0, 10)} on{" "}
         {fixture ? "no chain: invented test data" : "BSC testnet"}.
       </p>
       {run.notes && <p className="step-note">{plainWords(run.notes)}</p>}

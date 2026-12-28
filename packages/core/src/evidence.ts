@@ -55,6 +55,47 @@ export type EvidenceRun = {
   notes?: string;
 };
 
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const DIGITS = /^\d+$/;
+/** A figure of money in free text: "123.45", "80 U". */
+const FIGURE = /\d\.\d\d|\d\s*(U|dollars?)\b/;
+const isText = (x: unknown) => typeof x === "string";
+const isObject = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
+const texts = (x: unknown) => isObject(x) && Object.values(x as object).every(isText);
+
+/**
+ * A run with wallets that are not ours, or one named as the session with outside testers, is read as a round of people we
+ * asked whose amounts we do not know. It is refused if the file says anything else. Whether such a wallet is in fact one
+ * of ours is `oursAmongOthers`: that needs the lists of our wallets.
+ */
+function outsideProblems(run: EvidenceRun): string[] {
+  if (!run.name.startsWith("independent-") && run.wallets.every((w) => w.ours)) return [];
+  const bad: string[] = [];
+  const others = run.wallets.filter((w) => !w.ours);
+  const addresses = new Set(others.map((w) => w.address.toLowerCase()));
+  const labels = new Set(others.map((w) => w.label));
+  if (!run.rounds.length) bad.push("a run of outside wallets needs its round");
+  for (const r of run.rounds)
+    if (r.members.length < 3 || !r.members.every((m) => addresses.has(m.toLowerCase())))
+      bad.push(`round ${r.id}: at least three members are needed, none of them marked ours`);
+  for (const s of run.steps) {
+    // A faucet and a wrap move public dollars; every other amount of theirs, or of a join, exit or payment, we cannot know.
+    const amounts = Object.keys(s.public).filter((k) => /(Dollar|Share)Units$/.test(k));
+    const theirs = labels.has(s.actor) && s.kind !== "faucet" && s.kind !== "wrap";
+    if (amounts.some((k) => theirs || /^(join|exit|pay|paid)DollarUnits$/.test(k)))
+      bad.push(`step ${s.n}: an amount we do not know is in its public figures`);
+  }
+  const said = [run.title, run.notes, ...run.steps.map((s) => s.note), ...run.checks.flatMap((c) => [c.name, c.detail])];
+  if (said.some((text) => text !== undefined && FIGURE.test(text))) bad.push("a run of outside wallets must not name an amount in its notes");
+  return bad;
+}
+
+/** The wallets a run says are not ours that are on a list of ours, by address. Empty for a file that can be believed. */
+export function oursAmongOthers(run: EvidenceRun, ours: Iterable<string>): string[] {
+  const known = new Set([...ours].map((a) => a.toLowerCase()));
+  return run.wallets.filter((w) => !w.ours && known.has(w.address.toLowerCase())).map((w) => `${w.label} (${w.address})`);
+}
+
 /** The problems with a run file; empty when it follows the schema. */
 export function validateRun(x: unknown): string[] {
   const run = x as Partial<EvidenceRun>;
@@ -64,10 +105,19 @@ export function validateRun(x: unknown): string[] {
   if (run.chainId !== 97) bad.push("chainId must be 97");
   if (run.simulated !== false) bad.push("simulated must be false");
   for (const key of ["name", "title", "startedAt", "finishedAt"] as const) if (typeof run[key] !== "string") bad.push(`${key} is missing`);
-  if (!run.deployment?.pool) bad.push("deployment is missing");
-  for (const key of ["wallets", "steps", "rounds", "checks"] as const) if (!Array.isArray(run[key])) return [...bad, `${key} must be a list`];
+  if (!isText(run.deployment?.pool)) bad.push("deployment is missing");
+  if (run.notes !== undefined && !isText(run.notes)) bad.push("notes must be text");
+  // The site reads these without looking twice: an entry that is not what it should be would blank the page.
+  for (const key of ["wallets", "steps", "rounds", "checks"] as const) {
+    if (!Array.isArray(run[key])) return [...bad, `${key} must be a list`];
+    if (!(run[key] as unknown[]).every(isObject)) return [...bad, `${key} has an entry that is not an object`];
+  }
   const labels = new Set(run.wallets!.map((w) => w.label));
-  for (const w of run.wallets!) if (typeof w.ours !== "boolean") bad.push(`wallet ${w.label} must say whether it is ours`);
+  for (const w of run.wallets!) {
+    if (!isText(w.label)) bad.push("a wallet has no label");
+    if (!isText(w.address) || !ADDRESS.test(w.address)) bad.push(`wallet ${w.label} has no address`);
+    if (typeof w.ours !== "boolean") bad.push(`wallet ${w.label} must say whether it is ours`);
+  }
   const others = new Set(run.wallets!.filter((w) => w.ours === false).map((w) => w.label));
   run.steps!.forEach((s, i) => {
     const at = `step ${i + 1}`;
@@ -77,9 +127,19 @@ export function validateRun(x: unknown): string[] {
     if (s.expectStatus !== "success" && s.expectStatus !== "reverted") bad.push(`${at}: expectStatus`);
     if (s.tx !== undefined && !/^0x[0-9a-fA-F]{64}$/.test(s.tx)) bad.push(`${at}: tx is not a hash`);
     if (!s.public || !Array.isArray(s.hidden)) bad.push(`${at}: public and hidden are required`);
+    else if (!texts(s.public) || !s.hidden.every(isText)) bad.push(`${at}: public and hidden hold text`);
+    if (s.disclosedByUs !== undefined && !texts(s.disclosedByUs)) bad.push(`${at}: disclosedByUs holds text`);
+    if (s.note !== undefined && !isText(s.note)) bad.push(`${at}: note must be text`);
     if (s.disclosedByUs && others.has(s.actor)) bad.push(`${at}: ${s.actor} is not ours, so we have no amount to disclose`);
   });
-  return bad;
+  run.rounds!.forEach((r, i) => {
+    const at = `round entry ${i + 1}`;
+    if (!Number.isInteger(r.id)) bad.push(`${at}: id`);
+    if (!Array.isArray(r.members) || !r.members.every((m) => isText(m) && ADDRESS.test(m))) bad.push(`${at}: members must be addresses`);
+    if (!DIGITS.test(String(r.net)) || (r.venusAmountRaw !== undefined && !DIGITS.test(String(r.venusAmountRaw)))) bad.push(`${at}: net and venusAmountRaw are whole numbers`);
+  });
+  for (const c of run.checks!) if (!isText(c.name) || !isText(c.detail)) bad.push("a check needs a name and a detail");
+  return bad.length ? bad : outsideProblems(run as EvidenceRun);
 }
 
 type NewStep = Omit<EvidenceStep, "n" | "at" | "expectStatus" | "public" | "hidden"> &

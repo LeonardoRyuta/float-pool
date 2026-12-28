@@ -13,7 +13,7 @@ export { cardFromReceipt, explainTx, type CardRow, type ExplorerCard, type Seale
 export { actions, type ActionContext, type Net, type Sent } from "./actions.js";
 export type { ZamaClient } from "./zama.js";
 export {
-  startRun, validateRun, verifyRun, STEP_KINDS,
+  oursAmongOthers, startRun, validateRun, verifyRun, STEP_KINDS,
   type EvidenceCheck, type EvidenceRound, type EvidenceRun, type EvidenceStep, type EvidenceWallet, type Recorder, type StepKind, type StepResult,
 } from "./evidence.js";
 export { revealRisk, type RevealRisk } from "./reveal.js";

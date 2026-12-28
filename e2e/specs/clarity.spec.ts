@@ -377,7 +377,7 @@ test.describe("clarity on recorded runs", () => {
     expect(await page.getByTestId("story-result").evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), "in the first screen").toBe(true);
     await expect(page.getByTestId("replay-step").first()).toBeHidden();
     await expect(page.getByTestId("replay-tally")).toContainText("0 contradict");
-    await expect(page.getByTestId("replay-run").filter({ visible: true })).toHaveCount(runs.filter((r) => /^(netted|held|rescue)-/.test(r.name)).length);
+    await expect(page.getByTestId("replay-run").filter({ visible: true })).toHaveCount(runs.filter((r) => /^(netted|held|rescue|independent)-/.test(r.name)).length);
     await page.getByTestId("story-2").getByRole("button", { name: "What the explorer shows" }).click();
     await expect(page.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
   });
@@ -406,7 +406,9 @@ test.describe("clarity on recorded runs", () => {
 
   test("home says whose wallets are on it before anything is opened", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("ours-label")).toHaveText("All wallets on this screen are ours (test wallets).");
+    // With the outside testers' round recorded, home speaks of people who are not us, so it claims only the named wallets.
+    const outside = runs.some((r) => r.name === "independent-01");
+    await expect(page.getByTestId("ours-label")).toHaveText(outside ? "Wallets with a name are ours (test wallets)." : "All wallets on this screen are ours (test wallets).");
     await expect(page.getByTestId("net-line")).toContainText("four test wallets of ours in one round. Three put in 300.00 U, one took out 80.00");
   });
 

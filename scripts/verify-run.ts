@@ -3,10 +3,11 @@
 // implies for each hidden amount, and fails if one is pinned exactly without the run saying that was intended.
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { abis, formatDollars, readRound, verifyRun, type EvidenceRun, type PublicRound } from "@float/core";
+import { abis, formatDollars, oursAmongOthers, readRound, verifyRun, type EvidenceRun, type PublicRound } from "@float/core";
 import { erc20Abi, parseEventLogs, zeroAddress } from "viem";
 import { args, env, fail, finish, LOCAL, problems, recordedRuns, ROOT, say, start } from "./lib/common.js";
 import { impliedBy, observe } from "./lib/observer.js";
+import { guestWallets } from "../keeper/guestfile.js";
 
 /**
  * Core's check expects Venus to move redeemed vU to the market's own address (not yet seen on chain 97); the mock burns
@@ -32,6 +33,14 @@ const run = JSON.parse(readFileSync(path, "utf8")) as EvidenceRun;
 if (LOCAL !== (Number(run.chainId) === 31337)) fail(LOCAL ? "this run is not from the local mock chain: drop --local" : "this file is from the local mock chain, not evidence: add --local");
 const bad = problems(run);
 if (bad.length) fail(`not a valid run file: ${bad.join("; ")}`);
+// A wallet the file calls somebody else's must be on no list of ours: the site calls such wallets people we asked.
+if (run.wallets.some((w) => !w.ours)) {
+  const casts = JSON.parse(readFileSync(join(ROOT, "evidence", "casts.json"), "utf8")) as { labels: Record<string, unknown> };
+  const listed = [...env.fixedWallets(), ...guestWallets()].map((w) => w.address as string);
+  const inRuns = recordedRuns().flatMap((r) => r.wallets.filter((w) => w.ours).map((w) => w.address));
+  const clash = oursAmongOthers(run, [...listed, ...Object.keys(casts.labels), ...inRuns]);
+  if (clash.length) fail(`not a valid run file: ${clash.join(", ")} is marked as not ours and is a wallet of ours`);
+}
 
 let failed = false;
 const line = (ok: boolean, text: string) => {
@@ -92,7 +101,8 @@ if (observer) {
   const house = env.fixedWallets().filter((w) => w.name.startsWith("house")).map((w) => w.address);
   const found = observe(run, history, rounds, house);
   if (!found.length) {
-    say("  no payment, join or leave in this run. About its wallets:");
+    const some = run.steps.some((s) => s.kind === "pay" || s.kind === "join" || s.kind === "leave");
+    say(`  ${some ? "no amount of ours to test against in this run" : "no payment, join or leave in this run"}. About its wallets:`);
     const known = impliedBy(run, history, rounds, house);
     for (const i of known) say(`      ${run.wallets.find((w) => w.address === i.subject)?.label ?? "the round"}: ${i.text}`);
     if (!known.length) say("      nothing");

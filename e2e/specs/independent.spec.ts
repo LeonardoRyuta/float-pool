@@ -4,9 +4,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { EvidenceRun } from "@float/core";
-import { expect, isRpc, test } from "../fixtures";
+import { expect, isRpc, LOCAL, test } from "../fixtures";
 
-const RECORDED = existsSync(new URL("../../evidence/runs/independent-01.json", import.meta.url));
+const FILE = new URL("../../evidence/runs/independent-01.json", import.meta.url);
+/** The site under test holds the recorded file. The local mock build bundles no run. */
+const RECORDED = !LOCAL && existsSync(FILE);
 const SAID = "The members are people we asked. We sent them test BNB. We do not know their amounts.";
 const netted: EvidenceRun = JSON.parse(readFileSync(new URL("../fixtures/replay/netted.json", import.meta.url), "utf8"));
 
@@ -73,11 +75,40 @@ test.describe("outside round: with an invented run file", () => {
     await expect(page.locator(".runs > .run-list").getByTestId("replay-run").filter({ hasText: "A round of people we asked" })).toBeVisible();
   });
 
-  test("home says nothing when a member of the round is marked ours", async ({ page }) => {
-    const run = invented();
-    run.wallets[0]!.ours = true;
-    await open(page, "/#/", run);
-    await expect(page.getByTestId("headline")).toBeVisible();
-    await expect(page.getByTestId("outside-line")).toHaveCount(0);
+  const HOUSE_1 = "0x1f799d91eA6A98201251d89E477F861026c4063d";
+  const BAD: [string, (run: EvidenceRun) => void][] = [
+    ["a member of the round is marked ours", (r) => void (r.wallets[0]!.ours = true)],
+    ["a member is a house wallet of ours", (r) => { r.wallets[0]!.address = HOUSE_1; r.rounds[0]!.members[0] = HOUSE_1; }],
+    ["the round has two members", (r) => void r.rounds[0]!.members.pop()],
+    ["a round entry has no members", (r) => void (r.rounds = [{ id: 2 } as never])],
+    ["a wallet has no address", (r) => void delete (r.wallets[0] as { address?: string }).address],
+  ];
+  for (const [what, change] of BAD)
+    test(`a file in which ${what} is not shown, and no page goes blank`, async ({ page }) => {
+      const run = invented();
+      change(run);
+      await open(page, "/#/", run);
+      await expect(page.getByTestId("headline")).toBeVisible();
+      await expect(page.getByTestId("outside-line")).toHaveCount(0);
+      await open(page, "/#/replay");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.locator("body")).not.toContainText("people we asked");
+    });
+});
+
+test.describe("outside round: with its run file", () => {
+  test.skip(!RECORDED, "independent-01.json is not recorded, or this build bundles no run");
+
+  test("home and the replay show the recorded round, with no label of ours and no amount of theirs", async ({ page }) => {
+    const run: EvidenceRun = JSON.parse(readFileSync(FILE, "utf8"));
+    await open(page, "/#/");
+    const line = page.getByTestId("outside-line");
+    await expect(line).toContainText(`${run.rounds[0]!.members.length} members, people we asked.`);
+    await expect(line).not.toContainText(/\bours\b|\d\.\d\d|Fixture/);
+    await line.getByRole("link", { name: "Check the round against the chain" }).click();
+    await expect(page.getByTestId("outsiders-label")).toHaveText(SAID);
+    await expect(page.getByTestId("replay-step")).toHaveCount(run.steps.length);
+    await expect(page.getByTestId("ours-label")).toHaveCount(0);
+    await expect(page.getByTestId("replay-disclosed-toggle")).toHaveCount(0);
   });
 });

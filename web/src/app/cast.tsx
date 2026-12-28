@@ -1,17 +1,26 @@
 // Who is who. These names and amounts are ours, never chain data: recorded runs bundled with the site, the fixed
 // wallets, the published guest wallets, and (for a freshly staged cast) sessionStorage["float.cast"].
-import { castFromRuns, positionFromRun, validateRun, type Address, type CastInfo, type EvidenceRun } from "@float/core";
+import { castFromRuns, oursAmongOthers, positionFromRun, validateRun, type Address, type CastInfo, type EvidenceRun } from "@float/core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAddress } from "viem";
 import casts from "../../../evidence/casts.json";
 import fixedWallets from "../../../evidence/wallets.json";
+import guestFile from "../../public/guest-wallets.json";
 import localHouse from "../../../tools/local-house.json";
 import { captureMode, LOCAL, shownDeployment } from "./env";
 import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
+const valid = Object.values(files).filter((run) => validateRun(run).length === 0) as EvidenceRun[];
+const OUR_ADDRESSES = [
+  ...[...fixedWallets, ...guestFile].map((w) => w.address),
+  ...Object.keys(casts.labels),
+  ...valid.flatMap((run) => run.wallets.filter((w) => w.ours).map((w) => w.address)),
+];
+/** A run file the site may show: it follows the schema, and no wallet it calls somebody else's is one of ours. */
+export const usableRun = (run: unknown) => validateRun(run).length === 0 && oursAmongOthers(run as EvidenceRun, OUR_ADDRESSES).length === 0;
 /** Recorded on BSC testnet, so the local mock build, which cannot check them against its chain, shows none. */
-export const bundledRuns = (LOCAL ? [] : Object.values(files).filter((run) => validateRun(run).length === 0)) as EvidenceRun[];
+export const bundledRuns = LOCAL ? [] : valid.filter(usableRun);
 
 /**
  * The netted round that the home page and the replay lead with. It has four members: in a round of three, a joiner who paid

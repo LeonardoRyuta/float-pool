@@ -3,8 +3,8 @@
 // Real runs are the files in evidence/runs/, bundled at build time (app/cast.tsx); only scripts that sent the
 // transactions on chain 97 write there. Test fixtures arrive only through sessionStorage, set by the e2e harness, and
 // every screen that shows one says it is not a real run.
-import { formatDollars, RAW_PER_DOLLAR_UNIT, validateRun, type Address, type EvidenceRun, type StepKind } from "@float/core";
-import { bundledRuns } from "../../app/cast";
+import { formatDollars, RAW_PER_DOLLAR_UNIT, type Address, type EvidenceRun, type StepKind } from "@float/core";
+import { bundledRuns, usableRun } from "../../app/cast";
 
 export const FIXTURE_KEY = "float.replayFixtures";
 export const FIXTURE_LABEL = "Fixture, not a real run";
@@ -15,7 +15,7 @@ export type Replay = { run: EvidenceRun; fixture: boolean };
 function fixtureRuns(): EvidenceRun[] {
   try {
     const list = JSON.parse(sessionStorage.getItem(FIXTURE_KEY) ?? "[]") as object[];
-    return list.filter((run) => validateRun({ ...run, simulated: false }).length === 0) as EvidenceRun[];
+    return list.filter((run) => usableRun({ ...run, simulated: false })) as EvidenceRun[];
   } catch {
     return [];
   }
@@ -94,6 +94,9 @@ export function detailsOf(run: EvidenceRun): string {
     .filter(Boolean).join(" · ");
 }
 
+/** All that is known about the members of a run with wallets that are not ours. It stands where the story does. */
+export const OUTSIDE_STORY = "The members are people we asked. We sent them test BNB. We do not know their amounts.";
+
 /** What happened, in one line. No figure is written here: those come from the run file, below. */
 const STORIES: Record<string, string> = {
   proof: "Three wallets of ours add dollars in one round. Then one of them pays another, sealed.",
@@ -107,7 +110,7 @@ const STORIES: Record<string, string> = {
   guest: "One visitor, nobody else acting: a guest wallet joins beside our two house wallets, and the hosted keeper finishes the round. The visitor finishes the next one, to leave, and cashes out.",
   plain: "The same payment without Float: every amount can be read by anyone.",
 };
-export const storyOf = (run: EvidenceRun): string | undefined => STORIES[kindOf(run)];
+export const storyOf = (run: EvidenceRun): string | undefined => (hasOutsiders(run) ? OUTSIDE_STORY : STORIES[kindOf(run)]);
 
 /** The outcome, from the run's own public figures. The steps below it are checked against the chain. */
 export function resultOf(run: EvidenceRun): string | undefined {
