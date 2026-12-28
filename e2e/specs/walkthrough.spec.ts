@@ -242,7 +242,7 @@ test.describe("walkthrough", () => {
     await pc.request({ method: "evm_increaseTime", params: [125] } as never);
     await pc.request({ method: "evm_mine", params: [] } as never);
     await expect(round.getByTestId("rescue-round")).toBeVisible();
-    await shot(page, "Edge rescue", "past-the-deadline", "Opens the rescue demo pool; three joined, someone closed the round, nobody settled it for two minutes", [page.getByTestId("rescue-demo-note"), round.locator(".warn"), round.getByTestId("rescue-round")]);
+    await shot(page, "Edge rescue", "past-the-deadline", "Opens the rescue demo pool; three joined, someone closed the round, nobody settled it for two minutes", [page.getByTestId("rescue-demo-note"), page.getByTestId("next-step").getByTestId("round-status"), round.getByTestId("rescue-round")]);
     await round.getByTestId("rescue-round").click();
     await expect(round.getByTestId("round-state")).toHaveText("rescued");
     expect((await readRound(pc, demo, id)).rescued).toBe(true);
