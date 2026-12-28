@@ -1828,3 +1828,27 @@ The page claims no cause that it cannot read. This replaces the 0.1 row above, b
 - Neither on the rescue demo pool, nor while the notice says that the keeper has no test BNB.
 
 docs/STATES.md: the exception is gone, two rows for a closed round are new. Checks: scripts 37 passed; `VITE_FLOAT_CHAIN=local pnpm e2e clarity states` on a fresh local chain 17 passed, 0 failed (the rest skipped: chain 97 only); typecheck; `pnpm build`; check-dist OK. The full local suite and the look at BSC testnet were not repeated. No transaction on any public chain.
+
+### IMP-0c: QA's findings on `imp0` (28 December 2026)
+
+These sentences replace those of IMP-0b above.
+
+| Finding | Status | Now |
+|---|---|---|
+| F1 (P0) a closed round was promised to be finishable | FIXED | After 30 minutes: "It closed 40 min ago and is not settled. Do not wait for our keeper: anyone can try to finish it. Once it is settled, everyone in it can be paid out. If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back." Before that "Anyone can try to finish it. ...", in the first minute "Whoever closed it may go on and try to settle it; anyone else can try as well." Headlines: "Round 46 is closed. Next: try to finish it." and "Round 46 is closed and not finished yet." |
+| F1, the sweep | FIXED | The keeper "usually tries too"; "You are in the round, sealed. Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in."; the out-of-gas notice; "at any time" for taking a part back is now "until it closes". Read and left as true: the texts on safety, limits and "what is new", the README and the refused, late and settled states |
+| F2 (P1) Back twice, then a reload, made the tab private | FIXED | A reload counts as no choice in a direct tab, and Back inside one document drops the parameter as well. A typed or clicked `?route=nym` still turns it on. docs/NYM.md section 2, item 4 |
+| F3 (P1) a ready round did not say what closing risks | FIXED | Added to every ready round: "Once it closes, nobody can take their part back. If it is then not settled within one hour, anyone can press Rescue and every member gets their exact amount back." The time is the pool's own `rescueDelay` |
+| F4 (P2) "ready for 7 h" after 6 h 34 min | FIXED | Minutes, hours and days are rounded down |
+| F5 (P2) the grep for "ever decrypted" is not empty | NOT CHANGED | It finds this log, which is only added to, and two tests that forbid the phrase. No page, README or script has it |
+
+Tests: `status.test.ts` checks every cell of docs/STATES.md for such a promise, for the way out, and for the warning before a close. `states.spec` drives an onlooker 35 minutes into a settlement that Venus refuses. `private-network.spec` has QA's steps; it fails with the previous `index.html`. Not driven in a browser: silence of Zama's network on a closed round (the page has the same sentence there, because the chain shows no difference) and the browser's back/forward cache.
+
+| Command | Result |
+|---|---|
+| `VITE_FLOAT_CHAIN=local pnpm e2e` on a fresh local chain | 99 passed, 89 skipped, 0 failed |
+| `pnpm e2e private-network clarity states shell ux` on chain 97, read only | 68 passed, 27 skipped, 0 failed |
+| `node --import tsx --test scripts/test/*.test.ts` | 39 passed. The run straight after the local suite had 1 failure: `demo:stage` refuses to start within a minute of a local keeper's pass. Run again alone, all passed |
+| typecheck, `pnpm build`, check-dist, check:commits | OK |
+
+No transaction on any public chain; round 47 is untouched. Nothing installed.
