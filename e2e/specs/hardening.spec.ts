@@ -315,6 +315,7 @@ test.describe("hardening", () => {
     await addToPool(page, "13.00");
     await expect(now).toContainText("Finish the round");
     await expect(page.getByTestId("nothing-to-finish")).toHaveCount(0);
+    await (await as(PAYER)).finishRound(); // later specs count on an open round without members
   });
 
   test("rescue button: on the short-delay demo pool, which the page names as such", async ({ page }) => {
