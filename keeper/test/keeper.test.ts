@@ -301,6 +301,39 @@ test("a visit costs our wallets about 0.0017 test BNB at 0.1 gwei, as the README
   assert.ok(total > bnb("0.0016") && total < bnb("0.0018"), String(total));
 });
 
+test("the worked example in docs/NUMBERS.md is what the code computes", () => {
+  const doc = readFileSync(new URL("../../docs/NUMBERS.md", import.meta.url), "utf8");
+  const section = doc.slice(doc.indexOf("## Visitor capacity"), doc.indexOf("## Waiting times"));
+  const found = (pattern: RegExp) => {
+    const match = pattern.exec(section);
+    assert.ok(match, `docs/NUMBERS.md no longer says ${pattern}`);
+    return match.slice(1);
+  };
+  const gas = (who: string) => BigInt(found(new RegExp(`\\| ${who}[^\\n]*\\| ([\\d,]+) \\| [\\d.]+ \\|`))[0]!.replaceAll(",", ""));
+  assert.deepEqual({ guest: gas("Guest wallet"), house: gas("House wallets"), keeper: gas("Keeper") }, { ...VISIT_GAS });
+
+  const read = found(/keeper ([\d.]+), house wallets ([\d.]+) and ([\d.]+), guest wallets ([\d.]+), ([\d.]+) and ([\d.]+)\./).map(bnb);
+  const [keeper, house, guests] = [read[0]!, read.slice(1, 3), read.slice(3)];
+  const rows = [...section.matchAll(/^\|[^\n]*\| \**(\d+)\** \| \**(\d+)\** \|\r?$/gm)];
+  assert.equal(rows.length, 6);
+  const columns = [{ keeper, dailyCap: bnb("0.005") }, { keeper: bnb("0.04"), dailyCap: bnb("0.02") }];
+  columns.forEach((c, i) => {
+    const computed = visitCapacity({ ...c, house, guests, gasPrice: funded.gasPrice });
+    assert.deepEqual(computed.limits.map((l) => l.visits), rows.map((r) => Number(r[i + 1])), `column ${i + 1}`);
+  });
+
+  // By hand, as a reader would: the first row's condition with the document's own R.
+  const r = bnb(found(/R = ([\d.]+) is what the keeper keeps back/)[0]!);
+  const over = (need: bigint, have: bigint) => (need > have ? need - have : 0n);
+  const sum = (all: bigint[]) => all.reduce((a, b) => a + b, 0n);
+  const fits = (n: bigint) =>
+    n * VISIT_GAS.keeper * funded.gasPrice + over(n * VISIT_GAS.house * funded.gasPrice, sum(house)) + over(n * VISIT_GAS.guest * funded.gasPrice, sum(guests)) <= keeper - r;
+  const stated = BigInt(rows[0]![1]!);
+  assert.ok(fits(stated) && !fits(stated + 1n), `by hand, R = ${r} does not give ${stated}`);
+  const exact = levels(PER_ROUND.keeper, funded.gasPrice).low;
+  assert.ok(r - exact < bnb("0.000005") && exact - r < bnb("0.000005"), `R is ${exact}, the document says ${r}`);
+});
+
 test("funded, with the cap at 0.02: 20 visits or more", () => {
   const c = visitCapacity(funded);
   assert.ok(c.visits >= VISITS_WANTED && c.ok, JSON.stringify(c.limits));

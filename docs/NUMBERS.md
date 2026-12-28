@@ -120,7 +120,9 @@ How many guest visits one day allows, and what stops the next one: `pnpm health`
 | Keeper (k) | two rounds of close, settle, three claims, 2 x 3,524,000; two transfers, 42,000; one wrap, 407,000 | 7,497,000 | 0.000750 |
 | **One visit** | | **17,395,000** | **0.00174** |
 
-K, H and G are what the keeper, both house wallets and the three guest wallets hold; C is `KEEPER_TOPUP_DAILY_CAP`, never more than 0.02; R = 0.00176 is what the keeper keeps back for its own gas (four rounds with a quarter to spare). For n visits the keeper has to hand the house max(0, n x h - H) and the guests max(0, n x g - G). Each limit is the largest n that satisfies it, and the lowest limit is the answer:
+K, H and G are what the keeper, both house wallets and the three guest wallets hold; C is `KEEPER_TOPUP_DAILY_CAP`, never more than 0.02; R = 0.00201 is what the keeper keeps back for its own gas, as when it refills the house: four rounds of its largest kind, with four claims (4,023,000 gas each), and a quarter to spare. For n visits the keeper has to hand the house max(0, n x h - H) and the guests max(0, n x g - G). Each limit is the largest n that satisfies it, and the lowest limit is the answer:
+
+The balances read on 28 December 2026: keeper 0.0093430, house wallets 0.0029296 and 0.0021994, guest wallets 0.0007802, 0.0003745 and 0.0005995.
 
 | Limit | Condition | 28 December: K 0.0093, H 0.0051, G 0.0018, C 0.005 | Filled: K 0.04, same H and G, C 0.02 |
 |---|---|---:|---:|
