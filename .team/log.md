@@ -1861,7 +1861,7 @@ Run on chain 97, reads only: `pnpm health` -> "guest visits today's state allows
 | Check | Result |
 |---|---|
 | keeper tests | 23 passed |
-| scripts tests that need no chain (all but `stage.test.ts`) | 30 passed |
+| scripts tests that need no chain (all but `stage.test.ts`), after rebasing on the fix list (9e43c6c) | 35 passed |
 | `tsc -p tsconfig.json`, `pnpm build` | OK |
 
 Not run: `stage.test.ts`, core tests, browser suites (no local chain allowed while another agent used the machine). No transaction, no variable changed.
