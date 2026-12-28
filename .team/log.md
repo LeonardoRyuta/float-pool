@@ -1948,3 +1948,38 @@ Not run: the local mock chain and everything on it (another builder held port 85
 New tests: both pages at 1366 and 390 px, without a wallet: cards side by side, no sideways scroll, Eli's card opens his transaction with "Venus: 140.00 U withdrawn", Ben's opens his with no amount in it; both cards with every node blocked; the button, its place, the wallet chooser behind it, and its other wording. The face-cam box is clear on home and `/replay` (`shell.spec`); with Eli's card open the card starts at y = 320 on both.
 
 Not done here: the look at the deployed site (it needs the merge), and golden path x3 as a run of its own. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
+
+## W4. "Who can open this?" (improve cycle 1, 28 December 2026, branch `w4`)
+
+Built: a button on the explorer card of a sealed payment. It asks Zama's access list (`persistAllowed` and `isAllowedForDecryption`, contract 0x9Ada…ac36) about that amount for the payer, the payee, the contract that holds the amount, one member with no part in the payment, our keeper, our deployer, anyone, and any address typed in. `readAccessList` in `acl.ts` puts all of it into one Multicall3 request, so every answer is from one block, which the panel names with its time. If anything is missing the whole reading fails: "no answer", never "no". `explainTx` returns the handle (`payment`) only for a transaction that is one sealed payment.
+
+**First hour, by a script with plain `eth_call`, before anything was built:** the home page's payment (`staged-01`, 0x8eb8f0a4…, handle 0x4f0ba646…): Ana yes, Ben yes, pool balance contract yes; Cy, Dee, Eli, pool, keeper, deployer, both house wallets no; public no. The other 12 recorded payments follow the same rule: payer, payee and contract only. So the panel can be shown.
+
+Limits, said in the panel: we hold Ana's and Ben's keys (for a guest wallet: its key is published); the list does not cover what can be worked out from public figures, or a wallet that somebody on it lets read for them (Zama's contract allows such a delegation; the panel does not ask about it).
+
+Where this differs from the package:
+- For a payment that is in none of our recordings, "another member" is a house wallet, named as ours.
+- The mock build shows no keeper and no deployer: their addresses are known for BSC testnet only.
+- No sentence is about a round, so `status.ts` and `docs/STATES.md` are unchanged.
+- `private-network.spec.ts` is W2's. It was changed only after W2 was merged, by the one step that puts this read into the real mixnet run, as the tech lead asked. Against a site without this branch that step fails.
+
+Fixed on the way, in `ExplorerCard.tsx`: the card was emptied for a moment when the names of the guest wallets loaded after it, which closed the panel.
+
+**P2 from QA 0 (R2), "Finish" while Zama is silent keeps Rescue disabled: found by reading the code, not fixed, not W4's files.** `finishRound` (`features/round/finish.ts`) waits in `firstOf(decryptNet, …)`, which ends early only when the round is settled, not when Rescue opens. Meanwhile `next.tsx` has `disabled={!!task}`. The tries stop after `PATIENCE_MS` (3 min, `session.ts`), repeated once or so by `decryptNet` in core (3 min), so usually it frees itself after some minutes; but one request that is never answered has no limit of its own, and then only a reload helps. Suggested fix, about 30 minutes with a test: let the watcher in `firstOf` also resolve to null when `rescueOpen` is true; `finishRound` then goes on to its Rescue part by itself.
+
+### Checks
+
+| Command | Result |
+|---|---|
+| core tests, after rebasing on W2 and W3 | 55 passed |
+| `pnpm test`; scripts, keeper tests (before the rebase) | 34; 39, 24 passed |
+| `pnpm build`, check-dist, check:commits, typecheck of root, web, e2e (after the rebase) | OK |
+| `VITE_FLOAT_CHAIN=local pnpm e2e` on a fresh local chain, before the rebase | 100 passed, 96 skipped, 0 failed |
+| the same on another fresh local chain, after the rebase | 99 passed, 102 skipped, **1 failed**: `actions` "slow state" read 119 s of block time where it wants at least 120. W4 does not touch that path; the page counts by its own clock and the test by the last block |
+| `VITE_FLOAT_CHAIN=local pnpm e2e actions who-can-open`, after it, same chain | 13 passed, that test included. The full suite was not repeated a third time |
+| `pnpm e2e who-can-open private-network shell clarity truth replay ux` on chain 97, read only, before the rebase | 112 passed, 36 skipped, 0 failed |
+| `pnpm e2e private-network who-can-open` on chain 97, after it, real mixnet included | 17 passed, 2 skipped, 0 failed |
+
+At 1920 x 1080 with `?capture=1` the card and its panel stay below y = 300, also when scrolled. No sideways scroll at 1366 and 390 px.
+
+Not done here: the look at the deployed site (it needs the merge), golden path x3. Part of the runs overlapped with other agents' suites on other ports. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
