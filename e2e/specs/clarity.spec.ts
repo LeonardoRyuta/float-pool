@@ -514,6 +514,23 @@ test.describe("clarity on recorded runs", () => {
     await fits();
   });
 
+  test("1920 px: the replay and the limits stand in the middle, and not in the recording layout", async ({ page }) => {
+    const margins = (selector: string) => page.locator(selector).evaluate((e) => { const { left, right } = e.getBoundingClientRect(); return [left, document.documentElement.clientWidth - right].map(Math.round); });
+    for (const [path, selector] of [["/#/replay", ".replay"], ["/#/limits", ".limits-page"]] as const) {
+      await page.goto("about:blank");
+      await page.goto(path);
+      await expect(page.locator(selector)).toBeVisible();
+      const [left, right] = await margins(selector);
+      expect(left).toBeGreaterThan(100);
+      expect(Math.abs(left! - right!)).toBeLessThanOrEqual(1);
+      await shot(page, `centred-${selector.slice(1)}`);
+      await page.goto("about:blank");
+      await page.goto(`/?capture=1${path.slice(1)}`);
+      await expect(page.locator(selector)).toBeVisible();
+      expect((await margins(selector))[0]).toBe(0);
+    }
+  });
+
   test("the site goes on when the first node does not answer", async ({ page }) => {
     const first = new URL(WEB_RPCS_97[0]!).origin;
     let refused = 0;

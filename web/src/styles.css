@@ -157,6 +157,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .card-foot { margin: 14px 0; font-size: 16px; color: var(--soft); }
 
 .replay, .selftest { padding: 40px; max-width: 900px; }
+:root:not(.capture) :is(.replay, .limits-page) { margin-inline: auto; } /* the recording has a layout of its own, below */
 .selftest td, .selftest th { text-align: left; padding: 4px 16px 4px 0; }
 
 /* On a large screen reading text is 18 px and labels are 16. The recording has sizes of its own, below. */
