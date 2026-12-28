@@ -1983,3 +1983,14 @@ Fixed on the way, in `ExplorerCard.tsx`: the card was emptied for a moment when 
 At 1920 x 1080 with `?capture=1` the card and its panel stay below y = 300, also when scrolled. No sideways scroll at 1366 and 390 px.
 
 Not done here: the look at the deployed site (it needs the merge), golden path x3. Part of the runs overlapped with other agents' suites on other ports. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
+
+### W4 after QA (28 December 2026)
+
+| Finding | Status | Now |
+|---|---|---|
+| W4-1 (P1) "yes" for the contract under "Who may open it" | FIXED | The caption asks only what the chain answers: "Who is on Zama's access list for this amount". The contract that holds the amount says "on the list", not green, also when its address is typed. Under the table: "A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with." QA's "computes only" was not used: a contract on the list can also let others read. A payer or payee that is a contract still says "yes" (it is on the list); the page does not read whether an address is a contract, so the sentence covers it. Tested with a payment to a contract on the mock chain |
+| W4-2 (P2) "no" from a node behind the payment | FIXED | `readAccessList` takes the payment's block and throws `NodeBehind` for an earlier one. After the retries: "not read yet" in every row, "The node answered from block …, before this payment's block …. Ask again" |
+| W4-3 (P2) docs/PRIVACY.md | FIXED | Both sentences |
+| W4-4 (P2) the report's "Covered here" | FIXED in the generator, `private-network.spec.ts`: "..., and the access list of one recorded payment read." The published report in `evidence/nym/` is unchanged: its run did not read the list. Its request counts are therefore not comparable with later ones |
+
+Checks: `pnpm test` 34, core 55, scripts 39, keeper 24 passed; `pnpm e2e who-can-open` on chain 97, read only, 8 passed, 2 skipped; `VITE_FLOAT_CHAIN=local pnpm e2e who-can-open golden-path` on a fresh local chain 12 passed, 8 skipped; build and check-dist OK. Not repeated: the full suite, and `private-network` on the real mixnet (only the text of its report changed). No transaction on any public chain.
