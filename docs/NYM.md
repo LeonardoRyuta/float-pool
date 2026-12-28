@@ -1,5 +1,7 @@
 # Private network mode: routing report
 
+**The same join, take-back and payment, on 27 December 2026. Mode off: 2,428 network-log entries for four outside servers (BSC node 2,359, Zama's relayer 54, Zama's file host 2, an Ethereum Sepolia node 13). Mode on: 0 for those four, in each of two runs.** These are entries in Chromium's own network log (`--log-net-log`), not requests. With the mode on the requests were still made, through the mixnet. Test wallets of ours, BSC testnet. The counts are in [`direct-20261227-1617.json`](../evidence/nym/direct-20261227-1617.json), [`mixnet-20261227-1558.json`](../evidence/nym/mixnet-20261227-1558.json) and [`mixnet-20261227-1611.json`](../evidence/nym/mixnet-20261227-1611.json); `node tools/nym-count.mjs` recounts them.
+
 Off by default. When it is on, every request this web app makes to a BSC node or to Zama goes through the [Nym mixnet](https://nym.com/docs), or it fails. The package is Nym's own [`@nymproject/mix-fetch`](https://www.npmjs.com/package/@nymproject/mix-fetch) 3.1.2.
 
 It protects network-level metadata only. It does not make Float or its users private in general. Amounts are sealed by Zama's encryption with it or without it.
