@@ -2051,3 +2051,16 @@ Not run: the rest of the browser suite, and `pnpm walkthrough` on the default po
 "No outside users yet" now reads "no outside user that we know of" in `README.md:57` and `web/src/components/Demand.tsx:35`, with `e2e/specs/ux.spec.ts:32`, which quotes it. This replaces the note in the W5-6 row above that the README line stays. A search of README, docs, web, e2e, scripts, packages, keeper and contracts found no other flat form.
 
 Run: that one test on chain 97, read only, 1 passed; typecheck of web and e2e OK. The full suite was not run.
+
+### W5 rebased on main with W4 (d3e3c6f)
+
+The judges' table, row "Confidentiality design", now says how to check one payment with "Who can open this?" and links to the card of a recorded one (`#/?tx=0x8eb8f0a4…58cf`, Ana's payment in `staged-01`). `?tx=` opens the card on any page (`web/src/app/card.tsx`); the panel needs one press.
+
+| Check | Result |
+|---|---|
+| The link on the live site after W4's deployment, read only, no wallet, button pressed | the panel opens: Ana yes, Ben yes, contract "on the list", Cy, keeper, deployer and anyone no |
+| Links and anchors | 10 files: 130 local links, 26 with an anchor, 0 broken; 37 web links, 18 answered 200 (the rest: BscScan and one npm page, 403 to scripts) |
+| Typecheck of web and e2e | OK |
+| Words | README words: 2344 in all, 817 before the judges' table, 604 in it, 923 after it |
+
+The rebase had left the W5 line twice in `AI_USAGE.md`; the older one is removed. No browser suite was run after the rebase.
