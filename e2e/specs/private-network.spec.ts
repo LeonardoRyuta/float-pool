@@ -538,7 +538,7 @@ test.describe("private network", () => {
       `- Served script: ${served.join(", ")}`,
       `- Measured by \`e2e/specs/private-network.spec.ts\`: Chromium without a window on one desktop computer, chain 97. Try ${info.retry + 1} of the test in this run.`,
       `- Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s, on try ${flows.attempt} of the page's own connection.`,
-      "", "**Covered here:** the app page opened with private network mode on, a guest wallet chosen, its balance opened (a signature). Read only, no transaction.",
+      "", "**Covered here:** the app page opened with private network mode on, a guest wallet chosen, its balance opened (a signature), and the access list of one recorded payment read. Read only, no transaction.",
       "**Not covered here:** join, take back, payment (encrypted upload and broadcast) and the opening of a round's net. No transaction was sent for this report. Join, take back and payment over the mixnet are in the runs of 27 December 2026 beside this file (`mixnet-20261227-*.json`), on earlier builds.",
       "", "## 1. Flows", "", "Counted by the page itself (its own `fetch` and Zama's worker). `site` is this site's own copy of a file.",
       `The logs host (${new URL(LOGS_RPC_97).host}) ${byMixnet.has(new URL(LOGS_RPC_97).host) ? "was asked by the app in this visit." : "was not asked by the app in this visit: it asks it only when the first node refuses a block. Section 4 times it with requests the test makes through the page."}`, "", "| Host | Way | Requests | What |", "|---|---|---:|---|", ...[...byHost].map(([k, v]) => `| ${k} | ${v.n} | ${[...v.what].join(", ")} |`),
