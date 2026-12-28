@@ -221,7 +221,8 @@ test.describe("ux", () => {
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
     expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);
     await page.evaluate(() => scrollTo(0, 500));
-    expect(await inView(page.getByTestId("next-finish")), "also further down").toBe(true);
+    // The strip moves in answer to the scroll event, which comes with the next frame.
+    await expect.poll(() => inView(page.getByTestId("next-finish")), { message: "also further down", timeout: 1_000 }).toBe(true);
     await shot(page, "ux-next");
     await page.getByTestId("next-finish").click();
     await expect(next).toContainText(`Round ${id} is settled and paid out.`);
