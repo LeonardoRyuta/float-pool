@@ -13,7 +13,7 @@ import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import {
   NodeBehind, abis, actions, castFromRuns, disclosedKey, dollarsToShares, explainTx, findTx, formatDollars, getDeployment,
-  movedVersusSeen, positionFromRun, readAccessList, readMember, readRoundTxs, sharesToDollars, startRun, txUrl, validateRun, verifyRun,
+  movedVersusSeen, positionFromRun, readAccessList, readMember, readMemberKinds, readRound, readRoundTxs, sharesToDollars, startRun, txUrl, validateRun, verifyRun,
   type Address, type Deployment, type EvidenceRun, type EvidenceWallet, type Hash, type RoundView, type ZamaClient,
 } from "../src/index.js";
 
@@ -216,6 +216,28 @@ test("readMember and readRoundTxs follow the breadcrumbs", async () => {
   } as unknown as PublicClient;
   assert.deepEqual(await readMember(pc, D, 1, me), { joined: true, left: false, actionTx: hash(10), claimTx: hash(40) });
   assert.deepEqual(await readRoundTxs(pc, D, 1), { closeTx: hash(20), settleTx: hash(30) });
+});
+
+test("readMemberKinds asks one question and no block; readRound leaves a redeem's receipt out when told to", async () => {
+  let kinds = 3;
+  const asked: string[] = [];
+  const round = {
+    state: 2, members: 3, closedAt: 100n, deadline: 3700n, rateAtClose: 1n, sharesPerDollar: 1n, dollarsPerShare: 1n,
+    netSupplyHandle: hash(1), netRedeemHandle: hash(2), netSupply: 0n, netRedeem: 5n, closedBlock: 20n, settledBlock: 30n,
+  };
+  const pc = {
+    readContract: async ({ functionName }: { functionName: string }) => (asked.push(functionName), functionName === "memberInfo" ? [kinds, 10n, 0n] : functionName === "rounds" ? round : [addr(0xa)]),
+    getBlock: async () => (asked.push("block"), { transactions: [] }),
+  } as unknown as PublicClient;
+  assert.deepEqual(await readMemberKinds(pc, D, 1, addr(0xa)), { joined: true, left: true, lastActionBlock: 10n, claimedBlock: 0n });
+  kinds = 0; // took their part back
+  assert.deepEqual(await readMemberKinds(pc, D, 1, addr(0xa)), { joined: false, left: false, lastActionBlock: 10n, claimedBlock: 0n });
+  assert.deepEqual(asked, ["memberInfo", "memberInfo"]);
+  asked.length = 0;
+  assert.equal((await readRound(pc, D, 1, { receipt: false })).netRedeem, 5n);
+  assert.deepEqual(asked.sort(), ["membersOf", "rounds"]);
+  await readRound(pc, D, 1);
+  assert.ok(asked.includes("block"));
 });
 
 // ---------------------------------------------------------------- canClose

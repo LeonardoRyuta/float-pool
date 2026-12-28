@@ -132,7 +132,8 @@ export function venusNet(r: RoundView): { dollarUnits: bigint; out: boolean; exa
   return { dollarUnits: got ?? (r.netRedeem * (r.dollarsPerShare ?? 0n)) / 1_000_000_000n, out: true, exact: got !== undefined };
 }
 
-export async function readRound(pc: PublicClient, d: Deployment, id: number): Promise<RoundView> {
+/** `receipt: false` leaves out what Venus paid for a redeem, which takes two more questions, the second after the first. */
+export async function readRound(pc: PublicClient, d: Deployment, id: number, { receipt = true } = {}): Promise<RoundView> {
   const [r, members] = await Promise.all([
     pc.readContract({ address: d.pool, abi: abis.pool, functionName: "rounds", args: [BigInt(id)] }),
     pc.readContract({ address: d.pool, abi: abis.pool, functionName: "membersOf", args: [BigInt(id)] }),
@@ -151,7 +152,7 @@ export async function readRound(pc: PublicClient, d: Deployment, id: number): Pr
   });
   if (state === "settled") {
     Object.assign(view, { netSupply: r.netSupply, netRedeem: r.netRedeem, settledBlock: Number(r.settledBlock) });
-    const got = r.netRedeem > 0n ? await venusPaid(pc, d, id, Number(r.settledBlock)) : undefined;
+    const got = receipt && r.netRedeem > 0n ? await venusPaid(pc, d, id, Number(r.settledBlock)) : undefined;
     if (got !== undefined) view.venusPaidDollarUnits = got;
   }
   else if ((await pc.getBlock()).timestamp >= r.deadline) {
@@ -196,32 +197,40 @@ export async function readRoundTxs(pc: PublicClient, d: Deployment, id: number):
   return out;
 }
 
-/** Who joined or left a round, and the transactions that show it. Works after the claim too. */
-export async function readMember(
+/** What a member did in a round, in one question to the chain. The blocks lead to the transactions (`readMember`); 0n is "never". */
+export async function readMemberKinds(
   pc: PublicClient,
   d: Deployment,
   id: number,
   member: Address,
-): Promise<{ joined: boolean; left: boolean; actionTx?: Hash; claimTx?: Hash }> {
+): Promise<{ joined: boolean; left: boolean; lastActionBlock: bigint; claimedBlock: bigint }> {
   const [kinds, lastActionBlock, claimedBlock] = await pc.readContract({
     address: d.pool,
     abi: abis.pool,
     functionName: "memberInfo",
     args: [BigInt(id), member],
   });
-  const out: { joined: boolean; left: boolean; actionTx?: Hash; claimTx?: Hash } = {
-    joined: (kinds & 1) !== 0,
-    left: (kinds & 2) !== 0,
-  };
+  return { joined: (kinds & 1) !== 0, left: (kinds & 2) !== 0, lastActionBlock, claimedBlock };
+}
+
+/** Who joined or left a round, and the transactions that show it: at least one more question for each. Works after the claim too. */
+export async function readMember(
+  pc: PublicClient,
+  d: Deployment,
+  id: number,
+  member: Address,
+): Promise<{ joined: boolean; left: boolean; actionTx?: Hash; claimTx?: Hash }> {
+  const { joined, left, lastActionBlock, claimedBlock } = await readMemberKinds(pc, d, id, member);
+  const out: { joined: boolean; left: boolean; actionTx?: Hash; claimTx?: Hash } = { joined, left };
   if (lastActionBlock > 0n) {
     const block = Number(lastActionBlock);
     let hash: Hash | null = null;
-    if (kinds === 0) {
+    if (!joined && !left) {
       const data = encodeFunctionData({ abi: abis.pool, functionName: "withdrawPending" });
       hash = await findTx(pc, block, { to: d.pool, from: member, data });
     } else {
       // A join goes through the dollar wrapper, a leave through the share wrapper, both naming the pool.
-      for (const to of [kinds & 1 ? d.dollars : null, kinds & 2 ? d.shares : null]) {
+      for (const to of [joined ? d.dollars : null, left ? d.shares : null]) {
         if (!to || hash) continue;
         for (const selector of selectorsOf(abis.wrapper, "confidentialTransferAndCall")) {
           hash ??= await findTx(pc, block, { to, from: member, selector, includes: [pad(d.pool)] });

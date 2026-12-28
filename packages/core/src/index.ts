@@ -7,7 +7,7 @@ export { WEB_RPCS_97 } from "./chains.js";
 export { expectSlowNetwork, freshHttp, plainHttp } from "./fresh.js";
 export { closeOtherWaysOut, DirectConnectionRefused, mixnetFetch, type Fetch, type Flow } from "./route.js";
 export { findTx, LOGS_RPC_97, type TxMatch } from "./find.js";
-export { exchangeRate, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, venusNet, type PoolView, type RoundView } from "./reads.js";
+export { exchangeRate, readMember, readMemberKinds, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, venusNet, type PoolView, type RoundView } from "./reads.js";
 export { castFromRuns, disclosedKey, MATCH_TOLERANCE, movedVersusSeen, positionFromRun, type CastInfo } from "./cast.js";
 export { cardFromReceipt, explainTx, type CardRow, type ExplorerCard, type SealedPayment } from "./explain.js";
 export { actions, type ActionContext, type Net, type Sent } from "./actions.js";

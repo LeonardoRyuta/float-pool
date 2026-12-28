@@ -16,7 +16,7 @@ export async function recentRoundTimes(
   const ids = Array.from({ length: Math.min(n, current - 1) }, (_, i) => current - 1 - i);
   const seconds = await Promise.all(
     ids.map(async (id) => {
-      const r = await readRound(pc, d, id);
+      const r = await readRound(pc, d, id, { receipt: false });
       if (!r.settledBlock) return null;
       return Number((await pc.getBlock({ blockNumber: BigInt(r.settledBlock) })).timestamp) - r.closedAt!;
     }),
