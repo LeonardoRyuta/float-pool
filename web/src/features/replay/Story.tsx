@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOpenCard } from "../../app/card";
 import { byLead } from "../../app/cast";
-import { HOW_ENCRYPTED, WHY_A_ROUND } from "../../app/copy";
 import { pc } from "../../app/env";
+import { AloneOrRound } from "../../components/AloneOrRound";
 import { useWaiting } from "../../components/Reading";
 import { SealedAmount } from "../../components/SealedAmount";
 import type { Replay } from "./data";
@@ -78,9 +78,7 @@ export function Story({ story: { pay, netted, cash } }: { story: NonNullable<Ret
           <span className="disclosed">amounts we chose (not readable on chain)</span>.{" "}
           {seen.isError || silent ? `The ${formatDollars(BigInt(run.rounds[0]!.net))} is our record of ${run.startedAt.slice(0, 10)}: ${wait.record}.` : !seen.data ? "Reading the round from the chain…" : seen.data.matchesChain ? "They add up to the net that the chain shows." : "They do NOT add up to the net that the chain shows."}
         </p>
-        <p data-testid="story-why">
-          <b>Why a round?</b> {WHY_A_ROUND} Leaving alone, {pay.step.public.to} would have shown his {sum(ours?.exits)}. {HOW_ENCRYPTED}
-        </p>
+        <AloneOrRound id="story-why" heading="h3" more={`Leaving alone, ${pay.step.public.to} would have shown his ${sum(ours?.exits)}.`} />
       </Part>
       <Part n={3} title={`${cash.step.actor} cashed out part`} tx={cash.step.tx as Hash} run={cash.replay.run.name}>
         <p className="moved-line">{usd(cash.step.public.cashOutDollarUnits!)}, in public</p>

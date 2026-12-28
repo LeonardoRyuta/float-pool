@@ -378,7 +378,7 @@ test.describe("clarity on recorded runs", () => {
     await expect(page.getByTestId("replay-step").first()).toBeHidden();
     await expect(page.getByTestId("replay-tally")).toContainText("0 contradict");
     await expect(page.getByTestId("replay-run").filter({ visible: true })).toHaveCount(runs.filter((r) => /^(netted|held|rescue)-/.test(r.name)).length);
-    await page.getByTestId("story-2").getByRole("button").click();
+    await page.getByTestId("story-2").getByRole("button", { name: "What the explorer shows" }).click();
     await expect(page.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
   });
 
@@ -472,6 +472,59 @@ test.describe("clarity on recorded runs", () => {
     await page.goto("/#/replay");
     await expect(page.getByTestId("story-why")).toContainText("Leaving alone, Ben would have shown his 80.00.");
     await expect(page.getByTestId("story-why")).toContainText("Zama's FHE");
+  });
+
+  const eliAlone = runs.find((r) => r.name === "publicexit-01")!.steps.find((s) => s.kind === "publicExitRedeem")!;
+  const benInRound = runs.find((r) => r.name === "netted-07")!.steps.find((s) => s.kind === "leave")!;
+  for (const [width, height] of [[1366, 768], [390, 844]] as const)
+    test(`alone beside round at ${width} px: both cards on home and in the replay, and each opens its own transaction`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const [path, id] of [["/", "why-rounds"], ["/#/replay", "story-why"]] as const) {
+        await page.goto("about:blank");
+        await page.goto(path);
+        const why = page.getByTestId(id);
+        const [alone, round] = [why.getByTestId("left-alone"), why.getByTestId("left-in-round")];
+        await expect(alone).toContainText("Eli left alone140.00 UAnyone can read it.");
+        await expect(round).toContainText("Ben left in a round");
+        await expect(round.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
+        await expect(round).toContainText("Venus saw the net, 220.00 U.");
+        await expect(round).not.toContainText("80.00");
+        await expect(why.getByTestId("ways-label")).toHaveText("Recorded on BSC testnet: Eli on 26 December 2026, Ben on 27 December 2026. Both are test wallets of ours.");
+        const [a, b] = [(await alone.boundingBox())!, (await round.boundingBox())!];
+        expect(Math.abs(a.y - b.y), "side by side").toBeLessThanOrEqual(1);
+        // The paragraph is behind "How".
+        await expect(why.getByText("Paying inside the pool needs no round.")).toBeHidden();
+        await why.getByText("How", { exact: true }).click();
+        await expect(why.getByText("Paying inside the pool needs no round.")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        for (const card of [alone, round]) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+        await shot(page, `alone-or-round-${id}-${width}`, why);
+
+        const card = page.locator("dialog"); // the replay has the cards of its steps as well
+        await alone.getByRole("button", { name: "See Eli's transaction" }).click();
+        await expect(card.getByTestId("explorer-venus-row")).toContainText("Venus: 140.00 U withdrawn");
+        expect(page.url()).toContain(eliAlone.tx);
+        await card.getByRole("button", { name: "Close", exact: true }).click();
+        await round.getByRole("button", { name: "See Ben's transaction" }).click();
+        await expect(card.getByRole("heading")).toHaveText(`Left round ${benInRound.round}`);
+        await expect(card.getByTestId("sealed-amount").first()).toHaveAttribute("data-state", "sealed");
+        await expect(card).not.toContainText(/\d\.\d{2}/); // no amount at all
+        expect(page.url()).toContain(benInRound.tx);
+        await card.getByRole("button", { name: "Close", exact: true }).click();
+      }
+    });
+
+  test("no node answers: the two cards stand, as recorded figures", async ({ page }) => {
+    await page.route(isRpc, (route) => route.abort());
+    for (const [path, id] of [["/", "why-rounds"], ["/#/replay", "story-why"]] as const) {
+      await page.goto("about:blank");
+      await page.goto(path);
+      const why = page.getByTestId(id);
+      await expect(why.getByTestId("left-alone")).toContainText("140.00 U");
+      await expect(why.getByTestId("left-in-round")).toContainText("220.00 U");
+      await expect(why).toContainText("Recorded on BSC testnet");
+      await expect(why).not.toContainText(/just now|read from the chain|live/i);
+    }
   });
 
   test("on a full screen no address and no seal on /app is smaller than 18 px", async ({ page }) => {
