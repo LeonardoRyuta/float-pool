@@ -2099,3 +2099,12 @@ Built the part that needs no testers. No run file of outsiders is committed: the
 **Left for others.** Once the file exists, two sentences stop being true, and neither file is in this package: README "All wallets in them are ours", and the limits page "Every wallet with a name on this site is ours" (`components/LimitsPanel.tsx`; the testers show as "Member 1" and so on). Both are noted in the session sheet. The recorder cannot tell a tester from a stranger who joined the same round: the sheet has the list of funded addresses compared first. No script sends test BNB to an address that is not in `evidence/wallets.json`.
 
 Not run: the full browser suite, golden path x3, a look at the deployed site. No transaction on any chain; round 47 is untouched.
+
+## W6 follow-up: the P2s of the QA pass (branch `w6`)
+
+- W6-1, W6-2, W6-3: `validateRun` refuses a run of outside wallets whose round is not three or more of them, or that names an amount (public figures, notes, checks), and refuses broken entries. `oursAmongOthers` finds a wallet of ours marked as not ours. The site does not show such a file, `verify:run` fails on it, and the core test fails in CI for a committed one; the site build itself does not fail.
+- W6-4: the replay of such a run has its story line. `clarity` holds with the file or without it (run count, top bar on home); `independent.spec` now tests the real file once it is there.
+- W6-5: `verify:run` says "no amount of ours to test against in this run".
+- W6-6: the round's total stays on the replay; the consent sentence in the session sheet says so. W6-7: the sheet says an agent runs every command, and lists the other sentences to correct.
+
+Tests: core 59/59; `independent replay.spec clarity shell.spec ux truth` on chain 97, read only, 109 passed, 34 skipped; `independent` on the local build (no chain) 8 passed. With a simulated file put in `evidence/runs/` and the our-wallet filter off for the run (every real round so far is ours), the same specs passed, except one that failed because the copy reused round 43's number and passed once renumbered. File and edit removed. Not run: the full suite, the 29 `verify:run` calls again (the core test validates all 29 files).
