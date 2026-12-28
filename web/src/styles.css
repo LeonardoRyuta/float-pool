@@ -172,7 +172,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 
 /* On a large screen reading text is 18 px and labels are 16. The recording has sizes of its own, below. */
 @media (min-width: 1600px) {
-  :root:not(.capture) :is(.topbar, .signer, .outsider-in, .hint, .field, .fold > summary, .limits-line, .stepper, .rows-internal, .card-foot, .disclosed, .demand p, .quotes blockquote, .decrypt, .house, .delta, .recent-rounds, .wallets p, .run-details), :root:not(.capture) button.quiet:not(.net-line *) { font-size: 18px; }
+  :root:not(.capture) :is(.topbar, .rail, .next-detail, .signer, .outsider-in, .hint, .field, .fold > summary, .limits-line, .stepper, .rows-internal, .card-foot, .disclosed, .demand p, .quotes blockquote, .decrypt, .house, .delta, .recent-rounds, .wallets p, .run-details), :root:not(.capture) button.quiet:not(.net-line *) { font-size: 18px; }
   :root:not(.capture) code { font-size: 1em; }
   :root:not(.capture) :is(.seal:not(.seal-large), .seal:not(.seal-large) .seal-face) { font-size: 18px; }
   :root:not(.capture) :is(.tag, .state, .quotes figcaption, .example, footer) { font-size: 16px; }
