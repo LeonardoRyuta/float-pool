@@ -26,6 +26,8 @@ const closeCard = (page: Page) => card(page).getByRole("button", { name: "Close"
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const cents = (text: string) => parseFloat(/(\d+\.\d\d)/.exec(text)![1]!);
 
+/** The rows about one of the cast, by the whole of our label: as text, "Cy" is also inside an address like "…1c2cyou". */
+const named = (rows: Locator, name: string) => rows.filter({ has: rows.page().locator(".who > strong", { hasText: new RegExp(`^${name}$`) }) });
 /** Said out loud in the report, so that a green local run is not read as more than it is. */
 function notChecked(what: string) {
   test.info().annotations.push({ type: "not checked on the mock chain", description: what });
@@ -198,7 +200,7 @@ test.describe("golden path", () => {
       .filter((l) => l.address.toLowerCase() === pool().underlying.toLowerCase() && l.args.to.toLowerCase() === pool().vToken.toLowerCase());
     expect(transfers.map((l) => formatDollars(l.args.value / 10n ** 12n))).toEqual(["220.00"]);
 
-    const row = round.getByTestId("member-row").filter({ hasText: "Ben" });
+    const row = named(round.getByTestId("member-row"), "Ben");
     await expect(row.getByRole("button", { name: "Receipt" })).toBeEnabled(SLOW);
     await readCard(ana, row.getByRole("button", { name: "Receipt" }));
     await picture(ana, "A4", "ben-leave-card", "Ana opens the receipt of Ben's leave", [card(ana)]);
@@ -289,7 +291,7 @@ test.describe("golden path", () => {
     // Still shown after the round was paid out: who did what, and what each of them made private.
     const wallets = open.locator(".outside-wallets li");
     for (const [who, did, made] of [["Ana", "joined", 1000n], ["Cy", "joined", 1000n], ["Dee", "joined", 1000n], ["Ben", "left", 0n]] as const) {
-      await expect(wallets.filter({ hasText: who })).toContainText(`${did} round ${netted}; made ${made}.00 U private`, SLOW);
+      await expect(named(wallets, who)).toContainText(`${did} round ${netted}; made ${made}.00 U private`, SLOW);
       const facts = await readPublicFacts(chain, pool(), g.address(who.toLowerCase() as "ana"));
       expect(facts.madePrivate).toBe(made * 1_000_000n);
     }
@@ -386,7 +388,7 @@ test.describe("golden path", () => {
 
     const ana = await g.open("ana");
     await openHistory(ana);
-    const mine = ana.getByTestId("my-payments").locator("li").filter({ hasText: "Ben" });
+    const mine = named(ana.getByTestId("my-payments").locator("li"), "Ben");
     await expect(mine).toHaveCount(1);
     await expect(mine).toContainText("Sent 80.00");
     await expect(mine.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d\d-\d\dT/);
