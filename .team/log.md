@@ -2259,3 +2259,29 @@ What held the page back, seen in the page's own list of requests: who joined or 
 Not checked: the live site with this build, a first visit that also downloads Nym's client, phones, Firefox, Safari. No payment or join was sent through the mixnet with this build. The page's reading line still says "who joined or left" will appear after it has; its text is in `AppPage.tsx`, which is N2's. The README still says "about 23 seconds to the first figures", which is N4's.
 
 No transaction on any public chain. Only this log and `AI_USAGE.md` changed after 6e6d22c.
+## N1: one line for a waiting round, less text around it (28 December 2026, branch `n1` from 28f214a, not merged)
+
+| Asked for | Now |
+|---|---|
+| The text for a round that can close | In view: "It has 3 members, and nobody has closed it for 19 h. Anyone can. Once it closes, nobody can take their part back." (30 words at most in every row of `docs/STATES.md`, tested). For the first 30 minutes, or while the time is not read: "It has 3 members, so it can close, and anyone can do it. Once it closes, ..." |
+| Keeper and rescue | In the fold "What if it gets stuck?" (`stuck` of `Status`; empty in every other state). The keeper sentence no longer says "probably not running": "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it." |
+| Nothing about the keeper until `ready` is read | Tested in `states.spec.ts` with that read held back. A closed round had the same change of claims and says nothing about the keeper until its close time is read |
+| "Why this matters" | The repeating paragraph is gone. Under `house-truth` stays what the lines above do not say: the net is public, and we can subtract what our wallets moved. The guest-key sentence moved here |
+| "What can be worked out" | Wallets of rounds without a panel on the page are in the fold; its title is "N other wallets", with ": nothing yet" only while that is so for all of them |
+| "median 18 s" | "From close to settled, recent rounds: median 18 s, worst 22 s (last 20, read from chain)." |
+| Not asked for | "Independent members: N of 3" stands on the line about the house. Without it the page-length test still read 2.13: none of the folded texts is on that page |
+
+Page length, 1440x900, five runs each on Windows, all the same: **before 2.04 without a wallet and 2.13 after a settled round; after 2.04 and 2.10**. Linux: 2.06 and 2.13, now 2.06 and 2.10. With a round that has been ready for 40 min: member 2.25 to 2.21, no wallet 2.20 to 2.13; words on the page 690 to 603 and 795 to 712.
+
+Tests outside the owned files whose words changed: `clarity.spec.ts`, `visitor.spec.ts`; also `scripts/test/states.ts`, which writes the table, and `round.css`. In `ux.spec.ts` one test scrolled to a fixed 500 px; on the shorter page the amount field is at the top of the window there, where the strip rightly gives way. It scrolls past the field now.
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, root; `scripts/test` status, film, seats, waiting, stage, observer | OK; 33 passed |
+| `pnpm e2e states.spec truth actions clarity ux.spec golden-path`, local chain on 8645 | 66 passed, 44 skipped |
+| `pnpm e2e ux.spec -g "after.joining\|strip\|stays.at" --repeat-each 5`, after the scroll change | 20 passed |
+| CI by hand on d092839, run 52348764993 | success, 113 passed; page length still 2.13 |
+| CI by hand on the next commit, run 52354993851 | **failed**: 112 passed, 1 failed, the fixed 500 px above |
+| CI by hand on the commit after it, run 52358534934 | success: build, test, sim, e2e (113 passed, 104 skipped) |
+
+`?capture=1` at 1920x1080 with the fold closed and open: nothing in the face-cam box. The page was also looked at once against BSC testnet, read only, without a wallet: "nobody has closed it for 21 h". No transaction on any public chain; round 47 is untouched.
