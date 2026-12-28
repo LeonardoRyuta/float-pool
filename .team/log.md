@@ -1994,3 +1994,31 @@ Not done here: the look at the deployed site (it needs the merge), golden path x
 | W4-4 (P2) the report's "Covered here" | FIXED in the generator, `private-network.spec.ts`: "..., and the access list of one recorded payment read." The published report in `evidence/nym/` is unchanged: its run did not read the list. Its request counts are therefore not comparable with later ones |
 
 Checks: `pnpm test` 34, core 55, scripts 39, keeper 24 passed; `pnpm e2e who-can-open` on chain 97, read only, 8 passed, 2 skipped; `VITE_FLOAT_CHAIN=local pnpm e2e who-can-open golden-path` on a fresh local chain 12 passed, 8 skipped; build and check-dist OK. Not repeated: the full suite, and `private-network` on the real mixnet (only the text of its report changed). No transaction on any public chain.
+## W5: README (28 December 2026, branch `w5` from 4602ea8, not merged)
+
+Status: done, except that nobody has run `docs/OPERATIONS.md` from a fresh clone.
+
+**What moved.** The README runs: headline, cover, live link, the recorded round of 380 U in and out and 220 U net, the problem, how it works, what is new, "For judges" (with "Try it in two minutes" under it), Zama, Nym, limits, the two lines that run the site. `docs/OPERATIONS.md` (new) has the addresses, "What is running, and when it stops", W1's paragraph on the judging window, how to check a run, and the way from a fresh clone. `docs/SAFETY.md`: the link to the moved heading. Its "twelve refills" is right (`GUEST_PRIVATE_DAILY` = 12) and stays.
+
+**Sentences changed because they promised or were out of date**
+
+- A visitor "can finish a round": now "can try to". Whether it settles depends on Zama's network and Venus; the same change in three more places in the moved text.
+- The keeper: switched off on 27 December 2026, planned from 13 January 2027 through judging. No sentence says it runs today.
+- "Of the hourly starts we have seen one": GitHub's list now shows four, the last three skipped.
+- Dropped: "about 0.0007" test BNB for a visitor's own wallet, because no file in the repository backs it; and "30 seconds", "a minute and a half" for the steps to try.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Links and anchors of `README.md` and `docs/*.md` (a script outside the repository, code blocks left out) | 10 files: 129 local links, 26 with an anchor, 0 broken; 36 web links, 17 answered 200. The others answered 403 to the script: BscScan and one npm page |
+| Those BscScan links, asked at a BSC node instead | 13 of 13 transactions found and successful, 5 of 5 addresses have code. The npm page was not checked |
+| Judges' table: the ten quoted questions against `intel/brief.md` | all ten found word for word |
+| Judges' table: each number read at its link | 80 U: the Transfer event of that transaction. One approval, four transactions, one signature, 15.8 s and 14.7 s: `docs/NUMBERS.md`. Eight ways around: the report of 28 December. Three joins, two take-backs, three payments: `docs/NYM.md` section 7. 30, 25, 25, 20%: the brief, not a link |
+| Commands in `docs/OPERATIONS.md` | all 15 `pnpm` names are in `package.json` or pnpm's own, the script files behind them exist, and the flags are in the code |
+| Operator commands left in the README | none; only the two lines to run the site |
+| Words (`wc -w` way of counting) | README words: 2242 in all, 813 before the judges' table, 516 in it, 913 after it. Before this: 3,724 in all |
+
+**Not run:** any step of `docs/OPERATIONS.md`, the local chain, the browser tests, build and unit tests (no code changed). QA has to run the fresh clone. No transaction, no change to variables or workflows, nothing installed.
+
+**For others:** the first comment in `pages.yml` says "the README says how to take the site down", and the app says of the funded accounts of the local chain "the README says how" (`AppPage.tsx`). Both texts are now in `docs/OPERATIONS.md`, which the README links to. "Who can open this?" is not mentioned; its line comes after W4 is merged.
