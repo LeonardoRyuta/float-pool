@@ -178,16 +178,17 @@ async function loneVisitor(page: Page): Promise<number> {
 
   await houseSeated(page); // B4, before B3: what is on screen when the visitor arrives
   const round = page.locator(".round", { has: page.getByTestId("house-note") }).first();
-  await expect(round.getByTestId("house-truth")).toContainText("house wallets run by us");
-  await expect(round.getByTestId("house-truth")).toContainText(/we can work out/i);
-  await expect(page.getByTestId("recent-rounds").first()).toContainText(/Recent rounds: median \d+ s, worst \d+ s|No round has been settled yet/);
+  await expect(round.locator(".house > p").first()).toContainText(/house members? \(ours\).*we can work out/i);
+  await expect(round.getByTestId("house-truth")).toContainText("We know what our wallets moved, and can subtract it.");
+  await expect(page.getByTestId("recent-rounds").first()).toContainText(/From close to settled, recent rounds: median \d+ s, worst \d+ s|No round has been settled yet/);
   await picture(page, "Guest", "guest-arrives", "Presses Use a guest wallet; the two house wallets already wait in the round", [page.getByTestId("signer-address"), round.getByTestId("house-note")]);
   // A shared wallet can still hold what an earlier visitor left in it.
   const held = await page.getByTestId("show-balance").or(page.getByTestId("add-to-pool")).first().waitFor(SLOW).then(async () => ((await page.getByTestId("show-balance").isVisible()) ? openBalance(page) : 0));
 
   const id = await add(page, "100.00"); // B3
   await expect(page.getByTestId("added")).toContainText("Your 100.00 is sealed on the explorer, but this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount. We run the house wallets in this round");
-  await expect(roundPanel(page, id).getByTestId("independent-members")).toContainText("Independent members: 0 of 3. Guest wallets do not count: they are ours");
+  await expect(roundPanel(page, id).getByTestId("independent-members")).toHaveText("Independent members: 0 of 3");
+  await expect(roundPanel(page, id).getByTestId("guest-members")).toContainText("Guest wallets do not count as independent: they are ours");
   await expect(roundPanel(page, id).getByTestId("outsider-bound")).toContainText("between");
   await noFalseClaims(page);
   await picture(page, "Guest", "guest-joined", "Adds 100 to the pool", [page.getByTestId("added"), roundPanel(page, id).getByTestId("own-pending")]);

@@ -52,7 +52,10 @@ export type Action = "finish" | "retry" | "payout" | "rescue" | "take-back" | "b
 export type Status = {
   phase: Phase;
   headline: string;
+  /** What is in view. */
   detail: string;
+  /** Folded away under STUCK. Empty where there is none. */
+  stuck: string;
   /** Said besides, once this page has waited long. */
   slow?: string;
   action: Action;
@@ -72,8 +75,7 @@ export type Status = {
 /** Something happened to the round so lately that whoever did it may go on by themselves. */
 export const RECENT_S = 60;
 export const SLOW_S = 120;
-const LONG_AGO_S = 600;
-/** A keeper that runs closes a ready round within minutes; after a failed job the next one comes after 20. */
+/** From here on a wait is said with its length. A keeper that runs closes a ready round within minutes; after a failed job the next one comes after 20. */
 export const KEEPER_LATE_S = 1800;
 /** Minutes and more are rounded down, so that "ready for 6 h" is never too much. */
 export const span = (s: number) =>
@@ -91,6 +93,9 @@ export function phaseOf(f: Facts): Phase {
   if (f.own?.step === "asking" || f.own?.step === "answered") return f.own.step;
   return f.refused ? "refused" : "closed";
 }
+
+/** The fold with `stuck` in it. */
+export const STUCK = "What if it gets stuck?";
 
 /** Can somebody press a button that moves this round on? */
 export const unfinished = (s: Status) => ["ready", "closed", "asking", "answered", "refused", "late", "unpaid"].includes(s.phase);
@@ -112,18 +117,19 @@ export function statusOf(f: Facts): Status {
   const mine = viewer === "member";
   const recent = f.since !== undefined && f.since < RECENT_S;
   const missing = f.minMembers - n;
-  const keeper = f.house ? " Our keeper usually does it too, but only while it runs" : "";
   const rescueLater = f.rescueAt ? `If it is not settled by ${f.rescueAt}, anyone can press Rescue and every member gets their exact amount back.` : "";
   const press = viewer === "visitor" ? "Choose a wallet to press the button." : "";
   const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
   const chain = (fact: string) => `chain: ${fact}`;
   const page = (fact: string) => `this page: ${fact}`;
-  const base = { busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
+  const base = { stuck: "", busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
   const act = (action: Action): Action => (viewer === "visitor" && action ? (f.own ? null : "wallet") : action); // at work already after "Disconnect"
   const working = f.own?.step === "closing" || f.own?.step === "paying";
   // The page cannot read whether the keeper runs, nor why a round waits: Venus may refuse, or Zama's network be silent. So it
-  // says how long, at most "probably", and not to wait. Never that the keeper is on or off, and no reason or date.
-  const readyLong = !!f.others && !f.noKeeper && (f.ready ?? 0) > KEEPER_LATE_S;
+  // says how long, and not to wait. Never that the keeper is on or off, and no reason or date. While the time is not read
+  // yet it says nothing about the keeper, so that no sentence about it is replaced by another a moment later.
+  const readyLong = (f.ready ?? 0) > KEEPER_LATE_S;
+  const readyKeeper = f.ready !== undefined && !!f.others && !f.noKeeper;
   const closedLong = !f.noKeeper && (f.since ?? 0) > KEEPER_LATE_S;
 
   switch (phase) {
@@ -148,16 +154,21 @@ export function statusOf(f: Facts): Status {
         detail: working
           ? "It is closing it now."
           : join(
-              `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${readyLong ? "" : `${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`}`,
-              readyLong && `It has been ready for ${span(f.ready!)} and nobody has closed it. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now. Do not wait for it.`,
-              // Zama's network and Venus are needed only after the close, and the page cannot see now whether they will answer.
-              `Once it closes, nobody can take their part back. If it is then not settled within ${f.rescueWait ?? "one hour"}, anyone can press Rescue and every member gets their exact amount back.`,
+              readyLong ? `It has ${memberCount(n)}, and nobody has closed it for ${span(f.ready!)}. Anyone can.` : `It has ${memberCount(n)}, so it can close, and anyone can do it.`,
+              "Once it closes, nobody can take their part back.", // in view, because a close cannot be undone
               press,
+            ),
+        stuck: working
+          ? ""
+          : join(
+              readyKeeper && "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it.",
+              // Zama's network and Venus are needed only after the close, and the page cannot see now whether they will answer.
+              `If the round is not settled within ${f.rescueWait ?? "one hour"} after it closes, anyone can press Rescue and every member gets their exact amount back.`,
             ),
         action: act("finish"),
         net: "Nothing is decrypted until the round closes.",
         outside: "open, nothing decrypted",
-        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(working ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block, and a member is not a house wallet`), "not observable: whether the keeper runs, or why it has not closed the round; hence \"usually\" and \"probably\""] : []), ...(keeper && !readyLong ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && !readyLong && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(working ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block`)] : []), ...(readyKeeper && !working ? [chain("a member is not a house wallet, and our keeper closes no round without one"), "not observable: whether the keeper runs, or why nobody has closed the round; so neither is said"] : []), ...(working ? [page("it has started close()")] : [])],
       };
     case "closed": {
       // Whether it can be finished now is not on the chain: Venus may refuse the settlement and Zama's network not answer. So
@@ -168,7 +179,7 @@ export function statusOf(f: Facts): Status {
         detail: join(
           `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled${f.passed ? `, though ${f.passed === 1 ? "a newer round has" : "newer rounds have"} closed since` : ""}.`.replace("  ", " "),
           recent ? "Whoever closed it may go on and try to settle it; anyone else can try as well." : `${closedLong ? "Do not wait for our keeper: anyone" : "Anyone"} can try to finish it. Once it is settled, everyone in it can be paid out.`,
-          keeper && !closedLong && "Our keeper usually tries too, but only while it runs.",
+          f.house && f.since !== undefined && !closedLong && "Our keeper usually tries too, but only while it runs.",
           rescueLater, press,
         ),
         action: act("finish"),

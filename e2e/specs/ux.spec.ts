@@ -224,7 +224,7 @@ test.describe("ux", () => {
     await addToPool(page, "100.00");
     const { id } = await openRound();
     const next = page.getByTestId("next-step");
-    await expect(next).toContainText(`You are in round ${id}. Next: finish it. It has 3 members, so it can close, and anyone can do it: press the button now. Our keeper usually does it too, but only while it runs`);
+    await expect(next).toContainText(`You are in round ${id}. Next: finish it. It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back.`);
     await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
     expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);

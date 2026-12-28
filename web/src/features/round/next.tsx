@@ -6,6 +6,7 @@ import { captureMode } from "../../app/env";
 import { usePool, useRound } from "../../app/queries";
 import { useActivity } from "../../app/stores";
 import { useSigner } from "../../app/signer";
+import { Fold } from "../../components/Fold";
 import { AsksToFinish, AsksToShow } from "../actions/asks";
 import { askForFigures, useFigures } from "../actions/figures";
 import { Progress } from "../actions/parts";
@@ -13,7 +14,7 @@ import { useRun, useTask, useTaskError } from "../actions/session";
 import { useCompany } from "./company";
 import { sits as has, useOlder, useRoundStatus, type Judged } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
-import { pickRound, type Status } from "./status";
+import { pickRound, STUCK, type Status } from "./status";
 
 export const canFinish = (round: RoundView, minMembers: number, unpaid: Address[] | undefined) =>
   round.state === "open" ? round.members.length >= minMembers : !round.rescued && (round.state === "closed" || !!unpaid?.length);
@@ -62,9 +63,16 @@ const Detail = ({ status: s, also }: { status: Status; also?: string }) => (
   </>
 );
 
+const Stuck = ({ status: { stuck } }: { status: Status }) => (stuck ? <Fold title={STUCK} id="if-stuck"><p>{stuck}</p></Fold> : null);
+
 /** The sentence of status.ts about one round. */
 export function StatusText({ status, also }: { status: Status; also?: string }) {
-  return <p data-testid="round-status" data-phase={status.phase}><b>{status.headline}</b> <Detail status={status} also={also} /></p>;
+  return (
+    <div className="round-says">
+      <p data-testid="round-status" data-phase={status.phase}><b>{status.headline}</b> <Detail status={status} also={also} /></p>
+      <Stuck status={status} />
+    </div>
+  );
 }
 
 /** The most the strip may cover at the top of the window, in px. styles.css keeps it below this. */
@@ -169,6 +177,7 @@ export function NextStep({ d }: { d: Deployment }) {
         </Strip>{" "}
         {(status.detail || also) && <p className="next-detail"><Detail status={status} also={also} /></p>}
       </div>
+      <Stuck status={status} />
       {pressable && !task && <AsksToFinish round={round} unpaid={unpaid} />}
       {action === "balance" && <AsksToShow />}
       <Progress of={key} />

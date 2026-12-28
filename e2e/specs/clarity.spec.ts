@@ -188,7 +188,7 @@ test.describe("clarity", () => {
 
     // The recording layout. visitor() names the house and the payer too, so the cast is set again without them.
     const about = page.locator('[data-testid="outsider-worked-out"] .about li');
-    await expect(page.getByTestId("nothing-yet")).toContainText("other wallets: nothing yet");
+    await expect(page.getByTestId("nothing-yet")).toContainText(/^\d+ other wallets?/); // also those of earlier rounds, about whom something is known
     await page.addInitScript((c) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels, disclosed: {} }));
     await page.goto("/?capture=1#/app");
     await expect(about).toHaveCount(4); // the cast, and the wallet of this page
@@ -251,11 +251,15 @@ test.describe("clarity", () => {
     await addToPool(page, "100.00");
     const next = page.getByTestId("next-step");
     await expect(next).toContainText(`You are in round ${id}. Next: finish it.`, { timeout: 5_000 }); // no waiting for anybody
-    await expect(next).toContainText("Our keeper usually does it too, but only while it runs; the last round closed 5 h ago.");
+    const KEEPER = "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it.";
+    await expect(next.getByTestId("if-stuck")).toContainText(KEEPER);
+    await expect(next.getByText(KEEPER), "folded away").toBeHidden();
     await expect(next).not.toContainText("probably");
     await advance(40 * 60); // a keeper that runs would have closed it long ago
-    await expect(next).toContainText(/It has been ready for 4\d min and nobody has closed it\. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now\. Do not wait for it\. Once it closes, nobody can take their part back\. If it is then not settled within one hour, anyone can press Rescue and every member gets their exact amount back\./);
-    await expect(next).not.toContainText("only while it runs");
+    await expect(next).toContainText(/It has 3 members, and nobody has closed it for 4\d min\. Anyone can\. Once it closes, nobody can take their part back\./);
+    await expect(next).not.toContainText(/probably|only while it runs/);
+    await next.getByText("What if it gets stuck?").click();
+    await expect(next.getByText(`${KEEPER} If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back.`), "one press away").toBeVisible();
     await expect(next).not.toContainText(/nothing to do/i);
     await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
     await expect(page.getByTestId("next-finish")).toHaveClass("button");

@@ -13,6 +13,7 @@ import { SealedAmount } from "../../components/SealedAmount";
 import { Fold } from "../../components/Fold";
 import { Who } from "../../components/Who";
 import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
+import { useOlder } from "../round/facts";
 import { useRoundTimes } from "./times";
 import "./safety.css";
 
@@ -57,6 +58,7 @@ export function WorkedOut() {
   const camera = castOnCamera();
   const wallets = [...seen].filter((w) => !house.includes(w) && (!camera || camera.has(w.toLowerCase()) || w === signer?.address));
   const amounts = usePublicAmounts(d, wallets, pool?.exchangeRate);
+  const waiting = useOlder(d) ?? [];
   if (!d) return <div data-testid="worked-out"><p>Nothing yet: there is no pool on {LOCAL ? "this local chain" : "the testnet"}.</p></div>;
 
   const facts = Object.fromEntries(amounts.map((a) => [a.who, a]));
@@ -66,6 +68,10 @@ export function WorkedOut() {
   const general = all.filter((i) => i.who !== "outsider" && i.round === newest);
   const open = (id: number) => rounds.some((r) => r.id === id && r.state === "open");
   const about = (who: Address) => all.filter((i): i is Inference & { subject: Address } => i.who === "outsider" && i.subject === who);
+
+  // The rounds with a panel of their own on the page: the last two, and older ones that still hold somebody's money.
+  const onPage = [...rounds.filter((r) => r.id >= (pool?.currentRound ?? 0) - 1), ...waiting.map((r) => r.round)];
+  const isIn = (who: Address, r: { members: readonly Address[] }) => r.members.some((m) => m.toLowerCase() === who.toLowerCase());
 
   const rows = amounts.map(({ who, leftInPublic }) => {
     const lines: ReactNode[] = about(who).map((i) =>
@@ -80,8 +86,9 @@ export function WorkedOut() {
     if (leftInPublic > 0n) lines.push(<span key="alone">left alone, in public, with {formatDollars(leftInPublic)}.</span>);
     const you = who === signer?.address;
     return {
-      first: you || lines.length > 0,
-      row: <li key={who}><Who address={who} you={you} member={rounds.some((r) => r.members.some((m) => m.toLowerCase() === who.toLowerCase()))} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
+      first: you || (lines.length > 0 && onPage.some((r) => isIn(who, r))),
+      known: lines.length > 0,
+      row: <li key={who}><Who address={who} you={you} member={rounds.some((r) => isIn(who, r))} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
     };
   });
   const rest = camera ? [] : rows.filter((r) => !r.first); // on camera "nothing yet" is said in full
@@ -100,8 +107,8 @@ export function WorkedOut() {
       <ul className="about">{rows.filter((r) => camera || r.first).map((r) => r.row)}</ul>
       {camera && <p data-testid="camera-note">Listed here: only the wallets of this recording.</p>}
       {rest.length > 0 && (
-        <Fold title={`${rest.length} other ${rest.length === 1 ? "wallet" : "wallets"}: nothing yet`} id="nothing-yet">
-          <ul className="about">{rest.map((r) => r.row)}</ul>
+        <Fold title={`${rest.length} other ${rest.length === 1 ? "wallet" : "wallets"}${rest.some((r) => r.known) ? "" : ": nothing yet"}`} id="nothing-yet">
+          <ul className="about">{[...rest.filter((r) => r.known), ...rest.filter((r) => !r.known)].map((r) => r.row)}</ul>
         </Fold>
       )}
     </div>
@@ -152,7 +159,7 @@ export function RecentRounds() {
     <p className="recent-rounds" data-testid="recent-rounds">
       {times.count === 0
         ? "No round has been settled yet, so there is no usual time to show."
-        : `Recent rounds: median ${times.medianSeconds} s, worst ${times.worstSeconds} s (last ${times.count + times.unsettled}, read from chain).`}
+        : `From close to settled, recent rounds: median ${times.medianSeconds} s, worst ${times.worstSeconds} s (last ${times.count + times.unsettled}, read from chain).`}
       {times.count > 0 && staged > 0 && <> {staged} was rescued on purpose: <Link to={`/replay/${rescue!.name}`}>see the run</Link>.</>}
       {times.count > 0 && others > 0 && ` ${others} of them not settled.`}
     </p>

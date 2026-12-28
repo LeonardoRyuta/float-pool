@@ -4,8 +4,10 @@ import { test } from "node:test";
 import { comesFirst, listRounds, pickRound, span, statusOf, unfinished } from "../../web/src/features/round/status.js";
 import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
-const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
+const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.stuck, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
 const name = (c: (typeof CELLS)[number]) => `${c.state.key}, ${c.viewer}, ${c.recent ? "lately" : "long ago"}: ${said(c)}`;
+const KEEPER = "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it.";
+const RESCUE_RULE = "If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back.";
 
 test("docs/STATES.md is the table of this code", () => {
   assert.equal(readFileSync(FILE, "utf8").replace(/\r/g, ""), markdown(), "run: npx tsx scripts/test/states.ts");
@@ -28,9 +30,9 @@ test("every cell: a cause is named only where this page has seen it", () => {
     const { own, refused } = c.facts;
     if (!own) assert.doesNotMatch(text, /This page is|has been asking|no answer yet|being decrypted|waiting for Zama/i, name(c));
     if (!refused || own) assert.doesNotMatch(text, /refused|too little|further than/i, name(c));
-    // The one hedged guess about our keeper, checked on its own below.
-    const GUESS = / It has been ready for [^.]+ and nobody has closed it\. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now\. Do not wait for it\./;
-    assert.doesNotMatch(text.replace(GUESS, "").replace(/Our keeper usually (does it|tries) too, but only while it runs/, ""), /slow|usual|longer|nothing to do|nobody has|will settle|by itself/i, name(c));
+    // What the chain shows of a long wait, and the one sentence about our keeper beside it; both checked on their own below.
+    const WAITED = /It has 3 members, and nobody has closed it for [^.]+\. Anyone can\./;
+    assert.doesNotMatch(text.replace(WAITED, "").replace(KEEPER, "").replace(/Our keeper usually tries too, but only while it runs/, ""), /slow|usual|longer|nothing to do|nobody has|will settle|by itself/i, name(c));
     if (!own) assert.equal(c.status.steps.spinner, false, name(c));
     if (c.status.steps.spinner) assert.match(c.status.because.join(), /this page:/, name(c));
     // Waiting for an answer is long only once it has been long.
@@ -39,44 +41,64 @@ test("every cell: a cause is named only where this page has seen it", () => {
     assert.equal(!!c.status.slow, own?.step === "asking" && own.seconds >= 120, name(c));
     // Somebody else may go on: said only when the chain shows a step of seconds ago.
     if (/may go on/.test(text)) assert.ok(c.recent && c.facts.state !== "open", name(c));
-    // Otherwise the keeper is a condition, and only where both of its wallets sit; after a long wait, only "do not wait".
-    const long = !own && !c.facts.noKeeper;
-    const ready = c.status.phase === "ready" && long && !!c.facts.others && (c.facts.ready ?? 0) > 1800;
-    const waits = c.status.phase === "closed" && long && (c.facts.since ?? 0) > 1800;
-    assert.equal(GUESS.test(text), ready, name(c));
+    // An open round: about the keeper only once its time is read, only what it does while it runs, and only in the fold.
+    // A closed one: the keeper is a condition, and only where both of its wallets sit; after a long wait, only "do not wait".
+    const ready = c.status.phase === "ready" && !own;
+    const waits = c.status.phase === "closed" && !own && !c.facts.noKeeper && (c.facts.since ?? 0) > 1800;
+    assert.equal(WAITED.test(c.status.detail), ready && (c.facts.ready ?? 0) > 1800, name(c));
+    assert.equal(c.status.stuck.includes(KEEPER), ready && c.facts.ready !== undefined && !!c.facts.others && !c.facts.noKeeper, name(c));
+    if (c.facts.state === "open") assert.doesNotMatch(c.status.headline + c.status.detail, /keeper|probably/i, name(c));
+    assert.doesNotMatch(text, /probably/, name(c));
     assert.equal(/Do not wait for our keeper: anyone can try to finish it\./.test(text), waits, name(c));
     assert.doesNotMatch(text, /keeper (is|has) (not|stopped|off|on)\b/i, name(c));
     if (/keeper/i.test(text) && !ready && !waits) assert.ok(/only while it runs/.test(text) && c.facts.house, name(c));
-    if (ready || waits) assert.doesNotMatch(text, /only while it runs/, name(c));
+    if (waits) assert.doesNotMatch(text, /only while it runs/, name(c));
     assert.ok(c.status.because.length > 0 && c.status.because.every((b) => /^(chain|this page|not observable|not read yet): /.test(b)), name(c));
   }
 });
 
-test("our keeper: only after a wait of more than 30 minutes, and then a guess or no cause at all", () => {
-  const PLAIN = "It has been ready for 40 min and nobody has closed it. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now. Do not wait for it.";
-  const FINAL = "Once it closes, nobody can take their part back. If it is then not settled within one hour, anyone can press Rescue and every member gets their exact amount back.";
-  const IF = /Our keeper usually (does it|tries) too, but only while it runs/;
+test("a round that can close: at most 30 words in view, the end of taking back among them, and the rescue rule in the fold", () => {
+  const ready = CELLS.filter((c) => c.status.phase === "ready" && !c.status.busy);
+  assert.ok(ready.length > 40);
+  for (const c of ready) {
+    assert.ok(c.status.detail.split(/\s+/).length <= 30, `${c.status.detail.split(/\s+/).length} words: ${name(c)}`);
+    assert.match(c.status.detail, /Once it closes, nobody can take their part back\./, name(c));
+    assert.doesNotMatch(c.status.detail, /Rescue/, name(c));
+    assert.ok(c.status.stuck.endsWith(RESCUE_RULE), name(c));
+  }
+  for (const c of CELLS) if (!ready.includes(c)) assert.equal(c.status.stuck, "", name(c));
+});
+
+test("our keeper: nothing before the time is read, then one sentence that stays, and never a guess at the cause", () => {
+  const FINAL = "Once it closes, nobody can take their part back.";
+  const IF = /Our keeper usually tries too, but only while it runs/;
   const f = { id: 47, state: "open", members: 3, minMembers: 3, viewer: "member", house: true, others: true, since: 18_000 } as const;
   const says = (more: object) => statusOf({ ...f, ...more }).detail;
   const conditional = (text: string, what: string) => assert.ok(IF.test(text) && !/probably|Do not wait/.test(text), `${what}: ${text}`);
-  conditional(says({ ready: 300 }), "ready for 5 min");
-  conditional(says({ ready: 1_800 }), "ready for 30 min");
-  conditional(says({}), "not read yet");
-  conditional(says({ ready: 2_400, others: false }), "only house wallets");
-  conditional(says({ ready: 2_400, noKeeper: true }), "the notice about test BNB says it already");
-  assert.equal(says({ ready: 2_400 }), `It has 3 members, so it can close, and anyone can do it: press the button now. ${PLAIN} ${FINAL}`);
-  assert.ok(says({ ready: 2_400, house: false, viewer: "other" }).endsWith(`${PLAIN} ${FINAL}`), "it closes rounds without house wallets too");
-  assert.match(says({ ready: 18_000 }), /It has been ready for 5 h and nobody has closed it\./);
+  const folded = (more: object) => statusOf({ ...f, ...more }).stuck;
+  const SHORT = `It has 3 members, so it can close, and anyone can do it. ${FINAL}`;
+  assert.equal(says({}), SHORT, "not read yet");
+  assert.equal(folded({}), RESCUE_RULE, "not read yet: nothing about the keeper");
+  assert.equal(says({ ready: 1_800 }), SHORT, "ready for 30 min");
+  assert.equal(says({ ready: 2_400 }), `It has 3 members, and nobody has closed it for 40 min. Anyone can. ${FINAL}`);
+  assert.match(says({ ready: 68_400 }), /nobody has closed it for 19 h\./);
+  // The same words however long it has been, so that nothing said about the keeper is taken back.
+  for (const ready of [0, 300, 1_800, 2_400, 68_400]) assert.equal(folded({ ready }), `${KEEPER} ${RESCUE_RULE}`, `${ready}`);
+  assert.equal(folded({ ready: 2_400, house: false, viewer: "other" }), `${KEEPER} ${RESCUE_RULE}`, "it closes rounds without house wallets too");
+  assert.equal(folded({ ready: 2_400, others: false }), RESCUE_RULE, "only house wallets: it closes no such round");
+  assert.equal(folded({ ready: 2_400, noKeeper: true }), RESCUE_RULE, "the notice about test BNB says it already");
   // Two members: nothing about closing by the keeper, however old the round.
   for (const viewer of VIEWERS) assert.doesNotMatch(statusOf({ ...f, viewer, members: 2, ready: 2_400 }).detail, /keeper|wait for it/);
   // At work: nothing about the keeper.
   assert.doesNotMatch(says({ ready: 2_400, own: { step: "closing", seconds: 1 } }), /keeper/);
+  assert.equal(folded({ ready: 2_400, own: { step: "closing", seconds: 1 } }), "");
   // Closed: how long, and not to wait, but no guess at the cause.
   const shut = { state: "closed", rescueAt: "15:02" };
   const RESCUE = "If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back.";
   assert.equal(says({ ...shut, since: 2_400 }), `It closed 40 min ago and is not settled. Do not wait for our keeper: anyone can try to finish it. Once it is settled, everyone in it can be paid out. ${RESCUE}`);
   assert.equal(says({ ...shut, since: 2_400, house: false }), says({ ...shut, since: 2_400 }), "it finishes rounds without house wallets too");
   conditional(says({ ...shut, since: 1_800 }), "closed for 30 min");
+  assert.doesNotMatch(says({ ...shut, since: undefined }), /keeper/, "how long ago is not read yet");
   conditional(says({ ...shut, since: 2_400, noKeeper: true }), "no keeper here, or the notice says it already");
   // What this page did itself is a known cause, and stays.
   const refused = says({ ...shut, since: 2_400, refused: { reason: "VenusError", at: "14:05" } });
@@ -98,11 +120,11 @@ test("every cell: nothing promises that a closed round can be finished, and what
       assert.match(text, /If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back\./, name(c));
     }
     // Before the close, because afterwards nobody can take their part back.
-    if (phase === "ready" && !busy) assert.match(text, /Once it closes, nobody can take their part back\. If it is then not settled within one hour, anyone can press Rescue/, name(c));
+    if (phase === "ready" && !busy) assert.match(text, /Once it closes, nobody can take their part back\..* If the round is not settled within one hour after it closes, anyone can press Rescue/, name(c));
     if (c.facts.state === "open") assert.doesNotMatch(text, /at any time/, name(c));
   }
   for (const { says } of NOTES) assert.doesNotMatch(says, /back at any time/);
-  const demo = statusOf({ id: 5, state: "open", members: 3, minMembers: 3, viewer: "member", rescueWait: "two minutes" }).detail;
+  const demo = statusOf({ id: 5, state: "open", members: 3, minMembers: 3, viewer: "member", rescueWait: "two minutes" }).stuck;
   assert.match(demo, /not settled within two minutes/);
 });
 
@@ -143,7 +165,7 @@ test("numbers: none, one and more read right wherever a count is in a sentence",
             for (const since of [0, 0.4, 1, 59, 60, 100, 5_400, 90_000, 172_800]) {
               const f = { id: 5, state, members, minMembers, viewer, since, passed: n, unpaid: Math.min(n, members), house: true, rescueAt: "15:02" };
               const s = statusOf(f);
-              agree(`${s.headline} ${s.detail}`, JSON.stringify(f));
+              agree(`${s.headline} ${s.detail} ${s.stuck}`, JSON.stringify(f));
               if (s.phase === "closed") assert.equal(/newer/.test(s.detail) ? /a newer round has|newer rounds have/.exec(s.detail)![0] : "", ["", "a newer round has", "newer rounds have", "newer rounds have"][n]);
             }
             for (const seconds of [0, 1, 130, 5_400]) agree(statusOf({ id: 5, state: "closed", members: 3, minMembers: 3, viewer, usual: n, own: { step: "asking", seconds } }).detail, `asking ${seconds}`);

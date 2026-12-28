@@ -1,5 +1,6 @@
 .house { display: grid; gap: 4px; color: var(--soft); font-size: 16px; }
-.house .fold { border: 0; padding: 0; }
+.house .fold, .round-says .fold, .next .fold { border: 0; padding: 0; }
+.round-says { display: grid; gap: 4px; }
 .held { display: grid; gap: 12px; justify-items: start; background: #fff3dc; border-left: 5px solid #d88a00; border-radius: 6px; padding: 16px 18px; }
 .round-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 /* The centre of a settled round, and of the video: readable when a 1080p recording is shown at half size. */

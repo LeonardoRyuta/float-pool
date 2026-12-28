@@ -36,7 +36,6 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const you = others.length === 1 && same(others[0], signer?.address);
   const whose = you ? "your amount" : "the other member's amount";
   const open = round.state === "open";
-  const because = `because we know what our ${seated === 1 ? "wallet" : "wallets"} moved`;
   // A guest wallet is ours as well, and so is everybody else with a name here.
   const kinds = known && round.members.filter((m) => house.includes(m)).map((m) => known.kinds[m]);
   const oneEach = kinds?.length === 2 && kinds.some((k) => k?.joined && !k.left) && kinds.some((k) => k?.left && !k.joined);
@@ -56,27 +55,26 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
       </p>
       <p data-testid="independent-members">
         Independent members: {independent} of {Math.max(needed, round.members.length)}
-        {guest && ". Guest wallets do not count: they are ours and we hand their keys to visitors, so anyone with the key can open that amount."}
       </p>
       <Fold title="Why this matters">
         <p data-testid="house-truth">
-          {seated === 1 ? "One of these members is a house wallet run by us." : `${seated === 2 ? "Two" : seated} of these members are house wallets run by us.`}
-          {open && ` ${seated === 1 ? "It takes a seat" : "They take seats"} so that you need ${seated >= needed - 1 ? "no" : "fewer"} other people.`}{" "}
           {open ? "When the round closes, its net becomes public" : "The round is closed and its net is public"}: what went in less what
-          went out, as one figure.{" "}
-          {others.length > 1
-            ? `We can work out from it what everyone else moved together, ${because}.`
-            : others.length === 1
-              ? `We can work out ${whose} from it, ${because}.`
-              : `If nobody else joins, we can work out your amount from it, ${because}.`}
+          went out, as one figure. We know what our {seated === 1 ? "wallet" : "wallets"} moved, and can subtract it.
         </p>
         {bound && (
           <p data-testid="outsider-bound">
             {low !== undefined && high !== undefined
               ? `An outsider${guest ? " without the guest key" : ""} can place ${whose} between ${formatDollars(low)} and ${formatDollars(high)}.`
               : `Anyone else${guest ? " without the guest key" : ""} ${open ? "will get" : "gets"} a range, not the exact figure: ${whose} is ${bound.rule}.`}
-          </p>        )}
+          </p>
+        )}
         {bound && <p>That range is certain. Some amounts in it are likelier than others.</p>}
+        {guest && (
+          <p data-testid="guest-members">
+            Guest wallets do not count as independent: they are ours and we hand their keys to visitors, so anyone with the key can open
+            that amount.
+          </p>
+        )}
       </Fold>
     </div>
   );

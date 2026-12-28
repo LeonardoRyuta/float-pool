@@ -202,7 +202,7 @@ test.describe("actions", () => {
   test("house truth: the page says what we can work out", async ({ page }) => {
     await visitor(page);
     await seatHouse();
-    await expect(page.getByTestId("house-truth")).toContainText("Two of these members are house wallets run by us.");
+    await expect(page.getByTestId("house-note")).toHaveText("2 house members (ours) are in this round.");
     await page.getByTestId("get-test-dollars").click();
     await tab(page, "add");
     await page.getByTestId("add-to-pool-amount").fill("1000");
@@ -215,7 +215,8 @@ test.describe("actions", () => {
     await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
     await expect(page.getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
     await expect(page.getByTestId("house-truth")).toContainText("When the round closes, its net becomes public");
-    await expect(page.getByTestId("house-truth")).toContainText("We can work out your amount from it, because we know what our wallets moved.");
+    await expect(page.locator(".house > p").first()).toContainText("We can work out your amount.");
+    await expect(page.getByTestId("house-truth")).toContainText("We know what our wallets moved, and can subtract it.");
     await expect(page.getByTestId("outsider-bound")).toHaveText("Anyone else will get a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
     await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());

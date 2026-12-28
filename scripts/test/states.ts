@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { KEEPER_LATE_S, nothingToFinish, openNote, pickRound, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { KEEPER_LATE_S, nothingToFinish, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -118,8 +118,8 @@ const ACTION: Record<string, string> = {
 function rows(state: State): string[] {
   const groups = new Map<string, { who: Map<Viewer, boolean[]>; cell: Cell }>();
   for (const cell of CELLS.filter((c) => c.state === state)) {
-    const { headline, detail, slow, action, busy } = cell.status;
-    const key = JSON.stringify([headline, detail, slow, action, busy]);
+    const { headline, detail, stuck, slow, action, busy } = cell.status;
+    const key = JSON.stringify([headline, detail, stuck, slow, action, busy]);
     const g = groups.get(key) ?? { who: new Map(), cell };
     g.who.set(cell.viewer, [...(g.who.get(cell.viewer) ?? []), cell.recent]);
     groups.set(key, g);
@@ -127,7 +127,7 @@ function rows(state: State): string[] {
   return [...groups.values()].map(({ who, cell: { status: s } }) => {
     const spread = [...new Set([...who.values()].map((r) => (r.length === 2 ? "either" : r[0] ? "yes" : "no")))].join(", ");
     const button = `${ACTION[String(s.action)]}${s.busy ? " (greyed: at work)" : ""}`;
-    return `| ${[...who.keys()].map((v) => WHO[v]).join("; ")} | ${spread} | **${s.headline}** ${[s.detail, s.slow].filter(Boolean).join(" ")} | ${button} | ${s.because.join("; ")} |`;
+    return `| ${[...who.keys()].map((v) => WHO[v]).join("; ")} | ${spread} | **${s.headline}** ${[s.detail, s.slow, s.stuck && `<br>Folded under "${STUCK}": ${s.stuck}`].filter(Boolean).join(" ")} | ${button} | ${s.because.join("; ")} |`;
   });
 }
 
@@ -141,9 +141,9 @@ export function markdown(): string {
     "",
     `**"Lately"** means that the round's last step on the chain (its close or its settlement; for an open round the close of the one before) is less than ${RECENT_S} s old by the chain's clock. It is the only sign of somebody else at work, and the page says no more than that they may go on.`,
     "",
-    `**Our keeper** cannot be seen on the chain, so the page never says that it is on or off, and gives no reason or date. An open round that has had enough members for more than ${KEEPER_LATE_S / 60} min, one of them not a house wallet, gets the sentence that the keeper is "probably" not running; the time is counted from the newest \`lastActionBlock\` of its members, so the round may have been ready for longer. A closed round that has waited for more than ${KEEPER_LATE_S / 60} min gets only "do not wait for our keeper": Venus may be refusing the settlement, or Zama's network not answering, and the page cannot see either. Both are left out on the rescue demo pool, where our keeper takes no part, and while the notice about its test BNB is there.`,
+    `**Our keeper** cannot be seen on the chain, so the page never says that it is on or off, and gives no reason or date. An open round that has had enough members for more than ${KEEPER_LATE_S / 60} min says for how long nobody has closed it; the time is counted from the newest \`lastActionBlock\` of its members, so the round may have been ready for longer. If one of the members is not a house wallet, the fold "${STUCK}" says what the keeper usually does while it runs, that the page cannot see whether it runs, and not to wait for it. Until the time is read, nothing is said about the keeper, so no sentence about it is replaced by another. A closed round that has waited for more than ${KEEPER_LATE_S / 60} min gets only "do not wait for our keeper": Venus may be refusing the settlement, or Zama's network not answering, and the page cannot see either. Both sentences about the keeper are left out on the rescue demo pool, where our keeper takes no part, and while the notice about its test BNB is there.`,
     "",
-    "**Finishing can fail.** After the close a round needs Zama's key network for the net, and Venus for the settlement. Whether either will do its part is not on the chain. So no sentence promises that a closed round can be finished or will be paid out: it can be tried, and what follows if it is not settled by the deadline is said beside it. Closing ends the taking back, and a round that can close says so first.",
+    "**Finishing can fail.** After the close a round needs Zama's key network for the net, and Venus for the settlement. Whether either will do its part is not on the chain. So no sentence promises that a closed round can be finished or will be paid out: it can be tried, and what follows if it is not settled by the deadline is said beside it. Closing ends the taking back, and a round that can close says so in view; what can be done if it is then not settled is in the fold below.",
     "",
     "Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet can be at work when \"Disconnect\" was pressed meanwhile; it has no button then.",
     "",

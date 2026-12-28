@@ -67,7 +67,7 @@ test.describe("truth", () => {
       await expect(rows.nth(i)).toContainText(HOUSE[i]!.address.slice(0, 6));
     }
     await expect(page.getByTestId("house-note")).toHaveText("2 house members (ours) are in this round.");
-    await expect(page.getByTestId("house-truth")).toContainText("Two of these members are house wallets run by us.");
+    await expect(page.getByTestId("house-truth")).toHaveText("When the round closes, its net becomes public: what went in less what went out, as one figure. We know what our wallets moved, and can subtract it.");
   });
 
   test("P0-2: 'all wallets are ours' only while no other wallet is on screen", async ({ page, browser, baseURL }) => {
@@ -233,8 +233,9 @@ test.describe("truth", () => {
     const round = panelOf(page, id);
     await expect(round.getByTestId("round-state")).toHaveText("closed");
     await expect(round.getByTestId("house-truth")).toHaveText(
-      "Two of these members are house wallets run by us. The round is closed and its net is public: what went in less what went out, as one figure. We can work out your amount from it, because we know what our wallets moved.",
+      "The round is closed and its net is public: what went in less what went out, as one figure. We know what our wallets moved, and can subtract it.",
     );
+    await expect(round.locator(".house > p").first()).toHaveText("2 house members (ours) are in this round. We can work out your amount."); // in view, and not said again in the fold
     await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
     const text = await round.locator(".house").innerText();
     for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);

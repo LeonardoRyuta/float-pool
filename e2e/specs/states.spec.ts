@@ -1,8 +1,8 @@
 // docs/STATES.md on the screen, for the states that are easy to get wrong: closed with nobody at work, this page waiting
 // for the net, and a refused settlement. Each is looked at by somebody else at the same time, who must not be told a cause.
 import type { Page } from "@playwright/test";
-import { readRound } from "@float/core";
-import { createWalletClient, http, parseAbi } from "viem";
+import { abis, readRound } from "@float/core";
+import { createWalletClient, http, parseAbi, toHex } from "viem";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, RPC, test } from "../fixtures";
 import { addToPool, advance, as, d, dev, emptyRound, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, shot, visitor } from "../local";
@@ -85,6 +85,51 @@ test.describe("states", () => {
     // Only now, with nothing left to finish, is a new round the question.
     await expect(other.getByTestId("no-company")).toContainText("You could not finish a round here right now");
     await other.context().close();
+  });
+
+  test("a round that can close, with its waiting time read late: nothing said about the keeper is replaced, and rescue is one press away", async ({ page }) => {
+    await emptyRound();
+    for (const who of [PAYER, dev(5), dev(4)]) await joinAs(who, 20n);
+    const { id } = await openRound();
+    await advance(40 * 60);
+    // Since when it can close comes from memberInfo and then from the block its newest member acted in: that block is held back.
+    const seats = await Promise.all((await openRound()).members.map((who) => pc.readContract({ address: d.pool, abi: abis.pool, functionName: "memberInfo", args: [BigInt(id), who] }) as Promise<readonly [number, bigint, bigint]>));
+    const newest = toHex(seats.reduce((max, [, block]) => (block > max ? block : max), 0n));
+    let hold = true;
+    let held = 0;
+    await page.route(isRpc, (route) => {
+      const body = route.request().postData() ?? "";
+      if (!hold || !body.includes("eth_getBlockByNumber") || !body.includes(`"${newest}"`)) return route.continue();
+      held++;
+      return route.abort();
+    });
+    await visitor(page);
+    const says = panelOf(page, id).locator(".round-says");
+    const fold = says.getByTestId("if-stuck");
+    const RESCUE = "If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back.";
+    const FINAL = "Once it closes, nobody can take their part back.";
+    await expect(says.getByTestId("round-status")).toHaveText(`Round ${id} can close. It has 3 members, so it can close, and anyone can do it. ${FINAL}`);
+    await expect.poll(() => held, "the time was asked for").toBeGreaterThan(0);
+    await expect(fold.locator("p")).toHaveText(RESCUE); // and nothing about the keeper
+    // Everything the panel says from here on.
+    await says.evaluate((e) => {
+      const seen = ((window as unknown as { seen: string[] }).seen = [e.textContent!]);
+      new MutationObserver(() => seen.push(e.textContent!)).observe(e, { childList: true, characterData: true, subtree: true });
+    });
+    hold = false;
+    await expect(says.getByTestId("round-status")).toHaveText(new RegExp(`^Round ${id} can close\\. It has 3 members, and nobody has closed it for 4\\d min\\. Anyone can\\. ${FINAL}$`));
+    const KEEPER = "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it.";
+    await expect(fold.locator("p")).toHaveText(`${KEEPER} ${RESCUE}`);
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen.length).toBeGreaterThan(1);
+    for (const text of seen) expect(text.replace(KEEPER, ""), "one sentence about the keeper, or none").not.toMatch(/keeper/i);
+
+    await expect(says.getByText(FINAL), "in view").toBeVisible();
+    await expect(fold.locator("p")).toBeHidden();
+    await fold.getByText("What if it gets stuck?").click();
+    await expect(fold.locator("p"), "one press away").toBeVisible();
+    await shot(page, "n1-ready", panelOf(page, id));
+    await (await as(PAYER)).finishRound();
   });
 
   test("the net is asked for and not answered: this page says that it asks, another says only that the round waits", async ({ page, baseURL }) => {
