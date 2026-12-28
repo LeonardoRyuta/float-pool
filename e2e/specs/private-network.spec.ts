@@ -429,6 +429,12 @@ test.describe("private network", () => {
     await expect(page.getByTestId("received-reading")).toHaveCount(0, SLOW);
     await expect(page.getByTestId("bal-updating")).toHaveCount(0, SLOW);
 
+    // "Who can open this?" on the home page's recorded payment: its read is counted with the others below.
+    await page.evaluate(() => void (location.hash = "#/?tx=0x8eb8f0a4c40e3553d3b37db0f138d0b88e1ebbce32fd06e6d694100e4f0c58cf"));
+    await page.getByTestId("who-can-open").click(SLOW);
+    await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no", SLOW);
+    await page.getByTestId("explorer-card").getByRole("button", { name: "Close" }).click();
+
     // 1. Flows: what the page counted, and what the browser really contacted.
     const served = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean).map((u) => new URL(u).pathname));
     const flows = await page.evaluate(() => (window as any).floatRouteState());
