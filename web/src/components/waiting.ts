@@ -48,3 +48,10 @@ export function waitingFor(phase: Phase | undefined, late: boolean): Waiting {
       return { inline: "not read yet: waiting for the private connection", line: "Waiting for the private connection. The chain is read once it stands.", record: "waiting for the private connection", silent: false };
   }
 }
+
+/** After a read that failed and is not repeated. `who` did not answer, unless the private connection was missing. */
+export function noAnswer(phase: Phase | undefined, who: string): string {
+  if (phase === undefined || phase === "ready") return `${who} did not answer.`;
+  if (phase === "failed" || phase === "silent") return waitingFor(phase, true).line;
+  return "Waiting for the private connection. Try again once it stands.";
+}

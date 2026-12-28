@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PRIVATE, useRouteState } from "../app/route";
-import { PATIENCE_MS, PRIVATE_PATIENCE_MS, waitingFor, type Waiting } from "./waiting";
+import { noAnswer, PATIENCE_MS, PRIVATE_PATIENCE_MS, waitingFor, type Waiting } from "./waiting";
 
 /**
  * Why a figure is not there. `late`: time to show a recorded figure in its place, with `record` as the reason. In private
@@ -28,8 +28,8 @@ export function Reading({ inline }: { inline?: boolean }) {
   return silent ? <span className="silent" role="alert" data-testid="chain-silent">{text}</span> : <>{text}</>;
 }
 
-/** After a read that failed. `who` did not answer, unless the private connection was missing. */
+/** After a read that failed and is not repeated. */
 export function NoAnswer({ who }: { who: string }) {
   const { phase } = useRouteState();
-  return <>{PRIVATE && phase !== "ready" ? waitingFor(phase, true).line : `${who} did not answer.`}</>;
+  return <>{noAnswer(PRIVATE ? phase : undefined, who)}</>;
 }

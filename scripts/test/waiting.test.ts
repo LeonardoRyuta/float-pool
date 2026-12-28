@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PATIENCE_MS, PRIVATE_PATIENCE_MS, waitingFor } from "../../web/src/components/waiting.js";
+import { noAnswer, PATIENCE_MS, PRIVATE_PATIENCE_MS, waitingFor } from "../../web/src/components/waiting.js";
 
 const all = (w: ReturnType<typeof waitingFor>) => [w.inline, w.line, w.record];
 const notYet = ["loading", "connecting", "checking"] as const;
@@ -33,6 +33,13 @@ test("private, ready: the chain is silent only when the patience is over", () =>
 test("private, no connection: the page does not say that nothing was asked, since the reads were tried and failed", () => {
   assert.equal(waitingFor("failed", true).record, "there is no private connection, so the chain could not be read");
   for (const text of all(waitingFor("failed", true))) assert.doesNotMatch(text, /not asked/);
+});
+
+test("after a failed read that is not repeated: no promise of a later one, and the chain is blamed only when it was asked", () => {
+  for (const phase of notYet) assert.equal(noAnswer(phase, "The RPC"), "Waiting for the private connection. Try again once it stands.");
+  for (const phase of [undefined, "ready"] as const) assert.equal(noAnswer(phase, "The RPC"), "The RPC did not answer.");
+  assert.equal(noAnswer("failed", "The RPC"), "There is no private connection, so the chain cannot be read.");
+  assert.equal(noAnswer("silent", "The RPC"), "The private connection has stopped, so the chain cannot be read.");
 });
 
 test("private, no connection or one that stopped: the private connection is named, not the chain", () => {
