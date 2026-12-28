@@ -71,6 +71,13 @@ test.describe("states", () => {
     await visitor(other);
     await expect(next(other)).toContainText(`Round ${id} is closed and waits for someone to finish it.`);
     await namesNoCause(other);
+    // After half an hour it says not to wait for our keeper, and still not why nobody has settled it.
+    await advance(35 * 60);
+    for (const p of [page, other]) {
+      await expect(next(p)).toContainText(/It closed (3|4)\d min ago and is not settled\. Do not wait for our keeper: anyone can finish it, and then everyone in it is paid out\./);
+      await expect(next(p)).not.toContainText(/probably|only while it runs/);
+      await namesNoCause(p);
+    }
     await other.getByTestId("next-finish").click();
     await expect(panelOf(other, id).getByTestId("round-state")).toHaveText("settled");
     await expect(next(page)).toContainText(`Round ${id} is settled and paid out.`);

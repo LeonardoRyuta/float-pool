@@ -35,9 +35,8 @@ function useJudge(d: Deployment | null): (round: RoundView, known: Known) => Sta
     return statusOf({
       id: round.id, state: round.state, rescueOpen: round.rescueOpen, rescued: round.rescued,
       members: round.members.length, minMembers: pool?.minMembers ?? 3, viewer, house: houses.filter((h) => sits(h, round)).length >= 2,
-      // Our keeper takes no part in the rescue demo pool, so nothing there says anything about it.
-      ready: !onRescueDemo() && now !== undefined && ready !== undefined ? Math.max(0, now - ready) : undefined,
-      others: round.members.some((m) => !sits(m, { members: houses })), keeperOut: fuel?.keeperOut,
+      ready: now !== undefined && ready !== undefined ? Math.max(0, now - ready) : undefined,
+      others: round.members.some((m) => !sits(m, { members: houses })), noKeeper: onRescueDemo() || fuel?.keeperOut,
       passed: pool ? Math.max(0, pool.currentRound - 1 - round.id) : 0,
       since: now !== undefined && last !== undefined ? Math.max(0, now - last) : undefined,
       rescueAt: round.deadline ? new Date(round.deadline * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined,

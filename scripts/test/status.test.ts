@@ -28,7 +28,9 @@ test("every cell: a cause is named only where this page has seen it", () => {
     const { own, refused } = c.facts;
     if (!own) assert.doesNotMatch(text, /This page is|has been asking|no answer yet|being decrypted|waiting for Zama/i, name(c));
     if (!refused || own) assert.doesNotMatch(text, /refused|too little|further than/i, name(c));
-    assert.doesNotMatch(text, /slow|usual|longer|nothing to do|nobody has|will settle|by itself/i, name(c));
+    // The one hedged guess about our keeper, checked on its own below.
+    const GUESS = / It has been ready for [^.]+ and nobody has closed it\. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now\. Do not wait for it\./;
+    assert.doesNotMatch(text.replace(GUESS, ""), /slow|usual|longer|nothing to do|nobody has|will settle|by itself/i, name(c));
     if (!own) assert.equal(c.status.steps.spinner, false, name(c));
     if (c.status.steps.spinner) assert.match(c.status.because.join(), /this page:/, name(c));
     // Waiting for an answer is long only once it has been long.
@@ -37,34 +39,49 @@ test("every cell: a cause is named only where this page has seen it", () => {
     assert.equal(!!c.status.slow, own?.step === "asking" && own.seconds >= 120, name(c));
     // Somebody else may go on: said only when the chain shows a step of seconds ago.
     if (/may go on/.test(text)) assert.ok(c.recent && c.facts.state !== "open", name(c));
-    // The keeper is a condition, and only where both of its wallets sit; or it has let a ready round wait too long.
-    const off = c.status.phase === "ready" && !own && !!c.facts.others && !c.facts.keeperOut && (c.facts.ready ?? 0) > 1800;
-    assert.equal(/keeper is not working now/.test(text), off, name(c));
-    if (/keeper/i.test(text) && !off) assert.ok(/only while it runs/.test(text) && c.facts.house, name(c));
-    if (off) assert.doesNotMatch(text, /only while it runs/, name(c));
+    // Otherwise the keeper is a condition, and only where both of its wallets sit; after a long wait, only "do not wait".
+    const long = !own && !c.facts.noKeeper;
+    const ready = c.status.phase === "ready" && long && !!c.facts.others && (c.facts.ready ?? 0) > 1800;
+    const waits = c.status.phase === "closed" && long && (c.facts.since ?? 0) > 1800;
+    assert.equal(GUESS.test(text), ready, name(c));
+    assert.equal(/Do not wait for our keeper: anyone can finish it/.test(text), waits, name(c));
+    assert.doesNotMatch(text, /keeper (is|has) (not|stopped|off|on)\b/i, name(c));
+    if (/keeper/i.test(text) && !ready && !waits) assert.ok(/only while it runs/.test(text) && c.facts.house, name(c));
+    if (ready || waits) assert.doesNotMatch(text, /only while it runs/, name(c));
     assert.ok(c.status.because.length > 0 && c.status.because.every((b) => /^(chain|this page|not observable|not read yet): /.test(b)), name(c));
   }
 });
 
-test("our keeper: said to be off only when a round it would have closed has waited for more than 30 minutes", () => {
-  const PLAIN = "Our keeper is not working now: while it runs it closes a round like this within minutes, and this one has been ready for 40 min. Do not wait for it.";
+test("our keeper: only after a wait of more than 30 minutes, and then a guess or no cause at all", () => {
+  const PLAIN = "It has been ready for 40 min and nobody has closed it. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now. Do not wait for it.";
   const IF = "Our keeper does it too, but only while it runs";
   const f = { id: 47, state: "open", members: 3, minMembers: 3, viewer: "member", house: true, others: true, since: 18_000 } as const;
   const says = (more: object) => statusOf({ ...f, ...more }).detail;
-  const conditional = (text: string, what: string) => assert.ok(text.includes(IF) && !/not working|Do not wait/.test(text), `${what}: ${text}`);
+  const conditional = (text: string, what: string) => assert.ok(text.includes(IF) && !/probably|Do not wait/.test(text), `${what}: ${text}`);
   conditional(says({ ready: 300 }), "ready for 5 min");
   conditional(says({ ready: 1_800 }), "ready for 30 min");
   conditional(says({}), "not read yet");
   conditional(says({ ready: 2_400, others: false }), "only house wallets");
-  conditional(says({ ready: 2_400, keeperOut: true }), "the notice about test BNB says it already");
+  conditional(says({ ready: 2_400, noKeeper: true }), "the notice about test BNB says it already");
   assert.equal(says({ ready: 2_400 }), `It has 3 members, so it can close, and anyone can do it: press the button now. ${PLAIN}`);
   assert.ok(says({ ready: 2_400, house: false, viewer: "other" }).endsWith(PLAIN), "it closes rounds without house wallets too");
-  assert.match(says({ ready: 18_000 }), /has been ready for 5 h\. Do not wait for it\.$/);
+  assert.match(says({ ready: 18_000 }), /It has been ready for 5 h and nobody has closed it\./);
   // Two members: nothing about closing by the keeper, however old the round.
   for (const viewer of VIEWERS) assert.doesNotMatch(statusOf({ ...f, viewer, members: 2, ready: 2_400 }).detail, /keeper|wait for it/);
-  // At work, or closed: not this sentence.
+  // At work: nothing about the keeper.
   assert.doesNotMatch(says({ ready: 2_400, own: { step: "closing", seconds: 1 } }), /keeper/);
-  assert.doesNotMatch(says({ ready: 2_400, state: "closed", since: 2_400 }), /not working/);
+  // Closed: how long, and not to wait, but no guess at the cause.
+  const shut = { state: "closed", rescueAt: "15:02" };
+  const RESCUE = "If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back.";
+  assert.equal(says({ ...shut, since: 2_400 }), `It closed 40 min ago and is not settled. Do not wait for our keeper: anyone can finish it, and then everyone in it is paid out. ${RESCUE}`);
+  assert.equal(says({ ...shut, since: 2_400, house: false }), says({ ...shut, since: 2_400 }), "it finishes rounds without house wallets too");
+  conditional(says({ ...shut, since: 1_800 }), "closed for 30 min");
+  conditional(says({ ...shut, since: 2_400, noKeeper: true }), "no keeper here, or the notice says it already");
+  // What this page did itself is a known cause, and stays.
+  const refused = says({ ...shut, since: 2_400, refused: { reason: "VenusError", at: "14:05" } });
+  assert.match(refused, /When this page tried at 14:05, Venus refused the transfer/);
+  assert.doesNotMatch(refused, /keeper/);
+  assert.doesNotMatch(says({ ...shut, since: 2_400, own: { step: "asking", seconds: 130 } }), /keeper/);
 });
 
 test("every cell: money that waits has a way on, and the button fits the state", () => {

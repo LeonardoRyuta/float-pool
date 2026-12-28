@@ -252,9 +252,9 @@ test.describe("clarity", () => {
     const next = page.getByTestId("next-step");
     await expect(next).toContainText(`You are in round ${id}. Next: finish it.`, { timeout: 5_000 }); // no waiting for anybody
     await expect(next).toContainText("Our keeper does it too, but only while it runs; the last round closed 5 h ago.");
-    await expect(next).not.toContainText("not working");
+    await expect(next).not.toContainText("probably");
     await advance(40 * 60); // a keeper that runs would have closed it long ago
-    await expect(next).toContainText(/Our keeper is not working now: while it runs it closes a round like this within minutes, and this one has been ready for 4\d min\. Do not wait for it\./);
+    await expect(next).toContainText(/It has been ready for 4\d min and nobody has closed it\. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now\. Do not wait for it\./);
     await expect(next).not.toContainText("only while it runs");
     await expect(next).not.toContainText(/nothing to do/i);
     await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");

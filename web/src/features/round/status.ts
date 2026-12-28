@@ -27,8 +27,8 @@ export type Facts = {
   ready?: number;
   /** One of the members is not a house wallet. Our keeper closes no round without such a member. */
   others?: boolean;
-  /** Our keeper's wallet has no test BNB left. A notice above everything says so already (gas.tsx). */
-  keeperOut?: boolean;
+  /** Our keeper takes no part in this pool, or its wallet has no test BNB left, which a notice above everything says already (gas.tsx). */
+  noKeeper?: boolean;
   /** Seconds, by the chain's clock, since the last thing that happened to this round there: its close or its settlement. For an open round, since the one before it closed. */
   since?: number;
   /** How many newer rounds have closed after it. */
@@ -118,8 +118,10 @@ export function statusOf(f: Facts): Status {
   const base = { busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
   const act = (action: Action): Action => (viewer === "visitor" && action ? (f.own ? null : "wallet") : action); // at work already after "Disconnect"
   const working = f.own?.step === "closing" || f.own?.step === "paying";
-  // Worked out from the chain alone. The opposite, that the keeper runs, is never said, and neither is a reason or a date.
-  const keeperOff = !!f.others && !f.keeperOut && (f.ready ?? 0) > KEEPER_LATE_S;
+  // The page cannot read whether the keeper runs, nor why a round waits: Venus may refuse, or Zama's network be silent. So it
+  // says how long, at most "probably", and not to wait. Never that the keeper is on or off, and no reason or date.
+  const readyLong = !!f.others && !f.noKeeper && (f.ready ?? 0) > KEEPER_LATE_S;
+  const closedLong = !f.noKeeper && (f.since ?? 0) > KEEPER_LATE_S;
 
   switch (phase) {
     case "filling":
@@ -143,14 +145,14 @@ export function statusOf(f: Facts): Status {
         detail: working
           ? "It is closing it now."
           : join(
-              `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${keeperOff ? "" : `${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`}`,
-              keeperOff && `Our keeper is not working now: while it runs it closes a round like this within minutes, and this one has been ready for ${span(f.ready!)}. Do not wait for it.`,
+              `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${readyLong ? "" : `${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`}`,
+              readyLong && `It has been ready for ${span(f.ready!)} and nobody has closed it. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now. Do not wait for it.`,
               press,
             ),
         action: act("finish"),
         net: "Nothing is decrypted until the round closes.",
         outside: "open, nothing decrypted",
-        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(keeperOff && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block, and a member is not a house wallet`), "not observable: the keeper itself. Its rules close such a round about a minute after its last member came, except while Zama's network does not answer it"] : []), ...(keeper && !keeperOff ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && !keeperOff && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(readyLong && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block, and a member is not a house wallet`), "not observable: whether the keeper runs, or why it has not closed the round; hence \"usually\" and \"probably\""] : []), ...(keeper && !readyLong ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && !readyLong && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
       };
     case "closed": {
       return {
@@ -158,8 +160,8 @@ export function statusOf(f: Facts): Status {
         headline: mine ? `Round ${id} is closed. Next: finish it.` : `Round ${id} is closed and waits for someone to finish it.`,
         detail: join(
           `It closed ${f.since === undefined ? "" : `${span(f.since)} ago `}and is not settled${f.passed ? `, though ${f.passed === 1 ? "a newer round has" : "newer rounds have"} closed since` : ""}.`.replace("  ", " "),
-          recent ? "Whoever closed it may go on and settle it; anyone else can finish it as well." : "Anyone can finish it, and then everyone in it is paid out.",
-          keeper && `${keeper.trim()}.`,
+          recent ? "Whoever closed it may go on and settle it; anyone else can finish it as well." : `${closedLong ? "Do not wait for our keeper: anyone" : "Anyone"} can finish it, and then everyone in it is paid out.`,
+          keeper && !closedLong && `${keeper.trim()}.`,
           rescueLater, press,
         ),
         action: act("finish"),
