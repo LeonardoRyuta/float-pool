@@ -2045,3 +2045,9 @@ Status: done, except that nobody has run `docs/OPERATIONS.md` from a fresh clone
 | README | 2,266 words in all, 813 before the judges' table, 530 in it |
 
 Not run: the rest of the browser suite, and `pnpm walkthrough` on the default port 8545. No transaction on a public chain.
+
+### W5 re-test (one P0)
+
+"No outside users yet" now reads "no outside user that we know of" in `README.md:57` and `web/src/components/Demand.tsx:35`, with `e2e/specs/ux.spec.ts:32`, which quotes it. This replaces the note in the W5-6 row above that the README line stays. A search of README, docs, web, e2e, scripts, packages, keeper and contracts found no other flat form.
+
+Run: that one test on chain 97, read only, 1 passed; typecheck of web and e2e OK. The full suite was not run.
