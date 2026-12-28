@@ -1873,3 +1873,25 @@ W1 after QA 1:
 - W1-2 (P2) not fixed in code: a count that follows the cap needs a line in `keeper/pass.ts`, which is not W1's. At 0.005, 24 payments can take about 63% of the house's half (16% at 0.02). The corrected README and SAFETY sentences for W5 are in HQ, `improve/cycle-1/w1-readme-note.md`.
 - W1-3 (P2), no change: the dated-steps paragraph is outside the repository on purpose, HQ `improve/cycle-1/w1-operations-paragraph.md`.
 - W1-4 (P2): the count still follows the node's gas price, because the keeper pays that price; `pnpm health` now says so when it is above 0.1 gwei.
+
+## W2: Nym numbers and report (28 December 2026, branch `w2` from 9e43c6c, not merged)
+
+Status: done, except one acceptance item that the code contradicts (the logs host).
+
+**Number first.** `docs/NYM.md` now opens, and both private-mode folds (wallet chooser and strip) say: mode off, 2,428 network-log entries for four outside servers (2,359 + 54 + 2 + 13, `evidence/nym/direct-20261227-1617.json`); mode on, 0 for those four in `mixnet-20261227-1558.json` and `-1611.json`. New `tools/nym-count.mjs` recounts it and exits 1 if a private run holds one of those hosts. As the correction says, nothing about our IP address. The counts were taken on 27 December with the mode not yet deployed, not on the live site.
+
+**Report from the live site.** `evidence/nym/routing-report-20261228-live.md`: site, commit 9e43c6c (pages run 52232464974, success; served `index-BLkU5Af9.js`), flows, address seen, 8 of 8 bypass attempts stopped, timings. Covered: app page with the mode on, guest wallet, "Show my balance" (flows: BSC node 39, relayer 6, both mixnet). Not covered: join, take back, payment, opening a round's net; they are only in the dated runs of 27 December in `evidence/nym/` (join, take back, pay; no public decrypt), which were not repeated. No transaction. `docs/NYM.md` sections 3 to 6 follow the new report; the old one is named as older. The older four visits' `eth_call` medians are no longer quoted in section 6: I saw only the fifth in a committed report.
+
+**Stopped on: "the logs host appears in the flow table".** The web app asks `bsc-prebsc-dataseed.bnbchain.org` only in `findTx`, when the first node refuses a block (`packages/core/src/find.ts`). Opening a balance does not use it; Zama's `health()`, the other user, runs only in scripts and the keeper. My first two tries asserted it and failed. The assertion is dropped, the report and section 1 say so, and section 4 of the report still times the host with the test's own requests.
+
+**For 10 January:** `FLOAT_SITE_URL=https://leonardoryuta.github.io/float-pool/ FLOAT_SITE_COMMIT=<sha of the last pages run> pnpm e2e private-network --retries=1`, `FLOAT_KEYS_DIR` unset, copy `test-results/routing-report.md` to a new file in `evidence/nym/`, update sections 3 to 6. The fold's new sentence is not on the live site until the merge.
+
+| Command | Result |
+|---|---|
+| `node tools/nym-count.mjs` | 2,428 and 0, 0; exit 0 |
+| `pnpm e2e private-network` on the live site, first full run | 9 passed, 1 failed ("one gateway": the page had reloaded once for another connection, its state said try 2), 1 skipped |
+| the same with `--retries=1` | 10 passed, 1 skipped, none retried |
+| `node --import tsx --test scripts/test/{film,observer,seats,status,waiting}.test.ts` | 28 passed (safety and stage start a chain: not run) |
+| `pnpm build`, `node tools/check-dist.mjs`, typecheck of web and e2e | OK |
+
+Not run: the local mock chain and everything on it (another builder held port 8545); core and keeper tests (nothing they cover changed). No tab crash in any run.
