@@ -4,6 +4,7 @@
 import { closeOtherWaysOut, expectSlowNetwork, mixnetFetch, WEB_RPCS_97, type Fetch, type Flow } from "@float/core";
 import { focusManager } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
+import type { Phase } from "../components/waiting";
 import workerUrl from "./encrypt.worker.ts?worker&url";
 import copies from "./zama-keys.json";
 
@@ -31,7 +32,7 @@ export function chooseRoute(route: "nym" | "direct") {
 }
 
 export type RouteState = {
-  phase: "loading" | "connecting" | "checking" | "ready" | "failed" | "silent";
+  phase: Phase;
   /** Which try this is, counted from the last connection that worked. */
   attempt: number;
   since: number;

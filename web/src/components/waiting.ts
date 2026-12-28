@@ -1,6 +1,8 @@
 // What stands in for a figure that is not there yet, and why. A pure function, so that every case can be tested
 // (scripts/test/waiting.test.ts). In private network mode the usual cause is the page's own connection, not the chain.
-import type { RouteState } from "../app/route";
+
+/** Of the private connection (app/route.ts). */
+export type Phase = "loading" | "connecting" | "checking" | "ready" | "failed" | "silent";
 
 /** How long an answer may take before the page calls the chain silent. */
 export const PATIENCE_MS = 8_000;
@@ -22,7 +24,7 @@ export type Waiting = {
 };
 
 /** `phase`: of the private connection; undefined in the default, direct mode. `late`: the patience is over, or the read failed. */
-export function waitingFor(phase: RouteState["phase"] | undefined, late: boolean): Waiting {
+export function waitingFor(phase: Phase | undefined, late: boolean): Waiting {
   const reading = { inline: "being read now", line: "Reading the chain…", silent: false };
   switch (phase) {
     case undefined:
