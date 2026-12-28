@@ -2339,7 +2339,7 @@ Commands: `pnpm e2e private-send` without flags 4 passed, 2 skipped; live dry ru
 
 | QA item | Status |
 |---|---|
-| N3-1 reading line | DONE. "Still reading through the mixnet: 41 s. Not here yet: earlier rounds and how long rounds take." It goes a second after the last read is in |
+| N3-1 reading line | DONE. For example: "Still reading through the mixnet: 41 s. Not here yet: earlier rounds and how long rounds take." It goes a second after the last read is in |
 | N3-2 no keeper sentence before `ready` is read | Was already so after N1; now also a row of `docs/STATES.md`, so every sentence test covers it |
 | P2-2 "Independent members" | DONE: "Members not known to be ours: 0 of 3." |
 | P2-3 one member short | DONE: "One more member and it can close. Once it closes, nobody can take their part back." |
