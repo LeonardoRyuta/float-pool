@@ -490,7 +490,11 @@ test.describe("clarity on recorded runs", () => {
     expect(new Set(texts).size).toBe(texts.length);
     expect(texts.join()).not.toMatch(/cast \d/);
     await expect(rows.filter({ hasText: "round 43" })).toContainText("27 Dec, 03:30 UTC · round 43 · 4 members · joins and a leave netted");
+    // The one run in which the silence of Zama's network was staged says so in its title, and where it is linked.
+    await expect(rows.filter({ hasText: "We held back the decryption on purpose: everyone gets their money back after an hour" })).toHaveCount(1);
     await shot(page, "run-list");
+    await page.goto("/#/limits");
+    await expect(page.getByTestId("if-fails")).toContainText("Our staged run on this pool");
   });
 
   test("390 px: the button that closes the explorer card is on one line, whatever the title", async ({ page }) => {

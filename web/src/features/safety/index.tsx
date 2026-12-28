@@ -123,7 +123,7 @@ export function IfSomethingFails() {
         </li>
         <li>
           <b>Zama's network never answers.</b> After {rescueWait(d)} anyone can rescue the round and every member gets their exact amount back, still sealed. Reading it or cashing it out waits for the network.{" "}
-          {rescue ? <Link to={`/replay/${rescue.name}`}>The real run on {onRescueDemo() ? "the main" : "this"} pool</Link> : <>{out(code("test/unit/rounds.test.ts"), "The test")}{!LOCAL && " (a real run is not recorded yet)"}</>}
+          {rescue ? <Link to={`/replay/${rescue.name}`}>Our staged run on {onRescueDemo() ? "the main" : "this"} pool</Link> : <>{out(code("test/unit/rounds.test.ts"), "The test")}{!LOCAL && " (a real run is not recorded yet)"}</>}
         </li>
         <li>
           <b>The rate moves.</b> It is fixed when the round closes. If it moves too far before the settlement, the settlement fails and the round can be rescued. Rounding favours the pool as a whole. {out(code("test/safety/holdings.test.ts"), "The test")}

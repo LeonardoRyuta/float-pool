@@ -183,7 +183,7 @@ const SCENARIOS: Record<string, Scenario> = {
   },
 
   rescue: {
-    file: "rescue", title: "Zama's network stays silent: everyone gets their money back after an hour", cast: ["deployer", "ana", "cy", "dee"],
+    file: "rescue", title: "We held back the decryption on purpose: everyone gets their money back after an hour", cast: ["deployer", "ana", "cy", "dee"],
     plan: { deployer: ["close", "rescue", "rescue", "rescue"], ana: ["join"], cy: ["join"], dee: ["join"] },
     async run(r) {
       const names = ["ana", "cy", "dee"];
