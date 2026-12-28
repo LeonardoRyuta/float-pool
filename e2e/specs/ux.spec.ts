@@ -228,7 +228,8 @@ test.describe("ux", () => {
     await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
     expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);
-    await page.evaluate(() => scrollTo(0, 500));
+    // Past the amount field: while a field is at the top of the window the strip is not there, so as not to cover it.
+    await page.getByTestId("add-to-pool-amount").evaluate((e) => scrollTo(0, e.getBoundingClientRect().bottom + scrollY + 20));
     // The strip moves in answer to the scroll event, which comes with the next frame.
     await expect.poll(() => inView(page.getByTestId("next-finish")), { message: "also further down", timeout: 1_000 }).toBe(true);
     await shot(page, "ux-next");
