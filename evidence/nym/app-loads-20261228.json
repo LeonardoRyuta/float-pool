@@ -1,0 +1,180 @@
+{
+ "date": "2026-12-28",
+ "chainId": 97,
+ "note": "Read-only loads of #/app without a wallet by one desktop computer, headless Chromium, a new browser each time, the built site served by the same computer. Seconds from the start of the load. The two builds took turns. No load failed. No transaction.",
+ "marks": {
+  "ready": "the connection check was answered",
+  "status": "both rounds and their state are shown",
+  "labels": "every member of both rounds has joined or left beside it",
+  "keeper": "the sentence says for how long the round has been ready",
+  "lineGone": "the line \"Still reading through the mixnet\" is gone",
+  "recent": "the times of recent rounds are shown",
+  "quiet": "all of these, and no request on its way for about 3 seconds",
+  "whole": "direct mode: labels, keeper and recent"
+ },
+ "mixnetBefore": {
+  "commit": "28f214a",
+  "loads": [
+   {
+    "started": "2026-12-28T17:43:06.962Z",
+    "tries": 1,
+    "ready": 19.1,
+    "status": 56,
+    "labels": 125,
+    "keeper": 110.3,
+    "lineGone": 139,
+    "recent": 56,
+    "quiet": 141
+   },
+   {
+    "started": "2026-12-28T17:49:08.935Z",
+    "tries": 1,
+    "ready": 12,
+    "status": 36.9,
+    "labels": 90.4,
+    "keeper": 81.7,
+    "lineGone": 121.8,
+    "recent": 36.9,
+    "quiet": 136.3
+   },
+   {
+    "started": "2026-12-28T17:51:25.507Z",
+    "tries": 1,
+    "ready": 18.3,
+    "status": 40.4,
+    "labels": 88.3,
+    "keeper": 76.5,
+    "lineGone": 106.3,
+    "recent": 52.4,
+    "quiet": 108.4
+   },
+   {
+    "started": "2026-12-28T17:57:15.621Z",
+    "tries": 2,
+    "ready": 51.2,
+    "status": 78.7,
+    "labels": 151.5,
+    "keeper": 139.6,
+    "lineGone": 169.2,
+    "recent": 78.7,
+    "quiet": 171.3
+   },
+   {
+    "started": "2026-12-28T18:00:07.189Z",
+    "tries": 1,
+    "ready": 24.6,
+    "status": 50.6,
+    "labels": 108.7,
+    "keeper": 102.5,
+    "lineGone": 140.9,
+    "recent": 50.6,
+    "quiet": 142.7
+   }
+  ]
+ },
+ "mixnetAfter": {
+  "commit": "branch n3",
+  "loads": [
+   {
+    "started": "2026-12-28T17:45:28.288Z",
+    "tries": 1,
+    "ready": 17.7,
+    "status": 35.7,
+    "labels": 43.2,
+    "keeper": 51,
+    "lineGone": 85.6,
+    "recent": 112,
+    "quiet": 118.9
+   },
+   {
+    "started": "2026-12-28T17:47:27.593Z",
+    "tries": 1,
+    "ready": 17.9,
+    "status": 26.9,
+    "labels": 30.6,
+    "keeper": 32.7,
+    "lineGone": 71.9,
+    "recent": 92.8,
+    "quiet": 101.1
+   },
+   {
+    "started": "2026-12-28T17:53:14.117Z",
+    "tries": 1,
+    "ready": 24.6,
+    "status": 40.8,
+    "labels": 45.9,
+    "keeper": 54.2,
+    "lineGone": 92.8,
+    "recent": 113,
+    "quiet": 123.2
+   },
+   {
+    "started": "2026-12-28T17:55:17.618Z",
+    "tries": 1,
+    "ready": 20.1,
+    "status": 38.4,
+    "labels": 49.4,
+    "keeper": 50.6,
+    "lineGone": 94.2,
+    "recent": 112.5,
+    "quiet": 117.7
+   },
+   {
+    "started": "2026-12-28T18:02:30.231Z",
+    "tries": 1,
+    "ready": 13.3,
+    "status": 25.4,
+    "labels": 33,
+    "keeper": 36,
+    "lineGone": 63.4,
+    "recent": 74.7,
+    "quiet": 82.7
+   }
+  ]
+ },
+ "directAfter": {
+  "commit": "branch n3",
+  "loads": [
+   {
+    "started": "2026-12-28T18:05:02.171Z",
+    "status": 2.4,
+    "labels": 3.4,
+    "keeper": 2.9,
+    "recent": 2.4,
+    "whole": 3.4
+   },
+   {
+    "started": "2026-12-28T18:05:05.854Z",
+    "status": 1.9,
+    "labels": 2.8,
+    "keeper": 2.5,
+    "recent": 2.3,
+    "whole": 2.8
+   },
+   {
+    "started": "2026-12-28T18:05:08.897Z",
+    "status": 1.7,
+    "labels": 2.5,
+    "keeper": 2.2,
+    "recent": 1.9,
+    "whole": 2.5
+   },
+   {
+    "started": "2026-12-28T18:05:11.808Z",
+    "status": 2,
+    "labels": 2.9,
+    "keeper": 2.6,
+    "recent": 2.4,
+    "whole": 2.9
+   },
+   {
+    "started": "2026-12-28T18:05:15.418Z",
+    "status": 2,
+    "labels": 3.2,
+    "keeper": 2.8,
+    "recent": 2.5,
+    "whole": 3.2
+   }
+  ]
+ }
+}

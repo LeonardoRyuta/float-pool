@@ -199,6 +199,49 @@ test.describe("private network", () => {
     await direct.close();
   });
 
+  test("who joined or left shows before any transaction or older round is looked up; a receipt is looked up when it is asked for", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    // The stand-in once more, passing reads on. Whole blocks, receipts and the large question about old rounds wait for `letGo`.
+    const slow: string[] = [];
+    let letGo = () => {};
+    const held = new Promise<void>((done) => (letGo = done));
+    await page.exposeFunction("askNode", async (url: string, body: string) => {
+      if (/"eth_getTransactionReceipt"|"eth_getBlockByNumber","params":\["0x[\da-f]+",true\]/.test(body)) slow.push("transaction");
+      else if (body.length > 40_000) slow.push("old rounds");
+      else return (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
+      await held;
+      return (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
+    });
+    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export const setupMixTunnel = async () => {};
+          export const getTunnelState = async () => ({ state: "ready" });
+          export const mixFetch = async (url, init) => {
+            const body = String(init?.body ?? "");
+            return new Response(await window.askNode(String(url), body), { headers: { "content-type": "application/json" } });
+          };`,
+      }));
+    await page.goto("/?route=nym#/app");
+    const rows = page.getByTestId("member-row");
+    await expect(rows.first()).toBeAttached(SLOW);
+    const did = rows.locator(".did");
+    await expect.poll(async () => (await did.allTextContents()).every((t) => /^(joined|left|joined and left)$/.test(t)), SLOW).toBe(true);
+    expect(slow.filter((s) => s === "transaction"), "nothing was looked up for a receipt").toEqual([]);
+    await expect(page.locator(".outside-wallets li").first()).toContainText(/(joined|left) round \d+/, SLOW);
+    // One row's receipt, wherever it is on the page.
+    const row = rows.filter({ visible: true }).first();
+    await row.getByRole("button", { name: "Receipt" }).click();
+    await expect(row.getByRole("button", { name: "Looking it up…" })).toBeDisabled();
+    await expect.poll(() => slow).toContain("transaction");
+    letGo();
+    await expect(page.getByTestId("explorer-card").getByRole("link", { name: /BscScan/ }).first()).toBeVisible(SLOW);
+    await page.getByTestId("explorer-card").getByRole("button", { name: "Close" }).click();
+    await expect(row.getByRole("button", { name: "Receipt" })).toBeEnabled();
+    await page.getByTestId("earlier-rounds").locator("summary").click();
+    await expect(page.getByTestId("earlier-rounds").locator("li").first()).toContainText(/Round \d+: \d+ member/, SLOW);
+  });
+
   test("an address with ?route=nym is remembered for new tabs, and a reload does not undo another tab's choice", async ({ page: a, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     await context.route(`https://${DIRECTORY}/**`, () => {}); // nobody answers: the tabs stay "connecting"

@@ -158,9 +158,23 @@ The third run used the build with all of that (commit `ee8a753`), in a browser p
 
 Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 
+**The whole app page.** The first figure is not the page. On 28 December 2026 we loaded `#/app` five times with the build before this change (28f214a) and five times with the one after it, in turn, without a wallet, a new browser each time. Seconds from the start of the load, median (fastest to slowest):
+
+| Shown on the page | Before | After | Direct, after, 5 loads |
+|---|---:|---:|---:|
+| Both rounds and their state | 50.6 (36.9 to 78.7) | 35.7 (25.4 to 40.8) | 2.0 (1.7 to 2.4) |
+| Who joined or left, for every member | 108.7 (88.3 to 151.5) | 43.2 (30.6 to 49.4) | 2.9 (2.5 to 3.4) |
+| How long the open round has been ready | 102.5 (76.5 to 139.6) | 50.6 (32.7 to 54.2) | 2.6 (2.2 to 2.9) |
+| The line "Still reading through the mixnet" is gone | 139.0 (106.3 to 169.2) | 85.6 (63.4 to 94.2) | |
+| Everything, and nothing more on its way | 141.0 (108.4 to 171.3) | 117.7 (82.7 to 123.2) | |
+
+No load failed. One of the five before the change needed a second try to connect; none of the five after it did, so part of the difference in the slowest load is chance. The site was served by the same computer, so the download of its files, 6.5 MB for Nym's client, is not in these times. Raw figures: [`app-loads-20261228.json`](../evidence/nym/app-loads-20261228.json).
+
+What changed in this mode: who joined or left is shown as soon as it is read, and a receipt's transaction is looked up when "Receipt" is pressed. The large question about old rounds (about 100 KB) no longer travels together with the small ones. Rounds before the last three, usual times and the exact payout of a round that took money out of Venus are read last. The times of recent rounds therefore come later than before.
+
 ## 8. Known limits
 
-- **It is slow**, and it varies from visit to visit. The figures above are from one computer on one day.
+- **It is slow**, and it varies from visit to visit. The whole app page took 83 to 123 seconds in five loads (section 7). The figures above are from one computer on two days.
 - **Gateways and exits are picked by chance, and some do not work.** We met three kinds: a gateway that was down, an exit that passed nothing on, and an exit that answered small requests while everything larger than about one network packet was lost. So the page counts the tunnel as ready only once a node has answered a 4 KB request through it. Otherwise it reloads and draws again, up to four tries, and then asks the member. In 25 visits, each in a fresh browser profile, 3 needed a second try, and all 25 got their figures. The draw can hit the same gateway twice.
 - **A new Nym client at every load.** Nym's package keeps one client under a fixed name unless told otherwise. A second tab then could not connect, a reload kept its gateway, and that gateway could recognise a returning browser. A review found this. Each load now makes a client with a random name, and the stored keys of closed pages are deleted at the next load, where the browser supports it. Two private tabs at once are tested.
 - **A page crash we could not explain.** In our first visit the browser tab crashed 44 seconds after the first figure, while a balance was being opened. We do not know the cause and could not make it happen again: not in more than 60 later visits on the same computer, with the browser's error output kept for most of them. Nothing had been sent. If it happens, reload the page.
