@@ -174,7 +174,7 @@ export function AppPage() {
         )}
         {signer?.kind === "guest" && (
           <p className="warn guest-note" data-testid="guest-note">
-            Anyone can open and spend this. Never send real funds.
+            This guest wallet's key is published on this site: anyone can open and spend it. Never send real funds.
           </p>
         )}
         {error && <p className="warn" role="alert">{error}</p>}

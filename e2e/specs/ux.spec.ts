@@ -171,7 +171,7 @@ test.describe("ux", () => {
     await expect(page.getByTestId("added")).toContainText("this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount");
     await expect(page.getByTestId("added")).not.toContainText("hidden from outsiders");
     await expect(page.getByTestId("independent-members")).toContainText("Independent members: 0 of 3");
-    await expect(page.getByTestId("guest-note")).toHaveText("Anyone can open and spend this. Never send real funds.");
+    await expect(page.getByTestId("guest-note")).toHaveText("This guest wallet's key is published on this site: anyone can open and spend it. Never send real funds.");
     await noFalseClaims(page);
     await finish(page);
   });
@@ -263,7 +263,8 @@ test.describe("ux", () => {
       await expect(page.getByTestId("first-step")).toBeVisible();
       await expect(show).toBeVisible();
       await expect(page.locator(".rail li").filter({ visible: true })).toHaveText(phone ? ["Step 2 of 3Add to the pool"] : [/Get test dollars$/, /Add to the pool$/, /then pay anyone$/]);
-      expect((await page.getByTestId("guest-note").boundingBox())!.height, "one line").toBeLessThan(30);
+      expect((await page.getByTestId("guest-note").boundingBox())!.height, "one line, two on a phone").toBeLessThan(phone ? 45 : 30);
+      expect(await page.getByTestId("guest-note").evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), "readable").toBeGreaterThanOrEqual(16);
       await onFirstScreen("a guest not in the round", { sealed, "Show my balance": show, "Add to the pool": page.getByTestId("add-to-pool") });
       await shot(page, `w7-guest-new-${width}`);
 
@@ -276,6 +277,7 @@ test.describe("ux", () => {
       const next = page.getByTestId("next-step");
       await expect(next).toContainText("Next: finish it.");
       await expect(show).toBeVisible();
+      await expect(page.getByTestId("outsider-public").locator(".outside-wallets li", { has: page.locator(".tag-you") }), "their own line, and only that").toHaveCount(1);
       await onFirstScreen("a guest in the round", { "Finish this round": page.getByTestId("next-finish"), sealed, "Show my balance": show });
       await expect(next.locator(".next-detail"), "the whole sentence is there to read").toBeInViewport({ ratio: 1 });
       await shot(page, `w7-guest-in-${width}`);

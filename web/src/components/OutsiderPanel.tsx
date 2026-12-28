@@ -14,12 +14,12 @@ import { Reading } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
 
-function Wallet({ d, round, member }: { d: Deployment; round: number; member: Address }) {
+function Wallet({ d, round, member, you }: { d: Deployment; round: number; member: Address; you: boolean }) {
   const did = useMember(d, round, member).data;
   const facts = usePublicFacts(d, member).data;
   return (
     <li>
-      <Who address={member} />
+      <Who address={member} you={you} />
       <span>
         {/* Which side is not known until it is read: say no more than that until then. */}
         {!did ? "in" : did.joined && did.left ? "joined and left" : did.left ? "left" : "joined"} round {round}
@@ -56,8 +56,8 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
       <p>in Venus for the whole pool.</p>
       {busy && (
         <ul className="outside-wallets">
-          {busy.members.map((m) => <Wallet key={m} d={d} round={busy.id} member={m} />)}
-          {mine && <Wallet d={d} round={mine.id} member={mine.members.find((m) => m.toLowerCase() === me)!} />}
+          {busy.members.map((m) => <Wallet key={m} d={d} round={busy.id} member={m} you={m.toLowerCase() === me} />)}
+          {mine && <Wallet d={d} round={mine.id} member={mine.members.find((m) => m.toLowerCase() === me)!} you />}
         </ul>
       )}
       <ul className="nets">{rounds.slice(0, 3).map((r) => <Net key={r.id} d={d} r={r} />)}</ul>
