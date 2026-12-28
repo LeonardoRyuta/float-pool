@@ -129,7 +129,7 @@ export function AppPage() {
   // The three steps are for a wallet that has yet to put money in. Someone who was paid, or has joined, needs no beginning.
   // A guest wallet already holds some, so there it is the visitor who is new: until this browser has sent something from it.
   const newGuest = signer?.kind === "guest" && !signer.paid && sent === 0;
-  // Their first step is to join, so the form for it comes before the balance. Decided once: nothing may jump after a press.
+  // Their first step is to join, so the main button is in the form for it. Decided once: nothing may change after a press.
   const arrived = useRef<{ me: string; first: boolean } | null>(null);
   if (signer && arrived.current?.me !== signer.address) arrived.current = { me: signer.address, first: newGuest };
   const formFirst = !!signer && !!arrived.current?.first;
@@ -174,7 +174,7 @@ export function AppPage() {
         )}
         {signer?.kind === "guest" && (
           <p className="warn guest-note" data-testid="guest-note">
-            We hand its key to every visitor, so anyone can open these amounts and spend them. Never send real funds here.
+            Anyone can open and spend this. Never send real funds.
           </p>
         )}
         {error && <p className="warn" role="alert">{error}</p>}
@@ -188,9 +188,8 @@ export function AppPage() {
           </p>
         )}
         {d && signer && <NextStep d={d} />}
-        {formFirst
-          ? [<ActionsPanel key="actions" />, <BalanceCard key="balance" second />]
-          : [<BalanceCard key="balance" />, <ActionsPanel key="actions" />]}
+        <BalanceCard second={formFirst} />
+        <ActionsPanel />
         {!d && !onRescueDemo() && (
           <section className="panel">
             <h2>{LOCAL ? "There is no pool on this local chain yet" : "The pool is not on the testnet yet"}</h2>

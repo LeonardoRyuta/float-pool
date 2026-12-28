@@ -201,9 +201,11 @@ export function BalanceCard({ second }: { second?: boolean }) {
   const [inPoolSays, dollarsSay] = [LOCAL ? "In the pool, on Venus" : "In the pool, earning on Venus", "Private dollars, not on Venus and not earning"];
   // What earns comes first. Someone with nothing in the pool sees their private dollars there.
   const poolLeads = inPool > 0n;
+  // Sealed, it is one row, so that the next step below it is on the first screen as well. Opened, it has more to say.
+  const row = !open && !signer.paid;
 
   return (
-    <section className={`panel balance ${signer.paid ? "was-paid" : ""}`} id="balance">
+    <section className={`panel balance ${signer.paid ? "was-paid" : ""} ${row ? "balance-row" : ""}`} id="balance">
       <h2>{signer.paid ? "You were paid" : "Your hidden money"}</h2>
       {received && (
         <p className="received">
@@ -217,7 +219,7 @@ export function BalanceCard({ second }: { second?: boolean }) {
       {open && <p className="lead-label">{poolLeads ? inPoolSays : dollarsSay}</p>}
       <div className="balance-line">
         <span className={`figure ${stale ? "stale" : ""}`} data-testid="bal-lead">
-          {open ? (poolLeads ? pool : dollars) : <SealedAmount state={state} size="large" />}
+          {open ? (poolLeads ? pool : dollars) : <SealedAmount state={state} size={row ? undefined : "large"} />}
         </span>
         {stale && <span className="updating" data-testid="bal-updating"><Pending step="Updating" usual={USUAL} /></span>}
         {!wanted && <button className={`button ${second ? "secondary" : ""}`} data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}

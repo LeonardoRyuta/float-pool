@@ -1,7 +1,7 @@
 // The first review of the running app (design-6 to 9, product-12 to 15): one test for each thing it asked for.
 import type { Locator, Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { installInjectedWallet, useTestKey } from "../fixtures";
+import { installInjectedWallet, isRpc, useTestKey } from "../fixtures";
 import { addToPool, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, seatHouse, shot, tab, visitor, emptyRound } from "../local";
 import { expect, LOCAL, test } from "../fixtures";
 
@@ -171,7 +171,7 @@ test.describe("ux", () => {
     await expect(page.getByTestId("added")).toContainText("this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount");
     await expect(page.getByTestId("added")).not.toContainText("hidden from outsiders");
     await expect(page.getByTestId("independent-members")).toContainText("Independent members: 0 of 3");
-    await expect(page.getByTestId("guest-note")).toContainText("anyone can open these amounts");
+    await expect(page.getByTestId("guest-note")).toHaveText("Anyone can open and spend this. Never send real funds.");
     await noFalseClaims(page);
     await finish(page);
   });
@@ -228,6 +228,106 @@ test.describe("ux", () => {
     await page.getByTestId("next-balance").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
     await expect(next).toHaveCount(0);
+  });
+
+  for (const [width, height] of [[1366, 768], [390, 844]] as const)
+    test(`a guest's sealed balance and next step share the first screen at ${width} x ${height}, and the strip covers no field`, async ({ page }) => {
+      const phone = width < 900;
+      const privateKey = generatePrivateKey();
+      const { address } = privateKeyToAccount(privateKey);
+      await giveBalance(privateKeyToAccount(privateKey), 100n);
+      await seatHouse();
+      await page.setViewportSize({ width, height });
+      await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: [{ address, privateKey, label: "Guest 1" }] }));
+      await page.goto("/#/app");
+      await page.getByTestId("wallet-guest").click();
+      await expect(page.getByTestId("signer-address")).toHaveText(address);
+      const asOnTestnet = () => page.addStyleTag({ content: '[data-testid="local-mock-badge"] { display: none !important; }' }); // only a local build has this line
+      await asOnTestnet();
+
+      /** Nothing scrolled, and above the button that a phone keeps at the bottom. */
+      const onFirstScreen = async (says: string, parts: Record<string, Locator>) => {
+        const end = phone ? (await page.locator(".drawer-toggle").boundingBox())!.y : height;
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+        for (const [name, part] of Object.entries(parts)) {
+          const { y, height: h } = (await part.boundingBox())!;
+          console.log(`      ${width} x ${height}, ${says}: ${name} at y ${Math.round(y)} to ${Math.round(y + h)} of ${Math.round(end)}`);
+          expect(y, name).toBeGreaterThanOrEqual(0);
+          expect(y + h, name).toBeLessThanOrEqual(end);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBe(0);
+      };
+      const sealed = page.locator("#balance").getByTestId("sealed-amount");
+      const show = page.getByTestId("show-balance");
+      await expect(page.getByTestId("first-step")).toBeVisible();
+      await expect(show).toBeVisible();
+      await expect(page.locator(".rail li").filter({ visible: true })).toHaveText(phone ? ["Step 2 of 3Add to the pool"] : [/Get test dollars$/, /Add to the pool$/, /then pay anyone$/]);
+      expect((await page.getByTestId("guest-note").boundingBox())!.height, "one line").toBeLessThan(30);
+      await onFirstScreen("a guest not in the round", { sealed, "Show my balance": show, "Add to the pool": page.getByTestId("add-to-pool") });
+      await shot(page, `w7-guest-new-${width}`);
+
+      await page.getByTestId("add-to-pool").click();
+      await expect(page.getByTestId("added")).toBeVisible();
+      await page.reload();
+      await page.getByTestId("wallet-guest").or(page.getByTestId("signer-address")).first().waitFor();
+      if (await page.getByTestId("wallet-guest").isVisible()) await page.getByTestId("wallet-guest").click();
+      await asOnTestnet();
+      const next = page.getByTestId("next-step");
+      await expect(next).toContainText("Next: finish it.");
+      await expect(show).toBeVisible();
+      await onFirstScreen("a guest in the round", { "Finish this round": page.getByTestId("next-finish"), sealed, "Show my balance": show });
+      await expect(next.locator(".next-detail"), "the whole sentence is there to read").toBeInViewport({ ratio: 1 });
+      await shot(page, `w7-guest-in-${width}`);
+
+      // At every scroll position, with each form open.
+      for (const form of ["add", "pay", "leave"] as const) {
+        await page.evaluate(() => scrollTo(0, 0));
+        await tab(page, form);
+        const seen = await page.evaluate(async () => {
+          const seen = { stays: 0, tallest: 0, covered: [] as number[] };
+          for (let y = 0; y < document.documentElement.scrollHeight - innerHeight; y += 15) {
+            scrollTo(0, y);
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const strip = document.querySelector(".next-stays")?.getBoundingClientRect();
+            if (!strip) continue;
+            seen.stays++;
+            seen.tallest = Math.max(seen.tallest, strip.height);
+            const under = [...document.querySelectorAll(".you .field input")].some((e) => {
+              const r = e.getBoundingClientRect();
+              return r.height > 0 && r.top < strip.bottom && r.bottom > strip.top;
+            });
+            if (under) seen.covered.push(y);
+          }
+          return seen;
+        });
+        console.log(`      ${width} x ${height}, ${form}: the strip stays at ${seen.stays} positions, ${seen.tallest} px high`);
+        expect(seen.stays).toBeGreaterThan(0);
+        expect(seen.tallest).toBeLessThanOrEqual(72);
+        expect(seen.covered).toEqual([]);
+      }
+      await page.evaluate(() => scrollTo(0, 0));
+      await expect(page.locator(".next-stays")).toHaveCount(0);
+      await finish(page);
+    });
+
+  test("the button that stays at the top finishes the round, and a failure is said where it can be read", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator(".next-stays")).toBeVisible();
+    await shot(page, "w7-strip-1366");
+    let refuse = true;
+    await page.route(isRpc, (route) => (refuse && /eth_(sendRawTransaction|estimateGas)/.test(route.request().postData() ?? "") ? route.abort() : route.continue()));
+    await page.getByTestId("next-finish").click();
+    const error = page.getByTestId("next-step").getByTestId("action-error");
+    await expect(error).toBeInViewport({ ratio: 1 });
+    refuse = false;
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.getByTestId("next-finish").click();
+    await expect(page.getByTestId("next-step")).toContainText(`Round ${id} is settled and paid out.`);
   });
 
   test("the app is about two screens long, with and without a wallet", async ({ page }) => {

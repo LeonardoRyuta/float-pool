@@ -1,6 +1,7 @@
 // The one thing to do next about your own round, always in view at the top of the page: joining puts you into a round that
 // somebody has to finish, and the round itself may be a screen further down.
 import type { Address, Deployment, RoundView } from "@float/core";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { captureMode } from "../../app/env";
 import { usePool, useRound } from "../../app/queries";
 import { useActivity } from "../../app/stores";
@@ -8,7 +9,7 @@ import { useSigner } from "../../app/signer";
 import { AsksToFinish, AsksToShow } from "../actions/asks";
 import { askForFigures, useFigures } from "../actions/figures";
 import { Progress } from "../actions/parts";
-import { useRun, useTask } from "../actions/session";
+import { useRun, useTask, useTaskError } from "../actions/session";
 import { useCompany } from "./company";
 import { sits as has, useOlder, useRoundStatus, type Judged } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
@@ -53,14 +54,56 @@ export function useNext(d: Deployment | null): Next | null {
   return pick && { ...rounds.find((r) => r.id === pick.id)!, also: pick.also };
 }
 
+const Detail = ({ status: s, also }: { status: Status; also?: string }) => (
+  <>
+    {s.detail}
+    {s.slow && <>{" "}<span data-testid="slow-state">{s.slow}</span></>}
+    {also && <>{" "}{also}</>}
+  </>
+);
+
 /** The sentence of status.ts about one round. */
-export function StatusText({ status: s, also }: { status: Status; also?: string }) {
+export function StatusText({ status, also }: { status: Status; also?: string }) {
+  return <p data-testid="round-status" data-phase={status.phase}><b>{status.headline}</b> <Detail status={status} also={also} /></p>;
+}
+
+/** The most the strip may cover at the top of the window, in px. styles.css keeps it below this. */
+const STRIP = 72;
+
+/**
+ * Its headline and button. Once the box they stand in is scrolled away they stay at the top of the window, without the
+ * sentence, which stays where it is on the page. Never over a field: while one is up there, the strip is not.
+ */
+function Strip({ stays, children }: { stays: boolean; children: ReactNode }) {
+  const place = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!stays) return setAt(null);
+    const look = () => {
+      const { top, height } = place.current!.getBoundingClientRect();
+      const { left, width } = place.current!.closest(".next")!.getBoundingClientRect();
+      const field = [...document.querySelectorAll(".you .field input")].some((e) => {
+        const r = e.getBoundingClientRect();
+        return r.height > 0 && r.top < STRIP && r.bottom > 0;
+      });
+      // 10 px is where it stands once it stays, so nothing jumps. Its place on the page keeps its height.
+      setAt((was) => (top >= 10 || field ? null : was?.left === left && was.width === width ? was : { left, width, height: was?.height ?? height }));
+    };
+    look();
+    const resized = new ResizeObserver(look); // another form, or something new above it
+    resized.observe(document.body);
+    addEventListener("scroll", look, { passive: true });
+    addEventListener("resize", look);
+    return () => {
+      resized.disconnect();
+      removeEventListener("scroll", look);
+      removeEventListener("resize", look);
+    };
+  }, [stays]);
   return (
-    <p data-testid="round-status" data-phase={s.phase}>
-      <b>{s.headline}</b> {s.detail}
-      {s.slow && <>{" "}<span data-testid="slow-state">{s.slow}</span></>}
-      {also && <>{" "}{also}</>}
-    </p>
+    <div ref={place} style={at ? { height: at.height } : undefined}>
+      <div className={`next-strip ${at ? "next-stays" : ""}`} style={at ? { left: at.left, width: at.width } : undefined}>{children}</div>
+    </div>
   );
 }
 
@@ -72,6 +115,14 @@ export function NextStep({ d }: { d: Deployment }) {
   const lonely = useCompany(d);
   const run = useRun();
   const task = useTask();
+  const box = useRef<HTMLElement>(null);
+  const pressed = useRef(false);
+  const failed = useTaskError(`round-${next?.round.id}`);
+  // The button can be pressed from further down, and why it failed is said in the box.
+  useEffect(() => {
+    if (failed && pressed.current) box.current?.scrollIntoView({ block: "nearest" });
+    if (failed) pressed.current = false;
+  }, [failed]);
   if (!next) return null;
   const { round, unpaid, status, mine, also } = next;
   const { action, phase } = status;
@@ -82,29 +133,42 @@ export function NextStep({ d }: { d: Deployment }) {
   // The main thing for a member; for somebody else only while they could not start a round of their own.
   const main = !payout && (mine || (!!lonely && lonely.state !== "enough"));
   return (
-    <section className={`next ${payout ? "next-calm" : ""}`} data-testid="next-step" aria-live="polite">
-      <StatusText status={status} also={also} />
-      {pressable && (
-        <button className={main ? "button" : "button secondary"} data-testid="next-finish" disabled={!!task} onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id))}>
-          {action === "rescue" ? `Rescue round ${round.id}` : LABEL[action as keyof typeof LABEL]}
-        </button>
-      )}
-      {phase === "filling" && (
-        <button className="button secondary" data-testid="next-see" onClick={() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-          See the round
-        </button>
-      )}
-      {action === "balance" && signer && (
-        <button
-          className="button" data-testid="next-balance"
-          onClick={() => {
-            askForFigures(signer.address);
-            document.getElementById("balance")?.scrollIntoView({ behavior: "smooth", block: "center" });
-          }}
-        >
-          Open my balance
-        </button>
-      )}
+    <section className="next" data-testid="next-step" aria-live="polite" ref={box}>
+      <div data-testid="round-status" data-phase={phase}>
+        {/* With nothing left for the member to do it scrolls away. In a recording nothing stays. */}
+        <Strip stays={!payout && !captureMode()}>
+          {/* The button is before the headline here and after it on screen, so that the headline and its sentence are read as one. */}
+          {pressable && (
+            <button
+              className={main ? "button" : "button secondary"} data-testid="next-finish" disabled={!!task}
+              onClick={() => {
+                pressed.current = true;
+                void run(key, "Reading the round", (s) => finishRound(s, round.id));
+              }}
+            >
+              {action === "rescue" ? `Rescue round ${round.id}` : LABEL[action as keyof typeof LABEL]}
+            </button>
+          )}
+          {phase === "filling" && (
+            <button className="button secondary" data-testid="next-see" onClick={() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              See the round
+            </button>
+          )}
+          {action === "balance" && signer && (
+            <button
+              className="button" data-testid="next-balance"
+              onClick={() => {
+                askForFigures(signer.address);
+                document.getElementById("balance")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+            >
+              Open my balance
+            </button>
+          )}
+          <b className="next-headline">{status.headline}</b>
+        </Strip>{" "}
+        {(status.detail || also) && <p className="next-detail"><Detail status={status} also={also} /></p>}
+      </div>
       {pressable && !task && <AsksToFinish round={round} unpaid={unpaid} />}
       {action === "balance" && <AsksToShow />}
       <Progress of={key} />
