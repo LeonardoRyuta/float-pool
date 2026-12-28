@@ -30,6 +30,11 @@ test("private, ready: the chain is silent only when the patience is over", () =>
   assert.ok(PRIVATE_PATIENCE_MS > 34_000, "the slowest first figure of the measured visits");
 });
 
+test("private, no connection: the page does not say that nothing was asked, since the reads were tried and failed", () => {
+  assert.equal(waitingFor("failed", true).record, "there is no private connection, so the chain could not be read");
+  for (const text of all(waitingFor("failed", true))) assert.doesNotMatch(text, /not asked/);
+});
+
 test("private, no connection or one that stopped: the private connection is named, not the chain", () => {
   for (const phase of ["failed", "silent"] as const)
     for (const late of [false, true])

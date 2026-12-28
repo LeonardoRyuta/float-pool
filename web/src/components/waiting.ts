@@ -41,7 +41,7 @@ export function waitingFor(phase: Phase | undefined, late: boolean): Waiting {
           }
         : { ...reading, record: "waiting for the chain's answer through the private connection" };
     case "failed":
-      return { inline: "not known, because there is no private connection", line: "There is no private connection, so the chain cannot be read.", record: "there is no private connection, so the chain was not asked", silent: false };
+      return { inline: "not known, because there is no private connection", line: "There is no private connection, so the chain cannot be read.", record: "there is no private connection, so the chain could not be read", silent: false };
     case "silent":
       return { inline: "not known, because the private connection has stopped", line: "The private connection has stopped, so the chain cannot be read.", record: "the private connection has stopped", silent: false };
     default:
