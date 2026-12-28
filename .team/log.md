@@ -2318,3 +2318,8 @@ Not verified: any real send over the mixnet, `/v2/public-decrypt` over the mixne
 P2 taken: 1 (worded "got a response"), 2 ("none listed by the app", nonce counts), 3 (the site is asked first, so a wrong address fails at once), 4 (block times, block order), 5 (sentence), 7 (`retries: 0`), 8 (wording). Skipped: 6 (netlog size on a long run; it now fails loudly through P1-1), 9 (no change asked). Not done, outside the findings: the round is still read once before the balances are opened.
 
 Commands: `pnpm e2e private-send` without flags 4 passed, 2 skipped; live dry run at de82031 passed; mock chain `FLOAT_NYM_SEND=1` 6 passed; typecheck of e2e OK. Not run against chain 97: real mode. No transaction on any public chain.
+
+## N5, wiring test and golden-path A6 (2026-12-28)
+
+- `private-send`: new test "the run uses the guards" starts the spec again with other variables. Shown to fail with each of the three wirings reverted (send flag, commit check, final verdict); the verdict one is read from the source, since a private run cannot be had without the mixnet. 5 passed, 2 skipped with all wired; mock chain only, no transaction.
+- `golden-path`: rows of the cast are picked by the whole label (CI run 52381416584 attempt 1: "Cy" also matched an address ending c2cyou). Mock chain: 10 passed.
