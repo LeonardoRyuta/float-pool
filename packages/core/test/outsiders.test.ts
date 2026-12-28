@@ -1,6 +1,6 @@
 // A run file may hold wallets that are not ours: they get no name of ours and no amount. Invented data, no chain.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { castFromRuns, oursAmongOthers, validateRun, type Address, type Deployment, type EvidenceRun } from "../src/index.js";
 
@@ -46,6 +46,7 @@ test("a run of outside wallets is refused when the file says more, or other, tha
   refused((r) => (r.rounds = []), /needs its round/);
   refused((r) => { r.name = "independent-01"; r.wallets.forEach((w) => (w.ours = true)); }, /none of them marked ours/);
   refused((r) => (r.steps[0]!.public = { joinDollarUnits: "1000000" }), /amount we do not know/);
+  refused((r) => (r.steps[0]!.public = { amount: "123.45" }), /amount we do not know/);
   refused((r) => (r.steps[0]!.note = "joined with 123.45"), /name an amount/);
   refused((r) => (r.notes = "Ana put in 80 U"), /name an amount/);
   refused((r) => (r.checks = [{ name: "sum", pass: true, detail: "123.45 in" }]), /name an amount/);
@@ -63,6 +64,7 @@ test("a broken entry is a problem in the list, never a crash", () => {
   refused((r) => (r.steps = [null as never]), /not an object/);
   refused((r) => (r.checks = [{} as never]), /needs a name/);
   refused((r) => (r.steps[0]!.public = { members: 3 as never }), /hold text/);
+  refused((r) => (r.wallets[0]!.team = {} as never), /team and role must be text/);
 });
 
 // CI runs this: a committed run file that the site would drop, or that calls a wallet of ours somebody else's, fails here.
@@ -71,9 +73,26 @@ test("every committed run file is valid, and none calls a wallet of ours somebod
   const runs = readdirSync(new URL("../../../evidence/runs/", import.meta.url)).filter((f) => f.endsWith(".json")).map((f) => read(`evidence/runs/${f}`) as EvidenceRun);
   for (const r of runs) assert.deepEqual(validateRun(r), [], r.name);
   const ours = [
-    ...[...read("evidence/wallets.json"), ...read("web/public/guest-wallets.json")].map((w: { address: string }) => w.address),
+    // The guest file is taken away to switch the guest wallets off.
+    ...[...read("evidence/wallets.json"), ...(existsSync(new URL("../../../web/public/guest-wallets.json", import.meta.url)) ? read("web/public/guest-wallets.json") : [])].map((w: { address: string }) => w.address),
     ...Object.keys(read("evidence/casts.json").labels),
     ...runs.flatMap((r) => r.wallets.filter((w) => w.ours).map((w) => w.address)),
   ];
   for (const r of runs) assert.deepEqual(oursAmongOthers(r, ours), [], r.name);
+});
+
+test("a member who finished the round sent the close, the settlement and the payouts: the net is nobody's amount", () => {
+  for (const net of [{ netSupplyDollarUnits: "220000000" }, { netRedeemShareUnits: "5" }]) {
+    const finished = run();
+    const by = (n: number, kind: "close" | "settle" | "claim", figures: Record<string, string>) =>
+      ({ n, kind, actor: "Member 2", round: 5, at: "", expectStatus: "success" as const, public: figures, hidden: [] });
+    finished.steps.push(by(2, "close", { members: "3" }), by(3, "settle", net), by(4, "claim", { member: "Member 1" }));
+    assert.deepEqual(validateRun(finished), []);
+  }
+});
+
+test("the site does not import the guest wallets' file: without it the build must still work", () => {
+  const src = new URL("../../../web/src/", import.meta.url);
+  for (const file of readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)))
+    assert.doesNotMatch(readFileSync(new URL(file.replaceAll("\\", "/"), src), "utf8"), /^import [^\n]*guest-wallets\.json/m, file);
 });

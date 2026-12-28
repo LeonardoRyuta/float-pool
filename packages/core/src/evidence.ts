@@ -63,6 +63,10 @@ const isText = (x: unknown) => typeof x === "string";
 const isObject = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
 const texts = (x: unknown) => isObject(x) && Object.values(x as object).every(isText);
 
+const NET = ["netSupplyDollarUnits", "netRedeemShareUnits"];
+const OUTSIDE_PUBLIC: Partial<Record<StepKind, string[]>> = {
+  faucet: ["faucetDollarUnits"], wrap: ["wrappedDollarUnits"], close: ["members"], decrypt: NET, settle: NET, claim: ["member"],
+};
 /**
  * A run with wallets that are not ours, or one named as the session with outside testers, is read as a round of people we
  * asked whose amounts we do not know. It is refused if the file says anything else. Whether such a wallet is in fact one
@@ -73,19 +77,18 @@ function outsideProblems(run: EvidenceRun): string[] {
   const bad: string[] = [];
   const others = run.wallets.filter((w) => !w.ours);
   const addresses = new Set(others.map((w) => w.address.toLowerCase()));
-  const labels = new Set(others.map((w) => w.label));
   if (!run.rounds.length) bad.push("a run of outside wallets needs its round");
   for (const r of run.rounds)
     if (r.members.length < 3 || !r.members.every((m) => addresses.has(m.toLowerCase())))
       bad.push(`round ${r.id}: at least three members are needed, none of them marked ours`);
-  for (const s of run.steps) {
-    // A faucet and a wrap move public dollars; every other amount of theirs, or of a join, exit or payment, we cannot know.
-    const amounts = Object.keys(s.public).filter((k) => /(Dollar|Share)Units$/.test(k));
-    const theirs = labels.has(s.actor) && s.kind !== "faucet" && s.kind !== "wrap";
-    if (amounts.some((k) => theirs || /^(join|exit|pay|paid)DollarUnits$/.test(k)))
-      bad.push(`step ${s.n}: an amount we do not know is in its public figures`);
-  }
-  const said = [run.title, run.notes, ...run.steps.map((s) => s.note), ...run.checks.flatMap((c) => [c.name, c.detail])];
+  // The only public figures a recorded round has, whoever sent the transaction: public dollars moving, the round's net, a
+  // head count and a name. Anything else would be an amount of a member, which we do not know.
+  for (const s of run.steps)
+    if (Object.keys(s.public).some((k) => !OUTSIDE_PUBLIC[s.kind]?.includes(k))) bad.push(`step ${s.n}: an amount we do not know is in its public figures`);
+  const said = [
+    run.title, run.notes, ...run.checks.flatMap((c) => [c.name, c.detail]),
+    ...run.steps.flatMap((s) => [s.note, s.public.member, s.public.members]),
+  ];
   if (said.some((text) => text !== undefined && FIGURE.test(text))) bad.push("a run of outside wallets must not name an amount in its notes");
   return bad;
 }
@@ -117,6 +120,7 @@ export function validateRun(x: unknown): string[] {
     if (!isText(w.label)) bad.push("a wallet has no label");
     if (!isText(w.address) || !ADDRESS.test(w.address)) bad.push(`wallet ${w.label} has no address`);
     if (typeof w.ours !== "boolean") bad.push(`wallet ${w.label} must say whether it is ours`);
+    if ([w.team, w.role].some((x) => x !== undefined && !isText(x))) bad.push(`wallet ${w.label}: team and role must be text`);
   }
   const others = new Set(run.wallets!.filter((w) => w.ours === false).map((w) => w.label));
   run.steps!.forEach((s, i) => {
