@@ -2210,3 +2210,22 @@ Checks: `VITE_FLOAT_CHAIN=local pnpm e2e ux actions golden-path visitor shell.sp
 | `pnpm walkthrough` | 8 passed |
 
 No transaction on any public chain. Only this log changed after a503f12.
+
+## W7b: three P2s of the W7 gate (28 December 2026, branch `w7b` from 6f06b9e, not merged)
+
+| Finding | Status | Now |
+|---|---|---|
+| W7-1 after a rescue: "Step 3 of 3 Finish the round" | FIXED | The step is "Add to the pool" again, and under the steps: "Round 31 was rescued: nothing is left to finish in it." (`nothingToFinish` in `status.ts`, section in `docs/STATES.md`). It goes once the wallet joins the open round. Tested in `hardening.spec.ts`: before and after the rescue, after a reload, with two seats taken, and after joining again |
+| W7-2 the page length test read too low | FIXED | It settles a round first and measures once the height has been the same for 500 ms, both times. Limit still 2.2. Five runs on Windows: 2.04 without a wallet, 2.13 after a settled round, all the same; on Linux 2.06 and 2.13 |
+| W7-3 a notice pushes "Add to the pool" below the first screen, also at 1366 px | OPEN, for a later cycle | Left as it is. For the film: test BNB in the wallets and the house seated, so that no notice shows |
+| W7-4 the outsider's "you" tag, contrast 4.07 | FIXED | White on blue, 7.69; tested, 4.5 or more |
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, test, root; core, scripts, keeper tests | OK; 64, 39, 24 passed |
+| `VITE_FLOAT_CHAIN=local pnpm e2e ux actions golden-path states hardening`, fresh local chain | 54 passed, 0 failed |
+| CI by hand on 0a7e4a1, run 52332029103 | **failed**: 111 passed, 1 failed (`shell-local`). The new rescue test left an open round with three members, and that spec needs an empty one. The test now finishes its round |
+| `pnpm e2e hardening independent member states shell-local`, fresh local chain, after it | 27 passed, 2 skipped |
+| CI by hand on c30ece3, run 52334684910 | success: build, test, sim, e2e (112 passed, 104 skipped) |
+
+No transaction on any public chain. Only this log and `AI_USAGE.md` changed after c30ece3.
