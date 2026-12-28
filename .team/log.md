@@ -2022,3 +2022,26 @@ Status: done, except that nobody has run `docs/OPERATIONS.md` from a fresh clone
 **Not run:** any step of `docs/OPERATIONS.md`, the local chain, the browser tests, build and unit tests (no code changed). QA has to run the fresh clone. No transaction, no change to variables or workflows, nothing installed.
 
 **For others:** the first comment in `pages.yml` says "the README says how to take the site down", and the app says of the funded accounts of the local chain "the README says how" (`AppPage.tsx`). Both texts are now in `docs/OPERATIONS.md`, which the README links to. "Who can open this?" is not mentioned; its line comes after W4 is merged.
+
+### W5 after QA (qa-5.md: 1 P0, 1 P1, 4 P2)
+
+| Finding | Status |
+|---|---|
+| W5-1 (P0) "you are the third" | FIXED in the README as QA proposed. "A new round needs two more people" beside it is gone too: it now says that a round needs three members |
+| W5-2 (P1) `pnpm walkthrough` fails | FIXED in `e2e/specs/walkthrough.spec.ts`, one line. Not with the line QA proposed: the visitor is a member of that round, so its sentence stands in the strip at the top (`next-step`), not in the round's panel (`inStrip` in `features/round/index.tsx`) |
+| W5-3 (P2) pointers to the README | FIXED in `AppPage.tsx`, `truth.spec.ts` and `keeper.test.ts`. **Left:** `.github/workflows/pages.yml:3`, "the README says how to take the site down"; workflows were off limits. The text is in `docs/OPERATIONS.md`, "What is running, and when it stops" |
+| W5-4 (P2) table headed "On" | FIXED as proposed |
+| W5-5 (P2) dRPC is not BNB Chain's | FIXED as proposed |
+| W5-6 (P2) "No outside member" | FIXED in the README and `docs/LIMITS.md`, with a date and round numbers instead of "so far", which would go stale: every member of rounds 1 to 47 was a test wallet of ours; the guest keys are public, so the chain cannot show who used one. The line "no outside users yet" above the judges' table stays, as the package asks for it; the chain cannot prove it |
+
+| Command | Result |
+|---|---|
+| `pnpm walkthrough <folder>`, whole, on a fresh mock chain on port 8750 | 8 passed (4.2 min), 38 pictures |
+| `pnpm e2e truth.spec.ts`, only the test of the changed sentence, same chain | 1 passed |
+| `keeper/test/keeper.test.ts` | 24 passed |
+| `membersOf` for rounds 1 to 47 on BSC testnet, against the wallets in `evidence/` and the guest file | 55 addresses, all ours |
+| links and anchors, as above | 129 local links, 26 with an anchor, 0 broken |
+| typecheck of web and e2e | OK |
+| README | 2,266 words in all, 813 before the judges' table, 530 in it |
+
+Not run: the rest of the browser suite, and `pnpm walkthrough` on the default port 8545. No transaction on a public chain.
