@@ -42,6 +42,8 @@ async function visits(): Promise<boolean> {
   say(`guest visits today's state allows: ${c.visits} (at least ${VISITS_WANTED} wanted). Stopped by ${c.binds.name}.`);
   say(`  read: keeper ${bnb(keeper)}, house ${house.map(bnb).join(" and ")}, guests ${guests.map(bnb).join(", ") || "none"} test BNB; daily cap ${formatEther(cap.wei)}${cap.wei > TOPUP_DAILY_CAP ? `, held to ${formatEther(TOPUP_DAILY_CAP)} by the code` : ""} (${cap.from}); gas ${Number(gasPrice) / 1e9} gwei; as if nothing of today's limits were used`);
   for (const l of c.limits) say(`    ${String(l.visits).padStart(4)}  ${l.name}`);
+  // The keeper pays what its node answers, so the count follows it. Some testnet nodes have answered ten times the usual price.
+  if (gasPrice > 100_000_000n) say("  the gas price is above the usual 0.1 gwei, which lowers the count: run this again, another node may answer");
   return c.ok;
 }
 const names = args.length ? args : ["fay", "ana", "deployer"];
