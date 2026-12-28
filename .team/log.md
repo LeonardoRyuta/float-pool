@@ -2170,3 +2170,13 @@ Checks: `pnpm test` 34, core 55, scripts 39, keeper 24 passed; `pnpm e2e who-can
 | core, scripts, keeper tests; typecheck of root, web, e2e, test; `check:commits` | 55, 39, 24; ok; OK |
 
 Pictures for a blind comparison, Guest 1 on the same state of chain 97: `D:/hack-scratch/bnb/build/w7-out/blind/{main,w7}-{1366,390}.png`.
+
+### W7, third round: the notes of the blind comparison (kept 3 of 3 on both sizes)
+
+- **The guest warning says which wallet and why**: "This guest wallet's key is published on this site: anyone can open and spend it. Never send real funds." One line at 1366; on a phone two lines of 16 px, as large as on a laptop (it was 14 px). It replaces the sentence of the first round.
+- **"you" in the outsider's column**, beside the connected wallet's own line under "Public" (`OutsiderPanel.tsx`), as "What can be worked out" already had it.
+- At 390x844, above the button at 780: "Show my balance" 386 to 430 and "Add to the pool" 718 to 765; with "You could not finish a round here right now" "Show my balance" is at 727 to 770, with "out of test BNB" at 677 to 721. At 1366x768 nothing moved.
+
+Left for a later cycle, as asked: a guest wallet arrives with a history that is not the visitor's (step 1 ticked, "joined round 46"), and "You made 300.00 private, and that figure is public. Do not join with all of it." is hard to follow.
+
+Checks: `VITE_FLOAT_CHAIN=local pnpm e2e ux actions golden-path visitor shell.spec` on a fresh local chain: 52 passed, 0 failed. Typecheck of root, web, e2e and test; core, scripts and keeper tests 55, 39, 24. No transaction on a public chain.
