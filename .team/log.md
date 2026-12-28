@@ -2388,3 +2388,27 @@ Page length unchanged. Mock: 1.73 without a wallet, 2.05 and 2.08 for a guest ou
 | `pnpm e2e private-network clarity who-can-open` against chain 97, real mixnet, read only | 63 passed |
 
 QA's five loads through the mixnet were not repeated with a stopwatch. No transaction on any public chain; round 47 is untouched.
+## N4: README, the simpler option and what a round adds (improve cycle 2, branch `n4` from 28f214a, not merged)
+
+Status: done, except two edits that wait for others: step 2 of "Try it in two minutes" (pay first) follows N2, the waiting time in the Nym section follows N3. Expect a rebase.
+
+- README: "Why not something simpler?" (98 words) replaces "Why not send a confidential token…" and "Why rounds?". Under "What is new" the joins of others cover a lone leaver "unless one person holds all those seats". Finding 2 has "in the same block".
+- `docs/PRIVACY.md`: "What it costs to single out one member", new. "Can you do without a round?" now says that taking the money out alone is public too.
+- `docs/FINDINGS.md` 2: "in the same block", what a handle is made of, and that this is how Zama's contracts are meant to work.
+
+**Different from BATCH.md:** the cost is 3,014,521 gas from recorded receipts (join 1,223,583 twice, close 567,355) instead of 3.07 million from the simulation, because recorded figures were asked for. The draft's "cannot do it once an honest third member is in" is worded as what the attacker still gets: the sum.
+
+| New statement | Where it can be checked |
+|---|---|
+| Wrapping vU and paying without a round; what was wrapped is public | `test/unit/members.test.ts`, "vU supplied at Venus alone can be wrapped…", on the mock chain |
+| Whoever fills the other seats learns the amount; nothing stops them | `FloatPool.close` (open to anyone, only counts members); `contracts/LIMITS.md` 2 and 3; safety test "two seats work out the third" |
+| A seat with an encrypted zero | `contracts/LIMITS.md` 2; simulation "a join larger than the balance counts as zero" |
+| The gas of the dearest join and close | `gasUsed` over all files in `evidence/runs/` (59 joins, 21 closes); both receipts read again on BSC testnet, 0.1 gwei each |
+| What a handle is made of | `FHEVMExecutor.sol`, `_unaryOp` and `_binaryOp`, in `@fhevm/host-contracts-cleartext` 0.14.1. The contract deployed on chain 97 was not compared |
+
+| Check | Result |
+|---|---|
+| Links and anchors (the script used for W5) | 10 files: 134 local links, 29 with an anchor, 0 broken; 39 web links, 18 answered 200 (the rest: BscScan and one npm page, 403 to scripts) |
+| Words | README words: 2344 in all, 816 before the judges' table, 604 in it, 924 after it |
+
+Not run: any test, build or chain; only text changed. No transaction.
