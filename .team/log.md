@@ -1818,3 +1818,13 @@ Acceptance 7 cannot hold to the letter: the grep for the old wording also finds 
 | typecheck of root, web, e2e, test | OK |
 
 Not done here: the look at the deployed site (it needs the merge) and `pnpm sim` (nothing it covers was changed). No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
+
+### IMP-0b: item 0.1 after the tech lead's ruling (28 December 2026)
+
+The page claims no cause that it cannot read. This replaces the 0.1 row above, both notes on 0.1 below that table, and the package's words.
+
+- Open round, ready for more than 30 minutes, with a member who is not a house wallet: "It has been ready for 5 h and nobody has closed it. Our keeper usually closes a round like this within minutes, so the keeper is probably not running now. Do not wait for it."
+- Closed round, more than 30 minutes after its close: "It closed 40 min ago and is not settled. Do not wait for our keeper: anyone can finish it, and then everyone in it is paid out." Rescue and its time follow as before. What this page did or was refused itself is still named.
+- Neither on the rescue demo pool, nor while the notice says that the keeper has no test BNB.
+
+docs/STATES.md: the exception is gone, two rows for a closed round are new. Checks: scripts 37 passed; `VITE_FLOAT_CHAIN=local pnpm e2e clarity states` on a fresh local chain 17 passed, 0 failed (the rest skipped: chain 97 only); typecheck; `pnpm build`; check-dist OK. The full local suite and the look at BSC testnet were not repeated. No transaction on any public chain.
