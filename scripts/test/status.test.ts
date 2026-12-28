@@ -37,10 +37,34 @@ test("every cell: a cause is named only where this page has seen it", () => {
     assert.equal(!!c.status.slow, own?.step === "asking" && own.seconds >= 120, name(c));
     // Somebody else may go on: said only when the chain shows a step of seconds ago.
     if (/may go on/.test(text)) assert.ok(c.recent && c.facts.state !== "open", name(c));
-    // The keeper is a condition, and only where both of its wallets sit.
-    if (/keeper/i.test(text)) assert.ok(/only while it runs/.test(text) && c.facts.house, name(c));
+    // The keeper is a condition, and only where both of its wallets sit; or it has let a ready round wait too long.
+    const off = c.status.phase === "ready" && !own && !!c.facts.others && !c.facts.keeperOut && (c.facts.ready ?? 0) > 1800;
+    assert.equal(/keeper is not working now/.test(text), off, name(c));
+    if (/keeper/i.test(text) && !off) assert.ok(/only while it runs/.test(text) && c.facts.house, name(c));
+    if (off) assert.doesNotMatch(text, /only while it runs/, name(c));
     assert.ok(c.status.because.length > 0 && c.status.because.every((b) => /^(chain|this page|not observable|not read yet): /.test(b)), name(c));
   }
+});
+
+test("our keeper: said to be off only when a round it would have closed has waited for more than 30 minutes", () => {
+  const PLAIN = "Our keeper is not working now: while it runs it closes a round like this within minutes, and this one has been ready for 40 min. Do not wait for it.";
+  const IF = "Our keeper does it too, but only while it runs";
+  const f = { id: 47, state: "open", members: 3, minMembers: 3, viewer: "member", house: true, others: true, since: 18_000 } as const;
+  const says = (more: object) => statusOf({ ...f, ...more }).detail;
+  const conditional = (text: string, what: string) => assert.ok(text.includes(IF) && !/not working|Do not wait/.test(text), `${what}: ${text}`);
+  conditional(says({ ready: 300 }), "ready for 5 min");
+  conditional(says({ ready: 1_800 }), "ready for 30 min");
+  conditional(says({}), "not read yet");
+  conditional(says({ ready: 2_400, others: false }), "only house wallets");
+  conditional(says({ ready: 2_400, keeperOut: true }), "the notice about test BNB says it already");
+  assert.equal(says({ ready: 2_400 }), `It has 3 members, so it can close, and anyone can do it: press the button now. ${PLAIN}`);
+  assert.ok(says({ ready: 2_400, house: false, viewer: "other" }).endsWith(PLAIN), "it closes rounds without house wallets too");
+  assert.match(says({ ready: 18_000 }), /has been ready for 5 h\. Do not wait for it\.$/);
+  // Two members: nothing about closing by the keeper, however old the round.
+  for (const viewer of VIEWERS) assert.doesNotMatch(statusOf({ ...f, viewer, members: 2, ready: 2_400 }).detail, /keeper|wait for it/);
+  // At work, or closed: not this sentence.
+  assert.doesNotMatch(says({ ready: 2_400, own: { step: "closing", seconds: 1 } }), /keeper/);
+  assert.doesNotMatch(says({ ready: 2_400, state: "closed", since: 2_400 }), /not working/);
 });
 
 test("every cell: money that waits has a way on, and the button fits the state", () => {

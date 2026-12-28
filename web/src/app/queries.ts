@@ -72,6 +72,25 @@ export function useOlderRounds(d: Deployment | null, current: number | undefined
   return current && current <= 2 ? [] : data;
 }
 
+/**
+ * When the newest of the members last acted in an open round that has enough of them, by the chain's clock. Undefined for any
+ * other round, and until it is read.
+ */
+export function useReadySince(d: Deployment | null, round: RoundView | undefined, minMembers: number | undefined): number | undefined {
+  const ready = !!d && round?.state === "open" && minMembers !== undefined && round.members.length >= minMembers;
+  const { data } = useQuery({
+    queryKey: ["ready-since", d?.pool, round?.id, round?.members],
+    enabled: ready,
+    refetchInterval: EVERY * 2,
+    queryFn: async () => {
+      const seats = await readAll<readonly [number, bigint, bigint]>(round!.members.map((who) => ({ address: d!.pool, abi: abis.pool, functionName: "memberInfo", args: [BigInt(round!.id), who] })));
+      const newest = seats.reduce((max, [, lastActionBlock]) => (lastActionBlock > max ? lastActionBlock : max), 0n);
+      return Number((await pc.getBlock({ blockNumber: newest })).timestamp);
+    },
+  });
+  return ready ? data : undefined;
+}
+
 /** The newest rounds, current one first. */
 export function useRecentRounds(d: Deployment | null, current: number | undefined, count = 6): RoundView[] {
   const ids = current ? Array.from({ length: Math.min(count, current) }, (_, i) => current - i) : [];

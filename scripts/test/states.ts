@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { openNote, pickRound, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { KEEPER_LATE_S, openNote, pickRound, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -17,6 +17,11 @@ export const STATES: State[] = [
   { key: "filling", title: "Open, below the minimum", facts: { state: "open", members: 2 } },
   { key: "ready", title: "Open, minimum reached", facts: { state: "open", members: 3 } },
   { key: "ready-house", title: "Open, minimum reached, both house wallets in it", facts: { state: "open", members: 3, house: true } },
+  { key: "ready-5min", title: "Open, minimum reached 5 min ago, both house wallets and another in it", facts: { state: "open", members: 3, house: true, others: true, ready: 300 } },
+  { key: "ready-40min", title: "Open, minimum reached at least 40 min ago, both house wallets and another in it", facts: { state: "open", members: 3, house: true, others: true, ready: 2_400 } },
+  { key: "ready-40min-nohouse", title: "Open, minimum reached at least 40 min ago, no house wallet in it", facts: { state: "open", members: 3, others: true, ready: 2_400 } },
+  { key: "ready-40min-only-house", title: "Open, minimum reached at least 40 min ago, only house wallets in it", facts: { state: "open", members: 3, house: true, others: false, ready: 2_400 } },
+  { key: "ready-40min-out", title: "Open, minimum reached at least 40 min ago, and the keeper's wallet is out of test BNB, which a notice at the top says", facts: { state: "open", members: 3, house: true, others: true, ready: 2_400, keeperOut: true } },
   { key: "closing", title: "Open, minimum reached, this page is closing it", facts: { state: "open", members: 3, own: { step: "closing", seconds: 2 } } },
   { key: "closed", title: "Closed, not settled", facts: closed, asked: ["nobody has asked for the net", "somebody else has asked and waits", "somebody else has the net and has not settled", "somebody else's settlement was refused"] },
   { key: "closed-older-1", title: "Closed, not settled, and one newer round has closed since", facts: { ...closed, passed: 1 }, asked: ["nobody has asked for the net", "somebody else has asked and waits", "somebody else has the net and has not settled", "somebody else's settlement was refused, while later rounds went through"] },
@@ -133,6 +138,8 @@ export function markdown(): string {
     "**What can be observed.** The pool stores each round's state, the times of its close and settlement, its members and what is not paid out yet. `close()` marks the net as decryptable in its own transaction. Asking Zama's key network for the net, waiting for it and having it all happen off chain: BNB Smart Chain has no event for them. A settlement that a node refuses before it is sent leaves no trace, and one that fails on chain writes no event; the page does not search blocks for one. So of the states \"requested and pending\", \"decrypted, not settled\" and \"refused\", the page knows only what it did itself. When somebody else is at that point, the page says \"closed and not settled\", which is true, and offers the button.",
     "",
     `**"Lately"** means that the round's last step on the chain (its close or its settlement; for an open round the close of the one before) is less than ${RECENT_S} s old by the chain's clock. It is the only sign of somebody else at work, and the page says no more than that they may go on.`,
+    "",
+    `**Our keeper** cannot be seen on the chain. The page says that it is not working only when an open round has had enough members for more than ${KEEPER_LATE_S / 60} min, one of them not a house wallet: a keeper that runs closes such a round about a minute after the last member came. Counted is from the newest \`lastActionBlock\` of its members, so the round may have been ready for longer than the page says. One exception is known: a keeper that runs also leaves a round open while Zama's network does not answer it. The page never says that the keeper runs, and gives no reason or date. It says nothing of this kind about a closed round: one whose settlement Venus refuses waits for its rescue with a keeper that works.`,
     "",
     "Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet can be at work when \"Disconnect\" was pressed meanwhile; it has no button then.",
     "",

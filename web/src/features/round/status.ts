@@ -23,6 +23,12 @@ export type Facts = {
   viewer: Viewer;
   /** Both house wallets are members. Only our keeper seats two. */
   house?: boolean;
+  /** Seconds since the newest of the members acted in an open round that can close: it has been ready for at least that long. */
+  ready?: number;
+  /** One of the members is not a house wallet. Our keeper closes no round without such a member. */
+  others?: boolean;
+  /** Our keeper's wallet has no test BNB left. A notice above everything says so already (gas.tsx). */
+  keeperOut?: boolean;
   /** Seconds, by the chain's clock, since the last thing that happened to this round there: its close or its settlement. For an open round, since the one before it closed. */
   since?: number;
   /** How many newer rounds have closed after it. */
@@ -65,6 +71,8 @@ export type Status = {
 export const RECENT_S = 60;
 export const SLOW_S = 120;
 const LONG_AGO_S = 600;
+/** A keeper that runs closes a ready round within minutes; after a failed job the next one comes after 20. */
+export const KEEPER_LATE_S = 1800;
 export const span = (s: number) =>
   s < 0.5 ? "a moment" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`;
 const plural = (n: number, one: string, many: string) => `${n} more ${n === 1 ? one : many}`;
@@ -110,6 +118,8 @@ export function statusOf(f: Facts): Status {
   const base = { busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
   const act = (action: Action): Action => (viewer === "visitor" && action ? (f.own ? null : "wallet") : action); // at work already after "Disconnect"
   const working = f.own?.step === "closing" || f.own?.step === "paying";
+  // Worked out from the chain alone. The opposite, that the keeper runs, is never said, and neither is a reason or a date.
+  const keeperOff = !!f.others && !f.keeperOut && (f.ready ?? 0) > KEEPER_LATE_S;
 
   switch (phase) {
     case "filling":
@@ -133,13 +143,14 @@ export function statusOf(f: Facts): Status {
         detail: working
           ? "It is closing it now."
           : join(
-              `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`,
+              `It has ${memberCount(n)}, so it can close, and anyone can do it${mine ? ": press the button now" : ""}.${keeperOff ? "" : `${keeper}${keeper && ((f.since ?? 0) > LONG_AGO_S ? `; the last round closed ${span(f.since!)} ago.` : ".")}`}`,
+              keeperOff && `Our keeper is not working now: while it runs it closes a round like this within minutes, and this one has been ready for ${span(f.ready!)}. Do not wait for it.`,
               press,
             ),
         action: act("finish"),
         net: "Nothing is decrypted until the round closes.",
         outside: "open, nothing decrypted",
-        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(keeper ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(keeperOff && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block, and a member is not a house wallet`), "not observable: the keeper itself. Its rules close such a round about a minute after its last member came, except while Zama's network does not answer it"] : []), ...(keeper && !keeperOff ? [chain("both house wallets are in membersOf(id); whether the keeper runs is not on the chain")] : []), ...(keeper && !keeperOff && (f.since ?? 0) > LONG_AGO_S ? [chain("closedAt of the round before, against the latest block")] : []), ...(working ? [page("it has started close()")] : [])],
       };
     case "closed": {
       return {
