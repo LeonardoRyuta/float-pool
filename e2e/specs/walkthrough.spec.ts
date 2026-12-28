@@ -142,9 +142,9 @@ test.describe("walkthrough", () => {
       await page.getByTestId("wallet-guest").click();
       const top = page.locator(".round", { has: page.getByTestId("house-note") }).first();
       await expect(top.getByTestId("house-note")).toContainText("2 house members", SLOW);
-      await expect(page.getByTestId("add-to-pool")).toBeVisible(SLOW);
       const { id } = await openRound();
-      await tab(page, "add");
+      await tab(page, "add"); // with a pool balance the page opens on paying
+      await expect(page.getByTestId("add-to-pool")).toBeVisible(SLOW);
       await page.getByTestId("add-to-pool-amount").fill("100.00");
       await shot(page, beat, "guest-in", "Takes a guest wallet and types 100", [page.getByTestId("guest-note"), top.locator(".house > p").first(), top.getByTestId("independent-members")]);
       await page.getByTestId("add-to-pool").click();

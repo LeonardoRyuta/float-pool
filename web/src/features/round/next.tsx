@@ -4,14 +4,13 @@ import type { Address, Deployment, RoundView } from "@float/core";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { captureMode } from "../../app/env";
 import { usePool, useRound } from "../../app/queries";
-import { useActivity } from "../../app/stores";
 import { useSigner } from "../../app/signer";
 import { Fold } from "../../components/Fold";
 import { AsksToFinish, AsksToShow } from "../actions/asks";
 import { askForFigures, useFigures } from "../actions/figures";
 import { Progress } from "../actions/parts";
 import { useRun, useTask, useTaskError } from "../actions/session";
-import { useCompany } from "./company";
+import { useBorrowedSeat, useCompany, useNewGuest } from "./company";
 import { sits as has, useOlder, useRoundStatus, type Judged } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
 import { pickRound, STUCK, type Status } from "./status";
@@ -43,16 +42,17 @@ export function useNext(d: Deployment | null): Next | null {
   const { wanted, handles } = useFigures();
   const older = useOlder(d) ?? [];
   const [now, before] = [useRoundStatus(d, current), useRoundStatus(d, previous)];
-  const me = signer?.address;
-  // An earlier visitor may have used this guest wallet in the last round: that result is not this visitor's to look at first.
-  const newGuest = useActivity(me).length === 0 && signer?.kind === "guest";
+  const me = useBorrowedSeat() ? undefined : signer?.address;
+  // An earlier visitor may have left this guest wallet in a round. That is on the round's own card, and not this visitor's next step.
+  const newGuest = useNewGuest();
   const rounds: Judged[] = [
     ...older,
-    ...(previous && before ? [{ id: previous.id, round: previous, unpaid, status: before, mine: has(me, previous), owed: before.phase !== "paid" && has(me, previous.state === "settled" ? { members: unpaid ?? [] } : previous), result: previous.state === "settled" && !wanted && !!handles && !newGuest }] : []),
+    ...(previous && before ? [{ id: previous.id, round: previous, unpaid, status: before, mine: has(me, previous), owed: before.phase !== "paid" && has(me, previous.state === "settled" ? { members: unpaid ?? [] } : previous), result: previous.state === "settled" && !wanted && !!handles }] : []),
     ...(current && now ? [{ id: current.id, round: current, status: now, mine: has(me, current), owed: has(me, current), current: true }] : []),
   ];
   const pick = pickRound(rounds, !!signer?.paid || captureMode());
-  return pick && { ...rounds.find((r) => r.id === pick.id)!, also: pick.also };
+  const next = pick && { ...rounds.find((r) => r.id === pick.id)!, also: pick.also };
+  return newGuest && !next?.status.busy ? null : next; // their first step is to pay
 }
 
 const Detail = ({ status: s, also }: { status: Status; also?: string }) => (

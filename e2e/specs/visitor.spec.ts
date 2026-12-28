@@ -88,6 +88,7 @@ test.describe("visitor", () => {
         await page.getByTestId("wallet-throwaway").click();
         const me = (await page.getByTestId("signer-address").innerText()) as Address;
         await expect(page.getByTestId("no-gas-note")).toBeVisible(SLOW);
+        await expect(page.locator(".rail li")).toHaveText([/Get test dollars$/, /Join a round$/, /Finish the round$/]);
         if (LOCAL) await gas(me);
         else {
           const account = privateKeyToAccount(deployer!);
@@ -187,8 +188,8 @@ async function loneVisitor(page: Page): Promise<number> {
 
   const id = await add(page, "100.00"); // B3
   await expect(page.getByTestId("added")).toContainText("Your 100.00 is sealed on the explorer, but this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount. We run the house wallets in this round");
-  await expect(roundPanel(page, id).getByTestId("independent-members")).toHaveText("Independent members: 0 of 3");
-  await expect(roundPanel(page, id).getByTestId("guest-members")).toContainText("Guest wallets do not count as independent: they are ours");
+  await expect(roundPanel(page, id).getByTestId("independent-members")).toHaveText("Members not known to be ours: 0 of 3");
+  await expect(roundPanel(page, id).getByTestId("guest-members")).toContainText("Guest wallets count as ours: they are, and we hand their keys to visitors");
   await expect(roundPanel(page, id).getByTestId("outsider-bound")).toContainText("between");
   await noFalseClaims(page);
   await picture(page, "Guest", "guest-joined", "Adds 100 to the pool", [page.getByTestId("added"), roundPanel(page, id).getByTestId("own-pending")]);

@@ -122,6 +122,9 @@ test.describe("shell", () => {
     await expect(page.getByTestId("proof-links")).toContainText("README");
     await page.goto("/#/app");
     await expect(page.getByTestId("live-rate")).toBeVisible();
+    // The steps are for an empty wallet of the visitor's own. Without one, and with a guest wallet, there is no bar.
+    await expect(page.locator(".rail")).toHaveCount(0);
+    await page.getByTestId("wallet-throwaway").click();
     for (const n of [1, 2, 3]) await expect(page.getByTestId(`rail-step-${n}`)).toBeVisible();
   });
 

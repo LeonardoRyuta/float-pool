@@ -4,7 +4,6 @@ import { notifyManager, useQueryClient, type Query } from "@tanstack/react-query
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
-import { Demand } from "../components/Demand";
 import { Fold } from "../components/Fold";
 import { LiveRate } from "../components/LiveRate";
 import { OutsiderPanel } from "../components/OutsiderPanel";
@@ -23,7 +22,7 @@ import { ActionsPanel } from "../features/actions";
 import { isZero, useHandles } from "../features/actions/figures";
 import { BalanceCard } from "../features/balance";
 import { MyPayments } from "../features/payments";
-import { NoCompany } from "../features/round/company";
+import { NoCompany, useBorrowedSeat, useNewGuest } from "../features/round/company";
 import { OutOfGas } from "../features/round/gas";
 import { useOlder } from "../features/round/facts";
 import { NextStep } from "../features/round/next";
@@ -59,6 +58,7 @@ function ChainDown({ retry }: { retry(): void }) {
     </section>
   );
 }
+
 const and = (parts: string[]) => (parts.length < 2 ? parts.join() : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 
 /** The parts of this page that are not there yet, because a read behind them has never been answered. Empty: all there. */
@@ -88,11 +88,10 @@ function useMissing(): string {
   });
 }
 
-
 /**
- * In private mode the first answers come one by one over up to a minute, and until then parts of this page are thinner or not
- * there at all. Only while the connection stands: before that, and when it stops, the strip under the top bar says what is wrong.
- * Once for each wallet: it does not come back for whatever is read later.
+ * In private mode the answers come one by one over a minute or two, and until then parts of this page are thinner or not there at
+ * all. Only while the connection stands: before that, and when it stops, the strip under the top bar says what is wrong.
+ * Once for each wallet: it goes when the last of them is in, and does not come back for whatever is read later.
  */
 function StillReading() {
   const ready = useRouteState().phase === "ready";
@@ -155,25 +154,28 @@ export function AppPage() {
   const sent = useActivity(signer?.address).length;
   const handles = useHandles(d, signer?.address);
   // Not before the balance is read: a wallet that has money must not flash them.
-  // The three steps are for a wallet that has yet to put money in. Someone who was paid, or has joined, needs no beginning.
-  // A guest wallet already holds some, so there it is the visitor who is new: until this browser has sent something from it.
-  const newGuest = signer?.kind === "guest" && !signer.paid && sent === 0;
-  // Their first step is to join, so the main button is in the form for it. Decided once: nothing may change after a press.
+  // The three steps are for a wallet of the visitor's own that has yet to put money in. Someone who was paid, or has joined,
+  // needs no beginning; a guest wallet holds some already, and its first step is to pay.
+  const empty = !!signer && !signer.paid && !!handles && isZero(handles.share);
+  const beginner = empty && signer.kind !== "guest";
+  // A new guest's main button is in the form. Decided once: nothing may change after a press.
+  const newGuest = useNewGuest();
   const arrived = useRef<{ me: string; first: boolean } | null>(null);
   if (signer && arrived.current?.me !== signer.address) arrived.current = { me: signer.address, first: newGuest };
   const formFirst = !!signer && !!arrived.current?.first;
-  const beginner = !signer || newGuest || (!signer.paid && !!handles && isZero(handles.share));
+  const borrowed = useBorrowedSeat();
   const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
-  // Somebody else may have used this guest wallet in the last round: once that is over, it says nothing about this visitor.
+  // Somebody else may have used this guest wallet in the last round: once that is over, it says nothing about this visitor,
+  // who is shown the open round first, also after a payment.
   const previousOver = previous.data?.state === "settled" || previous.data?.rescued;
-  const inLast = isIn(previous.data) && !(newGuest && previousOver);
+  const inLast = isIn(previous.data) && !(borrowed && previousOver);
   // A rescued round has nothing left to finish: its member is back at joining, and is told why.
   const inRound = isIn(current.data) || (inLast && !previous.data?.rescued);
   const rescued = !inRound && inLast ? previous.data?.id : undefined;
-  const step = !signer || !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;
+  const step = !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;
   // First whatever concerns you or still waits: a closed round before the new one, and a settled one while the new one is
   // empty or you are only in the old one. Right after a close the answer for it may still say "open"; it is waiting.
-  const newFirst = previousOver && !!current.data?.members.length && (isIn(current.data) || !isIn(previous.data));
+  const newFirst = previousOver && !!current.data?.members.length && (isIn(current.data) || !inLast);
   const rounds = (newFirst ? [current.data, previous.data] : [previous.data, current.data]).filter((r): r is RoundView => !!r);
   // Older ones that still hold somebody's money stay on the page until it is paid out: anyone can finish them.
   const older = (useOlder(d) ?? []).filter((r) => (r.mine || !captureMode()) && !rounds.some((x) => x.id === r.id));
@@ -190,7 +192,7 @@ export function AppPage() {
         {d && <OutOfGas />}
         {d && <NoCompany d={d} />}
         {beginner && <Rail current={step} />}
-        {beginner && rescued && <p className="hint" data-testid="nothing-to-finish">{nothingToFinish(rescued)}</p>}
+        {empty && rescued && <p className="hint" data-testid="nothing-to-finish">{nothingToFinish(rescued)}</p>}
         {d && !signer && <NextStep d={d} />}
         {signer ? (
           <p className="signer">
@@ -243,10 +245,9 @@ export function AppPage() {
             <MyPayments />
           </Fold>
         )}
-        {!signer && <Demand />}
         <LiveRate />
         <p className="limits-line" data-testid="limits-line">
-          Testnet only, not audited. Wallets with a name are ours. Addresses, each round's net, and what you make private or public are
+          Testnet only, not audited. Addresses, each round's net, and what you make private or public are
           public. Two seats of three can work out the third. If Zama's network stops, your money waits for it.{" "}
           <Link to="/limits" data-testid="limits-link">All limits, and what happens when something fails</Link>
         </p>

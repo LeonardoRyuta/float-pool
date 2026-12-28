@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { comesFirst, listRounds, pickRound, span, statusOf, unfinished } from "../../web/src/features/round/status.js";
+import { comesFirst, joinNote, listRounds, pickRound, span, statusOf, unfinished } from "../../web/src/features/round/status.js";
 import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
 const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.stuck, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
@@ -67,6 +67,27 @@ test("a round that can close: at most 30 words in view, the end of taking back a
     assert.ok(c.status.stuck.endsWith(RESCUE_RULE), name(c));
   }
   for (const c of CELLS) if (!ready.includes(c)) assert.equal(c.status.stuck, "", name(c));
+});
+
+test("one member short of the minimum: whoever is not in the round reads, before joining, that a close is final", () => {
+  const short = CELLS.filter((c) => c.status.phase === "filling" && c.facts.members === 2);
+  assert.equal(short.length, 8);
+  for (const c of short)
+    if (c.viewer === "member") assert.match(c.status.detail, /You can take your part back until it closes\./, name(c));
+    else assert.equal(c.status.detail, "One more member and it can close. Once it closes, nobody can take their part back.", name(c));
+  for (const minMembers of [2, 4]) assert.match(statusOf({ id: 5, state: "open", members: minMembers - 1, minMembers, viewer: "other" }).detail, /Once it closes, nobody can take their part back\.$/);
+});
+
+test("the form for joining says of a round what its card says, and calls a join the start only for whoever cannot pay yet", () => {
+  const f = { id: 47, state: "open", minMembers: 3, viewer: "other", house: true, others: true } as const;
+  const note = (members: number, first: boolean) => joinNote(statusOf({ ...f, members, ready: 2_400 }), first);
+  assert.deepEqual(note(2, true), { lead: "Start here: join the open round with 100.", text: "Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back." });
+  assert.equal(note(2, false).lead, "Join the open round with 100.");
+  for (const first of [true, false]) {
+    const { lead, text } = note(3, first);
+    assert.equal(lead, "Round 47 can close.");
+    assert.equal(text, 'It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below.');
+  }
 });
 
 test("our keeper: nothing before the time is read, then one sentence that stays, and never a guess at the cause", () => {
@@ -201,6 +222,6 @@ test("the note about a new round never stands above a round that can be finished
   for (const { facts: f, says } of NOTES) {
     assert.equal(says === "", f.unfinished || f.company === "enough", JSON.stringify(f));
     if (/keeper/.test(says)) assert.match(says, /If our keeper is running|only while our keeper runs/);
-    if (f.settledIn) assert.doesNotMatch(says, /You could not/);
+    if (f.other) assert.doesNotMatch(says, /You could not/);
   }
 });

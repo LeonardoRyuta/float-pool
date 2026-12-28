@@ -16,6 +16,7 @@ import { Progress } from "../actions/parts";
 import { LeaveInPublic } from "../actions/reveal";
 import { useRun, useTask } from "../actions/session";
 import { useRoundStatus } from "./facts";
+import { useBorrowedSeat, useNewGuest } from "./company";
 import { finishRound, useUnpaid } from "./finish";
 import { canFinish, StatusText, useNext } from "./next";
 import "./round.css";
@@ -40,7 +41,8 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
   const kinds = known && round.members.filter((m) => house.includes(m)).map((m) => known.kinds[m]);
   const oneEach = kinds?.length === 2 && kinds.some((k) => k?.joined && !k.left) && kinds.some((k) => k?.left && !k.joined);
   const ours = oneEach && `One house wallet joined and one ${open ? "is leaving" : "left"}, both sealed; Venus ${open ? "will see" : round.state === "settled" ? "saw" : "sees"} only the net. `;
-  const independent = others.filter((m) => !cast.labels[m]).length;
+  // Not "independent": a wallet without a name here could still be ours, or two of them one person's.
+  const unknown = others.filter((m) => !cast.labels[m]).length;
   const guest = others.some((m) => cast.labels[m]?.role === GUEST_ROLE);
   return (
     <div className="house">
@@ -52,7 +54,7 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
         {others.length === 0
           ? "If you alone join them, we can work out your amount."
           : `We can work out ${others.length === 1 ? whose : "what everyone else moved together"}${ours ? ", because both are ours" : ""}.`}{" "}
-        <span data-testid="independent-members">Independent members: {independent} of {Math.max(needed, round.members.length)}</span>.
+        <span data-testid="independent-members">Members not known to be ours: {unknown} of {Math.max(needed, round.members.length)}</span>.
       </p>
       <Fold title="Why this matters">
         <p data-testid="house-truth">
@@ -69,8 +71,7 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
         {bound && <p>That range is certain. Some amounts in it are likelier than others.</p>}
         {guest && (
           <p data-testid="guest-members">
-            Guest wallets do not count as independent: they are ours and we hand their keys to visitors, so anyone with the key can open
-            that amount.
+            Guest wallets count as ours: they are, and we hand their keys to visitors, so anyone with the key can open that amount.
           </p>
         )}
       </Fold>
@@ -132,6 +133,8 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
   // The strip at the top already shows the button and its progress for your own round.
   const inStrip = useNext(d)?.round.id === round.id;
   const status = useRoundStatus(d, round);
+  const newGuest = useNewGuest(); // their main button is in the form above
+  const borrowed = useBorrowedSeat(); // over, an earlier visitor's round says nothing about this one
   const mine = round.members.some((m) => same(m, signer?.address));
   useEffect(() => setRefused(false), [round.id, mine]);
   const held = round.state === "open" && round.members.length < (pool?.minMembers ?? 3);
@@ -148,7 +151,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
 
   return (
     <>
-      {(round.state === "open" || mine) && <HouseTruth d={d} round={round} />}
+      {(round.state === "open" || (mine && !borrowed)) && <HouseTruth d={d} round={round} />}
       {status && !inStrip && !["settled", "paid"].includes(status.phase) && <StatusText status={status} />}
       {round.rescued && (
         <p className="note" data-testid="rescued-note">
@@ -164,7 +167,7 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
           )}
           {finishable && (
             <button
-              className={`button ${inStrip || round.state === "settled" ? "secondary" : ""}`} data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
+              className={`button ${inStrip || newGuest || round.state === "settled" ? "secondary" : ""}`} data-testid={round.rescueOpen ? "rescue-round" : "finish-round"} disabled={!!task}
               onClick={() => run(key, "Reading the round", (s) => finishRound(s, round.id))}
             >
               {round.rescueOpen ? "Rescue this round" : round.state === "settled" ? "Pay out this round" : status?.action === "retry" ? "Try to settle it again" : "Finish this round"}

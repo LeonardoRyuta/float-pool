@@ -235,7 +235,7 @@ test.describe("truth", () => {
     await expect(round.getByTestId("house-truth")).toHaveText(
       "The round is closed and its net is public: what went in less what went out, as one figure. We know what our wallets moved, and can subtract it.",
     );
-    await expect(round.locator(".house > p").first()).toHaveText("2 house members (ours) are in this round. We can work out your amount. Independent members: 1 of 3."); // in view, and not said again in the fold
+    await expect(round.locator(".house > p").first()).toHaveText("2 house members (ours) are in this round. We can work out your amount. Members not known to be ours: 1 of 3."); // in view, and not said again in the fold
     await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
     const text = await round.locator(".house").innerText();
     for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);

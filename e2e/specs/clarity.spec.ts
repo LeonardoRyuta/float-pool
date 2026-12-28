@@ -244,7 +244,8 @@ test.describe("clarity", () => {
     await expect(page.getByTestId("no-company")).toHaveCount(0);
     await expect(page.locator(".wallets")).toContainText("our keeper refills it only while it runs");
     await page.getByTestId("wallet-guest").click();
-    await expect(page.getByTestId("first-step")).toContainText("Start here");
+    await tab(page, "add"); // it opens on paying
+    await expect(page.getByTestId("first-step")).toHaveText("Join the open round with 100. Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back.");
     await expect(page.getByTestId("add-to-pool")).not.toHaveClass(/secondary/);
     const me = await page.getByTestId("signer-address").innerText();
     const { id } = await openRound();
@@ -276,11 +277,15 @@ test.describe("clarity", () => {
     const second = await context.newPage();
     await publish(second);
     await second.goto(`/?guest=${me}#/app`);
-    await expect(second.getByTestId("no-company")).toContainText("You could not finish a round here right now");
-    await expect(second.getByTestId("first-step")).toContainText('A join would only wait right now: the open round has too few members to finish. Paying works at once');
+    // A guest wallet that can pay gets one line instead of the panel.
+    await expect(second.getByTestId("house-returning")).toContainText(`Round ${id + 1} cannot be finished right now: it has 0 of 3 members.`);
+    await expect(second.getByTestId("house-returning")).toContainText("Paying someone needs no round.");
+    await expect(second.getByTestId("no-company")).toHaveCount(0);
+    await expect(second.getByTestId("next-step"), "what became of an earlier visitor's round").toHaveCount(0);
+    await expect(second.getByTestId("first-step")).toContainText('A join would only wait right now: the open round has too few members to finish. Paying needs no round: press "Pay someone".');
     // One house wallet alone finishes nothing either.
     await joinAs(HOUSE[0], 60n);
-    await expect(second.getByTestId("no-company")).toContainText("one is in the open one");
+    await expect(second.getByTestId("house-returning")).toContainText("it has 1 of 3 members.");
     // Who joins all the same is told that nothing happens by itself, and can take it back.
     await addToPool(second, "20.00");
     await expect(second.getByTestId("next-step")).toContainText(`You are in round ${id + 1}. It needs 1 more member to close, and nothing happens until then. You can take your part back until it closes.`);
@@ -322,6 +327,26 @@ test.describe("clarity", () => {
     await emptyRound();
   });
 
+  test("a guest whose pool balance is empty: the form says why, and nothing is sent", async ({ page }) => {
+    const guests = [1, 2].map((n) => {
+      const privateKey = generatePrivateKey();
+      return { address: privateKeyToAccount(privateKey).address, privateKey, label: `Guest ${n}` };
+    });
+    const account = privateKeyToAccount(guests[0]!.privateKey);
+    await giveBalance(account, 50n);
+    await (await as(account)).leave("all");
+    for (const who of HOUSE) await joinAs(who, 40n);
+    await (await as(PAYER)).finishRound();
+    await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+    await page.goto(`/?guest=${account.address}#/app`);
+    await expect(page.getByTestId("pay-first")).toHaveText("Paying needs no round. Your pool balance is opened first; if it holds too little, nothing is sent.");
+    const sent = await pc.getTransactionCount({ address: account.address });
+    await page.getByTestId("pay").click();
+    await expect(page.locator(".actions").getByTestId("action-error")).toHaveText("Cannot pay 10.00: the pool balance is 0.00. Nothing was sent.");
+    expect(await pc.getTransactionCount({ address: account.address })).toBe(sent);
+    await expect(page.getByTestId("paid-who")).toHaveCount(0);
+  });
+
   test("a guest pays another guest and sees it as the person paid", async ({ page, context }) => {
     const guests = [1, 2].map((n) => {
       const privateKey = generatePrivateKey();
@@ -329,32 +354,49 @@ test.describe("clarity", () => {
     });
     await giveBalance(privateKeyToAccount(guests[0]!.privateKey), 50n);
     await gas(guests[1]!.address);
-    await seatHouse(); // in an empty round the first step would not be to join
+    await seatHouse();
     await context.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
     await page.goto(`/?guest=${guests[0]!.address}#/app`);
     await expect(page.getByTestId("signer-address")).toHaveText(guests[0]!.address);
-    // QA5: a first step, although this wallet already holds money; and nothing to close in a round it is not in.
-    await expect(page.getByTestId("first-step")).toContainText("Start here: join the open round with 100.");
-    await expect(page.getByTestId("tab-add")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("100");
-    await expect(page.getByTestId("rail-step-2")).toHaveClass("now");
+    // This wallet already holds money, and paying needs no round: the form for it is filled in. Nothing to close in a round it is not in.
+    await expect(page.getByTestId("tab-pay")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pay-first")).toBeVisible();
+    await expect(page.getByTestId("pay-to")).toHaveValue(guests[1]!.address);
+    await expect(page.locator(".field", { has: page.getByTestId("pay-to") })).toContainText("To: Guest 2");
+    await expect(page.getByTestId("pay-amount")).toHaveValue("10");
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("100"); // one tab away
+    await expect(page.locator(".rail")).toHaveCount(0);
     await expect(page.getByTestId("close-round")).toHaveCount(0);
     // design-15: at the size of a small laptop the first step is in view, and it is the only main button.
     await page.setViewportSize({ width: 1366, height: 768 });
-    const add = (await page.getByTestId("add-to-pool").boundingBox())!;
-    expect(add.y + add.height).toBeLessThanOrEqual(768);
-    await expect(page.locator(".you .button:not(.secondary):visible")).toHaveText(["Add to the pool"]);
+    const pay = (await page.getByTestId("pay").boundingBox())!;
+    expect(pay.y + pay.height).toBeLessThanOrEqual(768);
+    const main = page.locator(".you .button:not(.secondary):visible");
+    await expect(main).toHaveText(["Pay"]);
     await shot(page, "guest-first-step");
-    await tab(page, "pay");
-    await page.getByTestId("pay-another-guest").click();
-    await page.getByTestId("pay-amount").fill("7");
+    // One press sends it, with no round involved.
+    const { id, members } = await openRound();
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("sent-amount")).toHaveText("Sent 7.00 U to Guest 2");
+    await expect(page.getByTestId("sent-amount")).toHaveText("Sent 10.00 U to Guest 2");
+    expect(await openRound()).toMatchObject({ id, members });
+    // One more shows who can open it.
+    await expect(main).toHaveText(["Who can open this?"]);
+    await expect(page.getByTestId("paid-who")).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("paid-who").click();
+    for (const g of guests) await expect(page.locator(`[data-testid=who-row][data-address="${g.address}" i]`).getByTestId("who-answer")).toHaveText("yes");
+    await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
+    await page.getByTestId("explorer-card").getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByTestId("explorer-card")).toHaveCount(0); // while it is open, nothing under it takes a key
+    // Another address can be typed, and one press brings the guest wallet back.
+    await page.getByTestId("pay-to").fill("");
+    await page.getByTestId("pay-another-guest").click();
+    await expect(page.getByTestId("pay-to")).toHaveValue(guests[1]!.address);
+    await expect(page.getByTestId("pay-another-guest")).toHaveCount(0);
     const [payee] = await Promise.all([context.waitForEvent("page"), page.getByTestId("see-as-payee").click()]);
     await expect(payee.getByTestId("signer-address")).toHaveText(guests[1]!.address);
     // No button to find, no first steps: what arrived comes first, then what to do with it.
     await expect(payee.getByTestId("received-reading").or(payee.getByTestId("received-amount")).first()).toBeVisible();
-    await expect(payee.getByTestId("received-amount")).toHaveText("Received from Guest 1: 7.00 U");
+    await expect(payee.getByTestId("received-amount")).toHaveText("Received from Guest 1: 10.00 U");
     await expect(payee.getByTestId("paid-can-do")).toContainText("What you cash out, anyone can read.");
     await expect(payee.getByTestId("tab-pay")).toHaveAttribute("aria-selected", "true");
     for (const id of ["rail-step-1", "first-step", "show-balance"]) await expect(payee.getByTestId(id), id).toHaveCount(0);
@@ -429,12 +471,15 @@ test.describe("clarity on recorded runs", () => {
     await expect(replay).toHaveClass("button");
     await expect(page.getByTestId("wallet-guest")).toHaveClass(/secondary/);
     await shot(page, "replay-instead");
-    // Also for a guest who has already chosen a wallet: a join would only wait, so it is not the main button.
+    // A guest wallet can pay without a round: that is its main button, one line stands for the panel, and a join is not offered as the main thing.
     await page.getByTestId("wallet-guest").click();
     await expect(page.getByTestId("first-step")).toContainText("A join would only wait right now", { timeout: 60_000 });
     await expect(page.getByTestId("add-to-pool")).toHaveClass(/secondary/);
-    await expect(replay).toHaveClass("button");
+    await expect(page.getByTestId("house-returning")).toContainText(/Round \d+ cannot be finished right now: it has 0 of 3 members\..*Paying someone needs no round\./);
+    await expect(page.getByTestId("pay")).toHaveClass("button");
+    await expect(replay).toHaveCount(0);
     await shot(page, "replay-instead-guest");
+    await page.getByRole("button", { name: "Disconnect" }).click();
     await replay.click();
     await expect(page.getByTestId("replay-story")).toBeVisible();
   });

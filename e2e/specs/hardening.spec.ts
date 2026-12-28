@@ -302,7 +302,7 @@ test.describe("hardening", () => {
     // The three steps: nothing to finish in that round, also after a reload and with the next round ready for one more.
     const backAtJoining = async () => {
       await expect(page.getByTestId("nothing-to-finish")).toHaveText(`Round ${id} was rescued: nothing is left to finish in it.`);
-      await expect(now).toContainText("Add to the pool");
+      await expect(now).toContainText("Join a round");
     };
     await backAtJoining();
     await noFalseClaims(page);

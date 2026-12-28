@@ -8,7 +8,7 @@ import { useChainTime, usePool, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { useActivity } from "../../app/stores";
 import { hasReplay } from "../../components/ReplayLink";
-import { houseOf } from "../actions/figures";
+import { houseOf, isZero, useHandles } from "../actions/figures";
 import { sits, useOlder, useRoundStatus } from "./facts";
 import { useUnpaid } from "./finish";
 import { seats, type Seats } from "./seats";
@@ -26,6 +26,18 @@ type Company = {
   unfinished: boolean;
 };
 
+/** A guest wallet from which this browser has sent nothing: whatever it is in, an earlier visitor put it there. */
+export function useNewGuest(): boolean {
+  const { signer } = useSigner();
+  return useActivity(signer?.address).length === 0 && signer?.kind === "guest" && !signer.paid;
+}
+
+/** A guest wallet that this browser never took into a round. It may have paid since: a seat it has is still an earlier visitor's. */
+export function useBorrowedSeat(): boolean {
+  const { signer } = useSigner();
+  return !useActivity(signer?.address).some((a) => /^(Joined|Left (the|with))/.test(a.title)) && signer?.kind === "guest"; // the titles of money.ts
+}
+
 /** Null while it is not known, on the rescue demo pool, and for the staged cast, which films scenes of its own. */
 export function useCompany(d: Deployment | null): Company | null {
   const cast = useCast();
@@ -37,7 +49,7 @@ export function useCompany(d: Deployment | null): Company | null {
   const status = useRoundStatus(d, before);
   const older = useOlder(d);
   const unpaid = useUnpaid(d, before);
-  const acted = useActivity(signer?.address).length > 0;
+  const borrowed = useBorrowedSeat();
   const own = signer && cast.labels[signer.address];
   if (!pool || !round || !older || round.state !== "open" || now === undefined || onRescueDemo() || (own && own.role !== GUEST_ROLE)) return null;
   if (pool.currentRound > 1 && (!before || before.state === "open")) return null; // read a moment too early: it has closed since
@@ -49,7 +61,7 @@ export function useCompany(d: Deployment | null): Company | null {
   return {
     state, round, before, minMembers: pool.minMembers, mine: sits(signer?.address, round),
     unfinished: (!!status && comesFirst(status, sits(signer?.address, { members: unpaid ?? [] }))) || older.some((r) => comesFirst(r.status, r.owed)),
-    justIn: state === "unsure" && sits(signer?.address, before) && (signer?.kind !== "guest" || acted), seated: house.filter((h) => sits(h, round)).length,
+    justIn: state === "unsure" && sits(signer?.address, before) && !borrowed, seated: house.filter((h) => sits(h, round)).length,
   };
 }
 
@@ -62,9 +74,12 @@ export function useReplayFirst(d: Deployment | null): boolean {
 export function NoCompany({ d }: { d: Deployment }) {
   const company = useCompany(d);
   const { signer } = useSigner();
-  if (!company) return null;
+  const handles = useHandles(d, signer?.address);
+  // Not before it is known whether this guest wallet can pay: then a line is enough, and the panel must not flash before it.
+  if (!company || (signer?.kind === "guest" && !handles)) return null;
+  const canPay = signer?.kind === "guest" && !isZero(handles?.share);
   const { state, round, before, minMembers, mine, justIn, seated, unfinished } = company;
-  const note = openNote({ id: round.id, members: round.members.length, minMembers, mine, seated, company: state, before: before?.id, unfinished, settledIn: justIn || !!signer?.paid });
+  const note = openNote({ id: round.id, members: round.members.length, minMembers, mine, seated, company: state, before: before?.id, unfinished, other: justIn || !!signer?.paid || canPay });
   if (!note) return null;
   if (note.form === "line") return <p className="hint" data-testid="house-returning">{note.text}</p>;
   return (

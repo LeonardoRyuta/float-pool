@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { KEEPER_LATE_S, nothingToFinish, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { KEEPER_LATE_S, joinNote, nothingToFinish, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -17,6 +17,7 @@ export const STATES: State[] = [
   { key: "filling", title: "Open, below the minimum", facts: { state: "open", members: 2 } },
   { key: "ready", title: "Open, minimum reached", facts: { state: "open", members: 3 } },
   { key: "ready-house", title: "Open, minimum reached, both house wallets in it", facts: { state: "open", members: 3, house: true } },
+  { key: "ready-unread", title: "Open, minimum reached, both house wallets and another in it, and since when is not read yet", facts: { state: "open", members: 3, house: true, others: true } },
   { key: "ready-5min", title: "Open, minimum reached 5 min ago, both house wallets and another in it", facts: { state: "open", members: 3, house: true, others: true, ready: 300 } },
   { key: "ready-40min", title: "Open, minimum reached at least 40 min ago, both house wallets and another in it", facts: { state: "open", members: 3, house: true, others: true, ready: 2_400 } },
   { key: "ready-40min-nohouse", title: "Open, minimum reached at least 40 min ago, no house wallet in it", facts: { state: "open", members: 3, others: true, ready: 2_400 } },
@@ -65,10 +66,10 @@ export const NOTES: { facts: OpenFacts; says: string }[] = [0, 1, 2].flatMap((me
   (["enough", "unsure", "none"] as const).flatMap((company) =>
     [false, true].flatMap((unfinished) =>
       [false, true].flatMap((mine) =>
-        [false, true].flatMap((settledIn) =>
+        [false, true].flatMap((other) =>
           // The one other member can be a house wallet or anybody.
           (members === 1 && !mine ? [0, 1] : [0]).map((seated) => {
-            const facts: OpenFacts = { id: 47, members, minMembers: 3, mine, seated, company, before: 46, unfinished, settledIn };
+            const facts: OpenFacts = { id: 47, members, minMembers: 3, mine, seated, company, before: 46, unfinished, other };
             const note = openNote(facts);
             return { facts, says: note ? `${note.title ? `**${note.title}.** ` : ""}${note.text}` : "" };
           }),
@@ -172,12 +173,21 @@ export function markdown(): string {
     "",
     "## The note above everything: could a new round be finished?", "",
     "Round 47 is open and round 46 is the one before. The note never shows while an earlier round waits to be finished, whoever is in it: that one comes first. A round that is settled and only not paid out to everybody counts so for whoever is still owed, and for everybody in the first minute after its settlement; later it is offered in its box or panel, and the note can stand above it.", "",
-    "| In round 47 | This visitor in it | House could come back | Earlier round comes first | Was in the last round, or came to see a payment | Note |", "|---|---|---|---|---|---|",
-    ...NOTES.map(({ facts: f, says }) => `| ${f.members}${f.members !== 1 || f.mine ? "" : f.seated ? " (a house wallet)" : " (not a house wallet)"} | ${f.mine ? "yes" : "no"} | ${f.company === "unsure" ? "if the keeper runs" : f.company === "none" ? "no sign" : "not needed"} | ${f.unfinished ? "yes" : "no"} | ${f.settledIn ? "yes" : "no"} | ${says || "none"} |`),
+    "| In round 47 | This visitor in it | House could come back | Earlier round comes first | Was in the last round, came to see a payment, or has a guest wallet with a pool balance | Note |", "|---|---|---|---|---|---|",
+    ...NOTES.map(({ facts: f, says }) => `| ${f.members}${f.members !== 1 || f.mine ? "" : f.seated ? " (a house wallet)" : " (not a house wallet)"} | ${f.mine ? "yes" : "no"} | ${f.company === "unsure" ? "if the keeper runs" : f.company === "none" ? "no sign" : "not needed"} | ${f.unfinished ? "yes" : "no"} | ${f.other ? "yes" : "no"} | ${says || "none"} |`),
     "",
     "Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); \"has just closed\" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.", "",
+    "## In the form for joining, for a guest wallet", "",
+    "From which this browser has sent nothing, and which nobody has left in the open round. With a pool balance the page opens on paying and this is one tab away; without one it opens here. When too few are in the round to finish it with this visitor, the form says that a join would only wait.", "",
+    "| Open round | Has a pool balance | Sentence |", "|---|---|---|",
+    ...["filling", "ready", "ready-40min"].flatMap((key) => [true, false].map((canPay) => {
+      const cell = CELLS.find((c) => c.state.key === key && c.viewer === "other")!;
+      const note = joinNote(cell.status, !canPay);
+      return `| ${cell.state.title} | ${canPay ? "yes" : "no"} | **${note.lead}** ${note.text} |`;
+    })), "",
+    "Why it is true: the words about the round are those of its row above. `join()` takes anyone into the open round, and `close()` has no owner; the button is on the card of every round that can close, for whoever has a wallet.", "",
     "## The line under the three steps, after a rescue", "",
-    `**${nothingToFinish(46)}** For a wallet that was in round 46, is not in round 47 and has nothing in the pool. The marked step is then "Add to the pool" again, not "Finish the round". It goes away once this wallet joins round 47. A guest wallet from which this browser has sent nothing does not get it: somebody else was in that round.`, "",
+    `**${nothingToFinish(46)}** For a wallet that was in round 46, is not in round 47 and has nothing in the pool. The marked step is then "Join a round" again, not "Finish the round". It goes away once this wallet joins round 47. A guest wallet has no three steps; it gets the line only if this browser took it into a round.`, "",
     "Why it is true: `rounds(46).state` is 1, past its deadline, and `pendingOf(46, member)` is empty for every member, so neither `settle()` nor `rescue()` has anything left to do.", "",
   );
   return lines.join("\n");

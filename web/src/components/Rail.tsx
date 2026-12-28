@@ -1,6 +1,7 @@
-const STEPS = ["Get test dollars", "Add to the pool", "Finish the round, then pay anyone"];
+/** For a wallet of the visitor's own that holds nothing yet. A guest wallet can already pay, and paying needs no round. */
+const STEPS = ["Get test dollars", "Join a round", "Finish the round"];
 
-/** `current` is the next thing to do (1 to 3); 0 while there is no wallet. A phone shows only that one, as "Step 2 of 3". */
+/** `current` is the next thing to do (1 to 3). A phone shows only that one, as "Step 2 of 3". */
 export function Rail({ current }: { current: number }) {
   return (
     <ol className="rail">

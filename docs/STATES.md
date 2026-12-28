@@ -41,7 +41,7 @@ Net line: "Nothing is decrypted until the round closes.". Outsider's column: "op
 
 | Who looks | Lately | Sentence | Button | Why it is true |
 |---|---|---|---|---|
-| no wallet; wallet, not in the round; came to see a payment | either | **Round 46 has 2 of 3 members.** One more member and it can close. | none | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld |
+| no wallet; wallet, not in the round; came to see a payment | either | **Round 46 has 2 of 3 members.** One more member and it can close. Once it closes, nobody can take their part back. | none | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld |
 | in the round | either | **You are in round 46.** It needs 1 more member to close, and nothing happens until then. You can take your part back until it closes. | Take it back; See the round | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld; chain: membersOf(id) lists this wallet; withdrawPending() is open to it |
 
 ## Open, minimum reached
@@ -55,6 +55,16 @@ Net line: "Nothing is decrypted until the round closes.". Outsider's column: "op
 | wallet, not in the round; came to see a payment | either | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. <br>Folded under "What if it gets stuck?": If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then |
 
 ## Open, minimum reached, both house wallets in it
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. Choose a wallet to press the button. <br>Folded under "What if it gets stuck?": If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back. | Choose a wallet | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then |
+| in the round | either | **You are in round 46. Next: finish it.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. <br>Folded under "What if it gets stuck?": If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then |
+| wallet, not in the round; came to see a payment | either | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. <br>Folded under "What if it gets stuck?": If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back. | Finish this round | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; chain: withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then |
+
+## Open, minimum reached, both house wallets and another in it, and since when is not read yet
 
 Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
 
@@ -411,7 +421,7 @@ Round 47 is open, 46 closed last, 44 and 45 before that. "Waits" means closed an
 
 Round 47 is open and round 46 is the one before. The note never shows while an earlier round waits to be finished, whoever is in it: that one comes first. A round that is settled and only not paid out to everybody counts so for whoever is still owed, and for everybody in the first minute after its settlement; later it is offered in its box or panel, and the note can stand above it.
 
-| In round 47 | This visitor in it | House could come back | Earlier round comes first | Was in the last round, or came to see a payment | Note |
+| In round 47 | This visitor in it | House could come back | Earlier round comes first | Was in the last round, came to see a payment, or has a guest wallet with a pool balance | Note |
 |---|---|---|---|---|---|
 | 0 | no | if the keeper runs | no | no | **You could not finish a round here right now.** A round closes with 3 members, and nobody is in the open one. Round 46 has just closed with two house wallets of ours in it. If our keeper is running, they take seats in round 47 about a minute later and this note goes away. If it is not, they do not come. What you add waits in the round until 2 more members join besides you. You can take it back until the round closes. What you already hold is not affected, and paying someone needs no round. |
 | 0 | no | if the keeper runs | no | yes | Round 47 cannot be finished right now: it has 0 of 3 members. If our keeper is running, our two house wallets take seats about a minute after a close. Paying someone needs no round. |
@@ -460,8 +470,23 @@ Round 47 is open and round 46 is the one before. The note never shows while an e
 
 Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); "has just closed" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.
 
+## In the form for joining, for a guest wallet
+
+From which this browser has sent nothing, and which nobody has left in the open round. With a pool balance the page opens on paying and this is one tab away; without one it opens here. When too few are in the round to finish it with this visitor, the form says that a join would only wait.
+
+| Open round | Has a pool balance | Sentence |
+|---|---|---|
+| Open, below the minimum | yes | **Join the open round with 100.** Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back. |
+| Open, below the minimum | no | **Start here: join the open round with 100.** Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back. |
+| Open, minimum reached | yes | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
+| Open, minimum reached | no | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
+| Open, minimum reached at least 40 min ago, both house wallets and another in it | yes | **Round 46 can close.** It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
+| Open, minimum reached at least 40 min ago, both house wallets and another in it | no | **Round 46 can close.** It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
+
+Why it is true: the words about the round are those of its row above. `join()` takes anyone into the open round, and `close()` has no owner; the button is on the card of every round that can close, for whoever has a wallet.
+
 ## The line under the three steps, after a rescue
 
-**Round 46 was rescued: nothing is left to finish in it.** For a wallet that was in round 46, is not in round 47 and has nothing in the pool. The marked step is then "Add to the pool" again, not "Finish the round". It goes away once this wallet joins round 47. A guest wallet from which this browser has sent nothing does not get it: somebody else was in that round.
+**Round 46 was rescued: nothing is left to finish in it.** For a wallet that was in round 46, is not in round 47 and has nothing in the pool. The marked step is then "Join a round" again, not "Finish the round". It goes away once this wallet joins round 47. A guest wallet has no three steps; it gets the line only if this browser took it into a round.
 
 Why it is true: `rounds(46).state` is 1, past its deadline, and `pendingOf(46, member)` is empty for every member, so neither `settle()` nor `rescue()` has anything left to do.

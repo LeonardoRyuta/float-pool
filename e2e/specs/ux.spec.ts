@@ -31,13 +31,16 @@ test.describe("home", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
 
-  test("ux: the app opens on who needs this, with sources, and every limit is one click away", async ({ page }) => {
-    await page.goto("/#/app");
+  test("ux: home says who needs this, with sources; the app does not repeat it, and every limit is one click away", async ({ page }) => {
+    await page.goto("/");
     const quotes = page.getByTestId("user-quote");
     await expect(quotes).toHaveCount(3);
     for (const [i, source] of [/ycombinator\.com\/item\?id=32816517/, /ycombinator\.com\/item\?id=34926521/, /cointelegraph\.com\/news\/cz-privacy/].entries())
       await expect(quotes.nth(i).getByRole("link")).toHaveAttribute("href", source);
     await expect(page.getByTestId("demand")).toContainText("we found no BNB user asking for private yield, and know of no outside Float user");
+    await page.goto("/#/app");
+    await expect(page.getByTestId("limits-line")).toBeVisible();
+    await expect(page.getByTestId("demand")).toHaveCount(0);
     await expect(page.getByTestId("limits-panel")).toHaveCount(0);
     await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
     await page.getByTestId("limits-link").click();
@@ -175,10 +178,14 @@ test.describe("ux", () => {
     await page.goto("/#/app");
     await page.getByTestId("wallet-guest").click();
     await expect(page.getByTestId("signer-address")).toHaveText(address);
+    // This one has no pool balance, so nothing to pay with: it opens on joining, and that begins with test dollars.
+    await page.getByTestId("get-test-dollars").click();
+    await expect(page.getByTestId("first-step")).toHaveText("Start here: join the open round with 100. Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back.");
+    await expect(page.getByTestId("tab-pay")).toHaveCount(0);
     await addToPool(page, "100.00");
     await expect(page.getByTestId("added")).toContainText("this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount");
     await expect(page.getByTestId("added")).not.toContainText("hidden from outsiders");
-    await expect(page.getByTestId("independent-members")).toContainText("Independent members: 0 of 3");
+    await expect(page.getByTestId("independent-members")).toContainText("Members not known to be ours: 0 of 3");
     await expect(page.getByTestId("guest-note")).toHaveText("This guest wallet's key is published on this site: anyone can open and spend it. Never send real funds.");
     await noFalseClaims(page);
     await finish(page);
@@ -241,7 +248,7 @@ test.describe("ux", () => {
   });
 
   for (const [width, height] of [[1366, 768], [390, 844]] as const)
-    test(`a guest's sealed balance and next step share the first screen at ${width} x ${height}, and the strip covers no field`, async ({ page }) => {
+    test(`a guest's sealed balance and next step share the first screen at ${width} x ${height}, and the strip covers no field`, async ({ page, browser, baseURL }) => {
       const phone = width < 900;
       const privateKey = generatePrivateKey();
       const { address } = privateKeyToAccount(privateKey);
@@ -252,37 +259,58 @@ test.describe("ux", () => {
       await page.goto("/#/app");
       await page.getByTestId("wallet-guest").click();
       await expect(page.getByTestId("signer-address")).toHaveText(address);
-      const asOnTestnet = () => page.addStyleTag({ content: '[data-testid="local-mock-badge"] { display: none !important; }' }); // only a local build has this line
-      await asOnTestnet();
+      const asOnTestnet = (page: Page) => page.addStyleTag({ content: '[data-testid="local-mock-badge"] { display: none !important; }' }); // only a local build has this line
+      await asOnTestnet(page);
 
       /** Nothing scrolled, and above the button that a phone keeps at the bottom. */
-      const onFirstScreen = async (says: string, parts: Record<string, Locator>) => {
-        const end = phone ? (await page.locator(".drawer-toggle").boundingBox())!.y : height;
-        expect(await page.evaluate(() => scrollY)).toBe(0);
+      const onFirstScreen = async (says: string, parts: Record<string, Locator>, on = page) => {
+        const end = phone ? (await on.locator(".drawer-toggle").boundingBox())!.y : height;
+        expect(await on.evaluate(() => scrollY)).toBe(0);
         for (const [name, part] of Object.entries(parts)) {
           const { y, height: h } = (await part.boundingBox())!;
           console.log(`      ${width} x ${height}, ${says}: ${name} at y ${Math.round(y)} to ${Math.round(y + h)} of ${Math.round(end)}`);
           expect(y, name).toBeGreaterThanOrEqual(0);
           expect(y + h, name).toBeLessThanOrEqual(end);
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBe(0);
+        expect(await on.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBe(0);
       };
       const sealed = page.locator("#balance").getByTestId("sealed-amount");
       const show = page.getByTestId("show-balance");
-      await expect(page.getByTestId("first-step")).toBeVisible();
+      await expect(page.getByTestId("pay-first")).toBeVisible();
       await expect(show).toBeVisible();
-      await expect(page.locator(".rail li").filter({ visible: true })).toHaveText(phone ? ["Step 2 of 3Add to the pool"] : [/Get test dollars$/, /Add to the pool$/, /then pay anyone$/]);
+      await expect(page.locator(".rail")).toHaveCount(0);
       expect((await page.getByTestId("guest-note").boundingBox())!.height, "one line, two on a phone").toBeLessThan(phone ? 45 : 30);
       expect(await page.getByTestId("guest-note").evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), "readable").toBeGreaterThanOrEqual(16);
-      await onFirstScreen("a guest not in the round", { sealed, "Show my balance": show, "Add to the pool": page.getByTestId("add-to-pool") });
+      await onFirstScreen("a guest not in the round", { sealed, "Show my balance": show, Pay: page.getByTestId("pay") });
+      const noRoundFirst = async (on: Page) => {
+        await expect(on.getByTestId("next-step")).toHaveCount(0);
+        await expect(on.getByText("Start here: join")).toHaveCount(0);
+        for (const button of await on.getByTestId("finish-round").all()) await expect(button).not.toBeInViewport();
+      };
+      await noRoundFirst(page);
       await shot(page, `w7-guest-new-${width}`);
 
+      await tab(page, "add");
       await page.getByTestId("add-to-pool").click();
       await expect(page.getByTestId("added")).toBeVisible();
+
+      // The next visitor gets the same wallet, which this one has left in the round: the same first screen, and the button on the round's card.
+      const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width, height } });
+      const later = await context.newPage();
+      await later.route("**/guest-wallets.json", (route) => route.fulfill({ json: [{ address, privateKey, label: "Guest 1" }] }));
+      await later.goto(`/?guest=${address}#/app`);
+      await asOnTestnet(later);
+      await expect(later.getByTestId("pay-first")).toBeVisible();
+      await expect(later.getByTestId("finish-round")).toBeVisible();
+      await onFirstScreen("a guest whom an earlier visitor left in the round", { sealed: later.locator("#balance").getByTestId("sealed-amount"), "Show my balance": later.getByTestId("show-balance"), Pay: later.getByTestId("pay") }, later);
+      await noRoundFirst(later);
+      await expect(later.getByTestId("round-status").first()).toContainText("Once it closes, nobody can take their part back.");
+      await shot(later, `n2-guest-left-in-${width}`);
+      await context.close();
       await page.reload();
       await page.getByTestId("wallet-guest").or(page.getByTestId("signer-address")).first().waitFor();
       if (await page.getByTestId("wallet-guest").isVisible()) await page.getByTestId("wallet-guest").click();
-      await asOnTestnet();
+      await asOnTestnet(page);
       const next = page.getByTestId("next-step");
       await expect(next).toContainText("Next: finish it.");
       await expect(show).toBeVisible();

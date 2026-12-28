@@ -140,7 +140,7 @@ export function statusOf(f: Facts): Status {
         detail: mine
           ? `It needs ${plural(missing, "member", "members")} to close, and nothing happens until then. You can take your part back until it closes.`
           : missing <= 1
-            ? "One more member and it can close."
+            ? "One more member and it can close. Once it closes, nobody can take their part back." // their own join may be that one
             : `It cannot close with fewer, so what you add waits until ${plural(missing - 1, "member joins", "members join")} besides you.`,
         action: mine ? "take-back" : null,
         net: "Nothing is decrypted until the round closes.",
@@ -279,6 +279,12 @@ export function statusOf(f: Facts): Status {
   }
 }
 
+/** Beside the filled-in join of a guest: where the open round is, and what comes of it. `status`: as somebody not in the round reads it. */
+export function joinNote(status: Status, first: boolean): { lead: string; text: string } {
+  if (status.phase === "ready") return { lead: status.headline, text: `${status.detail} You can join it first, or press "Finish this round" on its card below.` };
+  return { lead: `${first ? "Start here: join" : "Join"} the open round with 100.`, text: `Any other amount will do as well. ${status.detail}` };
+}
+
 /** Under the three steps, for a member of a round that was rescued: the third step, finishing it, is not theirs to do any more. */
 export const nothingToFinish = (id: number) => `Round ${id} was rescued: nothing is left to finish in it.`;
 
@@ -328,15 +334,15 @@ export type OpenFacts = {
   before?: number;
   /** Another round is there to be finished, by anybody or by this visitor. */
   unfinished: boolean;
-  /** This visitor was in the round that has just closed, or came to see a payment: not looking for a round. */
-  settledIn: boolean;
+  /** Not looking for a round: was in the one that has just closed, came to see a payment, or has a guest wallet with a pool balance, whose first step is to pay. */
+  other: boolean;
 };
 export type OpenNote = { form: "panel" | "line"; title?: string; text: string };
 
 /** Said above everything else when a round could not be finished here. Never while there is one to finish: then that comes first. */
 export function openNote(f: OpenFacts): OpenNote | null {
   if (f.company === "enough" || f.unfinished) return null;
-  if (f.settledIn)
+  if (f.other)
     return {
       form: "line",
       text: `Round ${f.id} cannot be finished right now: it has ${f.members} of ${memberCount(f.minMembers)}. ${f.company === "unsure" ? "If our keeper is running, our two house wallets take seats about a minute after a close. " : ""}Paying someone needs no round.`,

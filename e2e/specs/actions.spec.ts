@@ -213,7 +213,7 @@ test.describe("actions", () => {
     await addToPool(page, "100.00");
     await expect(page.getByTestId("large-amount-warning")).toHaveCount(0);
     await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
-    await expect(page.getByTestId("independent-members")).toHaveText("Independent members: 1 of 3");
+    await expect(page.getByTestId("independent-members")).toHaveText("Members not known to be ours: 1 of 3");
     await expect(page.getByTestId("house-truth")).toContainText("When the round closes, its net becomes public");
     await expect(page.locator(".house > p").first()).toContainText("We can work out your amount.");
     await expect(page.getByTestId("house-truth")).toContainText("We know what our wallets moved, and can subtract it.");
