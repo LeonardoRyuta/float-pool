@@ -32,7 +32,7 @@ export function Demand() {
       <p>
         On BNB Chain's mainnet, Venus held about $50 million of USDT at 2.47% a year on 25 December 2026 (
         <a href="https://defillama.com/yields/pool/9f3a6015-5045-4471-ba65-ad3dc7c38269" target="_blank" rel="noreferrer">DefiLlama</a>). That is Venus's money, not ours. These
-        people want private pay; we found no BNB user asking for private yield, and Float has no outside user that we know of.
+        people want private pay; we found no BNB user asking for private yield, and know of no outside Float user.
       </p>
     </section>
   );

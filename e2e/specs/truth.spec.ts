@@ -247,7 +247,7 @@ test.describe("truth", () => {
   test("QA2 N9: a wallet without gas gets a whole sentence", async ({ page }) => {
     await useTestKey(page, generatePrivateKey());
     await page.goto("/#/app");
-    await expect(page.getByTestId("no-gas-note")).toHaveText("This wallet has no test BNB for gas. Use one of the funded test accounts of the local chain: docs/OPERATIONS.md says how.");
+    await expect(page.getByTestId("no-gas-note")).toHaveText("This wallet has no test BNB for gas. Use one of the funded test accounts of the local chain (docs/OPERATIONS.md).");
   });
 
   // Last: it moves the chain's clock an hour ahead.
