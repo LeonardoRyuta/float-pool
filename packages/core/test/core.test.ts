@@ -12,7 +12,7 @@ import {
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import {
-  abis, actions, castFromRuns, disclosedKey, dollarsToShares, explainTx, findTx, formatDollars, getDeployment,
+  NodeBehind, abis, actions, castFromRuns, disclosedKey, dollarsToShares, explainTx, findTx, formatDollars, getDeployment,
   movedVersusSeen, positionFromRun, readAccessList, readMember, readRoundTxs, sharesToDollars, startRun, txUrl, validateRun, verifyRun,
   type Address, type Deployment, type EvidenceRun, type EvidenceWallet, type Hash, type RoundView, type ZamaClient,
 } from "../src/index.js";
@@ -123,6 +123,9 @@ test("readAccessList: one request to the node, answers in the order asked, with 
   assert.deepEqual(list, { publiclyDecryptable: false, allowed: [false, true], block: 500, at: 1_800_000_000 });
   assert.match(acl, /^0x[0-9a-fA-F]{40}$/);
   assert.equal(sent.length, 1);
+  // The same answers from before the amount existed are no answers.
+  await assert.rejects(readAccessList(pc, hash(9), [ana], 501), (e) => e instanceof NodeBehind && e.block === 500 && e.since === 501);
+  assert.deepEqual((await readAccessList(pc, hash(9), [ana], 500)).allowed, [true]);
 });
 
 test("readAccessList: a read that fails is an error, never a no", async () => {
@@ -139,6 +142,7 @@ test("readAccessList: a read that fails is an error, never a no", async () => {
   } as unknown as PublicClient;
   assert.deepEqual((await readAccessList(partly, hash(9), [addr(1), addr(3)])).allowed, [true, false]);
   await assert.rejects(readAccessList(partly, hash(9), [addr(1), addr(2)]), /no answer/);
+  await assert.rejects(readAccessList(partly, hash(9), [addr(1)], 6), NodeBehind);
 });
 
 test("explainTx: null without a receipt, and a reverted transaction says so", async () => {

@@ -32,11 +32,19 @@ export type AccessList = {
   at: number;
 };
 
+/** The node answered from a block before the payment, when nobody could be on the list yet. */
+export class NodeBehind extends Error {
+  constructor(readonly block: number, readonly since: number) {
+    super(`the node answered from block ${block}, before block ${since}`);
+    this.name = "NodeBehind";
+  }
+}
+
 /**
  * Who is on the access list of one encrypted amount. All answers are from one block, and one that is missing fails the whole
- * reading, so that silence is never taken for "no". With Multicall3 on the chain it is a single request.
+ * reading, so that silence is never taken for "no". So does a node that has not reached `since`, the block that made the amount. With Multicall3 on the chain it is a single request.
  */
-export async function readAccessList(pc: PublicClient, handle: Hash, who: Address[]): Promise<AccessList> {
+export async function readAccessList(pc: PublicClient, handle: Hash, who: Address[], since = 0): Promise<AccessList> {
   const acl = await aclAddress(pc);
   const asks = [
     { address: acl, abi: aclAbi, functionName: "isAllowedForDecryption", args: [handle] } as const,
@@ -51,9 +59,11 @@ export async function readAccessList(pc: PublicClient, handle: Hash, who: Addres
       batchSize: 0, // never split, so that it stays one block
     })) as unknown[];
     const [block, at, publiclyDecryptable, ...allowed] = answers as [bigint, bigint, boolean, ...boolean[]];
+    if (block < BigInt(since)) throw new NodeBehind(Number(block), since);
     return { acl, publiclyDecryptable, allowed, block: Number(block), at: Number(at) };
   }
   const { number: blockNumber, timestamp } = await pc.getBlock();
+  if (blockNumber < BigInt(since)) throw new NodeBehind(Number(blockNumber), since);
   const [publiclyDecryptable, ...allowed] = await Promise.all(asks.map((a) => pc.readContract({ ...a, blockNumber } as never) as Promise<boolean>));
   return { acl, publiclyDecryptable: publiclyDecryptable!, allowed, block: Number(blockNumber), at: Number(timestamp) };
 }

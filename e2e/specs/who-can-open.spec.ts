@@ -1,7 +1,7 @@
 // "Who can open this?" on the card of a sealed payment. On chain 97 read only; on the mock chain with a payment made here.
 import type { Page } from "@playwright/test";
 import { explainTx, type Address, type Hash } from "@float/core";
-import { createPublicClient, encodeFunctionData, http, parseAbi } from "viem";
+import { createPublicClient, decodeFunctionData, encodeFunctionData, encodeFunctionResult, http, multicall3Abi, pad, parseAbi, toHex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test } from "../fixtures";
@@ -13,6 +13,8 @@ const card = (page: Page) => page.getByTestId("explorer-card");
 const row = (page: Page, name: string | RegExp) => page.getByTestId("who-row").filter({ has: page.locator("strong", { hasText: name }) });
 const said = (page: Page, name: string | RegExp) => row(page, name).getByTestId("who-answer");
 const everyAnswer = (page: Page) => page.getByTestId("who-panel").locator("table").getByTestId("who-answer").allTextContents();
+
+const MEANING = "A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with.";
 
 /** Home, two clicks. */
 async function openPanel(page: Page, path = "/#/") {
@@ -36,7 +38,9 @@ test.describe("who can open this, on BSC testnet", () => {
     await openPanel(page);
     await expect(said(page, "Ana")).toHaveText("yes");
     await expect(said(page, "Ben")).toHaveText("yes");
-    await expect(said(page, "Pool balance contract")).toHaveText("yes");
+    await expect(said(page, "Pool balance contract")).toHaveText("on the list");
+    await expect(page.getByTestId("who-meaning")).toHaveText(MEANING);
+    await expect(page.getByTestId("who-panel")).not.toContainText("may open");
     await expect(row(page, "Cy")).toContainText("joined the pool, no part in this payment");
     for (const name of ["Cy", "Our keeper", "Our deployer"]) await expect(said(page, name)).toHaveText("no");
     await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
@@ -45,7 +49,7 @@ test.describe("who can open this, on BSC testnet", () => {
     const handle = (await page.getByTestId("who-read").locator("code[title]").getAttribute("title")) as Hash;
     const rows = await page.getByTestId("who-row").evaluateAll((all) => all.map((r) => [r.getAttribute("data-address")!, r.querySelector("[data-testid=who-answer]")!.textContent]));
     expect(rows).toHaveLength(6);
-    for (const [address, answer] of rows) expect(await askDirectly(encodeFunctionData({ abi, functionName: "persistAllowed", args: [handle, address as Address] })), address!).toBe(answer);
+    for (const [address, answer] of rows) expect(await askDirectly(encodeFunctionData({ abi, functionName: "persistAllowed", args: [handle, address as Address] })), address!).toBe(answer === "on the list" ? "yes" : answer);
     expect(await askDirectly(encodeFunctionData({ abi, functionName: "isAllowedForDecryption", args: [handle] }))).toBe("no");
     // The handle is the one in the payment's own receipt.
     const tx = new URL(page.url()).hash.match(/tx=(0x[0-9a-f]{64})/)![1] as Hash;
@@ -78,6 +82,9 @@ test.describe("who can open this, on BSC testnet", () => {
     await ask(ana.toLowerCase());
     await expect(typed.getByTestId("who-answer")).toHaveText("yes");
     await expect(typed).toContainText("On the list for this amount");
+    // The contract that holds the amount is on the list as well, and gets no "yes" here either.
+    await ask(pool().shares);
+    await expect(typed.getByTestId("who-answer")).toHaveText("on the list");
   });
 
   test("a node that does not answer is \"no answer\", never \"no\", and it can be asked again", async ({ page }) => {
@@ -90,8 +97,30 @@ test.describe("who can open this, on BSC testnet", () => {
     await expect(page.getByTestId("who-no-answer")).toContainText("The chain did not answer.", { timeout: 90_000 });
     expect([...new Set(await everyAnswer(page))]).toEqual(["no answer"]);
     await expect(page.getByTestId("who-read")).toHaveCount(0);
-    await expect(page.getByTestId("who-panel")).not.toContainText(/We hold|The contract is on the list/);
+    await expect(page.getByTestId("who-panel")).not.toContainText(/We hold|A contract on the list/);
     await page.unroute(isRpc);
+    await page.getByTestId("who-no-answer").getByRole("button", { name: "Ask again" }).click();
+    await expect(said(page, "Ana")).toHaveText("yes");
+  });
+
+  test("a node that is behind the payment is \"not read yet\", never \"no\"", async ({ page }) => {
+    await page.goto("/#/");
+    await page.getByTestId("float-card").getByRole("button", { name: "What the explorer shows" }).click();
+    await expect(card(page).getByTestId("who-can-open")).toBeVisible();
+    // As one a block behind the payment (150739094) answers: nobody is on the list yet.
+    let behind = true;
+    await page.route(isRpc, async (route) => {
+      const ask = JSON.parse(route.request().postData() ?? "{}");
+      if (!behind || !JSON.stringify(ask).toLowerCase().includes(acl.slice(2).toLowerCase())) return route.continue();
+      const { args } = decodeFunctionData({ abi: multicall3Abi, data: ask.params[0].data });
+      const answers = (args![0] as unknown[]).map((_, i) => ({ success: true, returnData: pad(toHex(i === 0 ? 150739093n : i === 1 ? 1798300000n : 0n)) }));
+      await route.fulfill({ json: { jsonrpc: "2.0", id: ask.id, result: encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: answers }) } });
+    });
+    await card(page).getByTestId("who-can-open").click();
+    await expect(page.getByTestId("who-no-answer")).toContainText("The node answered from block 150739093, before this payment's block 150739094.");
+    expect([...new Set(await everyAnswer(page))]).toEqual(["not read yet"]);
+    await expect(page.getByTestId("who-read")).toHaveCount(0);
+    behind = false;
     await page.getByTestId("who-no-answer").getByRole("button", { name: "Ask again" }).click();
     await expect(said(page, "Ana")).toHaveText("yes");
   });
@@ -191,12 +220,25 @@ test.describe("who can open this, on the mock chain", () => {
     const answer = (address: string) => page.locator(`[data-testid=who-row][data-address="${address}" i]`).getByTestId("who-answer");
     await expect(answer(PAYER.address)).toHaveText("yes");
     await expect(answer(payee)).toHaveText("yes");
-    await expect(answer(pool().shares)).toHaveText("yes");
+    await expect(answer(pool().shares)).toHaveText("on the list");
     await expect(said(page, /^House/)).toHaveText("no");
     await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
     await expect(page.getByTestId("who-panel")).toContainText("stand-in for Zama's access list");
     await page.getByTestId("who-address").fill(privateKeyToAccount(generatePrivateKey()).address);
     await page.getByTestId("who-address").press("Enter");
     await expect(page.getByTestId("who-typed").getByTestId("who-answer")).toHaveText("no");
+  });
+
+  test("paid to a contract: it is on the list, and the panel says that a contract has no key to open it with", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const { hash } = await (await as(PAYER)).pay(pool().dollars, DOLLAR); // any contract can be paid; the page's own form refuses this one
+    await page.goto(`/#/app?tx=${hash}`);
+    await card(page).getByTestId("who-can-open").click();
+    const answer = (address: string) => page.locator(`[data-testid=who-row][data-address="${address}" i]`).getByTestId("who-answer");
+    await expect(answer(pool().dollars)).toHaveText("yes");
+    await expect(answer(pool().shares)).toHaveText("on the list");
+    await expect(page.getByTestId("who-panel").locator("caption")).toHaveText("Who is on the mock chain's stand-in for Zama's access list for this amount");
+    await expect(page.getByTestId("who-meaning")).toHaveText(MEANING);
+    await expect(page.getByTestId("who-panel")).not.toContainText("may open");
   });
 });

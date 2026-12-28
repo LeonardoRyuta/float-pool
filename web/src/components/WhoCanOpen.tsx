@@ -1,6 +1,8 @@
-// "Who can open this?": asks Zama's access list, at that moment, who may open the amount of one sealed payment. It says what
-// was asked and what the chain answered. A read that failed is "no answer", never "no".
-import { addressUrl, readAccessList, type Address, type SealedPayment } from "@float/core";
+// "Who can open this?": asks Zama's access list, at that moment, who is on it for the amount of one sealed payment. It says
+// what was asked and what the chain answered. A read that failed is "no answer", and one from before the payment "not read yet",
+// never "no". Being on the list is not the same as opening: a contract on it has no key (FHE.isUserDecryptable in
+// @fhevm/solidity also refuses a contract that asks for itself), so the contract that holds the amount never gets a "yes".
+import { addressUrl, NodeBehind, readAccessList, type Address, type SealedPayment } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getAddress, isAddress } from "viem";
@@ -12,7 +14,7 @@ import { NoAnswer, Reading } from "./Reading";
 import { short } from "./Who";
 import "./who-can-open.css";
 
-const LIST = LOCAL ? "the mock chain's stand-in for Zama's access list" : "Zama's access list on chain";
+const LIST = LOCAL ? "the mock chain's stand-in for Zama's access list" : "Zama's access list";
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const fixed = (name: string) => (LOCAL ? localHouse : fixedWallets).find((w) => w.name === name)?.address as Address | undefined;
 
@@ -27,8 +29,11 @@ function anotherMember(hash: string, party: (a: string) => boolean): Asked | und
   }
 }
 
-function useAccess(handle: SealedPayment["handle"], who: Address[]) {
-  return useQuery({ queryKey: ["who-can-open", handle, ...who], queryFn: () => readAccessList(pc, handle, who), gcTime: 0 });
+/** The amount asked about, and the block of its payment. */
+type Amount = { handle: SealedPayment["handle"]; token: Address; block: number };
+
+function useAccess({ handle, block }: Amount, who: Address[]) {
+  return useQuery({ queryKey: ["who-can-open", handle, ...who], queryFn: () => readAccessList(pc, handle, who, block), gcTime: 0 });
 }
 type Access = ReturnType<typeof useAccess>;
 
@@ -37,8 +42,10 @@ const Address = ({ of }: { of: Address }) =>
 
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString("en-GB");
 
-function Answer({ access, yes }: { access: Access; yes: boolean | undefined }) {
-  const said = yes === undefined ? (access.isError ? "no answer" : "…") : yes ? "yes" : "no";
+/** `holder`: the contract that holds the amount. */
+function Answer({ access, yes, holder }: { access: Access; yes: boolean | undefined; holder?: boolean }) {
+  const missing = !access.isError ? "…" : access.error instanceof NodeBehind ? "not read yet" : "no answer";
+  const said = yes === undefined ? missing : !yes ? "no" : holder ? "on the list" : "yes";
   return <b className={`may may-${said === "yes" || said === "no" ? said : "unknown"}`} data-testid="who-answer">{said}</b>;
 }
 
@@ -48,15 +55,19 @@ function Missing({ access }: { access: Access }) {
   if (!access.isError) return <p className="hint"><Reading /></p>;
   return (
     <p className="hint" data-testid="who-no-answer">
-      <NoAnswer who="The chain" />{" "}
+      {access.error instanceof NodeBehind ? (
+        <>The node answered from block {access.error.block}, before this payment's block {access.error.since}.</>
+      ) : (
+        <NoAnswer who="The chain" />
+      )}{" "}
       <button type="button" className="quiet" onClick={() => void access.refetch()}>Ask again</button>
     </p>
   );
 }
 
 /** One address that a visitor typed. */
-function Typed({ handle, address }: { handle: SealedPayment["handle"]; address: Address }) {
-  const access = useAccess(handle, [address]);
+function Typed({ amount, address }: { amount: Amount; address: Address }) {
+  const access = useAccess(amount, [address]);
   const label = useCast().labels[address];
   useSeen(Boolean(label));
   const yes = access.data?.allowed[0];
@@ -64,7 +75,7 @@ function Typed({ handle, address }: { handle: SealedPayment["handle"]; address: 
     <div data-testid="who-typed">
       <p className="who-line">
         <span>{label && <strong>{label.label}</strong>} <Address of={address} /></span>
-        <Answer access={access} yes={yes} />
+        <Answer access={access} yes={yes} holder={same(address, amount.token)} />
       </p>
       {access.data && <p className="hint">{yes ? "On the list" : "Not on the list"} for this amount at {clock(access.data.at)}, block {access.data.block}.</p>}
       <Missing access={access} />
@@ -72,7 +83,7 @@ function Typed({ handle, address }: { handle: SealedPayment["handle"]; address: 
   );
 }
 
-function AskAny({ handle }: { handle: SealedPayment["handle"] }) {
+function AskAny({ amount }: { amount: Amount }) {
   const [text, setText] = useState("");
   const [asked, setAsked] = useState<Address | null>(null);
   const [wrong, setWrong] = useState("");
@@ -93,12 +104,12 @@ function AskAny({ handle }: { handle: SealedPayment["handle"] }) {
       </label>
       <button className="button secondary" data-testid="who-ask">Ask</button>
       {wrong && <p className="who-wrong" role="alert" data-testid="who-wrong">{wrong}</p>}
-      {asked && <Typed key={asked} handle={handle} address={asked} />}
+      {asked && <Typed key={asked} amount={amount} address={asked} />}
     </form>
   );
 }
 
-function Panel({ hash, payment }: { hash: string; payment: SealedPayment }) {
+function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment; block: number }) {
   const { labels } = useCast();
   const { handle, token, from, to } = payment;
   const party = (a: string) => same(a, from) || same(a, to);
@@ -116,7 +127,8 @@ function Panel({ hash, payment }: { hash: string; payment: SealedPayment }) {
     ...(keeper && !party(keeper) ? [{ address: keeper, name: "Our keeper" }] : []),
     ...(deployer && !party(deployer) ? [{ address: deployer, name: "Our deployer" }] : []),
   ];
-  const access = useAccess(handle, asked.map((a) => a.address));
+  const amount = { handle, token, block };
+  const access = useAccess(amount, asked.map((a) => a.address));
   const { data } = access;
 
   const end = useRef<HTMLDivElement>(null);
@@ -135,12 +147,12 @@ function Panel({ hash, payment }: { hash: string; payment: SealedPayment }) {
     <div className="who-can-open" data-testid="who-panel">
       <div ref={end}>
         <table>
-          <caption>Who may open it, by {LIST}</caption>
+          <caption>Who is on {LIST} for this amount</caption>
           <tbody>
             {asked.map((a, i) => (
               <tr key={a.address} data-testid="who-row" data-address={a.address}>
                 <th scope="row">{a.name && <strong>{a.name}</strong>} <Address of={a.address} /> {a.what && <span>{a.what}</span>}</th>
-                <td><Answer access={access} yes={data?.allowed[i]} /></td>
+                <td><Answer access={access} yes={data?.allowed[i]} holder={same(a.address, token)} /></td>
               </tr>
             ))}
             <tr data-testid="who-anyone">
@@ -150,26 +162,27 @@ function Panel({ hash, payment }: { hash: string; payment: SealedPayment }) {
           </tbody>
         </table>
         <Missing access={access} />
+        {data && <p className="hint" data-testid="who-meaning">A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with.</p>}
         {data && (
           <p className="hint" data-testid="who-read">
             Read from the chain at {clock(data.at)}, block {data.block}. Contract asked: <Address of={data.acl} />. The amount's handle: <code title={handle}>{short(handle)}</code>.
           </p>
         )}
       </div>
-      <AskAny handle={handle} />
+      <AskAny amount={amount} />
       <p className="hint">
-        {keys}{data?.allowed[2] && <>The contract is on the list so that it can compute with the amount. </>}The list does not say what can be worked out from public figures, or whether somebody on it lets another wallet read for them.
+        {keys}The list does not say what can be worked out from public figures, or whether somebody on it lets another wallet read for them.
       </p>
     </div>
   );
 }
 
-export function WhoCanOpen({ hash, payment }: { hash: string; payment: SealedPayment }) {
+export function WhoCanOpen({ hash, payment, block }: { hash: string; payment: SealedPayment; block: number }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className="button secondary" data-testid="who-can-open" aria-expanded={open} onClick={() => setOpen(!open)}>Who can open this?</button>
-      {open && <Panel hash={hash} payment={payment} />}
+      {open && <Panel hash={hash} payment={payment} block={block} />}
     </>
   );
 }

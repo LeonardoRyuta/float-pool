@@ -18,6 +18,6 @@ export {
 } from "./evidence.js";
 export { revealRisk, type RevealRisk } from "./reveal.js";
 export { HOUSE_RANGES, inferences, type Inference, type PublicRound } from "./inference.js";
-export { readAccessList, readSealProof, type AccessList, type TotalSeal } from "./acl.js";
+export { NodeBehind, readAccessList, readSealProof, type AccessList, type TotalSeal } from "./acl.js";
 export { publicExit } from "./exit.js";
 export { recentRoundTimes } from "./times.js";

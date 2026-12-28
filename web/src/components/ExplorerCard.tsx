@@ -64,7 +64,7 @@ export function ExplorerCard({ hash, onClose }: { hash: `0x${string}`; onClose()
       {card.data && (
         <>
           <ul className="rows">{main.map((r, i) => <Row key={i} row={r} />)}</ul>
-          {card.data.payment && !fixture && <WhoCanOpen hash={hash} payment={card.data.payment} />}
+          {card.data.payment && !fixture && <WhoCanOpen hash={hash} payment={card.data.payment} block={card.data.block} />}
           {internal.length > 0 && (
             <>
               <button className="quiet" data-testid="explorer-internal" aria-expanded={open} onClick={() => setOpen(!open)}>
