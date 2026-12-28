@@ -28,7 +28,8 @@ It protects network-level metadata only. It does not make Float or its users pri
 | Event logs. The web app asks for them only when the first node refuses a block | `bsc-prebsc-dataseed.bnbchain.org` | mixnet |
 | Upload of an encrypted amount with its proof (`/v2/input-proof`) | `relayer.testnet.zama.org` | mixnet |
 | Opening a balance (`/v2/user-decrypt`) and polling for it | same | mixnet |
-| Opening a round's net (`/v2/public-decrypt`), key list (`/v2/keyurl`) | same | mixnet |
+| Opening a round's net (`/v2/public-decrypt`) | same | mixnet: routed by the same code, not yet exercised |
+| Key list (`/v2/keyurl`) | same | mixnet |
 | The read Zama's SDK makes on Ethereum Sepolia | `ethereum-sepolia-rpc.publicnode.com` | mixnet |
 | Names of the hosts above, looked up over HTTPS by Nym's client | Quad9, then Cloudflare, then Google: the package's defaults, read in its documentation, not measured by us | mixnet |
 | Zama's two public key files, 4.6 MB, the same for everybody | this site's own copy | **direct**, to the host that already served the page. `node tools/zama-keys.mjs --check` compares the copies with Zama's, byte for byte |
@@ -70,6 +71,8 @@ FLOAT_SITE_URL=https://leonardoryuta.github.io/float-pool/ FLOAT_SITE_COMMIT=<co
 ```
 
 Without `FLOAT_SITE_URL` it builds the site and runs against a local server. Leave `FLOAT_KEYS_DIR` unset.
+
+The full path (pay, join, close, open the net, settle, pay out) is `e2e/specs/private-send.spec.ts`. It sends transactions, so it is skipped unless `FLOAT_NYM_SEND=1` is set; `FLOAT_NYM_DRY=1` fills in the forms and sends nothing. It has not been run for real yet.
 
 The next three sections are from [`routing-report-20261228-live.md`](../evidence/nym/routing-report-20261228-live.md): 28 December 2026, the public site, built from commit `9e43c6c` (served script `index-BLkU5Af9.js`), Chromium without a window on one desktop computer. **It covers opening the app page with the mode on, choosing a guest wallet and opening its balance.** It does not cover joining, taking back, paying or opening a round's net: no transaction was sent for it. Join, take back and payment over the mixnet are in section 7, on earlier builds.
 

@@ -7,6 +7,7 @@ import type { Page, Request } from "@playwright/test";
 import { LOGS_RPC_97 } from "@float/core";
 import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { directRow } from "../mask";
 
 const RELAYER = "https://relayer.testnet.zama.org/v2/keyurl";
 const DIRECTORY = "validator.nymtech.net";
@@ -586,7 +587,7 @@ test.describe("private network", () => {
       "", "## 1. Flows", "", "Counted by the page itself (its own `fetch` and Zama's worker). `site` is this site's own copy of a file.",
       `The logs host (${new URL(LOGS_RPC_97).host}) ${byMixnet.has(new URL(LOGS_RPC_97).host) ? "was asked by the app in this visit." : "was not asked by the app in this visit: it asks it only when the first node refuses a block. Section 4 times it with requests the test makes through the page."}`, "", "| Host | Way | Requests | What |", "|---|---|---:|---|", ...[...byHost].map(([k, v]) => `| ${k} | ${v.n} | ${[...v.what].join(", ")} |`),
       "", `Hosts the browser itself contacted after the reload into private mode: ${[...hosts].filter(([h]) => !/shields/.test(h)).map(([h, n]) => `${h} (${n})`).join(", ")}; WebSocket: ${[...new Set(sockets)].join(", ")}`,
-      "", "## 2. Address seen by api.ipify.org", "", "| Way | Address |", "|---|---|", "| Direct | ours, not recorded |", `| Mixnet | ${through} |`, "", `PASS: they differ, and Nym's directory lists ${through} as exit node ${exit!.node_id}, ${exit!.description.host_information.hostname}.`,
+      "", "## 2. Address seen by api.ipify.org", "", "| Way | Address |", "|---|---|", `| Direct | ${directRow(direct)} |`, `| Mixnet | ${through} |`, "", `PASS: they differ, and Nym's directory lists ${through} as exit node ${exit!.node_id}, ${exit!.description.host_information.hostname}.`,
       "", "## 3. Ways around it", "", "| Tried in the page | Result |", "|---|---|", ...Object.entries(tried).map(([k, v]) => `| ${k} | ${v} |`), "", "PASS: none went out.",
       "", `## 4. Time, median of ${N}, first request to each host left out`, "", "| Request | Mixnet | Direct |", "|---|---:|---:|", ...rows, "",
     ].join("\n");
