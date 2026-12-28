@@ -4,7 +4,8 @@ import { abis } from "./abis.js";
 import { RAW_PER_DOLLAR_UNIT, RAW_PER_SHARE_UNIT } from "./format.js";
 import type { Address, Deployment, Hash } from "./types.js";
 
-export type EvidenceWallet = { label: string; address: Address; team?: string; role?: string; ours: true; persistent?: boolean };
+/** `ours: false`: somebody else's wallet. It gets no label of ours, and no step of it states an amount. */
+export type EvidenceWallet = { label: string; address: Address; team?: string; role?: string; ours: boolean; persistent?: boolean };
 export const STEP_KINDS = [
   "faucet", "wrap", "join", "leave", "withdrawPending", "close", "revertedClose", "decrypt", "settle", "claim",
   "pay", "userDecrypt", "rescue", "plainSupply", "plainRedeem", "plainPay", "cashOutRequest", "cashOutFinalize",
@@ -66,7 +67,8 @@ export function validateRun(x: unknown): string[] {
   if (!run.deployment?.pool) bad.push("deployment is missing");
   for (const key of ["wallets", "steps", "rounds", "checks"] as const) if (!Array.isArray(run[key])) return [...bad, `${key} must be a list`];
   const labels = new Set(run.wallets!.map((w) => w.label));
-  for (const w of run.wallets!) if (w.ours !== true) bad.push(`wallet ${w.label} must be marked ours`);
+  for (const w of run.wallets!) if (typeof w.ours !== "boolean") bad.push(`wallet ${w.label} must say whether it is ours`);
+  const others = new Set(run.wallets!.filter((w) => w.ours === false).map((w) => w.label));
   run.steps!.forEach((s, i) => {
     const at = `step ${i + 1}`;
     if (s.n !== i + 1) bad.push(`${at}: n is ${s.n}`);
@@ -75,6 +77,7 @@ export function validateRun(x: unknown): string[] {
     if (s.expectStatus !== "success" && s.expectStatus !== "reverted") bad.push(`${at}: expectStatus`);
     if (s.tx !== undefined && !/^0x[0-9a-fA-F]{64}$/.test(s.tx)) bad.push(`${at}: tx is not a hash`);
     if (!s.public || !Array.isArray(s.hidden)) bad.push(`${at}: public and hidden are required`);
+    if (s.disclosedByUs && others.has(s.actor)) bad.push(`${at}: ${s.actor} is not ours, so we have no amount to disclose`);
   });
   return bad;
 }
@@ -172,7 +175,8 @@ export type StepResult = { n: number; result: "pass" | "fail" | "not-rechecked";
 
 /**
  * C4's wrap rule across a run, on the amounts the chain shows: nobody's wrap equals an amount they say they joined with,
- * the wallets that join all made the same amount private, and a wallet that never joins made nothing private. It needs
+ * the wallets of ours that join all made the same amount private, and one of ours that never joins made nothing private.
+ * Somebody else's wallet makes private what its owner likes. It needs
  * the run's join steps: given none (the replay page checks one step at a time) there is nothing to compare with.
  * Returns what is wrong, by step number.
  */
@@ -190,6 +194,7 @@ function wrapProblems(run: EvidenceRun, wrapped: Map<number, bigint>): Map<numbe
     totals.set(s.actor, { steps: [...total.steps, s.n], sum: total.sum + amount });
   }
   if (joins.length === 0) return problems;
+  for (const w of run.wallets) if (w.ours === false) totals.delete(w.label);
   // The persistent wallets hold an older position and are not part of a cast.
   const persistent = new Set(run.wallets.filter((w) => w.persistent).map((w) => w.label));
   const joiners: { actor: string; steps: number[]; sum: bigint }[] = [];

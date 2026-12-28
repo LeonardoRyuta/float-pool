@@ -80,8 +80,8 @@ export const plainWords = (text: string) =>
     .replace(/\b(\d+) share units\b/g, (_, units: string) => poolShares(units))
     .replace(/0x[0-9a-fA-F]{40,64}\b/g, (hash) => `${hash.slice(0, 8)}…${hash.slice(-4)}`);
 
-/** The runs that carry the product: netting, refusing and rescuing. The rest stay a click away. */
-export const MAIN_RUNS = ["netted", "held", "rescue"];
+/** The runs that carry the product: netting, refusing, rescuing, and a round of people we asked. The rest stay a click away. */
+export const MAIN_RUNS = ["netted", "held", "rescue", "independent"];
 const kindOf = (run: EvidenceRun) => run.name.replace(/-\d+$/, "");
 export const isMain = ({ run, fixture }: Replay) => fixture || MAIN_RUNS.includes(kindOf(run));
 export const titleOf = (run: EvidenceRun) => (kindOf(run) === "proof" ? "Our first round" : run.title.replace(/ \(test cast \d+\)$/, "")); // the number is for our scripts
@@ -128,6 +128,16 @@ export function resultOf(run: EvidenceRun): string | undefined {
   return plain && `Anyone can read it: ${usd(plain.paidDollarUnits)} to ${plain.to}.`;
 }
 
+/** The file of the session with outside testers (scripts/record-independent.ts). Home has its line only while it is there. */
+export const OUTSIDE_RUN = "independent-01";
+export const hasOutsiders = (run: EvidenceRun) => run.wallets.some((w) => w.ours === false);
+/** The round of that file, if it is there and every member of the round is marked as not ours. */
+export function outsideRound(all: Replay[]) {
+  const replay = all.find((r) => r.run.name === OUTSIDE_RUN);
+  const others = new Set(replay?.run.wallets.filter((w) => w.ours === false).map((w) => w.address.toLowerCase()));
+  const round = replay?.run.rounds[0];
+  return replay && round && round.members.length >= 3 && round.members.every((m) => others.has(m.toLowerCase())) ? { replay, round } : null;
+}
 export const walletOf = (run: EvidenceRun, label: string) => run.wallets.find((w) => w.label === label);
 export const labelsOf = (run: EvidenceRun) => Object.fromEntries(run.wallets.map((w) => [w.address, w.label])) as Record<Address, string>;
 export const roundIds = (run: EvidenceRun) =>

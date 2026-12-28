@@ -3,10 +3,10 @@ import { formatDollars, RAW_PER_DOLLAR_UNIT, txUrl } from "@float/core";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { byLead } from "../../app/cast";
+import { byLead, useSeen } from "../../app/cast";
 import { LOCAL } from "../../app/env";
 import { Fold } from "../../components/Fold";
-import { detailsOf, FIXTURE_LABEL, isMain, plainWords, replays, resultOf, storyOf, titleOf, type Replay } from "./data";
+import { detailsOf, FIXTURE_LABEL, hasOutsiders, isMain, outsideRound, plainWords, replays, resultOf, storyOf, titleOf, type Replay } from "./data";
 import { Observer } from "./Observer";
 import { Step, stepQuery } from "./Step";
 import { findStory, Story } from "./Story";
@@ -31,6 +31,7 @@ function Tally({ replay }: { replay: Replay }) {
 /** `told`: the story above has already said what happened, so only the evidence is left, folded. */
 function Run({ replay, told }: { replay: Replay; told: boolean }) {
   const { run, fixture } = replay;
+  const outsiders = hasOutsiders(run);
   const [disclosed, setDisclosed] = useState(!fixture && run.name.startsWith("netted"));
   const redeemed = run.rounds.find((r) => r.direction === "redeem" && r.venusAmountRaw);
   const paidOut = redeemed && formatDollars(BigInt(redeemed.venusAmountRaw!) / RAW_PER_DOLLAR_UNIT);
@@ -48,7 +49,9 @@ function Run({ replay, told }: { replay: Replay; told: boolean }) {
       {!told && resultOf(run) && <p className="run-result" data-testid="run-result">{resultOf(run)}</p>}
       {!told && storyOf(run) && <p className="run-story" data-testid="run-story">{storyOf(run)}</p>}
       <p>
-        <span data-testid="ours-label">All wallets in this run are ours (test wallets).</span> Recorded {run.startedAt.slice(0, 10)} on{" "}
+        {outsiders
+          ? <span data-testid="outsiders-label">The members are people we asked. We sent them test BNB. We do not know their amounts.</span>
+          : <span data-testid="ours-label">All wallets in this run are ours (test wallets).</span>} Recorded {run.startedAt.slice(0, 10)} on{" "}
         {fixture ? "no chain: invented test data" : "BSC testnet"}.
       </p>
       {run.notes && <p className="step-note">{plainWords(run.notes)}</p>}
@@ -59,7 +62,7 @@ function Run({ replay, told }: { replay: Replay; told: boolean }) {
         {run.checks.length > 0 && (
           <section className="panel">
             <h2>What the script checked when it ran</h2>
-            <p className="empty">These lines name amounts of our own wallets. Nobody can read them on chain.</p>
+            {!outsiders && <p className="empty">These lines name amounts of our own wallets. Nobody can read them on chain.</p>}
             <ul>
               {run.checks.map((c) => (
                 <li key={c.name}>
@@ -78,6 +81,22 @@ function Run({ replay, told }: { replay: Replay; told: boolean }) {
         <p key={r.id}><a href={txUrl(r.settleTx)} target="_blank" rel="noreferrer">Round {r.id} settlement on BscScan</a></p>
       ))}
     </>
+  );
+}
+
+/** Home's one line about the round of people we asked. Nothing until its run file exists. */
+export function OutsideRoundLine() {
+  const found = outsideRound(replays());
+  useSeen(found ? false : undefined); // so the top bar does not call every wallet on this page ours
+  if (!found) return null;
+  const { replay: { run, fixture }, round } = found;
+  const day = new Date(run.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <p data-testid="outside-line">
+      Round {round.id}, {day}: {round.members.length} members, people we asked. We sent them test BNB. We do not know their amounts.{" "}
+      <Link to={`/replay/${run.name}`}>Check the round against the chain</Link>
+      {fixture && <> <span className="fixture-tag">{FIXTURE_LABEL}</span></>}
+    </p>
   );
 }
 
@@ -123,7 +142,7 @@ export function ReplayPage() {
           {chosen?.fixture
             ? "No wallet needed. These transactions never happened: the test harness answers in place of the chain."
             : story
-              ? "Three transactions that wallets of ours sent on BSC testnet. No wallet needed."
+              ? "Three steps, each a transaction that a wallet of ours sent on BSC testnet. No wallet needed."
               : "No wallet needed. This page asks the chain for each recorded transaction and compares the answer with the file."}
         </p>
       )}

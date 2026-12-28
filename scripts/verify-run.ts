@@ -53,7 +53,8 @@ for (const s of run.steps.filter((x) => x.kind === "settle"))
 
 const own = recordedRuns(resolve(path, "..")).filter((r) => r.name !== run.name && env.sameAddress(r.deployment.pool, run.deployment.pool) && r.finishedAt <= run.finishedAt);
 const history = [...own, run];
-const wraps = history.flatMap((r) => r.steps.filter((s) => s.kind === "wrap"));
+// Our own wraps: somebody else's wallet makes private what its owner likes.
+const wraps = history.flatMap((r) => r.steps.filter((s) => s.kind === "wrap" && r.wallets.find((w) => w.label === s.actor)?.ours));
 const joins = run.steps.filter((s) => s.kind === "join" && s.disclosedByUs?.joinDollarUnits);
 if (joins.length) {
   const total = (actor: string) => wraps.filter((w) => w.actor === actor).reduce((sum, w) => sum + BigInt(w.public.wrappedDollarUnits ?? 0), 0n);
@@ -68,7 +69,7 @@ if (joins.length) {
   const wrong = joins.filter((j) => (total(j.actor) || intoIt.get(j.actor)!) <= BigInt(j.disclosedByUs!.joinDollarUnits!));
   line(wrong.length === 0, wrong.length ? `wrapped no more than they joined with, or no recorded wrap: ${wrong.map((j) => j.actor).join(", ")}` : "no wallet wrapped the amount it joined with");
 }
-line(new Set(wraps.map((w) => w.public.wrappedDollarUnits)).size <= 1, "every wrap is the same public amount");
+line(new Set(wraps.map((w) => w.public.wrappedDollarUnits)).size <= 1, `every wrap${run.wallets.every((w) => w.ours) ? "" : " of ours"} is the same public amount`);
 for (const w of run.wallets.filter((x) => x.label === "Ben")) {
   const raw = (await env.pc.readContract({ address: run.deployment.dollars, abi: abis.wrapper, functionName: "publicIn", args: [w.address] })) as bigint;
   line(raw === 0n, `Ben made nothing private (${formatDollars(raw / 10n ** 12n)})`);

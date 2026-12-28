@@ -7,6 +7,7 @@ import { useOpenCard } from "../app/card";
 import { bundledRuns, useSeen } from "../app/cast";
 import { LOCAL, REPO, shownDeployment, pc, TEST_U, VENUS_VU } from "../app/env";
 import { useLiveRate, usePool } from "../app/queries";
+import { OutsideRoundLine } from "../features/replay";
 import { HEADLINE, SUBHEAD, TRUST_LINE } from "../app/copy";
 import { AloneOrRound } from "../components/AloneOrRound";
 import { Demand } from "../components/Demand";
@@ -77,6 +78,8 @@ export function Home() {
         <Link className={hasReplay ? "button secondary" : "button"} data-testid="try-it" to="/app">Try it</Link>
         {!hasReplay && <ReplayButton />}
       </p>
+
+      <OutsideRoundLine />
 
       <div className="pay-cards">
         <PayCard

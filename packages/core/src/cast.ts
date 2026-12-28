@@ -23,7 +23,8 @@ export function castFromRuns(runs: EvidenceRun[]): CastInfo {
   const cast: CastInfo = { labels: {}, disclosed: {} };
   for (const run of runs) {
     const byLabel = new Map<string, Address>();
-    for (const w of run.wallets) {
+    // Somebody else's wallet gets no name here: a name on the site says it is ours.
+    for (const w of run.wallets.filter((x) => x.ours !== false)) {
       const address = getAddress(w.address);
       byLabel.set(w.label, address);
       cast.labels[address] = { label: w.label, ...(w.team && { team: w.team }), ...(w.role && { role: w.role }) };
