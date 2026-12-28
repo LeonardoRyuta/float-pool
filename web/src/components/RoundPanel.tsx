@@ -1,10 +1,11 @@
 // The round: members (sealed, your own row can be opened), where it is, and what gets decrypted. Every row and step
 // opens the explorer card of a transaction found from the block numbers the contracts store.
-import { formatDollars, sharesToDollars, venusNet, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
-import { useState } from "react";
+import { formatDollars, readMember, readRoundTxs, sharesToDollars, venusNet, type Address, type Deployment, type Hash, type PoolView, type RoundView } from "@float/core";
+import { useEffect, useRef, useState } from "react";
 import { useOpenCard } from "../app/card";
-import { LOCAL } from "../app/env";
+import { LOCAL, pc } from "../app/env";
 import { useMember, useRoundTxs } from "../app/queries";
+import { PRIVATE } from "../app/route";
 import { useSigner } from "../app/signer";
 import { setOwnPending, useOwnPending } from "../app/stores";
 import { useFloatActions } from "../app/zama";
@@ -16,9 +17,32 @@ import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety";
 import { Fold } from "./Fold";
+import { NoAnswer } from "./Reading";
 import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
+
+/** Private mode: a receipt's transaction is looked up when it is asked for. It takes several requests, and few are ever opened. */
+function LookUp({ label, find }: { label: string; find(): Promise<Hash | undefined> }) {
+  const openCard = useOpenCard();
+  const [state, setState] = useState<"" | "looking" | "none" | "failed">("");
+  const here = useRef(true);
+  useEffect(() => ((here.current = true), () => void (here.current = false)), []);
+  const look = async () => {
+    setState("looking");
+    const next = await find().then((hash) => hash ?? ("none" as const), () => "failed" as const);
+    if (!here.current) return; // the visitor has gone to another page
+    setState(next === "none" || next === "failed" ? next : "");
+    if (next !== "none" && next !== "failed") openCard(next);
+  };
+  return (
+    <>
+      <button className="quiet" disabled={state === "looking"} onClick={look}>{state === "looking" ? "Looking it up…" : label}</button>
+      {state === "none" && <small role="alert">The node returned no matching transaction for its block.</small>}
+      {state === "failed" && <small role="alert"><NoAnswer who="The node" /></small>}
+    </>
+  );
+}
 
 function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: RoundView; member: Address; exchangeRate: bigint }) {
   const { signer } = useSigner();
@@ -41,7 +65,7 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
       setState("failed");
     }
   };
-  const opened = you && mine && round.state !== "settled" && !info?.claimTx;
+  const opened = you && mine && round.state !== "settled" && !info?.claimed;
   const amounts = opened
     ? [
         mine.joinDollarUnits > 0n && `Your ${formatDollars(mine.joinDollarUnits)} in`,
@@ -63,7 +87,7 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
         ) : (
           <SealedAmount state={state === "decrypting" ? "decrypting" : "sealed"} />
         )}
-        {you && !opened && round.state !== "settled" && !info?.claimTx && (
+        {you && !opened && round.state !== "settled" && !info?.claimed && (
           <>
             {state === "failed" && <small className="warn" role="alert">{why}</small>}
             <button className="quiet" onClick={reveal} disabled={state === "decrypting"}>{state === "failed" ? "Try again" : "Show mine"}</button>
@@ -71,9 +95,13 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
           </>
         )}
       </span>
-      <button className="quiet" disabled={!info?.actionTx} onClick={() => openCard(info!.actionTx!)}>
-        Receipt
-      </button>
+      {PRIVATE && info?.acted ? (
+        <LookUp label="Receipt" find={async () => (await readMember(pc, d, round.id, member)).actionTx} />
+      ) : (
+        <button className="quiet" disabled={!info?.actionTx} onClick={() => openCard(info!.actionTx!)}>
+          Receipt
+        </button>
+      )}
     </li>
   );
 }
@@ -86,9 +114,9 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const redeem = (round.netRedeem ?? 0n) > 0n;
   const steps = [
     { label: "Open" },
-    { label: "Closed", tx: txs?.closeTx },
+    { label: "Closed", tx: txs?.closeTx, find: round.closedBlock ? ("closeTx" as const) : undefined },
     { label: round.rescueOpen ? "Not settled in time" : at === 2 && status ? status.steps.now : "Working out the difference" },
-    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx },
+    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx, find: round.settledBlock ? ("settleTx" as const) : undefined },
   ];
   return (
     <ol className="stepper">
@@ -96,6 +124,8 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
         <li key={i} className={i < at ? "done" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>
           {s.tx ? (
             <button className="quiet" onClick={() => openCard(s.tx!)}>{s.label}: see the receipt</button>
+          ) : PRIVATE && s.find ? (
+            <LookUp label={`${s.label}: see the receipt`} find={async () => (await readRoundTxs(pc, d, round.id))[s.find!]} />
           ) : (
             s.label
           )}

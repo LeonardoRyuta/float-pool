@@ -1,9 +1,10 @@
 // The signer's own decrypted figures. Nothing is decrypted until they ask once; after that the figures follow the
 // encrypted balances, because a new balance has a new handle.
-import { abis, readMember, type Address, type CastInfo, type Deployment, type Hash, type PublicRound, type RoundView } from "@float/core";
+import { abis, type Address, type CastInfo, type Deployment, type Hash, type PublicRound, type RoundView } from "@float/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { EVERY, shownDeployment, pc } from "../../app/env";
+import { memberQuery } from "../../app/queries";
 import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
 import { openSession } from "./session";
@@ -91,12 +92,7 @@ export function useFigures() {
 export function useRoundKinds(d: Deployment | null, rounds: RoundView[]): PublicRound[] {
   const pairs = rounds.flatMap((r) => r.members.map((member) => ({ round: r.id, member })));
   const parts = useQueries({
-    queries: pairs.map(({ round, member }) => ({
-      queryKey: ["member", d?.pool, round, member],
-      queryFn: () => readMember(pc, d!, round, member),
-      enabled: !!d,
-      refetchInterval: EVERY * 2,
-    })),
+    queries: pairs.map(({ round, member }) => memberQuery(d, round, member)),
   });
   return rounds.flatMap((r) => {
     const kinds: PublicRound["kinds"] = {};

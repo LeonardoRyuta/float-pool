@@ -3,7 +3,8 @@
 import { formatDollars, venusNet, type Address, type Deployment, type PoolView, type RoundView } from "@float/core";
 import { useState } from "react";
 import { LOCAL, shownDeployment } from "../app/env";
-import { useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
+import { readRest, useMember, usePool, usePublicFacts, useRecentRounds } from "../app/queries";
+import { PRIVATE } from "../app/route";
 import { useSigner } from "../app/signer";
 import { useRoundStatus } from "../features/round/facts";
 import type { Status } from "../features/round/status";
@@ -61,7 +62,15 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
         </ul>
       )}
       <ul className="nets">{rounds.slice(0, 3).map((r) => <Net key={r.id} d={d} r={r} />)}</ul>
-      {rounds.length > 3 && (
+      {PRIVATE && pool.currentRound > 3 && (
+        <details className="fold" data-testid="earlier-rounds" onToggle={readRest}>
+          <summary>Earlier rounds</summary>
+          <div className="fold-body">
+            {rounds.length > 3 ? <ul className="nets">{rounds.slice(3).map((r) => <Net key={r.id} d={d} r={r} />)}</ul> : <p><Reading /></p>}
+          </div>
+        </details>
+      )}
+      {!PRIVATE && rounds.length > 3 && (
         <Fold title="Earlier rounds">
           <ul className="nets">{rounds.slice(3).map((r) => <Net key={r.id} d={d} r={r} />)}</ul>
         </Fold>

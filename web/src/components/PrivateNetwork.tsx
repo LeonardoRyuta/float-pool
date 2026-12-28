@@ -130,7 +130,7 @@ export function NetworkStrip() {
         {phase === "connecting" && `Connecting to the Nym mixnet: ${seconds} s. The figures below come once it stands.`}
         {phase === "checking" && `Connected; waiting for the first answer from the chain's node: ${seconds} s.`}
         {starting && attempt > 1 && ` This is try ${attempt}: the last connection did not work, so the page reloaded to take another.`}
-        {phase === "ready" && `${through} ${through === 1 ? "answer" : "answers"} came through the Nym mixnet. The browser blocks direct connections to the chain's nodes and to Zama.`}
+        {phase === "ready" && `${through} ${through === 1 ? "answer" : "answers"} came through the Nym mixnet. The browser blocks direct HTTPS connections to the chain's nodes and to Zama.`}
         {phase === "failed" && `There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. (${problem})`}
         {phase === "silent" && "The Nym mixnet has stopped passing this page's requests on. This page has not switched to a direct connection. If you were sending something, look at your activity before you send it again."}
       </p>
@@ -164,4 +164,4 @@ export function NetworkStrip() {
 
 /** Measured on BSC testnet; every run is in docs/NYM.md. */
 const SPEED =
-  "It is slower. On our computer on 27 December 2026 the first figures came after about 23 seconds instead of 2, opening a balance took about 31 instead of 9. In three runs over the mixnet (n = 3) a payment took between 53 seconds and 2 minutes 5 seconds, against 30 seconds in one direct run; a join took between 1 minute 25 seconds and 4 minutes 17 seconds, against 39 seconds. It can take longer still.";
+  "It is slower. On our computer on 28 December 2026, in five loads of the app page without a wallet, who joined or left showed after 31 to 49 seconds (median 43) and the whole page was there after 83 to 123 seconds (median 118), against 3 seconds over the direct connection. The download of this site's own files is not in these times. On 27 December opening a balance took about 31 seconds instead of 9. In three runs over the mixnet (n = 3) a payment took between 53 seconds and 2 minutes 5 seconds, against 30 seconds in one direct run; a join took between 1 minute 25 seconds and 4 minutes 17 seconds, against 39 seconds. It can take longer still.";

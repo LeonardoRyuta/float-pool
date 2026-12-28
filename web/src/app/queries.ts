@@ -1,10 +1,11 @@
 // Public chain reads, refreshed on a timer. No indexer and no server.
 import {
-  abis, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type RoundView,
+  abis, readMember, readMemberKinds, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, type Address, type Deployment, type Hash, type RoundView,
 } from "@float/core";
 import { notifyManager, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { EVERY, LOCAL, pc, VENUS_VU } from "./env";
+import { PRIVATE, useRouteState } from "./route";
 
 export const usePool = (d: Deployment | null) =>
   useQuery({ queryKey: ["pool", d?.pool], queryFn: () => readPool(pc, d!), enabled: !!d, refetchInterval: EVERY });
@@ -15,8 +16,8 @@ export function useChainDown(d: Deployment | null): boolean {
   return !!d && (pool.isError || pool.failureCount > 1 || pool.fetchStatus === "paused");
 }
 
-/** What the app page reads to show who joined or left and, with a wallet, what it can do. */
-const FIRST_READS = ["pool", "round", "older", "member", "facts", "handles"];
+/** What the app page reads to show who joined or left, how long a round has waited and, with a wallet, what it can do. */
+const FIRST_READS = ["pool", "round", "older", "member", "facts", "handles", "ready-since", "chain-time"];
 /** True while one of these reads, asked for by something on the page, has never been answered. */
 export function useFirstReadMissing(): boolean {
   const cache = useQueryClient().getQueryCache();
@@ -24,16 +25,46 @@ export function useFirstReadMissing(): boolean {
   return useSyncExternalStore(subscribe, () => cache.getAll().some((q) => FIRST_READS.includes(q.queryKey[0] as string) && q.state.data === undefined && q.isActive()));
 }
 
+/**
+ * In private mode the requests queue, so what nobody has asked for yet (rounds before the last three, usual times, a redeem's
+ * receipt) waits until the first reads are answered, or until it is asked for with `readRest`. Always true in the direct mode.
+ */
+let rest = !PRIVATE;
+const restWatchers = new Set<() => void>();
+export function readRest() {
+  rest = true;
+  restWatchers.forEach((f) => f());
+}
+export function useRest(): boolean {
+  if (!PRIVATE) return true; // fixed for the life of the page, so the hooks below never change their order
+  const open = useSyncExternalStore((f) => (restWatchers.add(f), () => void restWatchers.delete(f)), () => rest);
+  const ready = useRouteState().phase === "ready";
+  const missing = useFirstReadMissing();
+  const queries = useQueryClient();
+  useEffect(() => {
+    if (open || !ready || missing) return;
+    // One answer leads to the next question, so not at once; and after the page's reading line, which waits one second.
+    const over = setTimeout(() => {
+      if (rest) return;
+      readRest();
+      void queries.invalidateQueries({ queryKey: ["round"], predicate: (q) => !!(q.state.data as RoundView | undefined)?.netRedeem });
+    }, 1_500);
+    return () => clearTimeout(over);
+  }, [open, ready, missing, queries]);
+  return open;
+}
+
 export const useLiveRate = (d: Deployment | null) =>
   useQuery({ queryKey: ["apr", d?.vToken], queryFn: () => supplyAprPct(pc, d?.vToken ?? VENUS_VU), refetchInterval: 30_000 });
 
-export const useRound = (d: Deployment | null, id: number | undefined) =>
-  useQuery({
-    queryKey: ["round", d?.pool, id],
-    queryFn: () => readRound(pc, d!, id!),
-    enabled: !!d && !!id,
-    refetchInterval: EVERY,
-  });
+/** Private mode shows a redeem's net from the round's own rate, "about", until there is time for its receipt. */
+const roundQuery = (d: Deployment | null, id: number | undefined) => ({
+  queryKey: ["round", d?.pool, id],
+  queryFn: () => readRound(pc, d!, id!, { receipt: rest }),
+  enabled: !!d && !!id,
+  refetchInterval: EVERY,
+});
+export const useRound = (d: Deployment | null, id: number | undefined) => useQuery(roundQuery(d, id));
 
 /** Seconds, by the chain's clock: a visitor's own may be wrong, and a round's times are the chain's. */
 export const useChainTime = () =>
@@ -61,6 +92,9 @@ export function useOlderRounds(d: Deployment | null, current: number | undefined
     refetchInterval: EVERY * 2,
     placeholderData: (before) => before,
     queryFn: async () => {
+      // Tens of rounds at once are 100 KB. Asked in the same moment, the small questions about the newest ones travel with them
+      // through the mixnet and come back as late as they do.
+      if (PRIVATE) await new Promise((after) => setTimeout(after, 1_000));
       const ask = <T,>(functionName: string, list: readonly unknown[][]) => readAll<T>(list.map((args) => ({ address: d!.pool, abi: abis.pool, functionName, args })));
       const key = (id: number) => `${d!.pool}:${id}`;
       const ids = Array.from({ length: Math.min(FAR_BACK, current! - 2) }, (_, i) => current! - 2 - i).filter((id) => !paidUp.has(key(id)));
@@ -103,22 +137,33 @@ export function useReadySince(d: Deployment | null, round: RoundView | undefined
 
 /** The newest rounds, current one first. */
 export function useRecentRounds(d: Deployment | null, current: number | undefined, count = 6): RoundView[] {
-  const ids = current ? Array.from({ length: Math.min(count, current) }, (_, i) => current - i) : [];
+  const most = useRest() ? count : Math.min(count, 3);
+  const ids = current ? Array.from({ length: Math.min(most, current) }, (_, i) => current - i) : [];
   return useQueries({
-    queries: ids.map((id) => ({
-      queryKey: ["round", d?.pool, id],
-      queryFn: () => readRound(pc, d!, id),
-      enabled: !!d,
-      refetchInterval: EVERY,
-    })),
+    queries: ids.map((id) => roundQuery(d, id)),
   }).flatMap((q) => (q.data ? [q.data] : []));
 }
 
-export const useMember = (d: Deployment, round: number, member: Address) =>
-  useQuery({ queryKey: ["member", d.pool, round, member], queryFn: () => readMember(pc, d, round, member), refetchInterval: EVERY * 2 });
+/** `acted`, `claimed`: there is a transaction for it. In private mode its hash is looked up when somebody asks for the receipt. */
+export type MemberPart = { joined: boolean; left: boolean; acted: boolean; claimed: boolean; actionTx?: Hash };
+async function readPart(d: Deployment, round: number, member: Address): Promise<MemberPart> {
+  if (PRIVATE) {
+    const { joined, left, lastActionBlock, claimedBlock } = await readMemberKinds(pc, d, round, member);
+    return { joined, left, acted: lastActionBlock > 0n, claimed: claimedBlock > 0n };
+  }
+  const { joined, left, actionTx, claimTx } = await readMember(pc, d, round, member);
+  return { joined, left, acted: !!actionTx, claimed: !!claimTx, actionTx };
+}
+export const memberQuery = (d: Deployment | null, round: number, member: Address) => ({
+  queryKey: ["member", d?.pool, round, member],
+  queryFn: () => readPart(d!, round, member),
+  enabled: !!d,
+  refetchInterval: EVERY * 2,
+});
+export const useMember = (d: Deployment, round: number, member: Address) => useQuery(memberQuery(d, round, member));
 
 export const useRoundTxs = (d: Deployment, round: RoundView) =>
-  useQuery({ queryKey: ["round-txs", d.pool, round.id, round.state], queryFn: () => readRoundTxs(pc, d, round.id), enabled: round.state !== "open" });
+  useQuery({ queryKey: ["round-txs", d.pool, round.id, round.state], queryFn: () => readRoundTxs(pc, d, round.id), enabled: !PRIVATE && round.state !== "open" });
 
 export const usePublicFacts = (d: Deployment | null, who: Address | undefined) =>
   useQuery({ queryKey: ["facts", d?.pool, who], queryFn: () => readPublicFacts(pc, d!, who!), enabled: !!d && !!who, refetchInterval: EVERY });
