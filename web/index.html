@@ -41,10 +41,10 @@
       // The browser's own memory (localStorage) is only for a new tab, and only ever says "nym". An address that makes this
       // tab private is a choice like the button's, so it is remembered. A tab that was private already remembers nothing
       // anew: its reload must not undo what was chosen in another tab since.
-      // Back or Forward in a tab that is direct by now is no choice either: that entry of its history is older. And the link
+      // Back, Forward or a reload in a tab that is direct by now is no choice either: that address is older. And the link
       // "See it as the person you paid" (`paid`) carries its own tab's mode on, so it is not a choice for the browser.
-      const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
-      const asked = url.searchParams.get("route") === "nym" && !(tab === "direct" && back);
+      const again = ["back_forward", "reload"].includes(performance.getEntriesByType("navigation")[0]?.type);
+      const asked = url.searchParams.get("route") === "nym" && !(tab === "direct" && again);
       const on = tab === "nym" || asked || (tab !== "direct" && saved("localStorage") === "nym");
       const route = on ? "nym" : "direct";
       try { sessionStorage.setItem("float.route", route); } catch {}
@@ -54,15 +54,13 @@
       else url.searchParams.delete("route");
       if (url.href !== location.href) history.replaceState(history.state, "", url);
       // Back can bring a page out of the browser's memory as it was, without running this again.
-      addEventListener("pageshow", (e) => {
-        const now = saved("sessionStorage") ?? route;
-        if (!e.persisted || now === route) return;
-        if (now === "direct") { // the reload would read the old address as a new choice
-          url.href = location.href;
-          url.searchParams.delete("route");
-          history.replaceState(history.state, "", url);
-        }
-        location.reload();
+      addEventListener("pageshow", (e) => { if (e.persisted && (saved("sessionStorage") ?? route) !== route) location.reload(); });
+      // Between two entries of one document Back changes the address and nothing is loaded: the old parameter goes there too.
+      if (!on) addEventListener("popstate", () => {
+        const here = new URL(location.href);
+        if (!here.searchParams.has("route")) return;
+        here.searchParams.delete("route");
+        history.replaceState(history.state, "", here);
       });
       if (!on) return;
       window.floatRoute = "nym";

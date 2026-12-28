@@ -271,6 +271,43 @@ test.describe("private network", () => {
     expect(await remembered(a)).toBe("nym");
   });
 
+  test("after it is turned off, Back through several pages of the private visit and a reload stay direct", async ({ page: a, context }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    await context.route(`https://${DIRECTORY}/**`, () => {}); // nobody answers: private tabs stay "connecting"
+    const direct = async (p: Page, hash?: string) => {
+      await expect.poll(() => p.evaluate(() => [location.search, sessionStorage.getItem("float.route"), localStorage.getItem("float.route")])).toEqual(["", "direct", null]);
+      if (hash) expect(new URL(p.url()).hash).toBe(hash);
+      await expect(strip(p)).toHaveCount(0);
+    };
+    await a.goto("/#/app");
+    await a.goto("/?route=nym#/");
+    await expect(strip(a)).toBeVisible();
+    for (const hash of ["#/app", "#/limits", "#/replay"]) {
+      await a.evaluate((h) => void (location.hash = h), hash);
+      await expect(a).toHaveURL(new RegExp(`route=nym${hash}$`));
+    }
+    await a.getByTestId("network-details").locator("summary").click();
+    await a.getByTestId("network-off").click();
+    await a.getByTestId("network-direct").click();
+    await direct(a, "#/replay");
+    await a.goBack(); // loads the page again
+    await direct(a, "#/limits");
+    await a.goBack(); // changes only the address
+    await direct(a, "#/app");
+    await a.reload();
+    await direct(a, "#/app");
+    await expect(a.getByTestId("wallet-guest")).toBeVisible();
+    await a.goBack();
+    await a.reload();
+    await direct(a, "#/");
+    await a.goForward();
+    await direct(a, "#/app");
+    const b = await context.newPage();
+    await b.goto("/#/app");
+    await expect(b.getByTestId("wallet-guest")).toBeVisible();
+    await direct(b);
+  });
+
   test("a private tab stays private whatever another tab, a link or a reload does", async ({ page: a, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     test.setTimeout(240_000);
