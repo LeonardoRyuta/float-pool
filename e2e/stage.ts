@@ -76,22 +76,31 @@ export async function script(args: string[]): Promise<string> {
 /** A local keeper of our own while `work` runs. On chain 97 the keeper is someone else's: the hosted one, or a second shell. */
 export async function withKeeper<T>(options: string[], work: () => Promise<T>, env: Record<string, string> = {}): Promise<T> {
   let child: ChildProcess | undefined;
+  let said = "";
   if (LOCAL) {
-    localKeys();
+    await localKeys();
     child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", ...options, "--max-seconds", "600"], {
-      cwd: ROOT, env: scriptEnv(env), stdio: "ignore", windowsHide: true,
+      cwd: ROOT, env: scriptEnv(env), windowsHide: true,
     });
+    for (const out of [child.stdout, child.stderr]) out?.on("data", (c) => (said = (said + c).slice(-8_000)));
   }
   try {
     return await work();
+  } catch (error) {
+    if (child) console.log(`      the keeper of this test (${child.exitCode === null ? "still running" : `ended with ${child.exitCode}`}) said last:\n${said.trim() || "nothing"}`);
+    throw error;
   } finally {
     child?.kill();
   }
 }
 
-/** Stand-in keys: deployer, keeper and the house from tools/local-keys.mjs, and a Fay of our own. */
-function localKeys() {
+/**
+ * Stand-in keys: deployer, keeper and the house from tools/local-keys.mjs, which never overwrites one, and a Fay of our own.
+ * Whichever spec comes first makes them, so that each can run alone.
+ */
+async function localKeys() {
   mkdirSync(KEYS, { recursive: true });
+  await script(["tools/local-keys.mjs"]);
   if (!keyOf("fay")) writeFileSync(join(KEYS, "fay.key"), generatePrivateKey());
 }
 
@@ -143,8 +152,7 @@ async function phaseOf(stage: Stage | null): Promise<Phase | null> {
 
 /** Local only: Fay's 500 U, once per chain, then `demo:stage --fresh`, the script the recording uses. */
 async function restage(): Promise<void> {
-  localKeys();
-  await script(["tools/local-keys.mjs"]);
+  await localKeys();
   const fay = privateKeyToAccount(keyOf("fay")!);
   if (!existsSync(join(KEYS, "fay.json"))) {
     await giveBalance(fay, 500n);
