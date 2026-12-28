@@ -20,6 +20,10 @@ The site shows the short form of this table under "Who can read what" ([`Decrypt
 
 Opening your own balance takes one signature, the first time, and no transaction. That signature covers both balances and your amounts in the rounds for 30 days in that browser. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
 
+You can check the row about payments yourself, without a wallet: open the card of a sealed payment ("What the explorer shows" on the home page) and press **Who can open this?**. It asks Zama's access list, a contract on BSC testnet, about that amount (`readAccessList` in [`acl.ts`](../packages/core/src/acl.ts)): the payer, the payee, the contract that holds the amount, somebody else, our keeper, our deployer, anyone (publicly decryptable), and any address you type. All answers are from one block, which it names. A read that fails is shown as "no answer", never as "no".
+
+What those answers do not cover: what can be worked out from public figures (next section); a wallet that somebody on the list has let read for them, which Zama's contract allows and the app does not ask about; and who holds a key. We hold the keys of our test wallets, Ana and Ben among them, and the guest keys are published. The contract is on the list so that it can compute with the amount. An address you type goes to the BSC node the page asks, like every read.
+
 You can check the row about totals yourself: "Technical details" under each round asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
 
 ## What can be worked out
