@@ -1852,3 +1852,18 @@ Tests: `status.test.ts` checks every cell of docs/STATES.md for such a promise, 
 | typecheck, `pnpm build`, check-dist, check:commits | OK |
 
 No transaction on any public chain; round 47 is untouched. Nothing installed.
+## W1. Visitor capacity check (improve cycle 1, 2026-12-28)
+
+Built: `keeper/capacity.ts` (new, pure), a second section of `pnpm health` (testnet only) that prints the guest visits today's balances and limits allow, every limit, and the one that binds, exit 1 below 20; the hosted keeper's state and the visit count are now reported together, neither hides the other. `GUEST_POOL_DAILY` 10 -> 24 (ten held a day under 20 whatever the test BNB). Arithmetic in `docs/NUMBERS.md`, "Visitor capacity".
+
+Run on chain 97, reads only: `pnpm health` -> "guest visits today's state allows: 7 (at least 20 wanted). Stopped by test BNB in the keeper, house and guest wallets." (keeper 0.0093, cap 0.005; also not OK because the keeper is switched off), exit 1.
+
+| Check | Result |
+|---|---|
+| keeper tests | 23 passed |
+| scripts tests that need no chain (all but `stage.test.ts`) | 30 passed |
+| `tsc -p tsconfig.json`, `pnpm build` | OK |
+
+Not run: `stage.test.ts`, core tests, browser suites (no local chain allowed while another agent used the machine). No transaction, no variable changed.
+
+Known gaps: today's spending of the hosted keeper cannot be read, so a fresh day is assumed; each pot of wallets is counted as one.
