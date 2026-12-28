@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { HOUSE_RANGES } from "@float/core";
+import { parseEther } from "viem";
 import { refusePersistent } from "../../scripts/lib/persistent.js";
+import { visitCapacity, VISIT_GAS, VISITS_WANTED, type CapacityInput } from "../capacity.js";
 import { fixedWallets } from "../env.js";
 import { empty, levels, PER_ROUND, planTopUps, roundsLeft, TOPUP_DAILY_CAP, type Tank } from "../fuel.js";
 import { hostedApproved, hostedRuns, judgeHosted, startHosted, stopHosted, switchedOn } from "../hosted.js";
@@ -280,4 +282,50 @@ test("a scenario refuses before it touches the hosted keeper, and no script spea
   assert.ok(main.indexOf("requireEmptyRound") > 0 && main.indexOf("openRun(") > 0);
   assert.ok(main.indexOf("await quiet()") > main.indexOf("openRun(") && main.indexOf("await quiet()") > main.indexOf("requireEmptyRound"));
   for (const name of ["scenario", "rate-log"]) assert.doesNotMatch(source(name), /2[,_]?000n? ?(U|\*)/);
+});
+
+// ---------------------------------------------------------------- how many guest visits are paid for (capacity.ts)
+
+const bnb = (x: string) => parseEther(x);
+/** Funded as on 13 January: the keeper filled, both house wallets and the three guests as the keeper keeps them. */
+const funded: CapacityInput = {
+  keeper: bnb("0.05"),
+  house: [bnb("0.0034"), bnb("0.0034")],
+  guests: [bnb("0.001"), bnb("0.001"), bnb("0.001")],
+  dailyCap: bnb("0.02"),
+  gasPrice: 100_000_000n,
+};
+
+test("a visit costs our wallets about 0.0017 test BNB at 0.1 gwei, as the README says", () => {
+  const total = (VISIT_GAS.guest + VISIT_GAS.house + VISIT_GAS.keeper) * funded.gasPrice;
+  assert.ok(total > bnb("0.0016") && total < bnb("0.0018"), String(total));
+});
+
+test("funded, with the cap at 0.02: 20 visits or more", () => {
+  const c = visitCapacity(funded);
+  assert.ok(c.visits >= VISITS_WANTED && c.ok, JSON.stringify(c.limits));
+});
+
+test("the cap at 0.005: fewer than 20, and the cap is what binds", () => {
+  const c = visitCapacity({ ...funded, dailyCap: bnb("0.005") });
+  assert.ok(c.visits < VISITS_WANTED && !c.ok);
+  assert.match(c.binds.name, /daily top-up cap/);
+});
+
+test("an empty guest wallet lowers it", () => {
+  const i = { ...funded, dailyCap: bnb("0.005") };
+  const c = visitCapacity({ ...i, guests: [0n, bnb("0.001"), bnb("0.001")] });
+  assert.ok(c.visits < visitCapacity(i).visits);
+});
+
+test("a low keeper balance binds, and the line says so; a cap above the code's 0.02 changes nothing", () => {
+  const c = visitCapacity({ ...funded, keeper: bnb("0.0093"), house: [0n, 0n], guests: [bnb("0.0004"), 0n, bnb("0.0008")] });
+  assert.match(c.binds.name, /test BNB in the keeper/);
+  assert.ok(c.visits < VISITS_WANTED);
+  assert.deepEqual(visitCapacity({ ...funded, dailyCap: bnb("1") }), visitCapacity(funded));
+});
+
+test("with all the test BNB there is, the daily counts still leave room for 20", () => {
+  const c = visitCapacity({ ...funded, keeper: bnb("10"), house: [bnb("5")], guests: [bnb("5")] });
+  assert.ok(c.visits >= VISITS_WANTED, JSON.stringify(c.limits));
 });
