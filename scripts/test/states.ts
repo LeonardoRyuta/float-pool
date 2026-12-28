@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { KEEPER_LATE_S, openNote, pickRound, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { KEEPER_LATE_S, nothingToFinish, openNote, pickRound, RECENT_S, SLOW_S, statusOf, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -176,6 +176,9 @@ export function markdown(): string {
     ...NOTES.map(({ facts: f, says }) => `| ${f.members}${f.members !== 1 || f.mine ? "" : f.seated ? " (a house wallet)" : " (not a house wallet)"} | ${f.mine ? "yes" : "no"} | ${f.company === "unsure" ? "if the keeper runs" : f.company === "none" ? "no sign" : "not needed"} | ${f.unfinished ? "yes" : "no"} | ${f.settledIn ? "yes" : "no"} | ${says || "none"} |`),
     "",
     "Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); \"has just closed\" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.", "",
+    "## The line under the three steps, after a rescue", "",
+    `**${nothingToFinish(46)}** For a wallet that was in round 46, is not in round 47 and has nothing in the pool. The marked step is then "Add to the pool" again, not "Finish the round". It goes away once this wallet joins round 47. A guest wallet from which this browser has sent nothing does not get it: somebody else was in that round.`, "",
+    "Why it is true: `rounds(46).state` is 1, past its deadline, and `pendingOf(46, member)` is empty for every member, so neither `settle()` nor `rescue()` has anything left to do.", "",
   );
   return lines.join("\n");
 }

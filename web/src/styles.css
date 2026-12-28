@@ -85,6 +85,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .outsider h3 { border-bottom: 1px solid #3b5a64; padding-bottom: 4px; }
 .outsider a { color: #b7c6ff; }
 .outsider .tag { border-color: #56737d; color: var(--outside-soft); }
+.outsider .tag-you { border-color: var(--seal); color: #fff; }
 .outsider .figure { color: #fff; }
 .outsider p, .outsider .empty { color: var(--outside-soft); }
 .outside-wallets { display: grid; gap: 8px; }

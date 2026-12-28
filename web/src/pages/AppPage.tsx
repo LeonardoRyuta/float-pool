@@ -27,6 +27,7 @@ import { NoCompany } from "../features/round/company";
 import { OutOfGas } from "../features/round/gas";
 import { useOlder } from "../features/round/facts";
 import { NextStep } from "../features/round/next";
+import { nothingToFinish } from "../features/round/status";
 import { WalletChooser } from "../features/wallets";
 
 const KIND = { injected: "your wallet", guest: "shared guest wallet, not private", throwaway: "throwaway wallet in this tab", test: "test wallet" };
@@ -137,7 +138,10 @@ export function AppPage() {
   const isIn = (r: RoundView | undefined) => !!r?.members.some((m) => m.toLowerCase() === signer?.address.toLowerCase());
   // Somebody else may have used this guest wallet in the last round: once that is over, it says nothing about this visitor.
   const previousOver = previous.data?.state === "settled" || previous.data?.rescued;
-  const inRound = isIn(current.data) || (isIn(previous.data) && !(newGuest && previousOver));
+  const inLast = isIn(previous.data) && !(newGuest && previousOver);
+  // A rescued round has nothing left to finish: its member is back at joining, and is told why.
+  const inRound = isIn(current.data) || (inLast && !previous.data?.rescued);
+  const rescued = !inRound && inLast ? previous.data?.id : undefined;
   const step = !signer || !facts ? 0 : inRound ? 3 : facts.publicDollars > 0n || facts.madePrivate > 0n ? 2 : 1;
   // First whatever concerns you or still waits: a closed round before the new one, and a settled one while the new one is
   // empty or you are only in the old one. Right after a close the answer for it may still say "open"; it is waiting.
@@ -158,6 +162,7 @@ export function AppPage() {
         {d && <OutOfGas />}
         {d && <NoCompany d={d} />}
         {beginner && <Rail current={step} />}
+        {beginner && rescued && <p className="hint" data-testid="nothing-to-finish">{nothingToFinish(rescued)}</p>}
         {d && !signer && <NextStep d={d} />}
         {signer ? (
           <p className="signer">

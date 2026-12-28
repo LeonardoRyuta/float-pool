@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { abis, getDeployment, readRound, type Address } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, isRpc, useTestKey } from "../fixtures";
-import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, tab, visitor } from "../local";
+import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 import { expect, test } from "../fixtures";
 
 const origin = isRpc;
@@ -284,6 +284,9 @@ test.describe("hardening", () => {
     await (await as(PAYER)).close();
     const round = panelOf(page, id);
     await expect(round.getByTestId("round-state")).toHaveText("closed");
+    const now = page.locator('.rail [aria-current="step"]');
+    await expect(now).toContainText("Finish the round");
+    await expect(page.getByTestId("nothing-to-finish")).toHaveCount(0);
     await expect(round.getByTestId("rescue-round"), "not before the deadline").toHaveCount(0);
     await pc.request({ method: "evm_increaseTime", params: [3_700] } as never);
     await pc.request({ method: "evm_mine", params: [] } as never);
@@ -296,7 +299,22 @@ test.describe("hardening", () => {
     expect((await readRound(pc, d, id)).rescued).toBe(true);
     await expect(page.getByTestId("activity-row").filter({ hasText: "Rescued" })).toHaveCount(3);
     expect(me.address).toBeTruthy();
+    // The three steps: nothing to finish in that round, also after a reload and with the next round ready for one more.
+    const backAtJoining = async () => {
+      await expect(page.getByTestId("nothing-to-finish")).toHaveText(`Round ${id} was rescued: nothing is left to finish in it.`);
+      await expect(now).toContainText("Add to the pool");
+    };
+    await backAtJoining();
     await noFalseClaims(page);
+    await shot(page, "w7b-rescued-1440");
+    await seatHouse();
+    await page.reload();
+    await backAtJoining();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "w7b-rescued-390");
+    await addToPool(page, "13.00");
+    await expect(now).toContainText("Finish the round");
+    await expect(page.getByTestId("nothing-to-finish")).toHaveCount(0);
   });
 
   test("rescue button: on the short-delay demo pool, which the page names as such", async ({ page }) => {

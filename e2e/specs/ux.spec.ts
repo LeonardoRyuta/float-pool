@@ -6,7 +6,15 @@ import { addToPool, as, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs, noFalse
 import { expect, LOCAL, test } from "../fixtures";
 
 const money = async (l: Locator) => parseFloat(await l.innerText());
-const screens = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+/** The page's length once it has been the same for half a second: what is read from the chain comes in piece by piece. */
+const screens = (page: Page) => page.evaluate(async () => {
+  const height = () => document.documentElement.scrollHeight;
+  for (let was = height(), since = performance.now(); performance.now() - since < 500; ) {
+    await new Promise((r) => setTimeout(r, 50));
+    if (height() !== was) [was, since] = [height(), performance.now()];
+  }
+  return height() / innerHeight;
+});
 /** Wholly inside the window without scrolling. */
 const inView = (l: Locator) => l.evaluate((e) => {
   const r = e.getBoundingClientRect();
@@ -278,6 +286,17 @@ test.describe("ux", () => {
       await expect(next).toContainText("Next: finish it.");
       await expect(show).toBeVisible();
       await expect(page.getByTestId("outsider-public").locator(".outside-wallets li", { has: page.locator(".tag-you") }), "their own line, and only that").toHaveCount(1);
+      const contrast = await page.getByTestId("outsider-public").locator(".tag-you").evaluate((e) => {
+        const light = (colour: string) => {
+          const [r, g, b] = colour.match(/[\d.]+/g)!.map((v) => (+v / 255 <= 0.04045 ? +v / 255 / 12.92 : ((+v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+        };
+        const { color, backgroundColor } = getComputedStyle(e);
+        const [x, y] = [light(color), light(backgroundColor)];
+        return Math.max(x, y) / Math.min(x, y);
+      });
+      console.log(`      contrast of the outsider's "you" tag: ${contrast.toFixed(2)}`);
+      expect(contrast, "the tag's words against its colour").toBeGreaterThanOrEqual(4.5);
       await onFirstScreen("a guest in the round", { "Finish this round": page.getByTestId("next-finish"), sealed, "Show my balance": show });
       await expect(next.locator(".next-detail"), "the whole sentence is there to read").toBeInViewport({ ratio: 1 });
       await shot(page, `w7-guest-in-${width}`);
@@ -334,11 +353,13 @@ test.describe("ux", () => {
   });
 
   test("the app is about two screens long, with and without a wallet", async ({ page }) => {
+    await giveBalance(privateKeyToAccount(generatePrivateKey()), 100n); // on an empty chain the page is short
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/#/app");
-    await expect(page.getByTestId("round-id").first()).toBeVisible();
-    await shot(page, "ux-app-0");
+    await expect(page.getByTestId("round-state").filter({ hasText: "settled" })).toBeVisible();
+    await expect(page.getByTestId("round-id")).toHaveCount(2);
     const before = await screens(page);
+    await shot(page, "ux-app-0");
     await page.goto("about:blank"); // so that the wallet below is there from the first load on
     await visitor(page);
     await seatHouse();
@@ -346,8 +367,8 @@ test.describe("ux", () => {
     await finish(page);
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
-    await shot(page, "ux-app-1");
     const after = await screens(page);
+    await shot(page, "ux-app-1");
     console.log(`      /app at 1440 x 900: ${before.toFixed(2)} screens without a wallet, ${after.toFixed(2)} after a settled round`);
     // Each run has a random wallet, and a wide address must not push "Public dollars" onto a second line. The second was the
     // wallet of a run that failed for it, the third is the widest of 6,000.

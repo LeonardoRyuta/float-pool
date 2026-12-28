@@ -471,3 +471,9 @@ Round 47 is open and round 46 is the one before. The note never shows while an e
 | 2 | yes | no sign | yes | yes | none |
 
 Why it is true: the members are `membersOf(47)`; a round with fewer than `minMembers` cannot close (`RoundHeld`); "has just closed" is `closedAt` of round 46 less than 180 s before the latest block, with both house wallets in `membersOf(46)`. Whether the keeper runs is not on the chain, so it is a condition in the sentence.
+
+## The line under the three steps, after a rescue
+
+**Round 46 was rescued: nothing is left to finish in it.** For a wallet that was in round 46, is not in round 47 and has nothing in the pool. The marked step is then "Add to the pool" again, not "Finish the round". It goes away once this wallet joins round 47. A guest wallet from which this browser has sent nothing does not get it: somebody else was in that round.
+
+Why it is true: `rounds(46).state` is 1, past its deadline, and `pendingOf(46, member)` is empty for every member, so neither `settle()` nor `rescue()` has anything left to do.

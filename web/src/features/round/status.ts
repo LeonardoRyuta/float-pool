@@ -268,6 +268,9 @@ export function statusOf(f: Facts): Status {
   }
 }
 
+/** Under the three steps, for a member of a round that was rescued: the third step, finishing it, is not theirs to do any more. */
+export const nothingToFinish = (id: number) => `Round ${id} was rescued: nothing is left to finish in it.`;
+
 // ---------------------------------------------------------------- which round comes first?
 
 export type Seen = {
