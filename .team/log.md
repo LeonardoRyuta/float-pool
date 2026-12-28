@@ -1867,3 +1867,9 @@ Run on chain 97, reads only: `pnpm health` -> "guest visits today's state allows
 Not run: `stage.test.ts`, core tests, browser suites (no local chain allowed while another agent used the machine). No transaction, no variable changed.
 
 Known gaps: today's spending of the hosted keeper cannot be read, so a fresh day is assumed; each pot of wallets is counted as one.
+
+W1 after QA 1:
+- W1-1 (P1) fixed: the code was right (four claims in the reserve, 0.00201), `docs/NUMBERS.md` was wrong. A keeper test now reads the worked example from the document and compares it with `visitCapacity`.
+- W1-2 (P2) not fixed in code: a count that follows the cap needs a line in `keeper/pass.ts`, which is not W1's. At 0.005, 24 payments can take about 63% of the house's half (16% at 0.02). The corrected README and SAFETY sentences for W5 are in HQ, `improve/cycle-1/w1-readme-note.md`.
+- W1-3 (P2), no change: the dated-steps paragraph is outside the repository on purpose, HQ `improve/cycle-1/w1-operations-paragraph.md`.
+- W1-4 (P2): the count still follows the node's gas price, because the keeper pays that price; `pnpm health` now says so when it is above 0.1 gwei.
