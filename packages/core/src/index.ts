@@ -9,7 +9,7 @@ export { closeOtherWaysOut, DirectConnectionRefused, mixnetFetch, type Fetch, ty
 export { findTx, LOGS_RPC_97, type TxMatch } from "./find.js";
 export { exchangeRate, readMember, readPool, readPublicFacts, readRound, readRoundTxs, supplyAprPct, venusNet, type PoolView, type RoundView } from "./reads.js";
 export { castFromRuns, disclosedKey, MATCH_TOLERANCE, movedVersusSeen, positionFromRun, type CastInfo } from "./cast.js";
-export { cardFromReceipt, explainTx, type CardRow, type ExplorerCard } from "./explain.js";
+export { cardFromReceipt, explainTx, type CardRow, type ExplorerCard, type SealedPayment } from "./explain.js";
 export { actions, type ActionContext, type Net, type Sent } from "./actions.js";
 export type { ZamaClient } from "./zama.js";
 export {
@@ -18,6 +18,6 @@ export {
 } from "./evidence.js";
 export { revealRisk, type RevealRisk } from "./reveal.js";
 export { HOUSE_RANGES, inferences, type Inference, type PublicRound } from "./inference.js";
-export { readSealProof, type TotalSeal } from "./acl.js";
+export { readAccessList, readSealProof, type AccessList, type TotalSeal } from "./acl.js";
 export { publicExit } from "./exit.js";
 export { recentRoundTimes } from "./times.js";

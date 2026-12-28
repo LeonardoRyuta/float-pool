@@ -1,4 +1,4 @@
-// Live proof that a round's totals stay sealed, read from Zama's access control list. View names are those of the ACL
+// Live proof that a round's totals stay sealed, and who may open one amount, read from Zama's access control list. View names are those of the ACL
 // interface in @fhevm/solidity 0.14.9 (lib/Impl.sol): isAllowedForDecryption (public) and persistAllowed (per address).
 import { bscTestnet, hardhat } from "@zama-fhe/sdk/chains";
 import { parseAbi, type PublicClient } from "viem";
@@ -9,7 +9,54 @@ import type { Address, Deployment, Hash } from "./types.js";
 const aclAbi = parseAbi([
   "function isAllowedForDecryption(bytes32 handle) view returns (bool)",
   "function persistAllowed(bytes32 handle, address account) view returns (bool)",
+  // Of Multicall3; viem's own copy of its interface does not have these two.
+  "function getBlockNumber() view returns (uint256)",
+  "function getCurrentBlockTimestamp() view returns (uint256)",
 ]);
+
+async function aclAddress(pc: PublicClient): Promise<Address> {
+  const chainId = pc.chain?.id ?? (await pc.getChainId());
+  const zama = [bscTestnet, hardhat].find((c) => c.id === chainId);
+  if (!zama) throw new Error(`no Zama access control list known on chain ${chainId}`);
+  return zama.aclContractAddress as Address;
+}
+
+export type AccessList = {
+  /** The contract that was asked. */
+  acl: Address;
+  publiclyDecryptable: boolean;
+  /** One answer for each address asked about, in the same order. */
+  allowed: boolean[];
+  /** The block all answers are from, and its time in seconds. */
+  block: number;
+  at: number;
+};
+
+/**
+ * Who is on the access list of one encrypted amount. All answers are from one block, and one that is missing fails the whole
+ * reading, so that silence is never taken for "no". With Multicall3 on the chain it is a single request.
+ */
+export async function readAccessList(pc: PublicClient, handle: Hash, who: Address[]): Promise<AccessList> {
+  const acl = await aclAddress(pc);
+  const asks = [
+    { address: acl, abi: aclAbi, functionName: "isAllowedForDecryption", args: [handle] } as const,
+    ...who.map((a) => ({ address: acl, abi: aclAbi, functionName: "persistAllowed", args: [handle, a] }) as const),
+  ];
+  const together = pc.chain?.contracts?.multicall3 as { address: Address } | undefined;
+  if (together) {
+    const clock = { address: together.address, abi: aclAbi } as const;
+    const answers = (await pc.multicall({
+      contracts: [...["getBlockNumber", "getCurrentBlockTimestamp"].map((functionName) => ({ ...clock, functionName })), ...asks],
+      allowFailure: false,
+      batchSize: 0, // never split, so that it stays one block
+    })) as unknown[];
+    const [block, at, publiclyDecryptable, ...allowed] = answers as [bigint, bigint, boolean, ...boolean[]];
+    return { acl, publiclyDecryptable, allowed, block: Number(block), at: Number(at) };
+  }
+  const { number: blockNumber, timestamp } = await pc.getBlock();
+  const [publiclyDecryptable, ...allowed] = await Promise.all(asks.map((a) => pc.readContract({ ...a, blockNumber } as never) as Promise<boolean>));
+  return { acl, publiclyDecryptable: publiclyDecryptable!, allowed, block: Number(blockNumber), at: Number(timestamp) };
+}
 
 export type TotalSeal = {
   publiclyDecryptable: boolean;
@@ -26,10 +73,7 @@ export async function readSealProof(
   id: number,
   others: Address[],
 ): Promise<{ joinTotal: TotalSeal; exitTotal: TotalSeal; net: { publiclyDecryptable: boolean } }> {
-  const chainId = pc.chain?.id ?? (await pc.getChainId());
-  const zama = [bscTestnet, hardhat].find((c) => c.id === chainId);
-  if (!zama) throw new Error(`no Zama access control list known on chain ${chainId}`);
-  const acl = zama.aclContractAddress as Address;
+  const acl = await aclAddress(pc);
   const isPublic = (h: Hash) => pc.readContract({ address: acl, abi: aclAbi, functionName: "isAllowedForDecryption", args: [h] });
   const allowed = (h: Hash, who: Address) => pc.readContract({ address: acl, abi: aclAbi, functionName: "persistAllowed", args: [h, who] });
 

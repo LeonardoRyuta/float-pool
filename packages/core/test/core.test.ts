@@ -6,14 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  createPublicClient, createWalletClient, custom, encodeErrorResult, encodeEventTopics, encodeAbiParameters,
+  createPublicClient, createWalletClient, custom, decodeFunctionData, encodeErrorResult, encodeFunctionResult, multicall3Abi, toFunctionSelector, encodeEventTopics, encodeAbiParameters,
   encodeFunctionData, pad, toHex, TransactionReceiptNotFoundError, type PublicClient, type TransactionReceipt,
 } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import {
   abis, actions, castFromRuns, disclosedKey, dollarsToShares, explainTx, findTx, formatDollars, getDeployment,
-  movedVersusSeen, positionFromRun, readMember, readRoundTxs, sharesToDollars, startRun, txUrl, validateRun, verifyRun,
+  movedVersusSeen, positionFromRun, readAccessList, readMember, readRoundTxs, sharesToDollars, startRun, txUrl, validateRun, verifyRun,
   type Address, type Deployment, type EvidenceRun, type EvidenceWallet, type Hash, type RoundView, type ZamaClient,
 } from "../src/index.js";
 
@@ -86,6 +86,59 @@ test("explainTx: claim and payment", async () => {
   const pay = (await explainTx(receiptClient(f.pay), f.deployment, hash(7), { [f.people.ana]: "Ana", [f.people.cy]: "Cy" }))!;
   assert.equal(pay.title, "Payment");
   assert.deepEqual(pay.rows, [{ from: "Ana", to: "Cy", amount: { kind: "sealed" }, role: "payment" }]);
+});
+
+test("explainTx: only a sealed payment carries its handle, and it is the one in the event", async () => {
+  const pay = (await explainTx(receiptClient(f.pay), f.deployment, hash(7)))!;
+  const event = f.pay.find((l: any) => l.topics.length === 4 && l.address.toLowerCase() === f.deployment.shares.toLowerCase());
+  assert.equal(pay.payment!.handle, event.topics[3]);
+  assert.equal(pay.payment!.token.toLowerCase(), f.deployment.shares.toLowerCase());
+  assert.deepEqual([pay.payment!.from, pay.payment!.to].map((a) => a.toLowerCase()), [f.people.ana, f.people.cy].map((a: string) => a.toLowerCase()));
+  for (const logs of [f.logs, f.join, f.claim]) assert.equal((await explainTx(receiptClient(logs), f.deployment, hash(7)))!.payment, undefined);
+  assert.equal((await explainTx({ getTransactionReceipt: async () => receiptOf([], "reverted") } as unknown as PublicClient, D, hash(1)))!.payment, undefined);
+});
+
+// ---------------------------------------------------------------- Zama's access list
+
+test("readAccessList: one request to the node, answers in the order asked, with the block they are from", async () => {
+  const [ana, cy] = [addr(0xa), addr(0xc)];
+  const sent: string[] = [];
+  // A real client: only the node is made up, and it answers Multicall3's aggregate3.
+  const pc = createPublicClient({ chain: bscTestnet, transport: custom({
+    request: async ({ method, params }) => {
+      assert.equal(method, "eth_call");
+      sent.push(params[0].to);
+      const { args } = decodeFunctionData({ abi: multicall3Abi, data: params[0].data });
+      const word = (v: bigint) => pad(toHex(v));
+      const answers = (args![0] as { callData: Hash }[]).map(({ callData }) => {
+        if (callData === toFunctionSelector("getBlockNumber()")) return word(500n);
+        if (callData === toFunctionSelector("getCurrentBlockTimestamp()")) return word(1_800_000_000n);
+        assert.ok(callData.includes(hash(9).slice(2)));
+        return word(callData.startsWith(toFunctionSelector("persistAllowed(bytes32,address)")) && callData.endsWith(ana.slice(2)) ? 1n : 0n);
+      });
+      return encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: answers.map((returnData) => ({ success: true, returnData })) });
+    },
+  }) }) as PublicClient;
+  const { acl, ...list } = await readAccessList(pc, hash(9), [cy, ana]);
+  assert.deepEqual(list, { publiclyDecryptable: false, allowed: [false, true], block: 500, at: 1_800_000_000 });
+  assert.match(acl, /^0x[0-9a-fA-F]{40}$/);
+  assert.equal(sent.length, 1);
+});
+
+test("readAccessList: a read that fails is an error, never a no", async () => {
+  const silent = { chain: bscTestnet, multicall: async () => { throw new Error("no answer"); } } as unknown as PublicClient;
+  await assert.rejects(readAccessList(silent, hash(9), [addr(1)]), /no answer/);
+  // Without Multicall3 each address is asked by itself, at one block.
+  const partly = {
+    chain: { id: 31337 }, getBlock: async () => ({ number: 5n, timestamp: 6n }),
+    readContract: async ({ args, blockNumber }: any) => {
+      assert.equal(blockNumber, 5n);
+      if (args[1] === addr(2)) throw new Error("no answer");
+      return args[1] === addr(1);
+    },
+  } as unknown as PublicClient;
+  assert.deepEqual((await readAccessList(partly, hash(9), [addr(1), addr(3)])).allowed, [true, false]);
+  await assert.rejects(readAccessList(partly, hash(9), [addr(1), addr(2)]), /no answer/);
 });
 
 test("explainTx: null without a receipt, and a reverted transaction says so", async () => {

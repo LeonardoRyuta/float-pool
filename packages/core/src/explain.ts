@@ -10,6 +10,8 @@ export type CardRow = {
   amount: { kind: "clear"; text: string } | { kind: "sealed" };
   role: "venus" | "payment" | "join" | "leave" | "cashOut" | "internal" | "other";
 };
+/** A sealed payment's encrypted amount. `handle` is its name on chain, `token` the contract that holds it. */
+export type SealedPayment = { handle: Hash; token: Address; from: Address; to: Address };
 export type ExplorerCard = {
   hash: Hash;
   status: "success" | "reverted";
@@ -18,6 +20,8 @@ export type ExplorerCard = {
   rows: CardRow[];
   internalCount: number;
   url: string;
+  /** Only when the transaction is one sealed payment. */
+  payment?: SealedPayment;
 };
 
 const transferAbi = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"]);
@@ -48,6 +52,7 @@ export function cardFromReceipt(receipt: TransactionReceipt, d: Deployment, labe
   const joined = pool("Joined");
   const left = pool("Left");
   const rows: { index: number; row: CardRow }[] = [];
+  const payments: SealedPayment[] = [];
   let clearUnderlying = false;
 
   for (const t of transfers) {
@@ -69,7 +74,7 @@ export function cardFromReceipt(receipt: TransactionReceipt, d: Deployment, labe
 
   for (const e of wrapperEvents) {
     if (e.eventName !== "ConfidentialTransfer") continue;
-    const { from, to } = e.args as { from: Address; to: Address };
+    const { from, to, amount } = e.args as { from: Address; to: Address; amount: Hash };
     const isDollars = is(e.address, d.dollars);
     // Creating or destroying private tokens next to the public transfer of the same money is bookkeeping.
     if ((from === zeroAddress || to === zeroAddress) && clearUnderlying) continue;
@@ -82,7 +87,10 @@ export function cardFromReceipt(receipt: TransactionReceipt, d: Deployment, labe
       if (joined || left) role = "internal";
       else if (pool("Rescued") || pool("PendingWithdrawn")) role = isDollars ? "join" : "leave";
       else role = isDollars ? "leave" : "join";
-    } else role = "payment";
+    } else {
+      role = "payment";
+      payments.push({ handle: amount, token: e.address, from, to });
+    }
     rows.push({ index: e.logIndex, row: { from: name(from), to: name(to), amount: { kind: "sealed" }, role } });
   }
   rows.sort((a, b) => a.index - b.index);
@@ -112,6 +120,7 @@ export function cardFromReceipt(receipt: TransactionReceipt, d: Deployment, labe
     rows: rows.map((r) => r.row),
     internalCount: rows.filter((r) => r.row.role === "internal").length,
     url: txUrl(receipt.transactionHash),
+    ...(title === "Payment" && payments.length === 1 && { payment: payments[0] }),
   };
 }
 
