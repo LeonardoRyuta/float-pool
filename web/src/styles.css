@@ -141,7 +141,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .limits ul { display: grid; gap: 4px; list-style: disc; padding-left: 20px; }
 .proof { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 .signer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 16px; }
-.signer > span:first-child { font-stretch: 85%; }
+.signer > span:first-child { font-stretch: 75%; } /* a wide address stays on one line with the rest at 1440 px */
 
 /* explorer card */
 /* A sheet over the outsider column: it is what an outsider sees, and it leaves your round readable beside it. */
