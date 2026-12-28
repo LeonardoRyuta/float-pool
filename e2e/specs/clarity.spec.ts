@@ -493,6 +493,27 @@ test.describe("clarity on recorded runs", () => {
     await shot(page, "run-list");
   });
 
+  test("390 px: the button that closes the explorer card is on one line, whatever the title", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route(isRpc, (route) => held.then(() => route.continue()).catch(() => {}));
+    await page.goto("/");
+    const card = page.getByTestId("explorer-card");
+    const fits = async () => {
+      const close = card.getByRole("button", { name: "Close", exact: true });
+      expect(await close.evaluate((e) => { const text = document.createRange(); text.selectNodeContents(e); return text.getClientRects().length; })).toBe(1);
+      expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth), "no sideways scroll in the card").toBeLessThanOrEqual(0);
+    };
+    await page.getByRole("button", { name: "What the explorer shows" }).nth(1).click();
+    await expect(card.getByRole("heading")).toHaveText("What the explorer shows"); // the long title, while the receipt is read
+    await fits();
+    await shot(page, "card-390");
+    answer();
+    await expect(card.locator(".rows .row").first()).toBeVisible();
+    await fits();
+  });
+
   test("the site goes on when the first node does not answer", async ({ page }) => {
     const first = new URL(WEB_RPCS_97[0]!).origin;
     let refused = 0;
