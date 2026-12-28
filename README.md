@@ -54,7 +54,7 @@ It matters because in a batch that only goes in or only goes out, the published 
 
 ## For judges
 
-**Testnet, test dollars, unaudited, no outside users yet.** The questions are the tracks' own words.
+**Testnet, test dollars, unaudited, and no outside user that we know of.** The questions are the tracks' own words.
 
 | Question | Answer | Check it |
 |---|---|---|

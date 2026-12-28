@@ -29,7 +29,7 @@ test.describe("home", () => {
     await expect(quotes).toHaveCount(3);
     for (const [i, source] of [/ycombinator\.com\/item\?id=32816517/, /ycombinator\.com\/item\?id=34926521/, /cointelegraph\.com\/news\/cz-privacy/].entries())
       await expect(quotes.nth(i).getByRole("link")).toHaveAttribute("href", source);
-    await expect(page.getByTestId("demand")).toContainText("we found no BNB user asking for private yield, and Float has no outside users yet");
+    await expect(page.getByTestId("demand")).toContainText("we found no BNB user asking for private yield, and Float has no outside user that we know of");
     await expect(page.getByTestId("limits-panel")).toHaveCount(0);
     await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
     await page.getByTestId("limits-link").click();
