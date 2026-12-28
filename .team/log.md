@@ -1743,3 +1743,43 @@ After this run came the sentence with the times in the app and the merge of FIX-
 `pnpm test` 34; core 52; keeper 17; scripts 30; `pnpm sim` 34 cases; `pnpm e2e` on a fresh local chain 99 passed, 81 skipped, none failed; typecheck of root, web, e2e, test, core; `pnpm build`; check-dist; check:commits. `private-network clarity replay shell ux truth` on the chain-97 build: 97 passed, 35 skipped, none failed. Two runs before that one had one failure each, both in the new tests and not in the app: one expected a file of the site to be fetched after a certain moment, the other compared a random wallet address by upper and lower case.
 
 Not done: P2-9. No round was run with the keeper on chain 97, because it is off. Not tested: Firefox, Safari, phones, the live site.
+
+## NYM-3: fixes after QA round 11 (27 December 2026, branch `nym3` from 9d641ef)
+
+| Finding | Status | Now | Evidence |
+|---|---|---|---|
+| P0-1 private mode says "the chain is not answering" while it connects | FIXED | `web/src/components/waiting.ts`, one pure function for the words. Connecting: "waiting for the private connection". Failed or stopped: the private connection is named. Ready: "being read now", and only after 45 s "not answering through the private connection". Used on home, app and replay | `scripts/test/waiting.test.ts` (4), two browser tests, one look per page at the real mixnet, below |
+| same, found while fixing | FIXED | The panel "This page cannot reach BSC testnet" and "The RPC / the chain did not answer" in the explorer card, the replay step and the round's details also blamed the chain with no private connection | panel: browser test. The other three share `NoAnswer`; not driven in a browser |
+| P1-1 a new tab after `?route=nym` starts direct | FIXED, by behaviour | `index.html` remembers the address like the button's choice, but only in a tab that was not private yet. So a reload of private tab B does not undo what tab A turned off | browser test: new tab private; A off and B reloaded: nothing remembered, new tab direct |
+| P2-1 `docs/NYM.md` stale about GitHub Pages | FIXED | Dated 27 December 2026, asked again by us: `dist-CTiKjvMp.js`, gzip, 6,554,042 bytes | `curl -sI -H "accept-encoding: gzip"` |
+| P2-2 repository description | OPEN | the owner's | |
+
+**Why 45 seconds.** Counted from the moment the connection stands. In the 25 visits with the final connection check (`evidence/nym/visits-20261227.json`) the time from the finished tunnel set-up to the first figure was at most 34 s in the 22 that needed one try, and that includes loading the page and the check. QA saw a round's status 19 s after "ready" on the live site. A request through the tunnel is given up after 60 s. The direct mode keeps its 8 s and its words; a test pins both.
+
+In private mode home and replay show the recorded figure at once, called a record and with the reason, instead of after 8 s.
+
+One consequence of P1-1: a link with `?route=nym`, opened in a new tab after the mode was turned off elsewhere, makes later new tabs private again. That never sends anything directly that would not have been.
+
+**On the real mixnet**, built site on this computer, sampled every half second for 75 s, one visit per page: home ready at 10.5 s and figures by 15.6 s; app needed a second try, ready at 40.9 s, figures by 46.0 s; replay ready at 9.9 s, figures by 13.0 s. "Not answering" never appeared. Read only, no wallet.
+
+The browser test for "ready, in time and late" replaces Nym's client with a stand-in that answers only the connection check, and moves the page's clock. It says nothing about the mixnet.
+
+### Checks
+
+| Command | Result |
+|---|---|
+| `pnpm test` | 34 passed |
+| core, keeper, scripts | 52, 17, 34 passed |
+| `pnpm sim` | exit 0, 34 cases |
+| `pnpm e2e` on a fresh local chain | 99 passed, 84 skipped, 0 failed |
+| `pnpm e2e private-network clarity replay shell ux truth` on chain 97, read only | 100 passed, 35 skipped, 0 failed |
+| `pnpm build`, `node tools/check-dist.mjs`, `pnpm check:commits` | OK |
+| typecheck of root, web, e2e, test, core | OK |
+
+After the browser runs one type moved from `route.ts` to `waiting.ts` for the root typecheck. The built main script has the same name and bytes as the tested one.
+
+The first full local run did not finish: the computer ran out of memory, the browser crashed ("Target crashed"), 4 tests failed and 21 did not run. The table shows the complete run after it.
+
+**Found, not fixed, older than this branch:** `pnpm e2e truth ux visitor` on a fresh local chain, without the specs that normally run before, fails the visitor's "judge path" (no house wallets in the open round within 90 s). Twice here and once on 9d641ef; it passes in the full suite. Cause not looked into.
+
+No transaction on any public chain. Nothing installed beyond the lockfile.
