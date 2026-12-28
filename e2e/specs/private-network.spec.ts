@@ -438,7 +438,9 @@ test.describe("private network", () => {
     for (const host of [new URL(RPC).host, new URL(RELAYER).host])
       expect([...byMixnet], `${host} is in the flows, by the mixnet`).toContain(host);
     expect([...hosts.keys()].filter((h) => h !== site)).toEqual([DIRECTORY]);
-    expect(new Set(sockets).size, "one gateway").toBe(1);
+    // One gateway for each try: when a connection does not work the page reloads and draws another one.
+    expect(new Set(sockets).size).toBeGreaterThan(0);
+    expect(new Set(sockets).size, "one gateway for each try").toBeLessThanOrEqual(flows.attempt);
 
     // 2. The address an echo service sees, asked by this computer and through the page's tunnel.
     const echo = "https://api.ipify.org";
@@ -529,7 +531,7 @@ test.describe("private network", () => {
       `- Commit the site was built from: ${process.env.FLOAT_SITE_COMMIT || "not recorded"}`,
       `- Served script: ${served.join(", ")}`,
       `- Measured by \`e2e/specs/private-network.spec.ts\`: Chromium without a window on one desktop computer, chain 97. Try ${info.retry + 1} of the test in this run.`,
-      `- Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s.`,
+      `- Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s, on try ${flows.attempt} of the page's own connection.`,
       "", "**Covered here:** the app page opened with private network mode on, a guest wallet chosen, its balance opened (a signature). Read only, no transaction.",
       "**Not covered here:** join, take back, payment (encrypted upload and broadcast) and the opening of a round's net. No transaction was sent for this report. Join, take back and payment over the mixnet are in the runs of 27 December 2026 beside this file (`mixnet-20261227-*.json`), on earlier builds.",
       "", "## 1. Flows", "", "Counted by the page itself (its own `fetch` and Zama's worker). `site` is this site's own copy of a file.",

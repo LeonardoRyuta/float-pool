@@ -1,6 +1,7 @@
 // node tools/nym-count.mjs: recounts, from the committed files, what the browser's own network log (Chromium's
 // --log-net-log) held for the servers a member's requests go to: once with private network mode off, twice with it on.
-// The counts are log entries, not requests. Exits 1 if a private run holds an entry for one of those servers.
+// Each entry is one URL request the browser started, preflight checks included. The raw logs are not in the repository:
+// this adds up the committed count for each host. Exits 1 if a private run holds an entry for one of those servers.
 import { readFileSync } from "node:fs";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../evidence/nym/${name}`, import.meta.url), "utf8"));

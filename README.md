@@ -135,7 +135,7 @@ It covers the wallets that sign inside the page, not MetaMask, and it is slower:
 
 So netting under encryption is not our invention, and neither is a confidential vault share. New, as far as we know, is doing it against a lending market of somebody else's on BNB Chain (Venus, on testnet), and paying people from that position.
 
-Also new in this app: a private network switch that sends its chain reads, transactions and Zama requests through the Nym mixnet, so that a node or the relayer does not get the member's IP address with the wallet address ([docs/NYM.md](docs/NYM.md)).
+Also new in this app: a private network switch that sends its chain reads, transactions and requests to Zama's relayer through the Nym mixnet, so that a node or the relayer does not get the member's IP address with the wallet address ([docs/NYM.md](docs/NYM.md)).
 
 This is why Float is not a one-way batcher. In a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so a person who is alone in it is exposed. Here someone who leaves alone in a round where others join is covered by their joins: outsiders see only the difference.
 

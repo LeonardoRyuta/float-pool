@@ -14,9 +14,9 @@ function WhatItDoes() {
   return (
     <>
       <p data-testid="network-measured">
-        <b>Measured:</b> the same join, take-back and payment on 27 December 2026. With this off, the browser's own network log held 2,428
+        <b>Measured:</b> one join, take-back and payment, run with this off and on, 27 December 2026. With this off, the browser's own network log held 2,428
         entries for four outside servers: the chain's node, Zama's relayer, Zama's file host and an Ethereum Sepolia node. With it on, 0 for
-        those four, in each of two runs. <a href={doc} target="_blank" rel="noreferrer">The logs' counts</a>
+        those four, in each of two runs: Zama's public key files then came from this site's own copy, directly. <a href={doc} target="_blank" rel="noreferrer">The logs' counts</a>
       </p>
       <p>
         <b>What it hides:</b> your internet (IP) address, from the BSC nodes this page asks and from Zama's relayer. Without it they get
