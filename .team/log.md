@@ -1966,6 +1966,31 @@ Where this differs from the package:
 Fixed on the way, in `ExplorerCard.tsx`: the card was emptied for a moment when the names of the guest wallets loaded after it, which closed the panel.
 
 **P2 from QA 0 (R2), "Finish" while Zama is silent keeps Rescue disabled: found by reading the code, not fixed, not W4's files.** `finishRound` (`features/round/finish.ts`) waits in `firstOf(decryptNet, …)`, which ends early only when the round is settled, not when Rescue opens. Meanwhile `next.tsx` has `disabled={!!task}`. The tries stop after `PATIENCE_MS` (3 min, `session.ts`), repeated once or so by `decryptNet` in core (3 min), so usually it frees itself after some minutes; but one request that is never answered has no limit of its own, and then only a reload helps. Suggested fix, about 30 minutes with a test: let the watcher in `firstOf` also resolve to null when `rescueOpen` is true; `finishRound` then goes on to its Rescue part by itself.
+## W7: guest's first screen (28 December 2026, branch `w7` from 4602ea8, not merged)
+
+Layout of `/app` only. No change to `status.ts`, docs/STATES.md or `Home.tsx`; every test id is kept.
+
+- **Three steps in one row.** On a phone only the current one, "Step 2 of 3", with its name. Without a wallet a phone still lists all three.
+- **The guest warning is one line**, and the only new sentence: "Anyone can open and spend this. Never send real funds." The tag beside the address still says "shared guest wallet, not private"; that we hand out the key is said in the wallet chooser and in the round's panel.
+- **The sealed balance is one row** with "Show my balance", above the tabs for every wallet. Opened, or for somebody who was paid, the card is as before.
+- **The "Next" box**: headline and button in one line, the whole sentence of `status.ts` under them, on the page. Scrolled away, only headline and button stay at the top. While a field is where they would be, they are not there. If the button is pressed from further down and fails, the page scrolls to the box, where the reason is.
+
+**Two choices.** The button stands before the headline in the page's code and after it on screen, so that a screen reader (and the existing tests) meets headline and sentence as one text. The strip is placed by a script (`Strip` in `next.tsx`), because a sticky box cannot leave its sentence behind or give way to a field.
+
+### Measured, top and bottom in px, nothing scrolled
+
+Live chain, read only, Guest 1 (not in round 47) and Guest 3 (in it, with the long "Do not wait for it" sentence). On the phone the button "What an outsider sees" begins at 780. "Before" is the live site.
+
+| Window | Guest | Sealed | Show my balance | Next action's button |
+|---|---|---|---|---|
+| 1366x768 | not in the round | 313 to 345 | 308 to 351 | Add to the pool 628 to 685 |
+| 1366x768 | in the round | 488 to 520 (before 1058) | 483 to 526 (before 1075) | Finish this round 307 to 350 (before 518) |
+| 390x844 | not in the round | 339 to 365 (before 1040) | 374 to 417 (before 1146) | Add to the pool 710 to 758 (before 891) |
+| 390x844 | in the round | 626 to 653 (before 1464) | 661 to 705 (before 1570) | Finish this round 341 to 382 (before 899) |
+
+The strip is 64 px high at 1366 and 61 at 390, and overlaps no field at any scroll position (steps of 15 px, all three forms). `?capture=1` at 1920x1080: nothing in the face-cam box with no wallet, Guest 1 or Guest 3.
+
+Pictures (not in the repo): `D:/hack-scratch/bnb/build/w7-out/shots/`, `new-*` and `old-*` for the same wallets and windows, `w7-*` from the local chain.
 
 ### Checks
 
@@ -2117,3 +2142,14 @@ Tests: core 59/59; `independent replay.spec clarity shell.spec ux truth` on chai
 - W6-10, left as it is: a bad run file is hidden by the site and fails `verify:run` and the core test, not the build. Making the build fail means loading core's TypeScript in `web/vite.config.ts`, too much for a last round. The session sheet now says to look at the home line after the deploy.
 
 Tests: typecheck root, web, e2e; core 64/64; 29 of 29 `verify:run --observer`; `independent replay.spec clarity` on chain 97, read only, 92 passed, 14 skipped. Recorder copy with the "ours" refusal off, `--dry-run`: rounds 27 (a member finished), 43 and 46 pass. With the guest file moved away: `pnpm build` ok, home, replay and app load. Temporary files removed; nothing sent. Not run: the full suite (main's `ux.spec.ts:233` is being fixed elsewhere).
+| `VITE_FLOAT_CHAIN=local pnpm e2e ux actions golden-path states`, fresh local chain | 40 passed (golden path A1 to A9 once) |
+| `VITE_FLOAT_CHAIN=local pnpm e2e visitor shell.spec clarity`, fresh local chain | 28 passed, 44 skipped, **1 failed**: "on a large screen nothing a visitor reads is smaller than 18 px". Mine: the steps were 16 px. Fixed in 5e18034; that test alone then passed. The other specs were not run again after this change of two font sizes above 1600 px |
+| `pnpm walkthrough` (local) | 6 passed, **1 failed**, 1 not run; the last passes alone. The failure is not from W7: "a rescued round" looks for `.warn` in the round's panel, which bd94451 removed. The spec needs `getByTestId("round-status")` there; it is not a file of this package |
+| `pnpm e2e private-network shell.spec -g "first.answers\|capture\|app:"`, chain 97, read only | 3 passed: the notice of 0.2, the two columns, nothing under the face cam |
+| keeper tests; scripts tests; typecheck of root, web, e2e, test; `check:commits` | 24; 39; ok; OK |
+
+New tests in `ux.spec.ts`: the first screen at both sizes for a guest in and not in a round, the strip against every field at every scroll position, and the strip's button with a failure and then a success.
+
+**Known limit.** The positions hold while no notice stands above. "You could not finish a round here right now" and "out of test BNB" come first on the page, as before, and push the rest down, on a phone below the first screen. After round 47 is finished and until the keeper runs, the first of them is there.
+
+Not done here: the full suite, golden path x3, the blind before/after, the look at the deployed site. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
