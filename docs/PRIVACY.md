@@ -36,7 +36,7 @@ Encryption hides the numbers, not the arithmetic around them. The app computes t
 | Anyone | The amount of someone who leaves alone, in public. It is paid out in clear |
 | Any member of a round | What the others in it put in or took out together: the net less their own amount |
 | A member who also knows another member's amount | That amount too can be subtracted. In a round of two joiners and one leaver, a joiner who paid the leaver 80 and assumes that all of it is taken out has the other joiner's amount exactly: the net, less their own amount, plus 80. This needs no second seat |
-| Whoever holds all seats of a round but one | The last member's amount, exactly. Closing is open to anyone, so anyone can seat two wallets beside a target |
+| Whoever holds all seats of a round but one | The last member's amount, exactly. Closing is open to anyone, so anyone can seat two wallets beside a target ([what it costs](#what-it-costs-to-single-out-one-member)) |
 | Us, in a round where our keeper has seated both house wallets, as it does while it runs for [the live site](https://leonardoryuta.github.io/float-pool/) | A lone visitor's amount, because both house wallets are ours |
 | Anyone, about a guest wallet of the live site | Everything in it: every amount it holds, was paid or joined with. Its key is [published](SAFETY.md#keys-that-are-public-or-hosted) |
 | Anyone, about a member seated with two house wallets | A range, from the net and the published house amounts: joins and exits of 40 to 120 |
@@ -44,6 +44,16 @@ Encryption hides the numbers, not the arithmetic around them. The app computes t
 Three members means three addresses, not three independent people.
 
 The second joiner of the recorded round `netted-01` is not hidden from the first: 220 less Ana's 200 plus the 80 she paid Ben is Cy's 100. The staged round for the film therefore has a fourth member (Cy 60 and Dee 40): Ana can work out only their sum. More members make the sum longer; they do not make it secret from somebody who knows all but one of its parts.
+
+### What it costs to single out one member
+
+A round does not protect a member from somebody who fills all the other seats. Nothing in the contract prevents it, and nothing on the page can tell: seats are addresses, and an address can sit there with an encrypted zero ([`contracts/LIMITS.md`](../contracts/LIMITS.md), items 2 and 3).
+
+- **When it works.** Every seat but the target's belongs to the attacker when the round closes. Three seats are enough to close, so two wallets will do, whether they sit there before the target or come after. The attacker closes the round, the net becomes public, and the net with the attacker's own two amounts taken out is the target's amount. Safety test "two seats work out the third" does the sum, on the mock chain.
+- **What it costs.** Two joins and a close: 3,014,521 gas, 0.0003 test BNB at 0.1 gwei, the price paid in both runs. That is a sum of recorded transactions, not an attack we ran: the dearest join in our recorded runs, twice ([1,223,583 gas](https://testnet.bscscan.com/tx/0x7d60270e02f295875d8cfc9a32bb0e5e1ec16551e0960ab209e61105f2c262f7)), and the dearest close ([567,355 gas](https://testnet.bscscan.com/tx/0x40435e1429fe61968f4da89aac3eb6c376f880fe08e5e975ccca2d68eea80313)). Test BNB for wallets that first have to make dollars private is not in it. Joining with an encrypted zero is enough, so no money of the attacker's has to go into the round.
+- **When it does not.** If somebody else is in the round too, the attacker gets only what the target and that person put in or took out together, unless one of the two is known in another way. More seats of the attacker's do not change that. But anyone can close as soon as three seats are taken, so an attacker with two seats does not have to wait until such a person comes.
+
+We are in that position ourselves whenever both house wallets sit beside one visitor.
 
 ### What the house wallets do
 
@@ -57,7 +67,7 @@ Where guest wallets are offered, the house also keeps about 50 U of pool balance
 
 ## Can you do without a round?
 
-For paying, yes: a payment is a transfer of pool shares and involves no round. For getting into Venus, also yes, at a price. Anyone can supply to Venus alone, wrap the vU they receive in our share contract (`FloatWrapper.wrap`, open to everyone) and pay with it, sealed, while it earns. The amount supplied and the amount wrapped are then public, at that address. A round hides them: Venus sees only the difference between all joins and all exits.
+For paying, yes: a payment is a transfer of pool shares and involves no round. For getting into Venus, also yes, at a price. Anyone can supply to Venus alone, wrap the vU they receive in our share contract (`FloatWrapper.wrap`, open to everyone) and pay with it, sealed, while it earns. The amount supplied and the amount wrapped are then public, at that address. Taking the money out again alone is public too: unwrapping the share shows the amount. A round hides these amounts from people outside it: Venus sees only the difference between all joins and all exits. It does not hide yours from somebody who holds all the other seats ([above](#what-it-costs-to-single-out-one-member)).
 
 What a round does not hide: that you took part, the round's net, what you made private beforehand, and what you cash out afterwards. And it needs three members, so it can take longer than going alone.
 

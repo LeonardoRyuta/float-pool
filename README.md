@@ -17,7 +17,7 @@ Inside the pool, what each person holds or pays is sealed. Addresses, each round
 
 Float is for people who are paid, or pay colleagues, from dollars that sit on Venus. Paid from Venus in public, every amount can be read by anyone who has the address. In Float the block explorer shows who paid whom, but no amount for what each person holds or pays inside the pool.
 
-**Why not send a confidential token and leave the savings on Venus?** You can, and the payment is then sealed. But the money has to leave Venus first, and that withdrawal is public, its amount and its time. In Float you pay with the pool share itself, so the money stays in Venus while it changes hands.
+**Why not something simpler?** A confidential dollar has to leave Venus first, in public. Wrapping your own Venus deposit avoids that: supply alone, wrap the vU, pay with it sealed while it earns. Our share contract allows it (tested on the mock chain, not on testnet). But the amount you supply, and later withdraw, is public. **A round hides that amount.** It does not protect you from someone who fills all the other seats, two in a round of three: they learn your amount, and nothing in the contract stops them ([each way compared](docs/PRIVACY.md#can-you-do-without-a-round), [what it costs them](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
 
 ## How it works
 
@@ -37,7 +37,7 @@ flowchart LR
 4. You pay someone by sending them pool shares, sealed. That needs no round.
 5. If a round is not settled within an hour of closing, for example because Zama's network does not answer or Venus refuses, anyone can call `rescue`, which gives every member their exact amount back ([a run where we held the decryption back](evidence/runs/rescue-01.json)).
 
-**Why rounds?** Venus is public, so whoever goes there alone shows their amount. A round hides the amount that goes in or out, and nothing else needs one ([what each way shows](docs/PRIVACY.md#can-you-do-without-a-round)). The parts and one round step by step: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## What is new
 
@@ -50,7 +50,7 @@ flowchart LR
 
 Netting under encryption is not our invention, and neither is a confidential vault share. New, as far as we know, is doing it against a lending market of somebody else's on BNB Chain (Venus, on testnet), and paying people from that position.
 
-It matters because in a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so a person who is alone in it is exposed. Here someone who leaves alone in a round where others join is covered by their joins.
+In a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so whoever is alone in it is exposed. Here others' joins cover someone who leaves alone in a round, unless one person holds all those seats.
 
 ## For judges
 
@@ -96,7 +96,7 @@ It matters because in a batch that only goes in or only goes out, the published 
 **What we found in the Zama BNB stack,** each with a command that reproduces it ([docs/FINDINGS.md](docs/FINDINGS.md)):
 
 1. With a computer clock a few seconds fast, opening your own balance fails in `@zama-fhe/sdk` 3.10.0 as a `NoCiphertextError`, although the ciphertext is there.
-2. The same FHE operation on the same operands gives the same handle, so an encrypted total can turn out to be readable by its first contributor. Ours was, until we swapped two operands.
+2. The same FHE operation on the same operands in the same block gives the same handle, so an encrypted total can be readable by its first contributor. Ours was, until we swapped two operands.
 3. `BatcherConfidential.sol` in `@openzeppelin/confidential-contracts` 0.6.0-rc.0 does not compile against `@fhevm/solidity` 0.14.9.
 
 ## Private network (Nym mixnet)
