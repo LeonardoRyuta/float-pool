@@ -1,5 +1,7 @@
 // Private network mode (docs/NYM.md). On the chain-97 build, read only: nothing here sends a transaction. It needs the real
 // Nym mixnet, so it is slow, and it writes the routing report of the run to test-results/routing-report.md.
+// Against the public site: FLOAT_SITE_URL, and FLOAT_SITE_COMMIT=<commit that site was built from> for the report's head.
+// Leave FLOAT_KEYS_DIR unset there, so the page is as a visitor gets it.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page, Request } from "@playwright/test";
 import { LOGS_RPC_97 } from "@float/core";
@@ -399,7 +401,7 @@ test.describe("private network", () => {
     expect([rpcs(first.hosts), rpcs(second.hosts)]).toEqual([[], []]);
   });
 
-  test("everything goes through the mixnet and a direct request is refused", async ({ page, baseURL }) => {
+  test("everything goes through the mixnet and a direct request is refused", async ({ page, baseURL }, info) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     test.setTimeout(600_000);
     await keepNativeFetch(page);
@@ -420,9 +422,21 @@ test.describe("private network", () => {
     await expect(page.getByTestId("wallet-connect")).toBeDisabled();
     await expect(page.getByTestId("wallet-throwaway")).toBeEnabled();
 
+    // A guest wallet opens its balance: that asks Zama's relayer. A signature, no transaction.
+    await page.getByTestId("wallet-guest").click();
+    await page.getByTestId("show-balance").click(SLOW);
+    await expect(page.getByTestId("bal-total")).toBeVisible(SLOW);
+    await expect(page.getByTestId("received-reading")).toHaveCount(0, SLOW);
+    await expect(page.getByTestId("bal-updating")).toHaveCount(0, SLOW);
+
     // 1. Flows: what the page counted, and what the browser really contacted.
+    const served = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean).map((u) => new URL(u).pathname));
     const flows = await page.evaluate(() => (window as any).floatRouteState());
     const site = new URL(baseURL!).host;
+    const byMixnet = new Set(flows.flows.filter((f: { via: string }) => f.via === "mixnet").map((f: { host: string }) => f.host));
+    // The logs host is only the app's way out when the node refuses a block, so it need not be among them.
+    for (const host of [new URL(RPC).host, new URL(RELAYER).host])
+      expect([...byMixnet], `${host} is in the flows, by the mixnet`).toContain(host);
     expect([...hosts.keys()].filter((h) => h !== site)).toEqual([DIRECTORY]);
     expect(new Set(sockets).size, "one gateway").toBe(1);
 
@@ -505,17 +519,27 @@ test.describe("private network", () => {
       const key = `${f.host} | ${f.via === "mixnet" ? "mixnet" : f.via}`;
       const row = byHost.get(key) ?? { n: 0, what: new Set<string>() };
       row.n++;
-      f.what.split(" + ").forEach((w: string) => row.what.add(w));
+      // Request numbers in the relayer's paths say nothing and would fill the table.
+      f.what.split(" + ").forEach((w: string) => row.what.add(w.replace(/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/g, "{id}")));
       byHost.set(key, row);
     }
     const report = [
-      `# Routing report, ${new Date().toISOString()}`, "", `Site: ${baseURL}. Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s. Read only, no transaction.`, "",
-      "## 1. Flows", "", "| Host | Way | Requests | What |", "|---|---|---:|---|", ...[...byHost].map(([k, v]) => `| ${k} | ${v.n} | ${[...v.what].join(", ")} |`),
-      "", `Hosts the browser itself contacted: ${[...hosts].filter(([h]) => !/shields/.test(h)).map(([h, n]) => `${h} (${n})`).join(", ")}; WebSocket: ${[...new Set(sockets)].join(", ")}`,
-      "", "## 2. Address seen by api.ipify.org", "", "| Way | Address |", "|---|---|", "| Direct | 203.0.113.7 (ours, replaced) |", `| Mixnet | ${through} |`, "", `PASS: they differ, and Nym's directory lists ${through} as exit node ${exit!.node_id}, ${exit!.description.host_information.hostname}.`,
+      `# Routing report, ${new Date().toISOString()}`, "",
+      `- Site: ${baseURL}`,
+      `- Commit the site was built from: ${process.env.FLOAT_SITE_COMMIT || "not recorded"}`,
+      `- Served script: ${served.join(", ")}`,
+      `- Measured by \`e2e/specs/private-network.spec.ts\`: Chromium without a window on one desktop computer, chain 97. Try ${info.retry + 1} of the test in this run.`,
+      `- Tunnel up after ${(flows.setupMs / 1000).toFixed(1)} s.`,
+      "", "**Covered here:** the app page opened with private network mode on, a guest wallet chosen, its balance opened (a signature). Read only, no transaction.",
+      "**Not covered here:** join, take back, payment (encrypted upload and broadcast) and the opening of a round's net. No transaction was sent for this report. Join, take back and payment over the mixnet are in the runs of 27 December 2026 beside this file (`mixnet-20261227-*.json`), on earlier builds.",
+      "", "## 1. Flows", "", "Counted by the page itself (its own `fetch` and Zama's worker). `site` is this site's own copy of a file.",
+      `The logs host (${new URL(LOGS_RPC_97).host}) ${byMixnet.has(new URL(LOGS_RPC_97).host) ? "was asked by the app in this visit." : "was not asked by the app in this visit: it asks it only when the first node refuses a block. Section 4 times it with requests the test makes through the page."}`, "", "| Host | Way | Requests | What |", "|---|---|---:|---|", ...[...byHost].map(([k, v]) => `| ${k} | ${v.n} | ${[...v.what].join(", ")} |`),
+      "", `Hosts the browser itself contacted after the reload into private mode: ${[...hosts].filter(([h]) => !/shields/.test(h)).map(([h, n]) => `${h} (${n})`).join(", ")}; WebSocket: ${[...new Set(sockets)].join(", ")}`,
+      "", "## 2. Address seen by api.ipify.org", "", "| Way | Address |", "|---|---|", "| Direct | ours, not recorded |", `| Mixnet | ${through} |`, "", `PASS: they differ, and Nym's directory lists ${through} as exit node ${exit!.node_id}, ${exit!.description.host_information.hostname}.`,
       "", "## 3. Ways around it", "", "| Tried in the page | Result |", "|---|---|", ...Object.entries(tried).map(([k, v]) => `| ${k} | ${v} |`), "", "PASS: none went out.",
       "", `## 4. Time, median of ${N}, first request to each host left out`, "", "| Request | Mixnet | Direct |", "|---|---:|---:|", ...rows, "",
     ].join("\n");
+    expect(report.includes(direct), "our own address stays out of the report").toBe(false);
     mkdirSync("../test-results", { recursive: true });
     writeFileSync("../test-results/routing-report.md", report);
     console.log(report);

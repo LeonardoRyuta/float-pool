@@ -25,7 +25,7 @@ It protects network-level metadata only. It does not make Float or its users pri
 |---|---|---|
 | Reads of the pool, balances, blocks, receipts | `bsc-testnet-dataseed.bnbchain.org`; on failure the next node in the list | mixnet |
 | Broadcast of a signed transaction (`eth_sendRawTransaction`) | same | mixnet |
-| Event logs | `bsc-prebsc-dataseed.bnbchain.org` | mixnet |
+| Event logs. The web app asks for them only when the first node refuses a block | `bsc-prebsc-dataseed.bnbchain.org` | mixnet |
 | Upload of an encrypted amount with its proof (`/v2/input-proof`) | `relayer.testnet.zama.org` | mixnet |
 | Opening a balance (`/v2/user-decrypt`) and polling for it | same | mixnet |
 | Opening a round's net (`/v2/public-decrypt`), key list (`/v2/keyurl`) | same | mixnet |
@@ -63,24 +63,35 @@ Limits of these stops:
 4. In the console, `await fetch("https://api.ipify.org").then(r => r.text())` gives the address other servers see. Compare it with the one in an ordinary tab.
 5. In the page, open "What this hides, what it does not, and where this page's requests went" for the count per host.
 
-The same as a test, on BSC testnet, read only, without a wallet of ours. It writes the tables of sections 4 to 6 to `test-results/routing-report.md`:
+The same as a test, against the public site, read only: it chooses a guest wallet, presses "Show my balance" and writes the flows, the address seen, the ways around it and the times to `test-results/routing-report.md`.
 
 ```bash
-pnpm e2e private-network
+FLOAT_SITE_URL=https://leonardoryuta.github.io/float-pool/ FLOAT_SITE_COMMIT=<commit the site was built from> pnpm e2e private-network --retries=1
 ```
 
-The next three sections are one run of that test on 27 December 2026, against a local server with the built site: [`routing-report-20261227.md`](../evidence/nym/routing-report-20261227.md). Section 6 adds four runs before it.
+Without `FLOAT_SITE_URL` it builds the site and runs against a local server. Leave `FLOAT_KEYS_DIR` unset.
+
+The next three sections are from [`routing-report-20261228-live.md`](../evidence/nym/routing-report-20261228-live.md): 28 December 2026, the public site, built from commit `9e43c6c` (served script `index-BLkU5Af9.js`), Chromium without a window on one desktop computer. **It covers opening the app page with the mode on, choosing a guest wallet and opening its balance.** It does not cover joining, taking back, paying or opening a round's net: no transaction was sent for it. Join, take back and payment over the mixnet are in section 7, on earlier builds.
+
+In the first run of the tests that day this one failed because it saw two gateways: the page's first connection had not worked and it had reloaded for another. The report is from the next run, in which all passed without a retry.
+
+The [report of 27 December](../evidence/nym/routing-report-20261227.md) is older: a local server, no balance opened, only the BSC node in its flows.
+
+| Flow in the page | Way | Requests |
+|---|---|---:|
+| `bsc-testnet-dataseed.bnbchain.org` | mixnet | 39 |
+| `relayer.testnet.zama.org` (`/v2/user-decrypt`) | mixnet | 6 |
+
+The logs host was not asked by the app in this visit. The hosts the browser itself contacted were this site, `validator.nymtech.net` and one WebSocket to a gateway.
 
 ## 4. Address seen from outside
 
 | Way | Address |
 |---|---|
-| Direct | 203.0.113.7 (ours, replaced) |
-| Mixnet | 91.226.227.44 |
+| Direct | ours, not recorded |
+| Mixnet | 185.246.188.217 |
 
-PASS: they differ, and Nym's directory lists 91.226.227.44 as exit node 3268, node-10.privacymeow.fyi.
-
-The page asked the echo service api.ipify.org through the tunnel, the test asked it directly. The direct address is replaced by an example here. The test looks the other one up in Nym's directory and fails if no exit node has it.
+PASS: they differ, and Nym's directory lists 185.246.188.217 as exit node 3128, nym-exit.nl-17.silentriver.foo. The page asked the echo service api.ipify.org through the tunnel, the test asked it directly. The test looks the address up in Nym's directory and fails if no exit node has it.
 
 ## 5. Ways around it, tried in the page
 
@@ -97,18 +108,20 @@ The page asked the echo service api.ipify.org through the tunnel, the test asked
 
 PASS: none went out.
 
-"Blocked by the browser" is the Content-Security-Policy, "refused by the page" our code. The test also counts every host the browser contacted, workers included, while this went on: localhost:4391 (1), validator.nymtech.net (7); WebSocket: nym-exit.nl-1.silentriver.foo:9001. A second test cuts off Nym's directory: the page then sends nothing to anybody else and asks before it goes back to a direct connection. A third switches the mode off in one tab while another reloads by itself. A fourth runs two private tabs at once.
+"Blocked by the browser" is the Content-Security-Policy, "refused by the page" our code. The test also counts every host the browser contacted, workers included, while this went on. A second test cuts off Nym's directory: the page then sends nothing to anybody else and asks before it goes back to a direct connection. A third switches the mode off in one tab while another reloads by itself. A fourth runs two private tabs at once.
 
 ## 6. Time per request
 
-| Request | Mixnet, median of 7 in each of five visits | Direct |
-|---|---:|---:|
-| Read of the pool (`eth_call`) | 616, 738, 1009, 690, 749 ms | 116 to 122 ms |
-| Fee price (`eth_gasPrice`) | 618, 665, 739, 694, 835 ms | 119 to 123 ms |
-| Zama relayer, key list (`GET /v2/keyurl`) | 724, 862, 698, 880, 638 ms | 83 to 106 ms |
-| Logs host (`eth_blockNumber`) | 718, 894, 773, 789, 817 ms | 234 to 235 ms |
+Median of 7 requests in one visit, the first request to each host left out. The times were taken by the test, which sends these four itself, through the page and directly from the same computer.
 
-The first request to a host is left out: it opens a connection inside the tunnel and takes several seconds.
+| Request | Mixnet, 28 December | Direct, 28 December | Mixnet, 27 December (older report) | Direct, 27 December |
+|---|---:|---:|---:|---:|
+| Read of the pool (`eth_call`) | 1422 ms | 120 ms | 749 ms | 122 ms |
+| Fee price (`eth_gasPrice`) | 748 ms | 118 ms | 835 ms | 119 ms |
+| Zama relayer, key list (`GET /v2/keyurl`) | 638 ms | 81 ms | 638 ms | 92 ms |
+| Logs host (`eth_blockNumber`) | 775 ms | 234 ms | 817 ms | 235 ms |
+
+The first request to a host opens a connection inside the tunnel and takes several seconds.
 
 ## 7. Real transactions through the mixnet
 
