@@ -72,7 +72,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 
 /* app */
 .app { display: grid; grid-template-columns: minmax(0, 1fr) var(--out); align-items: start; }
-.you { display: grid; gap: 16px; padding: 20px 40px 40px; max-width: 1240px; grid-template-columns: minmax(0, 1fr); }
+.you { display: grid; gap: 14px; padding: 18px 40px 20px; max-width: 1240px; grid-template-columns: minmax(0, 1fr); }
 .you > h1 { font-size: 30px; }
 .outsider { background: var(--outside); color: var(--outside-ink); align-self: stretch; }
 /* Shorter than the left column, so it stays beside whatever you do there. */
@@ -122,7 +122,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: 
 .balance-row .balance-line { display: contents; }
 .balance-row .balance-line .button { padding: 9px 20px; }
 .balance-row > :not(h2, .balance-line) { flex-basis: 100%; }
-.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; display: grid; gap: 14px; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px 24px; display: grid; gap: 14px; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
 .state { border: 2px solid currentColor; border-radius: 4px; padding: 0 8px; font-weight: 700; font-size: 15px; }
 .state-open { color: var(--seal); } .state-closed { color: var(--warn); } .state-settled { color: var(--earn); }
