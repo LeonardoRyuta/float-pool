@@ -7,7 +7,7 @@
 // FLOAT_SHOW_DIRECT=1 puts our own address, masked, beside the exit's. A real run on chain 97 writes its report and the
 // list it is counted from to evidence/nym/; a dry run, a run that sent nothing and the mock chain write to out/nym-send/.
 // The mock chain (VITE_FLOAT_CHAIN=local) has no mixnet: there it tries out the steps, not the route.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -103,6 +103,29 @@ test.describe("private send", () => {
     expect(fails({ pages: [{ wallet: "Guest 1", flows: [{ via: "direct", host: "node" }] }] })).toContain("did not go through the mixnet");
     expect(fails({ requests: [...good.requests, { url: "wss://node.example/" }] })).toContain("somebody else: node.example:443");
     expect(fails({ requests: [...good.requests, { url: "https://node.example/" }] })).toContain("somebody else: node.example");
+  });
+
+  // The rules above are no use unless the run asks them. This starts the file again with other variables and reads what it did.
+  test("the run uses the guards: a dry run wins, the commit is checked, the route's verdict fails it", async ({}, info) => {
+    test.skip(!LOCAL, "needs the mock chain's set-up");
+    test.setTimeout(240_000);
+    const again = (title: string, env: Record<string, string>) =>
+      new Promise<string>((done) =>
+        execFile(
+          process.execPath,
+          [join(ROOT, "e2e/node_modules/@playwright/test/cli.js"), "test", "private-send", "-g", title, "--reporter=list", "--output", mkdtempSync(join(tmpdir(), "float-again-"))],
+          // FLOAT_SITE_URL: the page that is already served, so that the second run builds and starts none.
+          { cwd: join(ROOT, "e2e"), timeout: 90_000, env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
+          (_error, stdout, stderr) => done(stdout + stderr),
+        ));
+    // Only a real run has this test: with both flags set it has to be skipped, not run.
+    expect(await again("with an empty wallet", { FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "1" })).toMatch(/1 skipped/);
+    // As a chain-97 run against a page that is not the public site: it must end at the commit check, before any browser.
+    expect(await again("pay, join", { VITE_FLOAT_CHAIN: "", FLOAT_NYM_DRY: "1", FLOAT_SITE_COMMIT: "abcdef0" })).toContain("The commit of the site could not be confirmed");
+    // A private run cannot be had without the mixnet, so for the route's verdict the source is read.
+    const source = readFileSync(join(ROOT, "e2e/specs/private-send.spec.ts"), "utf8").replace(/\r/g, "");
+    expect(source).toMatch(/^ {6}unshown = routeProblems\(/m);
+    expect(source).toMatch(/^ {2}expect\(unshown, "[^"]*"\)\.toEqual\(\[\]\);$/m);
   });
 
   test("no report holds a whole address of ours", () => {
