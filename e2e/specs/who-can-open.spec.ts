@@ -14,7 +14,7 @@ const row = (page: Page, name: string | RegExp) => page.getByTestId("who-row").f
 const said = (page: Page, name: string | RegExp) => row(page, name).getByTestId("who-answer");
 const everyAnswer = (page: Page) => page.getByTestId("who-panel").locator("table").getByTestId("who-answer").allTextContents();
 
-const MEANING = "A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with.";
+const MEANING = "A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.";
 
 /** Home, two clicks. */
 async function openPanel(page: Page, path = "/#/") {

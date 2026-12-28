@@ -162,7 +162,7 @@ function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment;
           </tbody>
         </table>
         <Missing access={access} />
-        {data && <p className="hint" data-testid="who-meaning">A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with.</p>}
+        {data && <p className="hint" data-testid="who-meaning">A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.</p>}
         {data && (
           <p className="hint" data-testid="who-read">
             Read from the chain at {clock(data.at)}, block {data.block}. Contract asked: <Address of={data.acl} />. The amount's handle: <code title={handle}>{short(handle)}</code>.
