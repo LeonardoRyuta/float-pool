@@ -1966,59 +1966,6 @@ Where this differs from the package:
 Fixed on the way, in `ExplorerCard.tsx`: the card was emptied for a moment when the names of the guest wallets loaded after it, which closed the panel.
 
 **P2 from QA 0 (R2), "Finish" while Zama is silent keeps Rescue disabled: found by reading the code, not fixed, not W4's files.** `finishRound` (`features/round/finish.ts`) waits in `firstOf(decryptNet, …)`, which ends early only when the round is settled, not when Rescue opens. Meanwhile `next.tsx` has `disabled={!!task}`. The tries stop after `PATIENCE_MS` (3 min, `session.ts`), repeated once or so by `decryptNet` in core (3 min), so usually it frees itself after some minutes; but one request that is never answered has no limit of its own, and then only a reload helps. Suggested fix, about 30 minutes with a test: let the watcher in `firstOf` also resolve to null when `rescueOpen` is true; `finishRound` then goes on to its Rescue part by itself.
-## W7: guest's first screen (28 December 2026, branch `w7` from 4602ea8, not merged)
-
-Layout of `/app` only. No change to `status.ts`, docs/STATES.md or `Home.tsx`; every test id is kept.
-
-- **Three steps in one row.** On a phone only the current one, "Step 2 of 3", with its name. Without a wallet a phone still lists all three.
-- **The guest warning is one line**, and the only new sentence: "Anyone can open and spend this. Never send real funds." The tag beside the address still says "shared guest wallet, not private"; that we hand out the key is said in the wallet chooser and in the round's panel.
-- **The sealed balance is one row** with "Show my balance", above the tabs for every wallet. Opened, or for somebody who was paid, the card is as before.
-- **The "Next" box**: headline and button in one line, the whole sentence of `status.ts` under them, on the page. Scrolled away, only headline and button stay at the top. While a field is where they would be, they are not there. If the button is pressed from further down and fails, the page scrolls to the box, where the reason is.
-
-**Two choices.** The button stands before the headline in the page's code and after it on screen, so that a screen reader (and the existing tests) meets headline and sentence as one text. The strip is placed by a script (`Strip` in `next.tsx`), because a sticky box cannot leave its sentence behind or give way to a field.
-
-### Measured, top and bottom in px, nothing scrolled
-
-Live chain, read only, Guest 1 (not in round 47) and Guest 3 (in it, with the long "Do not wait for it" sentence). On the phone the button "What an outsider sees" begins at 780. "Before" is the live site.
-
-| Window | Guest | Sealed | Show my balance | Next action's button |
-|---|---|---|---|---|
-| 1366x768 | not in the round | 313 to 345 | 308 to 351 | Add to the pool 628 to 685 |
-| 1366x768 | in the round | 488 to 520 (before 1058) | 483 to 526 (before 1075) | Finish this round 307 to 350 (before 518) |
-| 390x844 | not in the round | 339 to 365 (before 1040) | 374 to 417 (before 1146) | Add to the pool 710 to 758 (before 891) |
-| 390x844 | in the round | 626 to 653 (before 1464) | 661 to 705 (before 1570) | Finish this round 341 to 382 (before 899) |
-
-The strip is 64 px high at 1366 and 61 at 390, and overlaps no field at any scroll position (steps of 15 px, all three forms). `?capture=1` at 1920x1080: nothing in the face-cam box with no wallet, Guest 1 or Guest 3.
-
-Pictures (not in the repo): `D:/hack-scratch/bnb/build/w7-out/shots/`, `new-*` and `old-*` for the same wallets and windows, `w7-*` from the local chain.
-
-### Checks
-
-| Command | Result |
-|---|---|
-| core tests, after rebasing on W2 and W3 | 55 passed |
-| `pnpm test`; scripts, keeper tests (before the rebase) | 34; 39, 24 passed |
-| `pnpm build`, check-dist, check:commits, typecheck of root, web, e2e (after the rebase) | OK |
-| `VITE_FLOAT_CHAIN=local pnpm e2e` on a fresh local chain, before the rebase | 100 passed, 96 skipped, 0 failed |
-| the same on another fresh local chain, after the rebase | 99 passed, 102 skipped, **1 failed**: `actions` "slow state" read 119 s of block time where it wants at least 120. W4 does not touch that path; the page counts by its own clock and the test by the last block |
-| `VITE_FLOAT_CHAIN=local pnpm e2e actions who-can-open`, after it, same chain | 13 passed, that test included. The full suite was not repeated a third time |
-| `pnpm e2e who-can-open private-network shell clarity truth replay ux` on chain 97, read only, before the rebase | 112 passed, 36 skipped, 0 failed |
-| `pnpm e2e private-network who-can-open` on chain 97, after it, real mixnet included | 17 passed, 2 skipped, 0 failed |
-
-At 1920 x 1080 with `?capture=1` the card and its panel stay below y = 300, also when scrolled. No sideways scroll at 1366 and 390 px.
-
-Not done here: the look at the deployed site (it needs the merge), golden path x3. Part of the runs overlapped with other agents' suites on other ports. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
-
-### W4 after QA (28 December 2026)
-
-| Finding | Status | Now |
-|---|---|---|
-| W4-1 (P1) "yes" for the contract under "Who may open it" | FIXED | The caption asks only what the chain answers: "Who is on Zama's access list for this amount". The contract that holds the amount says "on the list", not green, also when its address is typed. Under the table: "A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with." QA's "computes only" was not used: a contract on the list can also let others read. A payer or payee that is a contract still says "yes" (it is on the list); the page does not read whether an address is a contract, so the sentence covers it. Tested with a payment to a contract on the mock chain |
-| W4-2 (P2) "no" from a node behind the payment | FIXED | `readAccessList` takes the payment's block and throws `NodeBehind` for an earlier one. After the retries: "not read yet" in every row, "The node answered from block …, before this payment's block …. Ask again" |
-| W4-3 (P2) docs/PRIVACY.md | FIXED | Both sentences |
-| W4-4 (P2) the report's "Covered here" | FIXED in the generator, `private-network.spec.ts`: "..., and the access list of one recorded payment read." The published report in `evidence/nym/` is unchanged: its run did not read the list. Its request counts are therefore not comparable with later ones |
-
-Checks: `pnpm test` 34, core 55, scripts 39, keeper 24 passed; `pnpm e2e who-can-open` on chain 97, read only, 8 passed, 2 skipped; `VITE_FLOAT_CHAIN=local pnpm e2e who-can-open golden-path` on a fresh local chain 12 passed, 8 skipped; build and check-dist OK. Not repeated: the full suite, and `private-network` on the real mixnet (only the text of its report changed). No transaction on any public chain.
 ## W5: README (28 December 2026, branch `w5` from 4602ea8, not merged)
 
 Status: done, except that nobody has run `docs/OPERATIONS.md` from a fresh clone.
@@ -2153,3 +2100,73 @@ New tests in `ux.spec.ts`: the first screen at both sizes for a guest in and not
 **Known limit.** The positions hold while no notice stands above. "You could not finish a round here right now" and "out of test BNB" come first on the page, as before, and push the rest down, on a phone below the first screen. After round 47 is finished and until the keeper runs, the first of them is there.
 
 Not done here: the full suite, golden path x3, the blind before/after, the look at the deployed site. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
+
+## W7: guest's first screen (28 December 2026, branch `w7` from 4602ea8, not merged)
+
+Layout of `/app` only. No change to `status.ts`, docs/STATES.md or `Home.tsx`; every test id is kept.
+
+- **Three steps in one row.** On a phone only the current one, "Step 2 of 3", with its name. Without a wallet a phone still lists all three.
+- **The guest warning is one line**, and the only new sentence: "Anyone can open and spend this. Never send real funds." The tag beside the address still says "shared guest wallet, not private"; that we hand out the key is said in the wallet chooser and in the round's panel.
+- **The sealed balance is one row** with "Show my balance", above the tabs for every wallet. Opened, or for somebody who was paid, the card is as before.
+- **The "Next" box**: headline and button in one line, the whole sentence of `status.ts` under them, on the page. Scrolled away, only headline and button stay at the top. While a field is where they would be, they are not there. If the button is pressed from further down and fails, the page scrolls to the box, where the reason is.
+
+**Two choices.** The button stands before the headline in the page's code and after it on screen, so that a screen reader (and the existing tests) meets headline and sentence as one text. The strip is placed by a script (`Strip` in `next.tsx`), because a sticky box cannot leave its sentence behind or give way to a field.
+
+### Measured, top and bottom in px, nothing scrolled
+
+Live chain, read only, Guest 1 (not in round 47) and Guest 3 (in it, with the long "Do not wait for it" sentence). On the phone the button "What an outsider sees" begins at 780. "Before" is the live site.
+
+| Window | Guest | Sealed | Show my balance | Next action's button |
+|---|---|---|---|---|
+| 1366x768 | not in the round | 313 to 345 | 308 to 351 | Add to the pool 628 to 685 |
+| 1366x768 | in the round | 488 to 520 (before 1058) | 483 to 526 (before 1075) | Finish this round 307 to 350 (before 518) |
+| 390x844 | not in the round | 339 to 365 (before 1040) | 374 to 417 (before 1146) | Add to the pool 710 to 758 (before 891) |
+| 390x844 | in the round | 626 to 653 (before 1464) | 661 to 705 (before 1570) | Finish this round 341 to 382 (before 899) |
+
+The strip is 64 px high at 1366 and 61 at 390, and overlaps no field at any scroll position (steps of 15 px, all three forms). `?capture=1` at 1920x1080: nothing in the face-cam box with no wallet, Guest 1 or Guest 3.
+
+Pictures (not in the repo): `D:/hack-scratch/bnb/build/w7-out/shots/`, `new-*` and `old-*` for the same wallets and windows, `w7-*` from the local chain.
+
+### Checks
+
+| Command | Result |
+|---|---|
+| core tests, after rebasing on W2 and W3 | 55 passed |
+| `pnpm test`; scripts, keeper tests (before the rebase) | 34; 39, 24 passed |
+| `pnpm build`, check-dist, check:commits, typecheck of root, web, e2e (after the rebase) | OK |
+| `VITE_FLOAT_CHAIN=local pnpm e2e` on a fresh local chain, before the rebase | 100 passed, 96 skipped, 0 failed |
+| the same on another fresh local chain, after the rebase | 99 passed, 102 skipped, **1 failed**: `actions` "slow state" read 119 s of block time where it wants at least 120. W4 does not touch that path; the page counts by its own clock and the test by the last block |
+| `VITE_FLOAT_CHAIN=local pnpm e2e actions who-can-open`, after it, same chain | 13 passed, that test included. The full suite was not repeated a third time |
+| `pnpm e2e who-can-open private-network shell clarity truth replay ux` on chain 97, read only, before the rebase | 112 passed, 36 skipped, 0 failed |
+| `pnpm e2e private-network who-can-open` on chain 97, after it, real mixnet included | 17 passed, 2 skipped, 0 failed |
+
+At 1920 x 1080 with `?capture=1` the card and its panel stay below y = 300, also when scrolled. No sideways scroll at 1366 and 390 px.
+
+Not done here: the look at the deployed site (it needs the merge), golden path x3. Part of the runs overlapped with other agents' suites on other ports. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
+
+### W4 after QA (28 December 2026)
+
+| Finding | Status | Now |
+|---|---|---|
+| W4-1 (P1) "yes" for the contract under "Who may open it" | FIXED | The caption asks only what the chain answers: "Who is on Zama's access list for this amount". The contract that holds the amount says "on the list", not green, also when its address is typed. Under the table: "A wallet on the list can open the amount with its key. A contract on the list can compute with it, but has no key to open it with." QA's "computes only" was not used: a contract on the list can also let others read. A payer or payee that is a contract still says "yes" (it is on the list); the page does not read whether an address is a contract, so the sentence covers it. Tested with a payment to a contract on the mock chain |
+| W4-2 (P2) "no" from a node behind the payment | FIXED | `readAccessList` takes the payment's block and throws `NodeBehind` for an earlier one. After the retries: "not read yet" in every row, "The node answered from block …, before this payment's block …. Ask again" |
+| W4-3 (P2) docs/PRIVACY.md | FIXED | Both sentences |
+| W4-4 (P2) the report's "Covered here" | FIXED in the generator, `private-network.spec.ts`: "..., and the access list of one recorded payment read." The published report in `evidence/nym/` is unchanged: its run did not read the list. Its request counts are therefore not comparable with later ones |
+
+Checks: `pnpm test` 34, core 55, scripts 39, keeper 24 passed; `pnpm e2e who-can-open` on chain 97, read only, 8 passed, 2 skipped; `VITE_FLOAT_CHAIN=local pnpm e2e who-can-open golden-path` on a fresh local chain 12 passed, 8 skipped; build and check-dist OK. Not repeated: the full suite, and `private-network` on the real mixnet (only the text of its report changed). No transaction on any public chain.
+
+### W7, second round: rebased on 4b64064
+
+- **"Who can open this?"** (QA's W4-5): "A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with." QA proposed "can have Zama's key network open"; "can ask" promises no answer. README.md does not quote it.
+- **A notice on a phone.** The two notices above everything keep all their words and take less room (16 px text, less padding). At 390x844, above the button at 780: with "You could not finish a round here right now", its main button "Watch a real round (no wallet)" is at 239 to 288 and "Show my balance" at 715 to 759 (787 to 830 before); with "out of test BNB", "Show my balance" is at 666 to 709. **"Add to the pool" stays below the first screen in both** (1076, 1002): that would need the warning folded away, which was not done. Measured on chain 97 with the answers for round 47's members, or for the balances of our wallets, replaced in the browser.
+- **The test "after joining, the next step is in view"** failed once: it looked in the same frame as it scrolled, and the strip follows the scroll event one frame later. The test now allows for that; five runs in a row pass.
+
+| Command | Result |
+|---|---|
+| `VITE_FLOAT_CHAIN=local pnpm e2e ux actions golden-path who-can-open shell.spec` | 51 passed, 8 skipped, 1 failed (the test above; corrected) |
+| `VITE_FLOAT_CHAIN=local pnpm e2e ux -g "after.joining\|strip\|stays.at" --repeat-each 5` | 20 passed |
+| `pnpm walkthrough` | 8 passed |
+| `pnpm e2e who-can-open`, chain 97, read only | 8 passed, 2 skipped |
+| core, scripts, keeper tests; typecheck of root, web, e2e, test; `check:commits` | 55, 39, 24; ok; OK |
+
+Pictures for a blind comparison, Guest 1 on the same state of chain 97: `D:/hack-scratch/bnb/build/w7-out/blind/{main,w7}-{1366,390}.png`.
