@@ -109,6 +109,34 @@ Per visitor round, from the transactions counted in the keeper test (`KEEPER_ROU
 
 Before, both house wallets joined and nobody was paid: 5,972,000 a round. The change adds 474,000 gas, 0.000047 test BNB, a round and about 0.00095 at twenty rounds a day. The daily cap of 0.02 is enough for about 30 rounds; after that the keeper stops with an error rather than spend more. Making another 1,000 private for a house wallet, about every thirteenth join, is not in the table.
 
+## Visitor capacity
+
+How many guest visits one day allows, and what stops the next one: `pnpm health` prints it and exits 1 below 20. The arithmetic is [`keeper/capacity.ts`](../keeper/capacity.ts). A visit here is a join, a payment, a leave and a cash-out, so two rounds of three members. Gas is from [`scripts/lib/gas.ts`](../scripts/lib/gas.ts), priced below at 0.1 gwei; these are sums, not receipts.
+
+| Paid by | What | Gas | Test BNB |
+|---|---|---:|---:|
+| Guest wallet (g) | join 1,224,000, pay 653,000, leave 1,045,000, cash out 582,000 + 550,000 | 4,054,000 | 0.000405 |
+| House wallets (h) | two rounds of one join and one leave, 2 x 2,269,000; the demo payment and the guest's pool balance, 2 x 653,000 | 5,844,000 | 0.000584 |
+| Keeper (k) | two rounds of close, settle, three claims, 2 x 3,524,000; two transfers, 42,000; one wrap, 407,000 | 7,497,000 | 0.000750 |
+| **One visit** | | **17,395,000** | **0.00174** |
+
+K, H and G are what the keeper, both house wallets and the three guest wallets hold; C is `KEEPER_TOPUP_DAILY_CAP`, never more than 0.02; R = 0.00176 is what the keeper keeps back for its own gas (four rounds with a quarter to spare). For n visits the keeper has to hand the house max(0, n x h - H) and the guests max(0, n x g - G). Each limit is the largest n that satisfies it, and the lowest limit is the answer:
+
+| Limit | Condition | 28 December: K 0.0093, H 0.0051, G 0.0018, C 0.005 | Filled: K 0.04, same H and G, C 0.02 |
+|---|---|---:|---:|
+| Test BNB | n x k + house + guests <= K - R | **7** | 25 |
+| Daily cap | house + guests <= C | 12 | 27 |
+| Guests' half of the cap | guests <= C / 2 | 10 | 28 |
+| Most to guests in a day, 0.01 | guests <= 0.01 | 28 | 28 |
+| Pool balances given to guests, `GUEST_POOL_DAILY` | n <= 24, one each visit | 24 | **24** |
+| Private dollars given to guests, `GUEST_PRIVATE_DAILY` | n <= 12 x 2: one refill lasts two joins of 100 U | 24 | 24 |
+
+`GUEST_POOL_DAILY` was 10, which held the day under 20 whatever the test BNB: a guest who leaves with everything has an empty pool balance for the next one. It is 24 now.
+
+For 20 visits with C at 0.02 and H and G as on 28 December, the keeper needs 0.030. With empty house and guest wallets it needs about 0.037; 0.04 covers both.
+
+What this leaves out: it is one day, as if nothing of that day's limits had been used (what the hosted keeper has spent today is in its own state file, which `pnpm health` cannot read); the test BNB does not come back the next day; each pot is counted as one, so a little can be stranded in a single wallet; a house wallet makes another 1,000 U private about every thirteenth join, which is not counted; and a visitor who joins with more than 100 U or a gas price above 0.1 gwei uses the limits up sooner (the gas price is read live).
+
 ## Waiting times
 
 The browser tests write what they measure, failures included, to `evidence/timings.md` when they run against the deployed site. Runs on the mock chain go to `out/local-mock/timings.md`, which is not in the repository: a mock says nothing about Zama's or the testnet's real speed. [`evidence/timings.md`](../evidence/timings.md) holds the times of the first recorded round, measured in Node on the team's machine: the net was decrypted 11.1 s after `close`, and reading an own balance took 6.1 s (median). It is one round, not a statistic. The second half of that file is from the browser on BSC testnet, 2026-12-26: closed to settled 19.0 s (median of 8 rounds, worst 23.0 s), encrypting an amount 15.8 s (median of 10), Show my balance 14.7 s (median of 15), a cash-out 33.0 s (median of 4). All on one day and one machine.
