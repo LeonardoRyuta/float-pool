@@ -2077,3 +2077,25 @@ The rebase had left the W5 line twice in `AI_USAGE.md`; the older one is removed
 |---|---|---|
 | 52302978413, the new check without the fix (1f84f31) | 27, 53, 53 px | `e2e` failed on it, 1 failed, 100 passed |
 | 52303159910, with the fix and the sentences (6f04c05) | 27, 27, 27 px | all four jobs passed; e2e 101 passed, 103 skipped |
+## W6: outside round, ready to publish (28 December 2026, branch `w6` from 4602ea8)
+
+Built the part that needs no testers. No run file of outsiders is committed: the invented one lives in the test harness only.
+
+- A wallet may be `ours: false`: no label of ours (`castFromRuns` skips it), no `disclosedByUs` allowed for it, and the rule that wraps are all the same amount is for our wallets only.
+- `tsx scripts/record-independent.ts <round> [--dry-run]` writes `evidence/runs/independent-01.json` from the pool's events and the members' test-dollar transfers. Members are "Member 1", "Member 2" and so on. No amount.
+- Home: one line, only while `independent-01.json` is there and every member of its round is not ours. It also keeps the top bar from calling everything on the page ours. Replay: the run is in the main list and says "The members are people we asked. We sent them test BNB. We do not know their amounts."
+- `/replay` intro now reads "Three steps, each a transaction that a wallet of ours sent on BSC testnet." (no test quoted the old one).
+- Session sheet: HQ `improve/cycle-1/session.md`.
+
+| Acceptance now | Command | Output |
+|---|---|---|
+| With an invented file: line and replay, no "ours" label, no amounts; without a file, neither | `FLOAT_PREVIEW_PORT=4196 pnpm --filter ./e2e exec playwright test independent replay.spec clarity shell.spec` (chain 97, read only) | `13 skipped, 102 passed (3.1m)`; the 4 of `independent.spec` among them |
+| the same on the local mock build (what CI builds) | `VITE_FLOAT_CHAIN=local ... playwright test independent` (node requests dropped, no chain started) | `4 passed` |
+| The recorder refuses round 46 | `tsx scripts/record-independent.ts 46` | `REFUSED: round 46 has 3 of our own wallets in it: House 1 (0x1f79...), House 2 (0x8678...), Guest 1 (0x4dA9...). Nothing written.` exit 1 |
+| All 29 runs still pass | `pnpm verify:run <file> --observer`, each file of `evidence/runs/` | 29 of 29 `exit 0`, each `ok` |
+| The recorder's writing path | a temporary copy that forgets the members are ours, on round 46, written outside the repo, then removed; `verify:run` on the result | 8 steps written; `8 of 8 transactions re-checked`, `independent-01: ok` |
+| Unit tests | `pnpm compile`; `pnpm --filter @float/core test`; `node --import tsx --test keeper/test/keeper.test.ts scripts/test/{film,observer,seats,status,waiting}.test.ts`; `tsc --noEmit` for root, web, e2e | 55 of 55; 52 of 52; no errors (`scripts/test/{stage,safety}` not run here: they start a chain) |
+
+**Left for others.** Once the file exists, two sentences stop being true, and neither file is in this package: README "All wallets in them are ours", and the limits page "Every wallet with a name on this site is ours" (`components/LimitsPanel.tsx`; the testers show as "Member 1" and so on). Both are noted in the session sheet. The recorder cannot tell a tester from a stranger who joined the same round: the sheet has the list of funded addresses compared first. No script sends test BNB to an address that is not in `evidence/wallets.json`.
+
+Not run: the full browser suite, golden path x3, a look at the deployed site. No transaction on any chain; round 47 is untouched.
