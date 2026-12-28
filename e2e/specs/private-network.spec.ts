@@ -233,6 +233,44 @@ test.describe("private network", () => {
     expect(rpcs(b.hosts)).toEqual([]);
   });
 
+  test("after it is turned off, Back does not turn it on again or bring the memory back; a typed address does", async ({ page: a, context }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    await context.route(`https://${DIRECTORY}/**`, () => {}); // nobody answers: private tabs stay "connecting"
+    const remembered = (p: Page) => p.evaluate(() => localStorage.getItem("float.route"));
+    const direct = async (p: Page) => {
+      await expect(p.getByTestId("live-rate").or(p.getByTestId("live-numbers")).first()).toBeVisible();
+      await expect(strip(p)).toHaveCount(0);
+      expect(new URL(p.url()).search).toBe("");
+      expect(await remembered(p)).toBeNull();
+    };
+    await a.goto("/#/app");
+    await a.goto("/?route=nym#/");
+    await expect(strip(a)).toBeVisible();
+    await a.evaluate(() => void (location.hash = "#/app"));
+    await a.getByTestId("network-details").locator("summary").click();
+    await a.getByTestId("network-off").click();
+    await a.getByTestId("network-direct").click();
+    await direct(a);
+    await a.goBack(); // this entry was private
+    await direct(a);
+    await a.goBack();
+    await direct(a);
+    await a.goForward();
+    await direct(a);
+    const b = await context.newPage();
+    await b.goto("/#/app");
+    await direct(b);
+    // The way "See it as the person you paid" opens a tab from a private one, after another tab turned the mode off.
+    const c = await context.newPage();
+    await c.goto(`/?guest=0x${"1".repeat(40)}&paid=1&route=nym#/app`);
+    await expect(strip(c)).toBeVisible();
+    expect(await remembered(c)).toBeNull();
+    // A typed or clicked address is a choice.
+    await a.goto("/?route=nym#/limits");
+    await expect(strip(a)).toBeVisible();
+    expect(await remembered(a)).toBe("nym");
+  });
+
   test("a private tab stays private whatever another tab, a link or a reload does", async ({ page: a, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     test.setTimeout(240_000);

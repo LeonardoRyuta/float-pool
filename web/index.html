@@ -41,17 +41,29 @@
       // The browser's own memory (localStorage) is only for a new tab, and only ever says "nym". An address that makes this
       // tab private is a choice like the button's, so it is remembered. A tab that was private already remembers nothing
       // anew: its reload must not undo what was chosen in another tab since.
-      const asked = url.searchParams.get("route") === "nym";
+      // Back or Forward in a tab that is direct by now is no choice either: that entry of its history is older. And the link
+      // "See it as the person you paid" (`paid`) carries its own tab's mode on, so it is not a choice for the browser.
+      const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+      const asked = url.searchParams.get("route") === "nym" && !(tab === "direct" && back);
       const on = tab === "nym" || asked || (tab !== "direct" && saved("localStorage") === "nym");
       const route = on ? "nym" : "direct";
       try { sessionStorage.setItem("float.route", route); } catch {}
-      try { if (asked && tab !== "nym") localStorage.setItem("float.route", "nym"); } catch {}
+      try { if (asked && tab !== "nym" && !url.searchParams.has("paid")) localStorage.setItem("float.route", "nym"); } catch {}
       // The address of a private tab says so: a copy of it, or a link opened from it in a new tab, is private too.
       if (on) url.searchParams.set("route", "nym");
       else url.searchParams.delete("route");
       if (url.href !== location.href) history.replaceState(history.state, "", url);
       // Back can bring a page out of the browser's memory as it was, without running this again.
-      addEventListener("pageshow", (e) => { if (e.persisted && (saved("sessionStorage") ?? route) !== route) location.reload(); });
+      addEventListener("pageshow", (e) => {
+        const now = saved("sessionStorage") ?? route;
+        if (!e.persisted || now === route) return;
+        if (now === "direct") { // the reload would read the old address as a new choice
+          url.href = location.href;
+          url.searchParams.delete("route");
+          history.replaceState(history.state, "", url);
+        }
+        location.reload();
+      });
       if (!on) return;
       window.floatRoute = "nym";
       const policy = document.createElement("meta");
