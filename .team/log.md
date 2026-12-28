@@ -2305,3 +2305,16 @@ The real run, on 10 January, after funding and the coordinator's word (PowerShel
 | live site, `pnpm e2e private-network -g "everything goes through"` | 1 passed, direct address not recorded |
 
 Not verified: any real send over the mixnet, `/v2/public-decrypt` over the mixnet, a join by the other two guests on chain 97, the masked row on a live run. `FLOAT_NYM_SEND=1` was never set against chain 97. No transaction on any public chain; round 47 untouched.
+
+### N5 after QA (qa-n5.md: 2 P0, 2 P1, 9 P2), rebased on de82031
+
+| Finding | Status | Test |
+|---|---|---|
+| P0-1 the send flag beat the dry flag | FIXED: any `FLOAT_NYM_DRY` other than empty or 0 wins, and the run says so | "a dry run wins over the send flag"; mock chain with both set: dry report, no transaction |
+| P0-2 a wrong commit was printed as fact | FIXED: the newest `github-pages` deployment must be that commit and have succeeded, and the served page's Last-Modified must fit it; checked before the browser starts and again at the end. Public site only. Also used by `private-network.spec.ts` when a commit is given | "a commit the site was not built from stops the run"; live dry run with 28f214a stopped |
+| P1-1 an empty record passed | FIXED: readable log, site, directory, gateway, a counted request on every page, all `mixnet` or `site`; nothing is sent unless the log is being written | "a route with nothing recorded..."; live dry run with the log switch and the page's hook removed (temporary edit) failed with four reasons |
+| P1-2 sockets were not checked | FIXED: every `ws`/`wss` host must be an entry gateway in Nym's directory | the same test; live dry run passed with its real gateway |
+
+P2 taken: 1 (worded "got a response"), 2 ("none listed by the app", nonce counts), 3 (the site is asked first, so a wrong address fails at once), 4 (block times, block order), 5 (sentence), 7 (`retries: 0`), 8 (wording). Skipped: 6 (netlog size on a long run; it now fails loudly through P1-1), 9 (no change asked). Not done, outside the findings: the round is still read once before the balances are opened.
+
+Commands: `pnpm e2e private-send` without flags 4 passed, 2 skipped; live dry run at de82031 passed; mock chain `FLOAT_NYM_SEND=1` 6 passed; typecheck of e2e OK. Not run against chain 97: real mode. No transaction on any public chain.
