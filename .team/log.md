@@ -2064,3 +2064,16 @@ The judges' table, row "Confidentiality design", now says how to check one payme
 | Words | README words: 2344 in all, 817 before the judges' table, 604 in it, 923 after it |
 
 The rebase had left the W5 line twice in `AI_USAGE.md`; the older one is removed. No browser suite was run after the rebase.
+
+### W5-ci: the red `e2e` job on main (run 52294467147, branch `w5-ci` from 4b64064, not merged)
+
+"The app is about two screens long" measured 2.23 with a wallet; without one it was 1.81, as before. W5's two sentences are not on the page with a funded wallet. What differs is the wallet: each run makes a random one, its whole address stands in the `.signer` line in a proportional font, and a wide address pushes "Public dollars" onto a second line, 26 px. About 6% of 6,000 random addresses were at least as wide as the one of that run.
+
+- `styles.css`: the address is set at 75% width instead of 85%. The limit of 2.2 is as it was.
+- `ux.spec.ts`: checks that line with a narrow address, the one of the failed run and the widest of 6,000.
+- As asked, two sentences are no longer than before W5: "we found no BNB user asking for private yield, and know of no outside Float user." and "Use one of the funded test accounts of the local chain (docs/OPERATIONS.md)." This did not cause the failure.
+
+| CI on Linux, started by hand on this branch | Line's height for the three addresses | Result |
+|---|---|---|
+| 52302978413, the new check without the fix (1f84f31) | 27, 53, 53 px | `e2e` failed on it, 1 failed, 100 passed |
+| 52303159910, with the fix and the sentences (6f04c05) | 27, 27, 27 px | all four jobs passed; e2e 101 passed, 103 skipped |
