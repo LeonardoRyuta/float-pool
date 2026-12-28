@@ -2229,3 +2229,33 @@ No transaction on any public chain. Only this log changed after a503f12.
 | CI by hand on c30ece3, run 52334684910 | success: build, test, sim, e2e (112 passed, 104 skipped) |
 
 No transaction on any public chain. Only this log and `AI_USAGE.md` changed after c30ece3.
+
+## N3: private mode, labels first (28 December 2026, branch `n3` from 28f214a, not merged)
+
+What held the page back, seen in the page's own list of requests: who joined or left waited for the block of each member's transaction (up to 190 KB in one answer), a round's state for the receipt of a redeem, and the small questions travelled in the same request as the one about old rounds (95 KB up, 43 to 50 s).
+
+| Change | Where |
+|---|---|
+| `readMemberKinds`: joined or left in one question. The transaction is looked up when "Receipt" is pressed, private mode only | `packages/core/src/reads.ts`, `queries.ts`, `RoundPanel.tsx` |
+| A redeem's net is shown from the round's own rate, "about", until its receipt is read, private mode only | `readRound(…, { receipt: false })` |
+| The question about old rounds leaves a second later, so that nothing small travels with it | `useOlderRounds` |
+| Rounds before the last three, usual times and redeem receipts are read once the first reads are in, or when "Earlier rounds" is opened | `useRest` |
+| The reading line also waits for how long a round has been ready (QA's Q1: the keeper sentence no longer changes after the line is gone) | `FIRST_READS` |
+| The times in the app are those of the whole app page; "direct HTTPS connections" | `PrivateNetwork.tsx`, `docs/NYM.md` sections 7 and 8 |
+
+**Different from the batch text:** rounds before the last three are also read without opening their fold, at the end. Otherwise "What can be worked out" would leave out wallets that the direct mode lists.
+
+**One line outside the package's files:** `packages/core/src/times.ts` no longer reads the receipts of redeems, which it never used. The result is the same in both modes.
+
+**Measured**, five loads of `#/app` each, builds in turn, no wallet, site served by the same computer, medians: labels 108.7 s before, 43.2 s after; round status 50.6 and 35.7; reading line gone 139.0 and 85.6; everything 141.0 and 117.7. Ranges and conditions in `docs/NYM.md` section 7, raw figures in `evidence/nym/app-loads-20261228.json`. Later than before: the times of recent rounds (median 52.4 s before, 112.0 after). After the measured build only the "Earlier rounds" fold and the text with these times changed.
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, root; `core.test.ts` | OK; 29 passed |
+| `pnpm e2e private-network`, real mixnet, chain 97, read only | 11 passed, 1 skipped (mock build only) |
+| `pnpm e2e golden-path`, fresh local chain | 10 passed |
+| CI by hand on 6e6d22c, run 52356212493 | success: build, test, sim, e2e (105 skipped 112 passed) |
+
+Not checked: the live site with this build, a first visit that also downloads Nym's client, phones, Firefox, Safari. No payment or join was sent through the mixnet with this build. The page's reading line still says "who joined or left" will appear after it has; its text is in `AppPage.tsx`, which is N2's. The README still says "about 23 seconds to the first figures", which is N4's.
+
+No transaction on any public chain. Only this log and `AI_USAGE.md` changed after 6e6d22c.
