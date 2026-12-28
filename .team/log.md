@@ -1783,3 +1783,38 @@ The first full local run did not finish: the computer ran out of memory, the bro
 **Found, not fixed, older than this branch:** `pnpm e2e truth ux visitor` on a fresh local chain, without the specs that normally run before, fails the visitor's "judge path" (no house wallets in the open round within 90 s). Twice here and once on 9d641ef; it passes in the full suite. Cause not looked into.
 
 No transaction on any public chain. Nothing installed beyond the lockfile.
+
+## IMP-0: fix list of improve cycle 1 (28 December 2026, branch `imp0` from 01d87aa)
+
+| Item | Status | What changed | Evidence |
+|---|---|---|---|
+| 0.1 the page never says that the keeper is off | DONE for an open round, **NOT DONE for a closed one** (below) | An open round with enough members, one of them not a house wallet, whose newest `lastActionBlock` is more than 30 minutes old: "Our keeper is not working now: ...". Otherwise the conditional sentence as before. Not on the rescue demo pool, and not while the notice says that the keeper has no test BNB | `status.test.ts`; five new situations in docs/STATES.md; `clarity.spec` "keeper off", with 40 minutes passed on the mock chain; this build against BSC testnet, read only, without a wallet at 1366 px and with a guest wallet at 390 px: "ready for 5 h", newest join of round 47 at 20:49:24 UTC, 5.4 h before |
+| 0.2 private mode shows a thinner page unannounced | DONE | `StillReading` in `AppPage.tsx`: while the connection stands and a first read of this page is missing. Once for each wallet; it does not come back for later reads | `private-network.spec`, stand-in client: there while a read hangs, gone afterwards, never while connecting, never in the default mode |
+| 0.3 Back makes the tab private again | DONE | `index.html`: Back and Forward in a tab that is direct are no choice, and the parameter goes. The same for a page out of the browser's back/forward cache. "See it as the person you paid" (`paid` in the address) writes no memory. docs/NYM.md section 2, item 4 | `private-network.spec`: off, Back twice, Forward, new tab, that link, typed address. The same test fails on the deployed site, which has the old code. The back/forward cache itself is not driven by a test |
+| 0.4 "judge path" needs an earlier spec's keys | DONE | `localKeys()` runs `tools/local-keys.mjs`; the keeper's last output is printed when the test fails | `visitor` alone, twice in a row on a fresh local chain: 2 of 2 both times |
+| 0.5 "so the chain was not asked" | DONE | "so the chain could not be read" | `waiting.test.ts` |
+| 0.6 a failed read promises a later one | DONE | `noAnswer` in `waiting.ts`: "Waiting for the private connection. Try again once it stands." | `waiting.test.ts`; not driven in a browser |
+| 0.7 "Clos / e" on a phone | DONE | The button does not wrap or shrink | `clarity.spec` at 390 px; fails on the deployed site |
+| 0.8 `/replay` at the left edge | DONE | `/replay` and `/limits` centred, not in the recording layout | `clarity.spec` at 1920 px; fails on the deployed site |
+| 0.9 the silence was staged | DONE | Title in `rescue-01.json` and `scripts/scenario.ts`; the link says "Our staged run on this pool" | `pnpm verify:run evidence/runs/rescue-01.json`: ok, 7 of 7 transactions; `clarity.spec` |
+
+**0.1, a closed round: stopped, for the tech lead to decide.** The package wants the same sentence when a closed round has waited for more than 30 minutes. The code contradicts it. When Venus refuses a settlement, a running keeper leaves the round closed until its deadline, an hour after the close (`keeper/finish.ts`, `finishRound`), and with Zama's network silent it cannot settle either. The page cannot see either of the two. "Our keeper is not working" would then be false, just when something else is wrong. Such a round keeps the conditional sentence. Workaround: a sentence that names no cause ("It has waited for 40 min. Do not wait for our keeper"). Scope cut: leave it as it is.
+
+**0.1, an open round: one known exception.** A running keeper also holds a ready round open while Zama's network does not answer it (`closeWhenReady` in `keeper/pass.ts`). If that lasts for more than 30 minutes the sentence is wrong about the cause, though "Do not wait for it" stays right. The package gives these words, so they are used; docs/STATES.md names the exception.
+
+Acceptance 7 cannot hold to the letter: the grep for the old wording also finds this log's earlier entries and two tests that forbid a similar claim. No page, README or script has it.
+
+### Checks
+
+| Command | Result |
+|---|---|
+| `pnpm test` | 34 passed |
+| core, keeper, scripts | 52, 17, 37 passed |
+| `VITE_FLOAT_CHAIN=local pnpm e2e visitor`, twice on a fresh local chain | 2 passed, 2 passed |
+| `VITE_FLOAT_CHAIN=local pnpm e2e` on another fresh local chain | 99 passed, 88 skipped, 0 failed |
+| `pnpm e2e private-network clarity replay shell ux truth` on chain 97, read only, real mixnet included | 104 passed, 35 skipped, 0 failed |
+| `pnpm build`, `node tools/check-dist.mjs`, `pnpm check:commits` | OK |
+| `npx tsx scripts/test/states.ts` | docs/STATES.md written again; `status.test.ts` compares it |
+| typecheck of root, web, e2e, test | OK |
+
+Not done here: the look at the deployed site (it needs the merge) and `pnpm sim` (nothing it covers was changed). No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
