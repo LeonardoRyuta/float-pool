@@ -1910,3 +1910,41 @@ Not run: the local mock chain and everything on it (another builder held port 85
 | `pnpm e2e private-network -g "everything goes through"`, live site, before the rebase | 1 passed, no retry |
 | `node --import tsx --test scripts/test/{film,observer,seats,status,waiting}.test.ts` | 28 passed |
 | `pnpm build`, `node tools/check-dist.mjs`, typecheck of web and e2e, `node tools/nym-count.mjs` | OK; 2,428 and 0, 0 |
+
+## W3: alone beside round, and a way on from the replay (28 December 2026, branch `w3` from 9e43c6c)
+
+| Item | Status | What changed |
+|---|---|---|
+| Alone beside round | DONE | `components/AloneOrRound.tsx`, on home (`why-rounds`) and in part 2 of the replay (`story-why`): one sentence, two cards, whose wallets and which days. The whole paragraph is behind "How", with the link to the contract on home and Ben's 80.00 in the replay |
+| A way on from the replay | DONE | A primary button to `#/app` directly under the third card (`replay-try`) |
+
+**Sentences on screen.** Names, figures and days come from `publicexit-01.json` and `netted-07.json`, nothing is typed in.
+
+- "Venus is public: whoever goes there alone shows their amount. From a round it sees only the difference between everyone's ins and outs."
+- "Eli left alone", 140.00 U, "Anyone can read it.", "See Eli's transaction"
+- "Ben left in a round", sealed, "Venus saw the net, 220.00 U.", "See Ben's transaction"
+- "Recorded on BSC testnet: Eli on 26 December 2026, Ben on 27 December 2026. Both are test wallets of ours."
+- "Now try it with a guest wallet", or "Now try it in the app"
+
+**Two choices that the package does not spell out**
+
+- The button names the guest wallet only while that is true: a guest wallet is published, not all of them are out of test BNB, and the visitor does not already use another wallet. Otherwise it says "Now try it in the app".
+- The cards make no live read, so they look the same when the chain is silent. They say "Recorded", never "now". None of these sentences is about the state of a current round, so `status.ts` and docs/STATES.md are unchanged. The local mock build has no recorded runs and shows the sentence and "How" without cards.
+
+**Left for others.** `/replay` still opens with "Three transactions that wallets of ours sent" (`features/replay/index.tsx`, not in this package). It is true of the three parts, but part 2 now links to two more. The rule `.why` in `styles.css` is no longer used.
+
+### Checks
+
+| Command | Result |
+|---|---|
+| `pnpm verify:run` on `publicexit-01.json` and `netted-07.json` | ok, ok |
+| `pnpm test`; core, keeper, scripts tests | 34; 52, 17, 39 passed |
+| `pnpm build`, check-dist, check:commits, typecheck of root, web, e2e, test | OK |
+| `VITE_FLOAT_CHAIN=local pnpm e2e`, first run on a fresh local chain | 98 passed, 95 skipped, **1 failed**: `visitor` "judge path". The keeper that the test starts was running but had printed nothing, and seated no house within 90 s. Cause not found; W3 touches neither. `visitor` alone straight afterwards: 2 of 2 |
+| the same, second run on another fresh local chain | 99 passed, 95 skipped, 0 failed |
+| `pnpm e2e clarity replay shell.spec ux` on chain 97, read only | 101 passed, 21 skipped, 0 failed |
+| `pnpm e2e private-network -g "while it connects"` on chain 97 | 1 passed |
+
+New tests: both pages at 1366 and 390 px, without a wallet: cards side by side, no sideways scroll, Eli's card opens his transaction with "Venus: 140.00 U withdrawn", Ben's opens his with no amount in it; both cards with every node blocked; the button, its place, the wallet chooser behind it, and its other wording. The face-cam box is clear on home and `/replay` (`shell.spec`); with Eli's card open the card starts at y = 320 on both.
+
+Not done here: the look at the deployed site (it needs the merge), and golden path x3 as a run of its own. No transaction on any public chain; round 47 is untouched. Nothing installed beyond the lockfile.
