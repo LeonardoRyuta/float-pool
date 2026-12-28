@@ -2323,3 +2323,49 @@ Commands: `pnpm e2e private-send` without flags 4 passed, 2 skipped; live dry ru
 
 - `private-send`: new test "the run uses the guards" starts the spec again with other variables. Shown to fail with each of the three wirings reverted (send flag, commit check, final verdict); the verdict one is read from the source, since a private run cannot be had without the mixnet. 5 passed, 2 skipped with all wired; mock chain only, no transaction.
 - `golden-path`: rows of the cast are picked by the whole label (CI run 52381416584 attempt 1: "Cy" also matched an address ending c2cyou). Mock chain: 10 passed.
+
+## N2: a guest starts with a payment (28 December 2026, branch `n2` from ca52e7b, not merged)
+
+| Asked for | Now |
+|---|---|
+| Guest with a pool balance lands on Pay | "Pay someone" is open with another guest wallet and 10 U. Above it: "Paying needs no round. Your pool balance is opened first; if it holds too little, nothing is sent." Without a pool balance it opens on "Add to the pool" |
+| After the payment | The main button is "Who can open this?". It opens that payment's card with the panel open (`&who=1`). Not in capture mode |
+| Three steps | Only for an empty wallet of the visitor's own: "Get test dollars", "Join a round", "Finish the round" |
+| "You could not finish a round here right now" | For a guest with a pool balance: one line (`openNote`) |
+| "Finish this round" at the top | Not for a guest who has sent nothing, also when an earlier visitor left the wallet in the round. The button is on the round's card. A round counts as this visitor's only once this browser has joined or left with that wallet; a payment does not change that |
+| "Add to the pool" for a guest | States the round and, if it can close, that the visitor can finish it (`joinNote` in `status.ts`, section in `docs/STATES.md`) |
+| Order of the rounds | For a new guest the open round with members is above the settled one |
+| Quotes | On home only |
+
+| QA item | Status |
+|---|---|
+| N3-1 reading line | DONE. "Still reading through the mixnet: 41 s. Not here yet: earlier rounds and how long rounds take." It goes a second after the last read is in |
+| N3-2 no keeper sentence before `ready` is read | Was already so after N1; now also a row of `docs/STATES.md`, so every sentence test covers it |
+| P2-2 "Independent members" | DONE: "Members not known to be ours: 0 of 3." |
+| P2-3 one member short | DONE: "One more member and it can close. Once it closes, nobody can take their part back." |
+| P2-1 page length | DONE. A second test: a ready round (two house, one guest) above a settled one, three cases, height still for one second. Limit 2.2 as before |
+
+Page length, 1440x900. Live is BSC testnet as it stood (round 47 ready, 46 settled), read only, three loads each after the change, all the same; one load before.
+
+| Case | Live, main 28f214a | Live, N1 | Live, now | Mock, now |
+|---|---|---|---|---|
+| no wallet | 2.33 | 2.24 | **1.77** | 1.73 |
+| guest who is not in the open round (Guest 1; Guest 2) | 2.45; 2.07 | 2.30; 1.98 | **1.98; 1.98** | 2.05 |
+| guest left in it (Guest 3) | 2.19 | 2.12 | **1.99** | 2.08 |
+
+The mock reads higher because both its rounds have joins only, which takes a longer sentence. The older test: 1.57 without a wallet and 2.12 after a settled round.
+
+Words in view on `/app`, live, against 28f214a: no wallet 910 to 632 (31% fewer), Guest 1 819 to 587 (28%), **Guest 2 722 to 595 (18%) and Guest 3 707 to 590 (17%), short of the 20% asked for a new guest**. For Guest 1 more goes, because the settled round used to be open in full.
+
+Also cut: "Wallets with a name are ours." from the line at the foot (the top bar says it), and the line about the house in a settled round that an earlier visitor sat in.
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, test, root; `pnpm test`, core, keeper, scripts | OK; 34, 65, 24, 42 passed |
+| `pnpm e2e`, fresh local chain on 8771 | 115 passed, 105 skipped |
+| `pnpm e2e golden-path --repeat-each 3`, fresh local chain | 30 passed |
+| `pnpm walkthrough`, fresh local chain | 8 passed |
+| `pnpm e2e private-network who-can-open clarity shell.spec` against chain 97, real mixnet, read only | 76 passed, 1 failed: a new assertion of this package compared a class with a trailing space. Corrected; that test alone then passed |
+| CI by hand on 1549d86, run 52395744852 | success: build, test, sim, e2e |
+
+`?capture=1` at 1920x1080 against BSC testnet: same layout, face-cam box free; it differs from 28f214a by what is listed above. Not checked: a guest's payment on BSC testnet, the deployed site, Firefox, Safari. No transaction on any public chain; round 47 is untouched.

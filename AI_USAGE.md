@@ -62,3 +62,4 @@ Spike and simulation code written by this team's agents since 2026-12-25 (inside
 - N5 after QA: AI-generated `e2e/send-checks.ts` with its tests and the matching changes to `private-send.spec.ts`, `private-network.spec.ts` and `docs/NYM.md`. An AI agent ran them on the mock chain and as dry runs on the live site. No transaction on any public chain. Nothing new installed.
 
 - N5: the wiring test of `private-send` and the exact name locator in `golden-path` were written by AI (Claude).
+- N2 (a guest starts with a payment): AI-generated the changes to `/app` (`AppPage.tsx`, `Rail.tsx`, the forms in `features/actions`, `company.tsx`, `next.tsx`, `status.ts`), the link that opens "Who can open this?", the line about what the mixnet has not delivered yet, `docs/STATES.md` and the tests for them. An AI agent looked at the page against BSC testnet, read only; it sent nothing. It started two CI runs. Nothing new installed beyond the lockfile.
