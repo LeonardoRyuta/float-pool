@@ -246,6 +246,15 @@ test.describe("ux", () => {
     await shot(page, "ux-app-1");
     const after = await screens(page);
     console.log(`      /app at 1440 x 900: ${before.toFixed(2)} screens without a wallet, ${after.toFixed(2)} after a settled round`);
+    // Each run has a random wallet, and a wide address must not push "Public dollars" onto a second line. The second was the
+    // wallet of a run that failed for it, the third is the widest of 6,000.
+    const heights = await page.getByTestId("signer-address").evaluate((e) =>
+      ["0x1111111111111111111111111111111111111111", "0xb7DA8324Ca284784E4d7Da9220BF9744EeEF41C5", "0xA12CDD1BDE629b18E8dB58DF3aD6BDa73C669C98"].map((address) => {
+        e.textContent = address;
+        return e.parentElement!.offsetHeight;
+      }));
+    console.log(`      the wallet's line with a narrow and two wide addresses: ${heights.join(", ")} px`);
+    expect(new Set(heights).size, heights.join(", ")).toBe(1);
     expect(before).toBeLessThanOrEqual(2.2);
     expect(after).toBeLessThanOrEqual(2.2);
   });
