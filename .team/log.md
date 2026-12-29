@@ -2369,3 +2369,22 @@ Also cut: "Wallets with a name are ours." from the line at the foot (the top bar
 | CI by hand on 1549d86, run 52395744852 | success: build, test, sim, e2e |
 
 `?capture=1` at 1920x1080 against BSC testnet: same layout, face-cam box free; it differs from 28f214a by what is listed above. Not checked: a guest's payment on BSC testnet, the deployed site, Firefox, Safari. No transaction on any public chain; round 47 is untouched.
+
+### N2 after QA (29 December 2026, rebased on 3deb3f9; QA passed 3cb046c with 4 P2)
+
+| Finding | Status | Now |
+|---|---|---|
+| P2-1 "Who can open this?" hidden after paying | FIXED | It is scrolled into view once per payment, clear of the bar on a phone. Mock chain, outside the round and left in it: y 716 to 764 of 780 at 390x844, 694 to 752 of 768 at 1366x768. Without the scroll the new check in `ux.spec.ts` ("a guest's sealed balance and next step share the first screen at ...") fails at both sizes |
+| P2-2 the mixnet line names what is on the page | FIXED | Reads about unpaid members of earlier rounds count as "earlier rounds". Once a round is read, only what it still lacks is named, such as "how long a round has waited". `missing.ts`, tested in `scripts/test/missing.test.ts` (in CI) and in `private-network.spec.ts` "who joined or left shows before ..." (chain 97 only; failed with the old reads) |
+| P2-3, P2-4 | OPEN | Left for later, as ruled |
+
+Page length unchanged. Mock: 1.73 without a wallet, 2.05 and 2.08 for a guest outside and in the round; 2.12 after a settled round. Live, read only: 1.77, 1.98, 1.99.
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, test, root; `pnpm test`, core, keeper, scripts | OK; 34, 65, 24, 45 passed |
+| `pnpm e2e`, fresh local chain | 120 passed, 107 skipped |
+| `pnpm e2e golden-path --repeat-each 3`, fresh local chain | 30 passed |
+| `pnpm e2e private-network clarity who-can-open` against chain 97, real mixnet, read only | 63 passed |
+
+QA's five loads through the mixnet were not repeated with a stopwatch. No transaction on any public chain; round 47 is untouched.
