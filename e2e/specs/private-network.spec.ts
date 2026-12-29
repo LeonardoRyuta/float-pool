@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page, Request } from "@playwright/test";
 import { LOGS_RPC_97 } from "@float/core";
+import { toFunctionSelector } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { directRow } from "../mask";
@@ -13,6 +14,7 @@ import { deployedCommit } from "../send-checks";
 const RELAYER = "https://relayer.testnet.zama.org/v2/keyurl";
 const DIRECTORY = "validator.nymtech.net";
 const SLOW = { timeout: 180_000 };
+const PENDING_OF = toFunctionSelector("function pendingOf(uint256,address)").slice(2);
 const strip = (page: Page) => page.getByTestId("network-strip");
 
 /** Every host the browser asks from now on, workers included, and every WebSocket. `only`: this tab, not the whole browser. */
@@ -215,6 +217,8 @@ test.describe("private network", () => {
     let letGo = () => {};
     const held = new Promise<void>((done) => (letGo = done));
     await page.exposeFunction("askNode", async (url: string, body: string) => {
+      // Who is still to be paid is asked for each round, the earlier ones too: long enough to see what the line says meanwhile.
+      if (body.length <= 40_000 && body.includes(PENDING_OF)) await new Promise((later) => setTimeout(later, 2_000));
       if (/"eth_getTransactionReceipt"|"eth_getBlockByNumber","params":\["0x[\da-f]+",true\]/.test(body)) slow.push("transaction");
       else if (body.length > 40_000) slow.push("old rounds");
       else return (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
@@ -232,6 +236,14 @@ test.describe("private network", () => {
           };`,
       }));
     await page.goto("/?route=nym#/app");
+    // Every text of the line while a round's status is on the page, from the first one on.
+    await page.evaluate(() => {
+      const seen = ((window as any).lines = new Set<string>());
+      new MutationObserver(() => {
+        const line = document.querySelector("[data-testid=still-reading]")?.textContent?.split("Not here yet: ")[1];
+        if (line && document.querySelector(".round [data-testid=round-status]")) seen.add(line);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     const rows = page.getByTestId("member-row");
     await expect(rows.first()).toBeAttached(SLOW);
     const did = rows.locator(".did");
@@ -252,6 +264,11 @@ test.describe("private network", () => {
     await expect(row.getByRole("button", { name: "Receipt" })).toBeEnabled();
     await page.getByTestId("earlier-rounds").locator("summary").click();
     await expect(page.getByTestId("earlier-rounds").locator("li").first()).toContainText(/Round \d+: \d+ member/, SLOW);
+    await expect(note).toHaveCount(0, SLOW);
+    const lines = await page.evaluate(() => [...(window as any).lines] as string[]);
+    console.log(lines.map((line) => `      ${line}`).join("\n"));
+    expect(lines.filter((line) => /earlier rounds/.test(line)), "the slow reads were waited for").not.toEqual([]);
+    for (const line of lines) expect(line, "where a round stands is on its card").not.toContain("where each round stands");
   });
 
   test("an address with ?route=nym is remembered for new tabs, and a reload does not undo another tab's choice", async ({ page: a, context }) => {

@@ -1,6 +1,6 @@
 // Two columns: what you see (left), what an outsider sees (right).
 import { formatDollars, type RoundView } from "@float/core";
-import { notifyManager, useQueryClient, type Query } from "@tanstack/react-query";
+import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { ActivityList } from "../components/ActivityList";
@@ -15,6 +15,7 @@ import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { useCast, useSeen } from "../app/cast";
 import { captureMode, CHAIN_NAME, LOCAL, MAIN_POOL_URL, onRescueDemo, rescueWait, shownDeployment } from "../app/env";
+import { and, missingParts } from "../app/missing";
 import { useChainDown, usePool, usePublicFacts, useRest, useRound } from "../app/queries";
 import { useSigner } from "../app/signer";
 import { useActivity } from "../app/stores";
@@ -59,33 +60,12 @@ function ChainDown({ retry }: { retry(): void }) {
   );
 }
 
-const and = (parts: string[]) => (parts.length < 2 ? parts.join() : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
-
 /** The parts of this page that are not there yet, because a read behind them has never been answered. Empty: all there. */
 function useMissing(): string {
   const queries = useQueryClient();
   const rest = useRest(); // until then the last reads have not even been asked for
   const subscribe = useCallback((changed: () => void) => queries.getQueryCache().subscribe(notifyManager.batchCalls(changed)), [queries]);
-  return useSyncExternalStore(subscribe, () => {
-    const all = queries.getQueryCache().getAll();
-    const current = all.map((q) => (q.queryKey[0] === "pool" ? (q.state.data as { currentRound: number } | undefined)?.currentRound : undefined)).find(Boolean);
-    const waits = (...reads: [string, ((q: Query) => boolean)?][]) =>
-      all.some((q) => q.state.data === undefined && q.isActive() && reads.some(([key, only]) => key === q.queryKey[0] && (!only || only(q))));
-    // The last two rounds have a panel of their own.
-    const shown = (q: Query) => !current || (q.queryKey[2] as number) >= current - 1;
-    const older = (q: Query) => !shown(q);
-    const rounds = waits(["pool"], ["round", shown]);
-    return and([
-      ...(rounds ? ["the rounds"] : []),
-      ...(rounds || waits(["member", shown]) ? ["who joined or left"] : []),
-      ...(rounds || waits(["ready-since"], ["chain-time"], ["unpaid"]) ? ["where each round stands"] : []),
-      ...(waits(["handles"]) ? ["what this wallet can do"] : []),
-      ...(waits(["facts"]) ? ["what each wallet made private"] : []),
-      ...(!rest || waits(["older"], ["round", older], ["member", older]) ? ["earlier rounds"] : []),
-      ...(!rest || waits(["public-amounts"]) ? ["the rest of what can be worked out"] : []),
-      ...(!rest || waits(["round-times"]) ? ["how long rounds take"] : []),
-    ]);
-  });
+  return useSyncExternalStore(subscribe, () => and(missingParts(queries.getQueryCache().getAll(), rest)));
 }
 
 /**
