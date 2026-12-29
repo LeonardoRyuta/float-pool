@@ -64,7 +64,7 @@ The pool has no owner, no pause and no upgrade path. What the contracts do when 
 | A round's join total and exit total | The pool computes on them and never publishes them. A member alone on a side can publish that side's total, which is their own amount |
 | A round's net and direction | Everyone, after close, with the key network's signatures checked on chain |
 | Pool total, addresses, round membership, amounts made private or public | Everyone, always |
-| A second reader, such as your accountant | Not built |
+| A second reader, such as your accountant | Nobody, unless you give a wallet a permission on Zama's access list ([PRIVACY.md](PRIVACY.md#a-second-reader)) |
 
 The longer form is in [PRIVACY.md](PRIVACY.md).
 

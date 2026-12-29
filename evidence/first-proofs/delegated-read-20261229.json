@@ -1,0 +1,30 @@
+{
+  "note": "Read only, no transaction. Contracts of the feasibility spike (generation 1), not the pool on the site. Hal's wallet, with the permission Gus gave on 26 December, through Zama's testnet relayer and the SDK's delegatedDecryptValues.",
+  "chainId": 97,
+  "at": "2026-12-29T02:16:42.977Z",
+  "block": 151220293,
+  "acl": "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
+  "grantTx": "0x40aee93a3e3f5c905b0fb3c32fb1d3cc72b04b3430cc04e6453d47fdff2d051f",
+  "owner": "0x8B80cD6989766612198D1E0043A3d897602DB6FB",
+  "reader": "0xf8978F37bd6c442E76a5d3af99A70Aeb152541A5",
+  "contract": "0x5f0f1e861aab3a53eba02a76ceb14c9f3a4a9b2a",
+  "permissionEnds": "2027-01-02T13:41:00.000Z",
+  "transferTx": "0xe42ef29e5d8d88ac7b9fab3b9aa3ababe10faa056a98f46c353dcfe393539643",
+  "transferFrom": "the spike pool, paying Gus out of the round",
+  "opened": [
+    {
+      "what": "balance",
+      "handle": "0x47b6ab6b153f9b058e694d7149d2b4fa4d66a88683ff00000000000000610500",
+      "shareUnits": "59923474",
+      "dollars": "60.01",
+      "ms": 4333
+    },
+    {
+      "what": "transfer in",
+      "handle": "0x79a2abb31d6a3f5a546852b9cd081865a1ba66ce14ff00000000000000610500",
+      "shareUnits": "59923474",
+      "dollars": "60.01",
+      "ms": 2841
+    }
+  ]
+}

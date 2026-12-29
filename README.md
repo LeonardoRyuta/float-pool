@@ -109,7 +109,7 @@ It protects network-level metadata only and is slower: the whole app page, last 
 
 ## Limits
 
-Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, and two seats of three can work out the third. You can leave without the other members or us, but alone your amount is public, and leaving still needs Zama's network and Venus. A second reader for a balance, such as an accountant, is not built.
+Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, and two seats of three can work out the third. You can leave without the other members or us, but alone your amount is public, and leaving still needs Zama's network and Venus. An accountant's wallet can be [let in](docs/PRIVACY.md#a-second-reader): all pool amounts, not one figure.
 
 - [docs/LIMITS.md](docs/LIMITS.md): every limit.
 - [docs/PRIVACY.md](docs/PRIVACY.md): who can read what, and what can be worked out.
