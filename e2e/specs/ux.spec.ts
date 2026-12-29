@@ -290,20 +290,53 @@ test.describe("ux", () => {
       await noRoundFirst(page);
       await shot(page, `w7-guest-new-${width}`);
 
+      const other = generatePrivateKey();
+      const guests = [{ address, privateKey, label: "Guest 1" }, { address: privateKeyToAccount(other).address, privateKey: other, label: "Guest 2" }];
+      /** Another visitor, with the same wallet. */
+      const visit = async () => {
+        const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width, height } });
+        const later = await context.newPage();
+        await later.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+        await later.goto(`/?guest=${address}#/app`);
+        await asOnTestnet(later);
+        await expect(later.getByTestId("pay-first")).toBeVisible();
+        return { context, later };
+      };
+      /** One press pays; the button to press next is then whole on the screen, with nothing over it and nobody scrolling. */
+      const payAndSeeWho = async (on: Page, says: string) => {
+        await on.getByTestId("pay").click();
+        await expect(on.getByTestId("sent-amount")).toHaveText("Sent 10.00 U to Guest 2");
+        const who = on.getByTestId("paid-who");
+        await expect(who).toBeVisible();
+        await on.waitForTimeout(1_500); // the balance and the rounds are read again
+        const end = phone ? (await on.locator(".drawer-toggle").boundingBox())!.y : height;
+        const { x, y, width: w, height: h } = (await who.boundingBox())!;
+        console.log(`      ${width} x ${height}, ${says}, after paying: Who can open this? at y ${Math.round(y)} to ${Math.round(y + h)} of ${Math.round(end)}`);
+        expect(y, says).toBeGreaterThanOrEqual(0);
+        expect(y + h, says).toBeLessThanOrEqual(end);
+        const corners = [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]];
+        expect(await on.evaluate((points) => points.map(([px, py]) => document.elementFromPoint(px!, py!)?.closest("button")?.dataset.testid), corners), "nothing covers it").toEqual(Array(4).fill("paid-who"));
+        await expect(on.getByTestId("sent-amount")).toBeInViewport({ ratio: 1 });
+        await shot(on, `n2-after-pay-${says.includes("left") ? "in" : "out"}-${width}`);
+        await on.mouse.click(x + w / 2, y + h / 2);
+        await expect(on.getByTestId("who-can-open")).toHaveAttribute("aria-expanded", "true");
+        await on.getByTestId("explorer-card").getByRole("button", { name: "Close", exact: true }).click();
+      };
+      const outside = await visit();
+      await payAndSeeWho(outside.later, "a guest not in the round");
+      await outside.context.close();
+
       await tab(page, "add");
       await page.getByTestId("add-to-pool").click();
       await expect(page.getByTestId("added")).toBeVisible();
 
       // The next visitor gets the same wallet, which this one has left in the round: the same first screen, and the button on the round's card.
-      const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width, height } });
-      const later = await context.newPage();
-      await later.route("**/guest-wallets.json", (route) => route.fulfill({ json: [{ address, privateKey, label: "Guest 1" }] }));
-      await later.goto(`/?guest=${address}#/app`);
-      await asOnTestnet(later);
-      await expect(later.getByTestId("pay-first")).toBeVisible();
+      const { context, later } = await visit();
       await expect(later.getByTestId("finish-round")).toBeVisible();
       await onFirstScreen("a guest whom an earlier visitor left in the round", { sealed: later.locator("#balance").getByTestId("sealed-amount"), "Show my balance": later.getByTestId("show-balance"), Pay: later.getByTestId("pay") }, later);
       await noRoundFirst(later);
+      await payAndSeeWho(later, "a guest whom an earlier visitor left in the round");
+      await later.evaluate(() => scrollTo(0, 0));
       await expect(later.getByTestId("round-status").first()).toContainText("Once it closes, nobody can take their part back.");
       await shot(later, `n2-guest-left-in-${width}`);
       await context.close();

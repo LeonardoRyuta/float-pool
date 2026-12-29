@@ -1,7 +1,7 @@
 // What a member can do: add to the pool, pay, leave, cash out, one form at a time. Paying, leaving and cashing out appear
 // once there is a balance to do it with.
 import { formatDollars, HOUSE_RANGES, sharesToDollars, type Address, type Deployment, type Hash } from "@float/core";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { useOpenCard } from "../../app/card";
 import { useCast } from "../../app/cast";
@@ -136,6 +136,14 @@ function Pay({ d, me, worth, start }: { d: Deployment; me: Address; worth?: bigi
   const last = payments.find((p) => p.hash === sent);
   const paid = last && !busy && last.moved !== "0" ? last : undefined;
   const askWho = !!paid && !captureMode(); // the recording has an order of clicks of its own
+  // The result makes the form longer. Once for each payment, so that nothing pulls the page back later.
+  const whoButton = useRef<HTMLButtonElement>(null);
+  const shownFor = useRef<Hash | null>(null);
+  useEffect(() => {
+    if (!askWho || shownFor.current === sent) return;
+    shownFor.current = sent;
+    whoButton.current?.scrollIntoView({ block: "nearest" });
+  }, [askWho, sent]);
   const name = isAddress(address) && cast.labels[getAddress(address)]?.label;
 
   return (
@@ -176,7 +184,7 @@ function Pay({ d, me, worth, start }: { d: Deployment; me: Address; worth?: bigi
           {guestTab(paid.to) && <>{" "}<a href={guestTab(paid.to)} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a></>}
         </p>
       )}
-      {askWho && <button type="button" className="button" data-testid="paid-who" onClick={() => openCard(paid!.hash, true)}>Who can open this?</button>}
+      {askWho && <button ref={whoButton} type="button" className="button paid-who" data-testid="paid-who" onClick={() => openCard(paid!.hash, true)}>Who can open this?</button>}
     </Move>
   );
 }
