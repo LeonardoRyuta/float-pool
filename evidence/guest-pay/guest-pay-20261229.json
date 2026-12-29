@@ -1,0 +1,111 @@
+{
+  "note": "One run of step 2 of \"Try it in two minutes\" in the README, on the live site and BSC testnet: a guest wallet pays another one, asks who can open the amount, and the one paid opens it. Two guest wallets of ours, whose keys are published on the site, so anyone can open this amount. One transaction, from Guest 1. A browser script (Chromium without a window, 1366 x 900, service workers off as in our browser tests) pressed the buttons; it typed nothing and used no wallet extension. It was set to let only this one payment out.",
+  "chainId": 97,
+  "site": "https://leonardoryuta.github.io/float-pool/#/app",
+  "siteCommit": "207276d6046ae563f538681a6c27ecb8aa5157b1",
+  "at": "2026-12-29T07:36:19.878Z",
+  "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+  "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+  "payer": {
+    "label": "Guest 1",
+    "address": "0x4dA9c1746e437341bB8a242583752574ED608Bc3"
+  },
+  "payee": {
+    "label": "Guest 2",
+    "address": "0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd"
+  },
+  "before": {
+    "payerTestBnb": "0.0007708491",
+    "payerNonce": 16,
+    "payerPoolBalance": "140.01 U",
+    "how": "the balance was opened on the site in a visit of its own, 2026-12-29T07:35:59.139Z"
+  },
+  "steps": [
+    {
+      "n": 1,
+      "what": "\"Use a guest wallet\"",
+      "at": "2026-12-29T07:36:19.878Z",
+      "presses": 2,
+      "why": "The site picks one of three guest wallets by chance. The script pressed \"Disconnect\" and took another until it had Guest 1.",
+      "address": "0x4dA9c1746e437341bB8a242583752574ED608Bc3"
+    },
+    {
+      "n": 2,
+      "what": "The form as the page opened it",
+      "at": "2026-12-29T07:36:20.748Z",
+      "to": "To: Guest 2",
+      "address": "0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd",
+      "amount": "10 U",
+      "picture": "1-guest-1-pay-form.png"
+    },
+    {
+      "n": 3,
+      "what": "\"Pay\"",
+      "at": "2026-12-29T07:36:26.928Z",
+      "tx": "0xc9e4a8c8a1c777b6eaaea805aaecd3b9c073501e2d9d7508f39bcac6407bbf26",
+      "block": 151262891,
+      "blockTime": "2026-12-29T07:36:52.000Z",
+      "status": "success",
+      "gasUsed": "611332",
+      "gasPriceWei": "100000000",
+      "shown": "Sent 10.00 U to Guest 2",
+      "msFromClickToShown": 38167,
+      "picture": "2-guest-1-sent.png"
+    },
+    {
+      "n": 4,
+      "what": "\"Who can open this?\"",
+      "at": "2026-12-29T07:37:06.102Z",
+      "answers": [
+        {
+          "address": "0x4dA9c1746e437341bB8a242583752574ED608Bc3",
+          "who": "Guest 1 0x4dA9…8Bc3 paid",
+          "answer": "yes"
+        },
+        {
+          "address": "0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd",
+          "who": "Guest 2 0x3C70…e9Dd was paid",
+          "answer": "yes"
+        },
+        {
+          "address": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+          "who": "Pool balance contract 0xe8c1…9ccf holds the sealed amount",
+          "answer": "on the list"
+        },
+        {
+          "address": "0x1f799d91eA6A98201251d89E477F861026c4063d",
+          "who": "House 1 0x1f79…063d house wallet of ours, no part in this payment",
+          "answer": "no"
+        },
+        {
+          "address": "0x969a8fC18A77289b39f8a7e8Bb28dDe6c9A9B677",
+          "who": "Our keeper 0x969a…B677",
+          "answer": "no"
+        },
+        {
+          "address": "0xEc0164163B401837543d433bF28e6691aBfc7df1",
+          "who": "Our deployer 0xEc01…7df1",
+          "answer": "no"
+        }
+      ],
+      "anyone": "no",
+      "shown": "Read from the chain at 07:37:04, block 151262919. Contract asked: 0x9Ada…ac36. The amount's handle: 0x18be…0500.",
+      "picture": "3-who-can-open.png"
+    },
+    {
+      "n": 5,
+      "what": "Guest 2, in the tab behind \"See it as the person you paid\"",
+      "at": "2026-12-29T07:37:13.895Z",
+      "address": "0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd",
+      "shown": "Received from Guest 1: 10.00 U",
+      "msFromClickToShown": 7641,
+      "picture": "4-guest-2-received.png"
+    }
+  ],
+  "after": {
+    "payerTestBnb": "0.0007097159",
+    "payerNonce": 17,
+    "payeeNonce": "8, as before",
+    "round47": "open with the same three members, as before; a payment involves no round"
+  }
+}
