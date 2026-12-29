@@ -2453,6 +2453,8 @@ Cut to stay within 2,344 words: "how we operate the site" and "in one list". Lin
 
 ## N6: a second reader for a pool balance (29 December 2026, branch `n6` from cf15a5c, not merged)
 
+Rebased on c5ef897 (N4) after these runs. N4 changed documents only, so the code is the code that was tested; CI ran again on the final head.
+
 **Feasibility: GREEN with the contracts as deployed.** Three things were checked before any page was written.
 
 | Question | Answer |
@@ -2466,7 +2468,7 @@ Cut to stay within 2,344 words: "how we operate the site" and "in one list". Lin
 | Permission, stop, the state on the access list, reading for somebody | `packages/core/src/reader.ts` |
 | `#/reader`: let somebody read (address, 7 or 30 days, stop it), read for somebody. What it gives away stands above the button | `web/src/features/reader/` |
 | One link in "Who can read what", inside its fold | `web/src/components/DecryptTable.tsx` |
-| Docs: "Not built" is gone; what was shown on which chain | `docs/PRIVACY.md`, `LIMITS.md`, `ARCHITECTURE.md`, one sentence of `README.md` (still 2,344 words) |
+| Docs: "Not built" is gone; what was shown on which chain | `docs/PRIVACY.md`, `LIMITS.md`, `ARCHITECTURE.md`, one sentence of `README.md` (2,343 words) |
 
 Outside the files BATCH.md names, because it cannot work without them: `decryptFor` in `packages/core/src/zama.ts` and its mock counterpart in `web/src/app/zama.ts`, one `export` in `acl.ts`, one line in `index.ts`, one row of `docs/ARCHITECTURE.md`, and in `golden-path.spec.ts` the expected words of the row that said "Not built".
 
@@ -2483,7 +2485,7 @@ Found on the way:
 | `pnpm e2e golden-path --repeat-each 3`, fresh local chain | 30 passed |
 | `reader.spec.ts` with the route taken out | 5 failed, as it should |
 | `reader.spec.ts` against chain 97, read only | the private-mode test passed |
-| CI by hand on a482934, run 52434867522 | success: build, test, sim, e2e |
+| CI by hand, run 52434867522, before the rebase | success: build, test, sim, e2e |
 
 Page length of `/app`, 1440x900: live chain 97, read only: 1.77 without a wallet; 1.98, 1.98, 1.99 for Guests 1 to 3. Mock: 1.73, 2.05 and 2.08, and 2.12 after a settled round; the same as before. Nothing was added outside the fold.
 
