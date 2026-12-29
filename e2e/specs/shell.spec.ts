@@ -119,6 +119,8 @@ test.describe("shell", () => {
       await expect(page.getByTestId("limits-panel")).toContainText(sentence);
     await expect(page.getByTestId("decrypt-table")).toContainText("A member alone on a side can publish that side's total");
     await expect(page.getByTestId("decrypt-table")).not.toContainText(/nobody/i);
+    // For a payment the other side can let somebody read as well (packages/core/test/chain.test.ts, "what a permission covers").
+    await expect(page.getByTestId("decrypt-table")).toContainText("A wallet you give a permission to and, for a payment, one that the other side gave a permission to.");
     await expect(page.getByTestId("proof-links")).toContainText("README");
     await page.goto("/#/app");
     await expect(page.getByTestId("live-rate")).toBeVisible();

@@ -3,16 +3,16 @@
 // permission is read from the chain, not remembered. Not in private mode: we have not tried it through the mixnet.
 import { formatDollars, letRead, readBalanceOf, readPermission, stopReading, type Address, type Deployment } from "@float/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getAddress, isAddress, zeroAddress } from "viem";
-import { EVERY, LOCAL, pc, shownDeployment } from "../../app/env";
+import { CHAIN_ID, EVERY, LOCAL, pc, shownDeployment } from "../../app/env";
 import { PRIVATE } from "../../app/route";
-import { useSigner, type Signer } from "../../app/signer";
+import { useGuestWallets, useSigner, type Signer } from "../../app/signer";
 import { zamaFor } from "../../app/zama";
 import { Pending } from "../../components/Pending";
 import { NoAnswer, Reading } from "../../components/Reading";
-import { Who } from "../../components/Who";
+import { short, Who } from "../../components/Who";
 import { Asks } from "../actions/asks";
 import { explain } from "../actions/session";
 import { WalletChooser } from "../wallets";
@@ -28,7 +28,16 @@ function wrong(text: string, me: Address, d: Deployment): string {
   if (!isAddress(text, { strict: false })) return "That is not a complete address: it should be 0x and 40 more characters.";
   if (!isAddress(text)) return "This address has a typo: its capital letters do not match the rest. Copy it again.";
   if (same(text, me)) return "That is your own address. You can always open your own balance.";
-  return [d.pool, d.shares, d.dollars, d.underlying, d.vToken, zeroAddress].some((a) => same(a, text)) ? "That is not a person's wallet." : "";
+  // Nobody has the key of the lowest addresses (the chain's own functions) or of these two.
+  const nobodys = BigInt(text) < 65_536n || [zeroAddress, `0x${"f".repeat(40)}`, "0x000000000000000000000000000000000000dEaD"].some((a) => same(a, text));
+  return nobodys || [d.pool, d.shares, d.dollars, d.underlying, d.vToken].some((a) => same(a, text)) ? "That is not a person's wallet." : "";
+}
+
+/** Whom a wallet has let read from this browser: addresses only. Whether they still may is always asked from the chain. */
+const readersKey = (d: Deployment, me: Address) => `float.readers.${CHAIN_ID}.${d.shares}.${me}`.toLowerCase();
+const remembered = (d: Deployment, me: Address) => JSON.parse(localStorage.getItem(readersKey(d, me)) ?? "[]") as Address[];
+function remember(d: Deployment, me: Address, reader: Address) {
+  localStorage.setItem(readersKey(d, me), JSON.stringify([reader, ...remembered(d, me).filter((a) => !same(a, reader))]));
 }
 
 const usePermission = (d: Deployment, owner: Address | undefined, reader: Address | undefined) =>
@@ -46,18 +55,19 @@ function AddressField({ id, label, value, onChange, problem }: { id: string; lab
   );
 }
 
-/** What the access list says about one reader, and the way to end it. */
-function Standing({ d, me, reader, busy, onStop }: { d: Deployment; me: Address; reader: Address; busy: boolean; onStop(): void }) {
+/** What the access list says about one reader, and the way to end it. `asked`: also say so when there is no permission. */
+function Standing({ d, me, reader, asked, busy, onStop }: { d: Deployment; me: Address; reader: Address; asked: boolean; busy: boolean; onStop(): void }) {
   const { signer, guestTab } = useSigner();
   const { data, isError } = usePermission(d, me, reader);
-  if (!data) return <p className="hint">{isError ? <NoAnswer who="The chain" /> : <Reading />}</p>;
+  if (!data) return <p className="hint" data-testid={isError ? "permission-unknown" : undefined}><Who address={reader} member={false} /> {isError ? <NoAnswer who="The chain" /> : <Reading />}</p>;
+  if (!asked && !data.active && !data.everywhere) return null;
   // The same page for the reader: signed in when both are guest wallets, otherwise with a wallet of their own.
   const link = new URL(location.href);
   link.hash = `/reader?of=${me}`;
   const guest = signer?.kind === "guest" && !!guestTab(reader);
   if (guest) link.searchParams.set("guest", reader);
   return (
-    <div className="standing" data-testid="permission">
+    <div className="standing" data-testid="permission" data-address={reader}>
       {data.active ? (
         <>
           <p><Who address={reader} member={false} /> may read for you until <b data-testid="permission-ends">{when(data.ends)}</b>.</p>
@@ -86,9 +96,18 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
   const [days, setDays] = useState(7);
   const [doing, setDoing] = useState("");
   const [said, setSaid] = useState<{ error?: string; done?: string }>({});
+  const [known, setKnown] = useState(() => remembered(d, me));
+  const [armed, setArmed] = useState(false);
+  // Undefined until the published wallets are known. Before that nobody is let in: it could be one of them.
+  const published = useGuestWallets();
   const text = (typed ?? nextGuest).trim();
   const problem = wrong(text, me, d);
   const reader = text && !problem ? getAddress(text) : undefined;
+  const open = !!reader && !!published?.some((g) => same(g.address, reader));
+  useEffect(() => setArmed(false), [reader, days]);
+  // A guest wallet is used by many, in browsers that remember nothing of each other, so the other guests are asked about too.
+  const others = [...known, ...(signer.kind === "guest" ? guests.map((g) => g.address) : [])].filter((a) => !same(a, me));
+  const listed = [...new Set([...(reader ? [reader] : []), ...others.map((a) => getAddress(a))])];
 
   async function send(first: string, done: string, work: (s: Parameters<typeof letRead>[0]) => Promise<unknown>) {
     let sent = false;
@@ -101,7 +120,7 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
     } catch (error) {
       console.warn("permission failed", error);
       const why = explain(error, sent);
-      setSaid({ error: why.includes("may have gone through") ? "No confirmation of this transaction came back. The line above is read from the chain: look there before you try again." : why });
+      setSaid({ error: why.includes("may have gone through") ? "No confirmation of this transaction came back. What stands above is read from the chain: look there before you try again." : why });
     }
     await queries.invalidateQueries({ queryKey: ["permission"] });
     setDoing("");
@@ -112,7 +131,11 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
       className="panel" aria-labelledby="let-read"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
-        if (reader && !doing) void send("Asking the chain", "", (s) => letRead(s, reader, days));
+        if (!reader || !published || doing) return;
+        if (open && signer.kind !== "guest" && !armed) return setArmed(true);
+        setArmed(false);
+        // Remembered before it is sent: a transaction that was never confirmed here may have gone through.
+        void send("Asking the chain", "", (s) => letRead({ ...s, onSent: () => { remember(d, me, reader); setKnown(remembered(d, me)); s.onSent?.(); } }, reader, days));
       }}
     >
       <h2 id="let-read">Let somebody read</h2>
@@ -124,14 +147,35 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
         ))}
       </fieldset>
       <ul className="know" data-testid="before-you-let">
-        <li><b>It covers more than one figure:</b> your pool balance, now and later, and every sealed amount paid from it or into it. So also what the other side of a payment sent or got.</li>
+        <li>
+          <b>It opens every sealed amount of your pool balance,</b> from before the permission and until it ends: each balance, each payment sent or received, what
+          you leave with, also while that waits in a round, and what a round pays you in shares. So also what the other side of a payment sent or got.
+        </li>
+        <li>
+          <b>It does not open your private dollars,</b> or a join while it waits. But your reader can work out what you joined with once it is paid out
+          in shares, and what leaving paid you.
+        </li>
         <li><b>The permission is public.</b> Anyone can see which wallet may read for yours, and until when.</li>
-        <li><b>Stopping it does not undo what was read.</b>{!LOCAL && " It takes the permission off Zama's access list. How soon Zama's network then refuses, we have not measured."}</li>
-        {nextGuest && <li><b>Guest wallets protect nothing.</b> Their keys are published, so this only shows how it works.</li>}
+        <li><b>Stopping it does not undo what was read.</b>{!LOCAL && " It takes the permission off Zama's access list. How soon Zama's network then refuses, we have not measured. We have not yet tried any of this with this pool on BSC testnet."}</li>
+        {signer.kind === "guest" && (
+          <li>
+            <b>This is a guest wallet, and its key is published.</b> Anyone can already open everything in it, and give or stop permissions
+            from it. This shows how it works and protects nothing.
+          </li>
+        )}
       </ul>
+      {open && <p className="warn" role="alert" data-testid="reader-is-public">The key of your reader's wallet is published on this site. Letting it read lets everyone read.</p>}
       <Asks tx={1} />
-      <button className="button" data-testid="let-read-button" disabled={!reader || !!doing}>Let them read</button>
-      {reader && <Standing d={d} me={me} reader={reader} busy={!!doing} onStop={() => void send("Asking the chain", "Stopped. What they read before, they still know.", (s) => stopReading(s, reader))} />}
+      <button className="button" data-testid="let-read-button" disabled={!reader || !published || !!doing}>
+        {!reader ? "Let them read" : armed ? `Yes, let everyone read for ${days} days` : `Let ${short(reader)} read for ${days} days`}
+      </button>
+      {listed.map((a) => (
+        <Standing
+          key={a} d={d} me={me} reader={a} asked={a === reader} busy={!!doing}
+          onStop={() => void send("Asking the chain", "Stopped. What they read before, they still know.", (s) => stopReading(s, a))}
+        />
+      ))}
+      <p className="hint" data-testid="keep-address">Only readers you let in from this browser are listed. For one you let in from somewhere else, type the address to see or stop it.</p>
       {doing && <p><Pending step={doing} /></p>}
       {said.done && <p className="done" data-testid="permission-done">{said.done}</p>}
       {said.error && <p className="warn" role="alert" data-testid="permission-error">{said.error}</p>}
@@ -163,7 +207,9 @@ function Read({ d, signer }: { d: Deployment; signer: Signer }) {
       setOpened({ owner: of, dollarUnits: balance && balance.dollarUnits, at: new Date() });
     } catch (e) {
       console.warn("reading for another wallet failed", e);
-      setError(explain(e));
+      // The SDK's word for a permission that is on the chain's list and that Zama's network does not know yet.
+      const early = [e, (e as Error)?.cause].some((x) => (x as Error)?.name === "DelegationNotPropagatedError");
+      setError(early ? "Zama's network may not know this permission yet. Try again in a minute." : explain(e));
     } finally {
       setReading(false);
     }
@@ -180,7 +226,7 @@ function Read({ d, signer }: { d: Deployment; signer: Signer }) {
       {opened && (
         <p className="opened" data-testid="read-result">
           {opened.dollarUnits === null ? <><Who address={opened.owner} member={false} /> has never had a balance in this pool.</> : (
-            <><Who address={opened.owner} member={false} /> <span>Pool balance at {opened.at.toLocaleTimeString("en-GB")}:</span> <b className="num" data-testid="read-balance">{formatDollars(opened.dollarUnits)} U</b></>
+            <><Who address={opened.owner} member={false} /> <span>Pool balance at {opened.at.toLocaleTimeString("en-GB")}:</span> <b className="num" data-testid="read-balance">{formatDollars(opened.dollarUnits)} U</b> <span className="hint">It does not update by itself.</span></>
           )}
         </p>
       )}

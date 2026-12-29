@@ -16,6 +16,9 @@ const fresh = () => {
 };
 const wallet = (account: Account) => createWalletClient({ account, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
 const worth = async (who: Account) => formatDollars(sharesToDollars((await (await as(who)).balances()).shareUnits, await exchangeRate(pc, d.vToken)));
+/** What a permission covers, as packages/core/test/chain.test.ts found it ("what a permission covers"). */
+const COVERS = "It opens every sealed amount of your pool balance, from before the permission and until it ends: each balance, each payment sent or received, what you leave with, also while that waits in a round, and what a round pays you in shares. So also what the other side of a payment sent or got.";
+const NOT_OPENED = "It does not open your private dollars, or a join while it waits. But your reader can work out what you joined with once it is paid out in shares, and what leaving paid you.";
 /** Every transaction this page hands to the node. */
 function countSends(page: Page) {
   const sent = { n: 0 };
@@ -52,7 +55,7 @@ test.describe("a second reader, on the mock chain", () => {
 
     // Everything it gives away stands above the button, in no fold, before anything is sent.
     const before = page.getByTestId("before-you-let");
-    for (const said of ["It covers more than one figure", "what the other side of a payment sent or got", "The permission is public", "Stopping it does not undo what was read", "Guest wallets protect nothing"])
+    for (const said of [COVERS, NOT_OPENED, "The permission is public", "Stopping it does not undo what was read", "This is a guest wallet, and its key is published.", "This shows how it works and protects nothing."])
       await expect(before).toContainText(said);
     expect(await before.evaluate((e) => !e.closest("details"))).toBe(true);
     const button = page.getByTestId("let-read-button");
@@ -98,7 +101,7 @@ test.describe("a second reader, on the mock chain", () => {
     const [field, button, problem] = [page.getByTestId("reader-address"), page.getByTestId("let-read-button"), page.getByTestId("reader-address-wrong")];
     await expect(button).toBeDisabled();
     const typo = PAYER.address.replace(/[a-f]/, (c) => c.toUpperCase());
-    for (const [text, said] of [["0x1234", "not a complete address"], [typo, "has a typo"], [account.address, "your own address"], [d.shares, "not a person's wallet"], [`0x${"0".repeat(40)}`, "not a person's wallet"]] as const) {
+    for (const [text, said] of [["0x1234", "not a complete address"], [typo, "has a typo"], [account.address, "your own address"], [d.shares, "not a person's wallet"], [`0x${"0".repeat(40)}`, "not a person's wallet"], [`0x${"f".repeat(40)}`, "not a person's wallet"], [`0x${"0".repeat(39)}1`, "not a person's wallet"]] as const) {
       await field.fill(text);
       await expect(problem).toContainText(said);
       await expect(button).toBeDisabled();
@@ -124,6 +127,7 @@ test.describe("a second reader, on the mock chain", () => {
     await page.getByTestId("reader-address").fill(reader.account.address);
     await page.getByTestId("days-30").check();
     await expect(page.getByTestId("asks")).toHaveText("Your wallet will ask once: 1 transaction.");
+    await expect(page.getByTestId("let-read-button")).toHaveText(`Let ${reader.account.address.slice(0, 6)}…${reader.account.address.slice(-4)} read for 30 days`);
     await page.getByTestId("let-read-button").click();
     await expect(page.getByTestId("permission-ends")).toBeVisible();
     expect(askedOwner).toMatchObject({ transactions: 1, signatures: 0 });
@@ -149,6 +153,68 @@ test.describe("a second reader, on the mock chain", () => {
     expect(askedReader).toMatchObject({ transactions: 0, signatures: 2 });
     await mine.close();
     await theirs.close();
+  });
+
+  test("a published guest key as the reader: said above the button, and it takes a second press", async ({ page, context }) => {
+    const [guest, own, friend] = [fresh(), fresh(), fresh()];
+    await gas(own.account.address);
+    let answer = () => {};
+    const held = new Promise<void>((done) => { answer = done; });
+    await context.route("**/guest-wallets.json", async (route) => {
+      await held;
+      await route.fulfill({ json: [{ address: guest.account.address, privateKey: guest.privateKey, label: "Guest 1" }] });
+    });
+    const sent = countSends(page);
+    await openAs(page, own.privateKey);
+    const [field, button, warning] = [page.getByTestId("reader-address"), page.getByTestId("let-read-button"), page.getByTestId("reader-is-public")];
+    // Until the published wallets are known, nothing can be given.
+    await field.fill(guest.account.address);
+    await expect(button).toBeDisabled();
+    answer();
+    await expect(warning).toHaveText("The key of your reader's wallet is published on this site. Letting it read lets everyone read.");
+    expect(await warning.evaluate((e) => !e.closest("details"))).toBe(true);
+    expect((await warning.boundingBox())!.y).toBeLessThan((await button.boundingBox())!.y);
+    await button.click();
+    await expect(button).toHaveText("Yes, let everyone read for 7 days");
+    await page.waitForTimeout(1_000);
+    expect(sent.n).toBe(0);
+    // Another address or another length starts over, and a wallet nobody published needs one press.
+    await page.getByTestId("days-30").check();
+    await expect(button).not.toContainText("Yes");
+    await field.fill(friend.account.address);
+    await expect(warning).toHaveCount(0);
+    await field.fill(guest.account.address.toLowerCase());
+    await expect(warning).toBeVisible();
+    await button.click();
+    await button.click();
+    await expect(page.getByTestId("permission-ends")).toBeVisible();
+    expect(sent.n).toBe(1);
+  });
+
+  test("after a reload an own wallet still sees everyone it lets read, and can stop them", async ({ page }) => {
+    const [own, a, b] = [fresh(), fresh(), fresh()];
+    await gas(own.account.address);
+    await openAs(page, own.privateKey);
+    const lines = page.getByTestId("permission");
+    for (const [i, who] of [a, b].entries()) {
+      await page.getByTestId("reader-address").fill(who.account.address);
+      await page.getByTestId("let-read-button").click();
+      await expect(page.getByTestId("permission-ends")).toHaveCount(i + 1);
+    }
+    await page.reload();
+    await expect(page.getByTestId("reader-address")).toHaveValue("");
+    await expect(lines).toHaveCount(2);
+    await expect(page.getByTestId("keep-address")).toHaveText("Only readers you let in from this browser are listed. For one you let in from somewhere else, type the address to see or stop it.");
+    await shot(page, "reader-two");
+    await page.locator(`[data-testid=permission][data-address="${a.account.address}"]`).getByTestId("stop-reading").click();
+    await expect(page.getByTestId("permission-done")).toBeVisible();
+    await expect(lines).toHaveCount(1);
+    expect((await readPermission(pc, d, own.account.address, a.account.address)).active).toBe(false);
+    expect((await readPermission(pc, d, own.account.address, b.account.address)).active).toBe(true);
+    // No answer about one of them is not "nobody".
+    await page.route(isRpc, (route) => route.abort());
+    await page.reload();
+    await expect(page.getByTestId("permission-unknown")).toHaveCount(2, { timeout: 60_000 });
   });
 
   test("a permission that ended, a wider one from elsewhere, and a failed read are each said as what they are", async ({ page }) => {
