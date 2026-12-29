@@ -2412,3 +2412,18 @@ Status: done, except two edits that wait for others: step 2 of "Try it in two mi
 | Words | README words: 2344 in all, 816 before the judges' table, 604 in it, 924 after it |
 
 Not run: any test, build or chain; only text changed. No transaction.
+
+### N4 on top of N1, N2, N3 and N5 (29 December 2026, rebased on cf15a5c)
+
+| For | README and `docs/PRIVACY.md` now say |
+|---|---|
+| N2 | "Try it": first pay (the page opens on "Pay someone" for a guest with a pool balance, another guest and 10 U filled in, then "Who can open this?"), then join and try to finish. That this order was tested on the mock chain only. PRIVACY: the same button stands under the form after a payment |
+| N1, N2 | PRIVACY: "Members not known to be ours" counts addresses, not people |
+| N3 | The whole app page took 83 to 123 seconds in five loads, about 3 directly (`evidence/nym/app-loads-20261228.json`: 82.7 to 123.2; 2.5 to 3.4) instead of "about 23 seconds to the first figures" |
+| N5 | Judges' table: no round has been closed or settled over the mixnet yet. The script is described in `docs/NYM.md` |
+
+To keep the README at 2,344 words or fewer, the sentence with the two recorded visits (25 and 35 seconds) is out; the times stay in `evidence/timings.md`.
+
+**Left, not in this package's files:** N3-3 of QA (the commit of the measured "after" build and what changed after it) belongs in `evidence/nym/app-loads-20261228.json` and `docs/NYM.md`; that file still says "branch n3".
+
+10 files: 134 local links, 28 with an anchor, 0 broken; 39 web links, 18 answered 200 (the rest: BscScan and one npm page, 403 to scripts). README words: 2343 in all, 816 before the judges' table, 614 in it, 913 after it. Not run by hand: any build, test or chain; CI is started on this commit. No transaction.
