@@ -32,6 +32,49 @@ const rpcs = (hosts: Map<string, number>) => [...hosts.keys()].filter((h) => isR
 /** Keeps the browser's own fetch where only this test can find it, as a careless library would. */
 const keepNativeFetch = (page: Page) => page.addInitScript(() => ((window as any).nativeFetch = window.fetch.bind(window)));
 
+/**
+ * Ways to a BSC node's WebSocket that do not use the page's own `WebSocket`: a frame, a window and a worker each bring a
+ * new one. "WENT OUT" unless the browser reports that the page's Content-Security-Policy refused it.
+ */
+const socketsAround = (page: Page) => page.evaluate(async () => {
+  const node = "wss://bsc-testnet.drpc.org";
+  const out: Record<string, string> = {};
+  const seen = (told: Promise<unknown>) => Promise.race([told.then(() => "blocked by the browser"), new Promise<string>((done) => setTimeout(() => done("WENT OUT"), 5_000))]);
+  const inWindow = async (name: string, w: any) => {
+    const told = new Promise((done) => w.document.addEventListener("securitypolicyviolation", done));
+    const socket = new w.WebSocket(node);
+    out[name] = await seen(told);
+    socket.close();
+  };
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  await inWindow("WebSocket of an empty frame", frame.contentWindow);
+  const popup = window.open("about:blank")!;
+  await inWindow("WebSocket of an empty window", popup);
+  popup.close();
+  const code = `addEventListener("securitypolicyviolation", () => postMessage("blocked")); new WebSocket(${JSON.stringify(node)})`;
+  const file = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  for (const [name, Own] of [["WebSocket in a worker of its own", Worker], ["WebSocket in a frame's worker", (frame.contentWindow as any).Worker]] as const) {
+    const worker = new Own(file);
+    out[name] = await seen(new Promise((done) => (worker.onmessage = done)));
+    worker.terminate();
+  }
+  // A script written into a frame, and one that asks the browser to load an address ahead: both are inline scripts.
+  const ran = new Promise((done) => addEventListener("message", (e) => e.data === "ran" && done(0)));
+  const written = document.createElement("iframe");
+  written.srcdoc = `<script>parent.postMessage("ran", "*")<\/script>`;
+  document.body.append(written);
+  out["a script written into a frame"] = await Promise.race([ran.then(() => "WENT OUT"), new Promise<string>((done) => setTimeout(() => done("blocked by the browser"), 3_000))]);
+  const told = new Promise((done) => document.addEventListener("securitypolicyviolation", done, { once: true }));
+  const ahead = document.createElement("script");
+  ahead.type = "speculationrules";
+  ahead.textContent = JSON.stringify({ prefetch: [{ urls: ["https://bsc-testnet.bnbchain.org/"] }] });
+  document.head.append(ahead);
+  out["loading an address ahead (speculation rules)"] = await seen(told);
+  frame.remove();
+  written.remove();
+  return out;
+});
+
 test.describe("private network", () => {
   test.afterEach(async ({ page }, info) => {
     if (info.status === info.expectedStatus) return;
@@ -84,6 +127,19 @@ test.describe("private network", () => {
     expect(bodies.length).toBeGreaterThan(3);
     expect(bodies.filter((b) => b.includes(me.slice(2))), "nothing is asked for the wallet").toEqual([]);
     expect(new URL(page.url()).search).toBe("");
+  });
+
+  test("a frame, a window or a worker brings no direct WebSocket to a BSC node", async ({ page, baseURL }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    await page.route(`https://${DIRECTORY}/**`, () => {}); // held: the mixnet is not needed for this
+    const { hosts, sockets } = contacts(page);
+    await page.goto("/?route=nym#/limits");
+    await expect(strip(page)).toBeVisible();
+    const tried = await socketsAround(page);
+    expect(Object.entries(tried).filter(([, result]) => result !== "blocked by the browser")).toEqual([]);
+    expect(Object.keys(tried)).toHaveLength(6);
+    expect([...hosts.keys()].filter((h) => h !== new URL(baseURL!).host && h !== DIRECTORY)).toEqual([]);
+    expect(sockets).toEqual([]);
   });
 
   /** The three pages with figures from the chain, each with the places that say why a figure is missing. */
@@ -556,6 +612,7 @@ test.describe("private network", () => {
       await attempt("an image", () => new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = () => no(new Error("no image")); i.src = "https://img.shields.io/badge/a-b-green"; }));
       return out;
     }, [RPC, RELAYER]);
+    Object.assign(tried, await socketsAround(page));
     expect(Object.entries(tried).filter(([, result]) => result === "WENT OUT")).toEqual([]);
     expect([...hosts.keys()].filter((h) => h !== site && h !== DIRECTORY && !/shields/.test(h)), "attempts included").toEqual([]);
 

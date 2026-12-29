@@ -45,13 +45,13 @@ MetaMask and other browser wallets send through servers of their own, which a pa
 One function carries every request, [`mixnetFetch`](../packages/core/src/route.ts). Around it are three independent stops:
 
 1. **The code.** `fetch` is replaced in the page and in Zama's encryption worker before any request. `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport`, `RTCPeerConnection`, `SharedWorker`, `sendBeacon` and workers started from a file throw `DirectConnectionRefused`.
-2. **The browser.** An inline script in [`index.html`](../web/index.html) sets a Content-Security-Policy before anything loads. It allows connections only to this site, `validator.nymtech.net` and `wss:`.
+2. **The browser.** An inline script in [`index.html`](../web/index.html) sets a Content-Security-Policy before anything loads. It allows the page's requests only to this site, `validator.nymtech.net` and WebSockets on port 9001 (`wss://*:9001`), and runs no inline script after it. Section 5 says what it leaves open.
 3. **No way back by itself.** If the tunnel fails, requests fail. The page says so and offers two buttons: connect again, or turn it off. It never switches to a direct connection alone.
 4. **The choice belongs to the tab.** A private tab stays private through reloads, Back and links, also when another tab of the same browser turns the mode off. Only the button in that tab ends it: it says what becomes visible to whom, asks again, and signs the wallet out before the page reloads. An address can turn the mode on (`?route=nym`), never off. Back, Forward and a reload cannot: in a tab whose mode was turned off, an older entry of its history with `?route=nym` in the address stays direct, and the parameter is removed. Typing or clicking such an address does turn it on. A new tab starts private if the last choice in this browser was private. Two things are such a choice: the button, and opening an address with `?route=nym` in a tab that was not private yet. A reload of a tab that is already private is not one, so it does not undo what was turned off in another tab. Nor is the link "See it as the person you paid": its tab is private because the tab it was opened from is, and nothing is remembered for later tabs.
 
 Limits of these stops:
 
-- `wss:` cannot be narrowed to one host, because the gateway is another one at every load. In the page the code stops a WebSocket. A WebSocket opened inside Nym's own worker is not stopped by us.
+- The policy cannot name one gateway, because it is another one at every load. It allows a WebSocket to **any** host on port 9001. In Nym's directory all 575 entry gateways that offered a `wss` port offered 9001 (29 December 2026). The two BSC WebSocket nodes we tried listen on port 443, which is refused. In the page itself the code stops every WebSocket; an empty frame or window and a worker started from a blob, Nym's own included, are held by the policy alone. A new window with a plain file of this site is held by neither.
 - The site installs a service worker, the package [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker), which adds two headers that isolate the page from other sites. By its code it passes on what the page requests and starts no request of its own. We read that; we did not measure it: our browser tests run with service workers switched off.
 - A Content-Security-Policy in a page does not cover browser extensions or the browser's own services.
 - **What was sent before counts.** The mode is off on a first visit, so the page has asked the nodes directly before anyone can turn it on. To start with it on, open the site with `?route=nym`. A wallet used over the direct connection before has already been seen with that IP address.
@@ -113,6 +113,30 @@ PASS: they differ, and Nym's directory lists 185.246.188.217 as exit node 3128, 
 PASS: none went out.
 
 "Blocked by the browser" is the Content-Security-Policy, "refused by the page" our code. The test also counts every host the browser contacted, workers included, while this went on. A second test cuts off Nym's directory: the page then sends nothing to anybody else and asks before it goes back to a direct connection. A third switches the mode off in one tab while another reloads by itself. A fourth runs two private tabs at once.
+
+### Frames, windows, workers and the rest, 29 December 2026
+
+Until 29 December the policy allowed `wss:` to every host and inline scripts. Code running in the page could take a fresh `WebSocket` from an empty frame, an empty window or a worker of its own and reach a BSC node directly: on the live site `wss://bsc-testnet.drpc.org` answered with chain id 0x61. The browser could also be told to load an address of another host ahead (speculation rules). **No code of this app or of Nym's client was seen doing either; it takes code put into the page.** Now both are refused, and `e2e/specs/private-network.spec.ts` tries them ("a frame, a window or a worker brings no direct WebSocket to a BSC node").
+
+Tried in Chromium by hand, on a local build with this policy, with the browser's network log on:
+
+| Tried by code put into the page | Result |
+|---|---|
+| `WebSocket` to a BSC node from an empty or written (`srcdoc`) frame, an empty window, a worker from a blob, a frame's worker or shared worker | blocked by the browser |
+| `WebSocket` to any host on port 9001 from such a frame, window or worker | **not blocked** |
+| `fetch`, `XMLHttpRequest`, `EventSource`, `WebTransport` from an empty frame; `fetch`, `EventSource`, `WebTransport` from a worker | blocked by the browser |
+| A frame with a file of this site, another site, a `blob:` or a `data:` address; a frame that moves itself to another site | blocked by the browser |
+| A worker from a `data:` address | refused by the page |
+| Form sent to another site, `ping` of a link, `prefetch`, `modulepreload`, style sheet or script of another site, speculation rules | blocked by the browser |
+| A service worker from a `blob:` address | refused by the browser |
+| WebRTC from an empty frame or window | **not blocked**: UDP packets reached a listener. The policy has no working rule for it (`webrtc 'block'` changed nothing). WebRTC does not speak a BSC node's protocol, but a server chosen by that code would see the IP address |
+| Moving the page to another site, or opening one in a new window | **not blocked**: this is an ordinary visit, and the address can carry data |
+| `WebSocket` or `fetch` from a new window with a plain file of this site (`favicon.svg`) | **not blocked**: the policy is written into the page, and that window has none |
+| `preconnect`, `dns-prefetch` | not shown: our test browser did neither, even without the policy. The policy has no rule for them |
+
+So these stops hold for what the app and its libraries do, and for a library that reaches out by itself. They do not hold against hostile code running in the page, which could read a throwaway or guest wallet's key anyway. Other browsers than Chromium were not tried.
+
+The live site also runs [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker), a service worker of this site that adds headers to the answers. It passes the page's requests on and adds none. The tests block service workers; the attempts from frames, windows and workers were first made on the live site with it running, and `fetch` was blocked there too.
 
 ## 6. Time per request
 

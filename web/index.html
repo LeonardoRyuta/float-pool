@@ -29,7 +29,8 @@
   </script>
   <script>
     // Private network mode (docs/NYM.md). Decided here, before anything is loaded: from now on the browser itself refuses
-    // every connection to another host except Nym's directory and gateways. The choice belongs to the tab. A private tab
+    // the page's requests to other hosts, except Nym's directory and WebSockets on port 9001, where Nym's gateways listen
+    // (what that leaves open: docs/NYM.md, section 5). No inline script runs after this one. The choice belongs to the tab. A private tab
     // stays private through reloads, Back, links and whatever other tabs do, until its member turns it off in it
     // (chooseRoute in src/app/route.ts). `?route=nym` in the address turns it on; nothing in an address turns it off.
     // The mock chain (local build) cannot be reached through the mixnet.
@@ -66,9 +67,9 @@
       window.floatRoute = "nym";
       const policy = document.createElement("meta");
       policy.httpEquiv = "Content-Security-Policy";
-      policy.content = "default-src 'self'; script-src 'self' blob: 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+      policy.content = "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; form-action 'none'; " +
-        "connect-src 'self' data: blob: https://validator.nymtech.net wss:";
+        "connect-src 'self' data: blob: https://validator.nymtech.net wss://*:9001";
       document.head.append(policy);
     })();
   </script>
