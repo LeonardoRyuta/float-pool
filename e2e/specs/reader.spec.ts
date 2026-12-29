@@ -2,11 +2,12 @@
 // the mock's access list, and the mock's verifier contract asks that list before it opens anything. It is not Zama's network, so
 // this shows our page and calls, not how Zama's network behaves (docs/PRIVACY.md says what was seen there).
 import { abis, exchangeRate, formatDollars, letRead, readPermission, sharesToDollars, type Address } from "@float/core";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createWalletClient, http, parseAbi, type Account } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { hardhat as zamaHardhat } from "@zama-fhe/sdk/chains";
+import guestWallets from "../../web/public/guest-wallets.json" with { type: "json" };
 import { expect, installInjectedWallet, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { advance, as, d, DOLLAR, gas, giveBalance, onLocalChain, PAYER, pc, shot } from "../local";
 
@@ -185,10 +186,44 @@ test.describe("a second reader, on the mock chain", () => {
     await expect(warning).toHaveCount(0);
     await field.fill(guest.account.address.toLowerCase());
     await expect(warning).toBeVisible();
-    await button.click();
+    // A double click or Enter twice is one decision: the second press counts only after a pause.
+    await button.dblclick();
+    await field.press("Enter");
+    await field.press("Enter");
+    await expect(button).toHaveText("Yes, let everyone read for 30 days");
+    await page.waitForTimeout(1_500);
+    expect(sent.n).toBe(0);
     await button.click();
     await expect(page.getByTestId("permission-ends")).toBeVisible();
     expect(sent.n).toBe(1);
+  });
+
+  test("the list of published wallets does not load: the warning stays, and without any answer nobody can be let in", async ({ page, context }) => {
+    const own = fresh();
+    await gas(own.account.address);
+    const sent = countSends(page);
+    const [field, button, warning, unknown] = ["reader-address", "let-read-button", "reader-is-public", "published-unknown"].map((id) => page.getByTestId(id)) as [Locator, Locator, Locator, Locator];
+    const answers = { "503": { status: 503, body: "" }, "a web page": { status: 200, contentType: "text/html", body: "<html></html>" }, "no answer": null };
+    await useTestKey(page, own.privateKey);
+    for (const [what, answer] of Object.entries(answers)) {
+      await context.unroute("**/guest-wallets.json");
+      await context.route("**/guest-wallets.json", (route) => (answer ? route.fulfill(answer) : route.abort()));
+      await page.goto("about:blank");
+      await page.goto("/#/reader");
+      await field.fill(guestWallets[0]!.address);
+      if (answer) {
+        await expect(warning, what).toBeVisible();
+        await button.click();
+        await expect(button, what).toHaveText("Yes, let everyone read for 7 days");
+      } else {
+        await expect(unknown, what).toHaveText("This page does not know whether that wallet's key is published on this site, so it lets nobody in. If this stays, reload the page.");
+        await page.waitForTimeout(10_000); // after the last retry too
+        await expect(button, what).toBeDisabled();
+        await field.press("Enter");
+      }
+    }
+    await page.waitForTimeout(1_000);
+    expect(sent.n).toBe(0);
   });
 
   test("after a reload an own wallet still sees everyone it lets read, and can stop them", async ({ page }) => {

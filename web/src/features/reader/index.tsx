@@ -3,10 +3,11 @@
 // permission is read from the chain, not remembered. Not in private mode: we have not tried it through the mixnet.
 import { formatDollars, letRead, readBalanceOf, readPermission, stopReading, type Address, type Deployment } from "@float/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { CHAIN_ID, EVERY, LOCAL, pc, shownDeployment } from "../../app/env";
+import { guestFile } from "../../app/cast";
 import { PRIVATE } from "../../app/route";
 import { useGuestWallets, useSigner, type Signer } from "../../app/signer";
 import { zamaFor } from "../../app/zama";
@@ -98,8 +99,11 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
   const [said, setSaid] = useState<{ error?: string; done?: string }>({});
   const [known, setKnown] = useState(() => remembered(d, me));
   const [armed, setArmed] = useState(false);
-  // Undefined until the published wallets are known. Before that nobody is let in: it could be one of them.
-  const published = useGuestWallets();
+  const pressed = useRef(0);
+  // The file with the published keys, and the same list as it was when the site was built, in case the file comes back broken.
+  // While there is no answer at all nobody is let in: it could be one of them.
+  const list = useGuestWallets();
+  const published = list && [...list, ...guestFile];
   const text = (typed ?? nextGuest).trim();
   const problem = wrong(text, me, d);
   const reader = text && !problem ? getAddress(text) : undefined;
@@ -132,7 +136,13 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (!reader || !published || doing) return;
-        if (open && signer.kind !== "guest" && !armed) return setArmed(true);
+        if (open && signer.kind !== "guest") {
+          // A double click, or a key held down, is one press: the next one counts a second after the last.
+          const early = Date.now() - pressed.current < 1_000;
+          pressed.current = Date.now();
+          if (!armed) return setArmed(true);
+          if (early) return;
+        }
         setArmed(false);
         // Remembered before it is sent: a transaction that was never confirmed here may have gone through.
         void send("Asking the chain", "", (s) => letRead({ ...s, onSent: () => { remember(d, me, reader); setKnown(remembered(d, me)); s.onSent?.(); } }, reader, days));
@@ -165,6 +175,11 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
         )}
       </ul>
       {open && <p className="warn" role="alert" data-testid="reader-is-public">The key of your reader's wallet is published on this site. Letting it read lets everyone read.</p>}
+      {reader && !published && (
+        <p className="warn" data-testid="published-unknown">
+          This page does not know whether that wallet's key is published on this site, so it lets nobody in. If this stays, reload the page.
+        </p>
+      )}
       <Asks tx={1} />
       <button className="button" data-testid="let-read-button" disabled={!reader || !published || !!doing}>
         {!reader ? "Let them read" : armed ? `Yes, let everyone read for ${days} days` : `Let ${short(reader)} read for ${days} days`}

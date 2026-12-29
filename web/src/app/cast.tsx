@@ -11,7 +11,7 @@ import { useGuestWallets } from "./signer";
 
 const files = import.meta.glob("../../../evidence/runs/*.json", { eager: true, import: "default" });
 // A glob and not an import: taking the file away is how the guest wallets are switched off (docs/OPERATIONS.md).
-const guestFile = Object.values(import.meta.glob("../../public/guest-wallets.json", { eager: true, import: "default" })).flat() as { address: string }[];
+export const guestFile = Object.values(import.meta.glob("../../public/guest-wallets.json", { eager: true, import: "default" })).flat() as { address: string }[];
 const valid = Object.values(files).filter((run) => validateRun(run).length === 0) as EvidenceRun[];
 const OUR_ADDRESSES = [
   ...[...fixedWallets, ...guestFile].map((w) => w.address),
