@@ -17,7 +17,7 @@ Inside the pool, what each person holds or pays is sealed. Addresses, each round
 
 Float is for people who are paid, or pay colleagues, from dollars that sit on Venus. Paid from Venus in public, every amount can be read by anyone who has the address. In Float the block explorer shows who paid whom, but no amount for what each person holds or pays inside the pool.
 
-**Why not something simpler?** Paying with a confidential dollar means leaving Venus first, in public. Or supply to Venus alone, wrap the vU and pay with it sealed while it earns: our share contract allows it (tested on the mock chain only), but what you supply and withdraw is public. **A round hides what goes into or out of Venus from outsiders;** what you make private before and cash out after stays public. It does not protect you from someone who fills all other seats, two in a round of three: they learn your amount ([compared](docs/PRIVACY.md#can-you-do-without-a-round), [the cost](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
+**Why not something simpler?** Paying with a confidential dollar means leaving Venus first, in public. Or supply to Venus alone, wrap the vU and pay with it sealed while it earns: our contract allows it (tested on the mock chain only), but what you supply and withdraw is public. **A round nets your amount with the other members': outsiders see only the net;** what you make private before and cash out after stays public. It does not protect you from someone who fills all other seats, two of three, or knows those amounts: they learn yours ([compared](docs/PRIVACY.md#can-you-do-without-a-round), [cost](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
 
 ## How it works
 
@@ -76,7 +76,7 @@ In a batch that only goes in or only goes out, the published total is the sum of
 
 1. **Watch:** [the replay](https://leonardoryuta.github.io/float-pool/#/replay) fetches our recorded transactions from the chain and compares them with this repository's files.
 2. **Pay someone:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet", a test wallet of ours. If it has a pool balance, the page opens on "Pay someone" with another guest wallet and 10 U filled in. Press "Pay", then "Who can open this?". We tested this order of steps on the mock chain only.
-3. **Join, and try to finish the round.** Under "Add to the pool", join with 100. A round can close with three members, our house wallets included. "Finish this round" sends the steps from your wallet. Whether it settles depends on Zama's network, on Venus and on the wallet's test BNB. On 29 December [Guest 2](https://testnet.bscscan.com/address/0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd) held 0.00037: by our [recorded gas](evidence/runs/guest-01.json) at 0.1 gwei, plus the spare quarter our site adds, that covers paying, joining and closing, not settling. If unsettled, see step 5 of [How it works](#how-it-works).
+3. **Join, and try to finish the round.** Under "Add to the pool", join with 100. A round can close with three members, our house wallets included. "Finish this round" sends the steps from your wallet. Whether it settles depends on Zama's network, on Venus and on the wallet's test BNB; a guest wallet may hold too little. By our [recorded gas](evidence/runs/guest-01.json), paying takes 0.65 million, joining 1.16, closing 0.54 and settling 1.25: 0.00036 test BNB at 0.1 gwei (a sum from receipts, not a run). If unsettled, see step 5 of [How it works](#how-it-works).
 4. Open your balance or cash out. "What an outsider sees" is beside it.
 
 **Our keeper is not always on.** It closes and settles rounds and seats the two house wallets. We switched it off on 27 December 2026; it is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only in test sessions. While it is off, nobody of ours seats the house in a new round. [Its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml) shows whether it runs now, and [docs/OPERATIONS.md](docs/OPERATIONS.md#what-is-running-and-when-it-stops) what it does.
@@ -105,13 +105,13 @@ In a batch that only goes in or only goes out, the published total is the sum of
 
 Zama's encryption seals the amounts. It does not stop a BSC node or Zama's relayer from seeing a member's IP address next to the wallet address. The switch "Private network" in the wallet chooser (off by default) sends every request to them through the Nym mixnet, with Nym's own browser package, or not at all. Zama's two public key files then come from this site's own copy, directly.
 
-It protects network-level metadata only and is slower: the app page had all its figures after 75 to 113 seconds in [five loads](evidence/nym/app-loads-20261228.json), about 3 directly, and a join took 257, 145 and 85 seconds in three runs, 39 directly in one ([all times](docs/NYM.md#7-real-transactions-through-the-mixnet)).
+It protects network-level metadata only and is slower: the whole app page, last request included, took 83 to 123 seconds in [five loads](evidence/nym/app-loads-20261228.json), its figures about 3 directly, and a join took 257, 145 and 85 seconds in three runs, 39 directly in one ([all times](docs/NYM.md#7-real-transactions-through-the-mixnet)).
 
 ## Limits
 
 Amounts are hidden from outsiders, not from everyone and not from arithmetic: the net of each round is public, and two seats of three can work out the third. You can leave without the other members or us, but alone your amount is public, and leaving still needs Zama's network and Venus. A second reader for a balance, such as an accountant, is not built.
 
-- [docs/LIMITS.md](docs/LIMITS.md): every limit in one list.
+- [docs/LIMITS.md](docs/LIMITS.md): every limit.
 - [docs/PRIVACY.md](docs/PRIVACY.md): who can read what, and what can be worked out.
 - [docs/SAFETY.md](docs/SAFETY.md): what can fail, what happens then, and what we rely on.
 - [docs/STATES.md](docs/STATES.md): what the page says about a round in every state.
@@ -126,7 +126,7 @@ pnpm install --frozen-lockfile
 pnpm build && pnpm preview
 ```
 
-Contract addresses, tests, a local chain and how we operate the site: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Contract addresses, tests, a local chain: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## How it was made
 

@@ -2440,3 +2440,13 @@ To keep the README at 2,344 words or fewer, the sentence with the two recorded v
 Cut from the README to stay within 2,344 words: "nothing in the contract stops them" (in PRIVACY), "No round needed" (step 4 of "How it works" says it), "does not cover MetaMask" (in the judges' table), "nobody has audited this code" under Limits (in the judges' table, twice), "the page shows who sits in it", and shorter wordings in steps 1 and 3, the guest paragraph and the last two sections.
 
 Links: 0 broken (136 local). No build, test or chain run by hand; only text changed. Balances were read, nothing was sent.
+
+### N4 after the re-audit (qa-n4.md on df69626: 1 P1, 2 P2; 29 December 2026)
+
+| Finding | Now |
+|---|---|
+| N4-9 (P1) | "A round nets your amount with the other members': outsiders see only the net". The next sentence but one names who still learns the amount: whoever fills all other seats, or knows those amounts (PRIVACY, "What can be worked out"; LIMITS). `docs/LIMITS.md` still has the older wording; it is not this package's file |
+| N4-10 (P2) | The README gives 83 to 123 seconds again, as the site and NYM.md do, and names the end point (last request included). The direct figure is to the last figure shown, and says so |
+| N4-11 (P2) | No dated balance. Gas per step from `guest-01.json`, all by Guest 1: pay 652,274, join 1,161,984, close 543,083, settle 1,253,351; 3,610,692 in all, 0.00036 test BNB at 0.1 gwei. A sum, not a run. Pay-outs, cash-out and the spare quarter in the site's gas limits are not in it. This replaces the N4-1 wording above |
+
+Cut to stay within 2,344 words: "how we operate the site" and "in one list". Links: 0 broken. Only text changed; nothing run by hand, no transaction.
