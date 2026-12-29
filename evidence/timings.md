@@ -32,10 +32,23 @@ Keeper job cancelled to the next one's loop started: about 40 s, measured once.
 
 The table of browser runs counts two failed ones. In visit 1 every step worked, then the last check did not: it wants the visitor's line with "U public again" on the outsider panel, which listed only the members of the newest round, and the house had already taken its seats in the next one. The page now keeps that line. The second failed run is the test's own fault: a line added to take pictures waited for a sentence in a closed fold. It stopped before it sent anything.
 
+## Four more payments, not in the table of browser runs
+
+BSC testnet, from pressing "Pay" to "sent" on the page. The browser tests did not make these runs, so the table below leaves them out. All four took longer than the five runs in its row "Ana clicks Pay to payment sent" (worst 21.4 s). We do not know why.
+
+| Run | Pay to sent | Source |
+|---|---:|---|
+| Recording, 26 December 2026, page served on our computer | 32.5 s | `capture-97/cuts.json`, recorded 2026-12-26T19:59:27Z |
+| Recording, 27 December 2026, page served on our computer | 32.8 s | `capture-97-take1/cuts.json`, recorded 2026-12-27T02:38:40Z |
+| Recording, 27 December 2026, page served on our computer | 37.7 s | `capture-97-final/cuts.json`, recorded 2026-12-27T03:17:51Z |
+| Guest 1 pays Guest 2 on the live site, 29 December 2026 | 38.2 s | [`guest-pay-20261229.json`](guest-pay/guest-pay-20261229.json), `msFromClickToShown` |
+
+The three `cuts.json` files are in our recording folders, not in this repository.
+
 <!-- e2e: written by the browser tests -->
 ## Browser runs
 
-Every run is counted, failures too; median and worst are over the runs that finished. Raw lines: `e2e-timings.jsonl`.
+Every measurement the browser tests wrote to `e2e-timings.jsonl` is counted, failures too; median and worst are over the runs that finished.
 
 | What | Runs | Failed | Days | Median | Worst | Last run (UTC) |
 |---|---:|---:|---:|---:|---:|---|

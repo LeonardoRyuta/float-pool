@@ -29,7 +29,7 @@ export function section(all: Measured[]): string {
     FROM,
     `## Browser runs${LOCAL ? " (LOCAL MOCK, says nothing about the real network)" : ""}`,
     "",
-    "Every run is counted, failures too; median and worst are over the runs that finished. Raw lines: `e2e-timings.jsonl`.",
+    "Every measurement the browser tests wrote to `e2e-timings.jsonl` is counted, failures too; median and worst are over the runs that finished.",
     "",
     "| What | Runs | Failed | Days | Median | Worst | Last run (UTC) |",
     "|---|---:|---:|---:|---:|---:|---|",

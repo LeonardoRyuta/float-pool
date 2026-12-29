@@ -52,7 +52,7 @@ export function NetLine() {
   const net = recorded ? line.net : seen.data!.seenDollarUnits;
   return (
     <p className="net-line" data-testid="net-line">
-      <b data-testid="net-delta">{formatDollars(line.joins + line.exits)} U moved, Venus saw {formatDollars(net)}.</b> From our own test: {word(line.joiners + line.leavers)} test wallets of ours in one round. {word(line.joiners, true)} put in{" "}
+      <b data-testid="net-delta">{formatDollars(line.joins)} in, {formatDollars(line.exits)} out, Venus saw {formatDollars(net)}.</b> From our own test: {word(line.joiners + line.leavers)} test wallets of ours in one round. {word(line.joiners, true)} put in{" "}
       <b>{formatDollars(line.joins)} U</b>, {word(line.leavers)} took out <b>{formatDollars(line.exits)}</b>{" "}
       <span className="disclosed" data-testid="net-line-label">(amounts we chose, not readable on chain)</span>. Venus saw one
       deposit of{" "}

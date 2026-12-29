@@ -6,18 +6,21 @@
 
 Inside the pool, what each person holds or pays is sealed. Addresses, each round's net and cash-outs are public. BSC testnet, test dollars, unaudited.
 
-**Live on BSC testnet: https://leonardoryuta.github.io/float-pool/** (it lends you a test wallet, so you need none of your own: [try it in two minutes](#try-it-in-two-minutes))
+- **Try it:** https://leonardoryuta.github.io/float-pool/ lends you a test wallet ([two-minute path](#try-it-in-two-minutes)).
+- **Check a payment:** open [Ana's payment to Ben](https://leonardoryuta.github.io/float-pool/#/?tx=0x6d86922fdf85513963c7685c18b5df9c950e01050c9206b0602abb95bca1ab3e), press "Who can open this?" and type your own address. It asks Zama's access list on the chain.
 
-**One recorded round: 380 U in and out, Venus saw 220 U.** Three members put 300 U in and one took 80 U out, each amount sealed on chain with the Zama Protocol. Joins and exits cancelled out under encryption, and the Venus market got one deposit of 220 U: [the transaction](https://testnet.bscscan.com/tx/0xb0f85c9e6091cb916aafaada2e238a17c986626a248c3a2f0674becf76f86ee0), [the whole run](evidence/runs/netted-07.json). All four wallets are ours and we chose the amounts, so that anyone can check the sum.
+**300 in, 80 out, Venus saw 220.** In one recorded round, three members put in 300 U and one took out 80 U, each amount encrypted with the Zama Protocol. The Venus market got one deposit of 220 U: [the transaction](https://testnet.bscscan.com/tx/0xb0f85c9e6091cb916aafaada2e238a17c986626a248c3a2f0674becf76f86ee0), [the whole run](evidence/runs/netted-07.json). All four wallets are ours and we chose the amounts, so that anyone can check the sum.
 
 ## The problem
 
 > "I get paid in crypto. My colleagues don't know how much I earn. If any of them discovered the address I'm paid into, they'd know my salary by looking up my address."
 > [nevi-me on Hacker News, 12 September 2022](https://news.ycombinator.com/item?id=32816517)
 
-Float is for people who are paid, or pay colleagues, from dollars that sit on Venus. Paid from Venus in public, every amount can be read by anyone who has the address. In Float the block explorer shows who paid whom, but no amount for what each person holds or pays inside the pool.
+Float is built for paying a colleague from dollars that sit on Venus. The explorer still shows which address paid which, but not how much. Cashing out is public: whoever cashes out all of their pay shows it. We know of no outside user yet.
 
-**Why not something simpler?** Paying with a confidential dollar means leaving Venus first, in public. Or supply to Venus alone, wrap the vU and pay with it sealed while it earns: our contract allows it (tested on the mock chain only), but what you supply and withdraw is public. **A round nets your amount with the other members': outsiders see only the net;** what you make private before and cash out after stays public. It does not protect you from someone who fills all other seats, two of three, or knows those amounts: they learn yours ([compared](docs/PRIVACY.md#can-you-do-without-a-round), [cost](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
+**Why a round?** Paying needs none. Going into Venus does, if you want to hide the amount: Venus is public, so whoever goes in or out alone shows theirs. In a round, outsiders see only the net. You could also supply alone, wrap the Venus token and pay with it sealed; what you supply and withdraw is then public (tested on the mock chain only, [compared](docs/PRIVACY.md#can-you-do-without-a-round)).
+
+**What a round does not do:** protect you from someone who fills the other seats. Two seats of three give away the third, for about 0.0003 test BNB ([how we got that](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
 
 ## How it works
 
@@ -35,22 +38,20 @@ flowchart LR
 2. Anyone can close a round that has three members. The pool subtracts exits from joins under encryption and asks Zama's network to decrypt only the difference.
 3. Anyone can then settle it: the pool sends that difference to Venus, or takes it out, and pays every member at the rate fixed at close.
 4. You pay someone by sending them pool shares, sealed. That needs no round.
-5. If a round is not settled within an hour of closing, for example because Zama's network does not answer or Venus refuses, anyone can call `rescue`, which gives every member their exact amount back ([a run where we held the decryption back](evidence/runs/rescue-01.json)).
+5. If a round is not settled within an hour of closing, anyone can call `rescue`, which gives every member their exact amount back ([a run where we held the decryption back](evidence/runs/rescue-01.json)).
 
 More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## What is new
 
+Netting under encryption is not our invention, and neither is a confidential vault share. New, as far as we know, is netting against a lending market of somebody else's on BNB Chain (Venus, on testnet), and paying people from that position.
+
 | | What it does |
 |---|---|
-| [Zama's confidential vault](https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design) | One-way batches: the batch total is decrypted. Its authors list netting deposits against withdrawals under "Where this goes next" |
-| [OpenZeppelin's batcher](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol) | One-way batches between two tokens: the batch total is decrypted |
-| [GhostLend](https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol) (Ethereum Sepolia) | Already nets encrypted deposits against withdrawals and opens only the net and its direction, into a mock vault of its own. If the vault's rate has moved in the meantime, the batch is cancelled and refunded. Also has a confidential vault share |
-| Float | The same netting, but into a Venus market that is not ours and whose rate moves between closing and settling: the rate is fixed at close with a small margin. A round needs three members, and anyone can rescue a stuck one after an hour. The pool share itself is what people pay with, sealed |
-
-Netting under encryption is not our invention, and neither is a confidential vault share. New, as far as we know, is doing it against a lending market of somebody else's on BNB Chain (Venus, on testnet), and paying people from that position.
-
-In a batch that only goes in or only goes out, the published total is the sum of everyone's amounts, so whoever is alone in it is exposed. Here others' joins cover someone who leaves alone in a round, unless one person holds those seats or knows those amounts.
+| [Zama App](https://www.zama.org/post/the-zama-app-shield-send-earn-and-swap-confidential-tokens-all-in-one-place) and [its vaults](https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design) | Shield, send, swap and earn. The [vault docs](https://docs.zama.org/protocol/confidential-vault/use-the-app/app.md) cover Ethereum mainnet and Sepolia. Each batch goes [one way](https://docs.zama.org/protocol/confidential-vault/understand/architecture.md) and its total is public. Netting is on the authors' list of next steps |
+| [OpenZeppelin's batcher](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol) | One-way batches between two tokens; the total is public |
+| [GhostLend](https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol) (Ethereum Sepolia) | Already nets both directions and opens only the net and its direction, into a mock vault of its own. If the rate has moved meanwhile, the batch is cancelled and refunded |
+| Float | Nets into a Venus market that is not ours, whose rate moves between closing and settling: the rate is fixed at close with a small margin. Anyone can rescue a stuck round after an hour. The pool share is what people pay with |
 
 ## For judges
 
@@ -62,7 +63,7 @@ In a batch that only goes in or only goes out, the published total is the sum of
 | **Zama** | | |
 | "Use case: Does confidentiality unlock something that wasn't possible before?" | As far as we know, yes, on BNB Chain: paying from a position in a public lending market without showing the amount or withdrawing first. In a round, outsiders see only the net | [What is new](#what-is-new) |
 | "Would the application break if the data were public?" | Yes: anyone could read each amount, as in this payment of 80 U that we made in public for comparison | [the transaction](https://testnet.bscscan.com/tx/0xd7e94340e53e6fa4c4bb94b192b9838a732967ad3a5de3f9aba8f4e89f9baf8e) |
-| "Confidentiality design: What stays encrypted, and who can decrypt it?" | Balances, joins, exits and payments. Members open their own, payment sides that payment, and readers what those may open. The pool never publishes a round's two totals; everyone can read its net. Addresses and times are public. To check a payment, press "Who can open this?" on its card: it asks Zama's access list, on the chain, about both sides and any address you type. A contract on the list can compute with the amount but has no key to open it. The list does not say what can be worked out from public figures | [A recorded payment's card](https://leonardoryuta.github.io/float-pool/#/?tx=0x8eb8f0a4c40e3553d3b37db0f138d0b88e1ebbce32fd06e6d694100e4f0c58cf), [PRIVACY.md](docs/PRIVACY.md#who-can-read-what) |
+| "Confidentiality design: What stays encrypted, and who can decrypt it?" | Balances, joins, exits and payments. Members open their own, payment sides that payment, and a reader you let in opens every sealed amount of your pool balance, and it cannot be narrowed. The pool never publishes a round's two totals; everyone can read its net. Addresses and times are public. To check a payment, press "Who can open this?" on its card: it asks Zama's access list, on the chain, about both sides and any address you type. A contract on the list can compute with the amount but has no key to open it. The list does not say what can be worked out from public figures | [A recorded payment's card](https://leonardoryuta.github.io/float-pool/#/?tx=0x8eb8f0a4c40e3553d3b37db0f138d0b88e1ebbce32fd06e6d694100e4f0c58cf), [PRIVACY.md](docs/PRIVACY.md#who-can-read-what) |
 | "Functionality: Does it work end-to-end on BNB Smart Chain testnet?" | Yes, in recorded runs. In this one a guest wallet joined, paid, left and cashed out on the live site. The visitor was our browser test, and our keeper was running | [guest-02.json](evidence/runs/guest-02.json) |
 | "UX: Does it make working with encrypted state feel simple?" | A new member's first visit is one approval, four transactions and one signature when the keeper finishes the round. The waits, measured in the browser: about 16 s to encrypt an amount, about 15 s to open a balance (medians) | [NUMBERS.md](docs/NUMBERS.md), "Confirmations" and "Waiting times" |
 | "Mainnet readiness: Is the code clean, well-tested, and documented?" | Not ready for real money: unaudited. The pool has no owner, no pause and no upgrade path. Failure cases are listed with the tests and simulations behind them; the contract tests run in CI on every push to `main` | [SAFETY.md](docs/SAFETY.md#if-something-fails) |

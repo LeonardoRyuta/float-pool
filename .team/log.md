@@ -2643,3 +2643,8 @@ Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches
 - Test: "an encryption runs in Zama's worker, not in the page, which stays usable" (private-network.spec.ts). It fails without the fix on the SDK's warning; the page stopped for 11.6 s there and 0.3 s with the fix (no service worker in these tests, so one thread).
 - Why nothing caught it: the SDK falls back by itself, so the encryption succeeds. The tests in private mode encrypted nothing, the mock chain has no such worker, and the self-test runs of F1 looked only at the result.
 - Real-mixnet spec: 13 passed, 1 skipped. Not shown: Playwright's WebKit on Windows. Its page crashes in the private self-test, with this fix and without it alike; the direct self-test passes there.
+## T2: round line, payment times, top of the README (29 December 2026)
+
+- `NetLine.tsx`: "300.00 in, 80.00 out, Venus saw 220.00.", still computed. Checked against `evidence/runs/netted-07.json`: joins 60 + 40 + 200, exit 80, net 220.001595.
+- `evidence/timings.md`: four payments of 32.5, 32.8, 37.7 and 38.2 s added in a table of their own, each read at its source. The first three sources (`cuts.json` of the recordings) are not in this repository. "Every run is counted" was not true and now speaks only of what the browser tests wrote; changed in `e2e/timings.ts` too, which writes that section.
+- Top of `README.md` replaced with the text of the pitch stage, each sentence checked. Two differences from that text: the Zama App links to Zama's post about it, because the linked page did not show "send" and "swap"; GhostLend opens the net "and its direction", as its contract does.

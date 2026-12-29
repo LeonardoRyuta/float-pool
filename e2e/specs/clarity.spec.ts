@@ -509,7 +509,7 @@ test.describe("clarity on recorded runs", () => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/");
     const delta = page.getByTestId("net-delta");
-    await expect(delta).toHaveText("380.00 U moved, Venus saw 220.00.");
+    await expect(delta).toHaveText("300.00 in, 80.00 out, Venus saw 220.00.");
     const box = (await delta.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(768);
     await expect(page.getByTestId("why-rounds")).toContainText("Paying inside the pool needs no round.");
