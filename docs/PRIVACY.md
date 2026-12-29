@@ -10,19 +10,19 @@ The site shows the short form of this table under "Who can read what" ([`Decrypt
 
 | Value | Where it is | Who can read it |
 |---|---|---|
-| A member's pending join or exit | `FloatPool.pendingOf` | That member. The pool contract computes on it |
-| A member's balances: private dollars and pool share | `confidentialBalanceOf` on each `FloatWrapper` | That member. The contract computes on them |
-| The amount of a payment | the transfer in the share wrapper | The two sides of the payment |
+| A member's pending join or exit | `FloatPool.pendingOf` | That member, and for an exit whoever they [let read](#a-second-reader). The pool contract computes on it |
+| A member's balances: private dollars and pool share | `confidentialBalanceOf` on each `FloatWrapper` | That member, and for the pool share whoever they let read. The contract computes on them |
+| The amount of a payment | the transfer in the share wrapper | The two sides of the payment, and whoever either of them lets read |
 | A round's join total and exit total | `FloatPool.totalsOf` | The pool computes on them and never publishes them. A member alone on a side can publish that side's total, which is their own amount |
 | A round's net and its direction | `FloatPool.rounds` | Everyone, once the round is closed. The key network's signatures are checked on chain in `settle` |
 | Pool total, addresses, who joined or left which round, amounts made private or public, who paid whom and when | contract storage and events | Everyone, always |
-| A second reader, such as your accountant | a permission on Zama's access list | Only a wallet you give one to ([below](#a-second-reader)) |
+| A second reader, such as your accountant | a permission on Zama's access list | A wallet you give one to and, for a payment, one that the other side gave one to ([below](#a-second-reader)) |
 
 Opening your own balance takes one signature, the first time, and no transaction. That signature covers both balances and your amounts in the rounds for 30 days in that browser. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
 
-You can check the row about payments yourself, without a wallet: open the card of a sealed payment ("What the explorer shows" on the home page) and press **Who can open this?**. After a payment of your own the same button stands under the form. It asks Zama's access list, a contract on BSC testnet, about that amount (`readAccessList` in [`acl.ts`](../packages/core/src/acl.ts)): the payer, the payee, the contract that holds the amount, somebody else, our keeper, our deployer, anyone (publicly decryptable), and any address you type. The answers in the table are from one block; an address you type is asked separately, and its answer names its own block. A read that fails is shown as "no answer", never as "no", and an answer from before the payment's block as "not read yet".
+You can check the row about payments yourself, without a wallet: open the card of a sealed payment ("What the explorer shows" on the home page) and press **Who can open this?**. After a payment of your own the same button stands under the form. It asks Zama's access list, a contract on BSC testnet, about that amount (`readAccessList` in [`acl.ts`](../packages/core/src/acl.ts)): the payer, the payee, the contract that holds the amount, somebody else, our keeper, our deployer, anyone (publicly decryptable), and any address you type. For each of them it also asks whether the payer or the payee lets it read this amount, and then says "yes" and by whom. The answers in the table are from one block; an address you type is asked separately, and its answer names its own block. A read that fails is shown as "no answer", never as "no", and an answer from before the payment's block as "not read yet".
 
-What those answers do not cover: what can be worked out from public figures (next section); a wallet that somebody on the list has let read for them, which Zama's contract allows and this panel does not ask about; and who holds a key. We hold the keys of our test wallets, Ana and Ben among them, and the guest keys are published. The contract is on the list so that it can compute with the amount; it has no key to open it with, and Zama's library does not let a contract open an amount by asking for itself (`isUserDecryptable` in `FHE.sol`). An address you type goes to the BSC node the page asks, like every read.
+What those answers do not cover: what can be worked out from public figures (next section); other wallets that the payer or the payee lets read, because the panel knows only the addresses it asked about; and who holds a key. We hold the keys of our test wallets, Ana and Ben among them, and the guest keys are published. The contract is on the list so that it can compute with the amount; it has no key to open it with, and Zama's library does not let a contract open an amount by asking for itself (`isUserDecryptable` in `FHE.sol`). An address you type goes to the BSC node the page asks, like every read.
 
 You can check the row about totals yourself: "Technical details" under each round asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
 
@@ -30,10 +30,14 @@ You can check the row about totals yourself: "Technical details" under each roun
 
 On the page `#/reader`, linked under "Who can read what", a wallet can let another one read its pool balance for 7 or 30 days, and stop it. It is one transaction to Zama's access list (`delegateForUserDecryption`); our contracts take no part and did not change. The reader opens the balance with a signature of their own and cannot move anything. The code is [`reader.ts`](../packages/core/src/reader.ts).
 
-- **It covers more than one figure.** The permission is for the whole contract that holds pool balances: the balance now and later, and every sealed amount paid from it or into it, so also what the other side of a payment sent or got. The page shows the reader the balance only, but they could open the rest with other software. Private dollars and amounts waiting in a round are in other contracts and are not covered.
+- **It opens every sealed amount of the pool balance,** from before the permission and until it ends: each balance, each payment sent or received, what you leave with, also while that waits in a round, and what a round pays you in shares. So also what the other side of a payment sent or got, without asking them. The page shows the reader the balance only, but they could open the rest with other software.
+- **It does not open your private dollars, or a join while it waits.** Those are in other contracts. But the rate of every round is public, so the reader can work out what you joined with once it is paid out in shares, and what leaving paid you. With your amount they also know what you know about the others in that round (next section).
+- It cannot be made narrower. Zama's access list takes a date only for a whole contract. A wallet can add another one to the list of a single amount, but that cannot be taken back, and every new balance is a new amount, so the site does not offer it.
+- **A reader whose key is published is everyone.** When the address is one of the site's guest wallets the page says so, and asks for a second press unless the giver is a guest wallet too.
 - **It is public.** Anyone can see who may read for whom, and until when.
 - **Stopping it does not undo what was read.** How soon Zama's network refuses after a stop, we have not measured.
-- A guest wallet can try it with another guest wallet. That protects nothing: both keys are published.
+- A guest wallet can try it. That protects nothing: its key is published, so anyone can already open everything in it, and give or stop permissions from it.
+- The page remembers in your browser whom you let read there, and asks the chain whether they still may. From another browser you need the address to stop them. If Zama pauses its access list, a stop fails too; the end date still counts (from the contract's source, not tried).
 - It is not offered while the private network is on. We have not tried it through the mixnet.
 
 What was shown, and where:
@@ -41,7 +45,7 @@ What was shown, and where:
 | Where | What |
 |---|---|
 | BSC testnet, first contracts (not the pool on the site) | On 26 December Gus let Hal read ([transaction](https://testnet.bscscan.com/tx/0x40aee93a3e3f5c905b0fb3c32fb1d3cc72b04b3430cc04e6453d47fdff2d051f)). Hal's wallet opened Gus's balance then ([`results.json`](../evidence/first-proofs/results.json)), and on 29 December the balance and the amount of a transfer to Gus ([`delegated-read-20261229.json`](../evidence/first-proofs/delegated-read-20261229.json)) |
-| Mock chain, the contracts of the site | Permission, reading the balance and both directions of a payment, a stop, an end date, and the refusals after them ([`chain.test.ts`](../packages/core/test/chain.test.ts), [`reader.spec.ts`](../e2e/specs/reader.spec.ts)) |
+| Mock chain, the contracts of the site | What a permission opens and what it does not, over every amount of one wallet; both directions of a payment; a stop, an end date, and the refusals after them ([`chain.test.ts`](../packages/core/test/chain.test.ts), [`reader.spec.ts`](../e2e/specs/reader.spec.ts)) |
 | BSC testnet, the pool on the site | Not done yet: a permission, a read and a stop |
 
 ## What can be worked out

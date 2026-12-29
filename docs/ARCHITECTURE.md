@@ -60,11 +60,11 @@ The pool has no owner, no pause and no upgrade path. What the contracts do when 
 
 | Value | Who can read it |
 |---|---|
-| Your pending join or exit, your balances, amounts you sent or received | You, and for a payment the other side of it. The contract computes on them |
+| Your pending join or exit, your balances, amounts you sent or received | You, for a payment the other side of it, and whoever is let in (last row). The contract computes on them |
 | A round's join total and exit total | The pool computes on them and never publishes them. A member alone on a side can publish that side's total, which is their own amount |
 | A round's net and direction | Everyone, after close, with the key network's signatures checked on chain |
 | Pool total, addresses, round membership, amounts made private or public | Everyone, always |
-| A second reader, such as your accountant | Only a wallet you give a permission to on Zama's access list ([PRIVACY.md](PRIVACY.md#a-second-reader)) |
+| A second reader, such as your accountant | A wallet you give a permission to on Zama's access list and, for a payment, one that the other side gave a permission to ([PRIVACY.md](PRIVACY.md#a-second-reader)) |
 
 The longer form is in [PRIVACY.md](PRIVACY.md).
 
