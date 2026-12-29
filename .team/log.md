@@ -2605,3 +2605,15 @@ The site picks a guest by chance, so the script pressed "Disconnect" and chose a
 | README words | 2,343 in all, 819 before the judges' table |
 
 Two earlier runs failed because the scripts tests and `pnpm local` ran at the same time: both use `packages/core/deployments/31337.json`, and the tests delete it when they end. Run them one after the other. One transaction was sent on a public chain, the one above.
+
+### T1 after QA (qa-t1.md on 9fe9f47: 0 P0, 1 P1, 4 P2; 29 December 2026, docs only)
+
+| Finding | Now |
+|---|---|
+| F1 (P1), `PRIVACY.md` called the range certain | It holds if both house wallets kept to the rule, which the chain cannot show |
+| F2, "In every round" | Names the exceptions, read from `memberInfo` for all 47 rounds: both left in 13, 28, 37 and 41 (our script), both joined in 6, 25, 34, 40 and 44 (only the keeper beside them). QA's text did not have the second group |
+| F3, who made the run | README: "Our script ran this once" |
+| F4, the sentence on `#/replay/plain-01` | Open: a string on screen, not in this round |
+| F5, "5 seconds" without a source | The figure is out of `NYM.md` |
+
+No transaction, no code changed.

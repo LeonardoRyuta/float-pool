@@ -125,7 +125,7 @@ Median of 7 requests in one visit, the first request to each host left out. The 
 | Zama relayer, key list (`GET /v2/keyurl`) | 638 ms | 81 ms | 638 ms | 92 ms |
 | Logs host (`eth_blockNumber`) | 775 ms | 234 ms | 817 ms | 235 ms |
 
-The first request to a host opens a connection inside the tunnel and takes several seconds. The panel in the app can show a longer median, such as 5 seconds for the BSC node: it counts everything since the page was loaded, so that first request too, many reads sent together, and large answers such as blocks and receipts.
+The first request to a host opens a connection inside the tunnel and takes several seconds. The panel in the app can show a longer median: it counts everything since the page was loaded, so that first request too, many reads sent together, and large answers such as blocks and receipts.
 
 ## 7. Real transactions through the mixnet
 
