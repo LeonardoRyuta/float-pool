@@ -241,6 +241,45 @@ test.describe("private network", () => {
     expect(rpcs(hosts)).toEqual([]);
   });
 
+  test("an encryption runs in Zama's worker, not in the page, which stays usable", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain has no encryption worker");
+    // The stand-in once more: it passes every request of the page and of the worker on, by way of this test. The self-test
+    // encrypts a number for a wallet made in memory and sends no transaction.
+    await page.exposeFunction("askHost", async (url: string, method: string, headers: Record<string, string>, body?: string) => {
+      const r = await fetch(url, { method, headers, body });
+      return { status: r.status, type: r.headers.get("content-type") ?? "", body: Buffer.from(await r.arrayBuffer()).toString("base64") };
+    });
+    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export const setupMixTunnel = async () => {};
+          export const getTunnelState = async () => ({ state: "ready" });
+          export const mixFetch = async (url, init) => {
+            const q = new Request(url, init);
+            const a = await window.askHost(q.url, q.method, Object.fromEntries(q.headers), q.method === "GET" ? undefined : await q.text());
+            return new Response(Uint8Array.from(atob(a.body), (c) => c.charCodeAt(0)), { status: a.status, headers: { "content-type": a.type } });
+          };`,
+      }));
+    const said: string[] = [];
+    page.on("console", (m) => said.push(m.text()));
+    await page.addInitScript(() => {
+      let last = performance.now();
+      (window as any).longestStop = 0;
+      setInterval(() => {
+        const now = performance.now();
+        (window as any).longestStop = Math.max((window as any).longestStop, now - last);
+        last = now;
+      }, 50);
+    });
+    await page.goto("/?route=nym#/selftest");
+    await expect(page.getByTestId("selftest-encrypt-ms")).toContainText("proof of", SLOW);
+    const stop = Math.round(await page.evaluate(() => (window as any).longestStop));
+    console.log(`longest stop of the page: ${stop} ms`);
+    // The SDK goes on in the page when its worker does not start, and only says so in the console.
+    expect(said.filter((text) => /encrypt offload|calling thread/i.test(text))).toEqual([]);
+    expect(stop, "longest stop of the page, in ms").toBeLessThan(2_000);
+  });
+
   test("while the first answers are on their way, the app page says that more will appear, and stops when they are in", async ({ page, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     // The stand-in again. This one passes the page's reads on to the chain's node, by way of this test, while the page lets it.

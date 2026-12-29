@@ -160,9 +160,16 @@ if (PRIVATE) {
 /**
  * Zama's encrypt worker, which sends the sealed amount to the relayer. A worker started from a file has no
  * Content-Security-Policy of the page; one started from a blob inherits it. Its requests come back here over a port.
+ * The policy refuses a static `import` of our file there (Chromium checks it against `worker-src`) and allows `import()` (`script-src`).
+ * The first message, with the port, can come before the file is loaded, so it is given to the file again. A file that does
+ * not load has to be an error of the worker, or Zama's SDK waits for it.
  */
 export function encryptWorker(): Worker {
-  const start = URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL(workerUrl, location.href).href)}`], { type: "text/javascript" }));
+  const file = JSON.stringify(new URL(workerUrl, location.href).href);
+  const code = `addEventListener("message", ({ data }) => import(${file}).then(
+    () => dispatchEvent(new MessageEvent("message", { data })),
+    (error) => setTimeout(() => { throw error; })), { once: true });`;
+  const start = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
   const worker = new Worker(start, { type: "module", name: "zama-fhe-encrypt" });
   const { port1, port2 } = new MessageChannel();
   port1.onmessage = async ({ data: { id, url, init } }) => {

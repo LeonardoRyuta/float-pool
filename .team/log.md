@@ -2634,3 +2634,12 @@ Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches
 - QA-F1-3, 4, 5 and 7: texts corrected. QA-F1-6 (the raw gateway error at the end of the strip) is left; it is older than F1.
 - Still open for code put into the page: any host on port 9001, WebRTC (UDP and TCP), prerender, leaving the page or opening another site, a new window with a plain file of this site. Not shown: preconnect and dns-prefetch.
 - Real mixnet spec: 12 passed, 1 skipped. Typecheck clean (web, e2e, root).
+
+### F2: Zama's encryption worker starts again in private mode (29 December 2026)
+
+- QA-F1-8, caused by the `worker-src` change of F1: our worker started from a blob with a static `import` of our own file, which the narrower policy refuses. Zama's SDK then encrypted in the page. Reproduced under `/float-pool/`, service worker on, real mixnet: longest stop of the page 4,361 ms, with the SDK's warning. After the fix 325 ms, no warning (58.3 s, then 20.3 s for the two encryptions; 0 sends). Playwright's Firefox: 945 ms, no warning.
+- Fix in `encryptWorker()` (`web/src/app/route.ts`): the blob loads the file with `import()` and gives it the first message again. The policy itself is unchanged.
+- Still closed: the worker from a file, through a frame (QA-F1-1). A blob worker that loads the same file with `import()` keeps the page's policy: it refuses to make a function from text, and nothing is in the network log.
+- Test: "an encryption runs in Zama's worker, not in the page, which stays usable" (private-network.spec.ts). It fails without the fix on the SDK's warning; the page stopped for 11.6 s there and 0.3 s with the fix (no service worker in these tests, so one thread).
+- Why nothing caught it: the SDK falls back by itself, so the encryption succeeds. The tests in private mode encrypted nothing, the mock chain has no such worker, and the self-test runs of F1 looked only at the result.
+- Real-mixnet spec: 13 passed, 1 skipped. Not shown: Playwright's WebKit on Windows. Its page crashes in the private self-test, with this fix and without it alike; the direct self-test passes there.
