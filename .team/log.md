@@ -2655,3 +2655,11 @@ Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches
 - Read, not run: Lattice at `6b9374a`, Antiphase at `b53b47c` (both still the newest commit), GhostLend's `GhostGate.sol`.
 - Cut from the README: "New, as far as we know, ..." and "As far as we know, yes, on BNB Chain". Lattice takes deposits and withdrawals to the same Venus market in batches (`VenusBatcher.sol`), and its share is OpenZeppelin's wrapper unchanged (`LatticeWrapper.sol`), so it can be sent. Its app calls no plain transfer.
 - Added: a row for Lattice in the README and on the site, Antiphase's `abortStaleEpoch` after `DECRYPT_TIMEOUT = 1 hours`, and the date. The site's table no longer says "What is new here", nor that GhostLend refunds by itself.
+
+### T4: small open items (29 December 2026)
+
+- Four wordings from the QA of T3. The README section is now "What other projects do, and what Float does"; the old anchor `#what-is-new` still works.
+- `AI_USAGE.md` and `tools/check-commits.mjs` say that AI agents wrote the code and also made commits, and that the owner asked for no attribution lines.
+- Licence notices added: `encrypted-types` 0.0.4 (MIT, read in its LICENCE file) and `@openzeppelin/contracts-upgradeable` 5.6.1 (MIT in its package.json; the npm package holds no licence file, so the copyright line is from the LICENSE of the same version on GitHub).
+- QA-F1-6: without a connection to the Nym mixnet the strip says how often it tried; the raw error is in a fold. Test: "without a connection the strip says so in plain words, and the raw error is in a fold" (chain 97 build, skipped on the mock).
+- judge-eye-26: nothing changed. A typed address that is not on the list already gets "no" and "Not on the list for this amount", with time and block. That is the access list's answer, not a refused attempt to decrypt.

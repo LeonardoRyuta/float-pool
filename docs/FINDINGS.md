@@ -30,7 +30,7 @@ pnpm test
 git checkout contracts packages/core/src/abi
 ```
 
-## 3. OpenZeppelin's batcher does not compile against `@fhevm/solidity` 0.14.9
+## 3. OpenZeppelin's batcher 0.6.0-rc.0 does not compile against `@fhevm/solidity` 0.14.9
 
 `BatcherConfidential.sol` in `@openzeppelin/confidential-contracts` 0.6.0-rc.0 stops with `Member "toExternal" not unique after argument-dependent lookup in euint64` (line 201) when built with `@fhevm/solidity` 0.14.9 and solc 0.8.28. The package declares 0.11.1 as its peer dependency, so this is a pair its authors do not promise; `--legacy-peer-deps` below overrides that. We needed 0.14.9 because it lists chain 97. We use 0.5.3, which has no such problem, and wrote the pool ourselves.
 

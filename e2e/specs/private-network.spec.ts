@@ -157,6 +157,23 @@ test.describe("private network", () => {
     expect(new URL(page.url()).search).toBe("");
   });
 
+  test("without a connection the strip says so in plain words, and the raw error is in a fold", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    test.setTimeout(240_000);
+    await page.route(`https://${DIRECTORY}/**`, (route) => route.abort());
+    await page.goto("/?route=nym#/app");
+    await expect(strip(page)).toHaveAttribute("data-phase", "failed", SLOW);
+    await expect(strip(page).getByRole("status")).toHaveText("Private network is on. There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. This page tried 4 times.");
+    const error = page.getByTestId("network-error").locator("p");
+    await expect(error).toBeHidden();
+    await page.getByTestId("network-error").locator("summary").click();
+    await expect(error).toBeVisible();
+    await expect(error).toHaveText(/\w/);
+    const raw = await error.innerText();
+    console.log(`      the error in the fold: ${raw}`);
+    expect(await strip(page).getByRole("status").innerText()).not.toContain(raw);
+  });
+
   test("a frame, a window or a worker brings no direct WebSocket to a BSC node", async ({ page, baseURL }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     await page.route(`https://${DIRECTORY}/**`, () => {}); // held: the mixnet is not needed for this

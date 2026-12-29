@@ -131,7 +131,7 @@ export function NetworkStrip() {
         {phase === "checking" && `Connected; waiting for the first answer from the chain's node: ${seconds} s.`}
         {starting && attempt > 1 && ` This is try ${attempt}: the last connection did not work, so the page reloaded to take another.`}
         {phase === "ready" && `${through} ${through === 1 ? "answer" : "answers"} came through the Nym mixnet. This app sends nothing directly to the chain's nodes or to Zama.`}
-        {phase === "failed" && `There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. (${problem})`}
+        {phase === "failed" && `There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. This page tried ${attempt} times.`}
         {phase === "silent" && "The Nym mixnet has stopped passing this page's requests on. This page has not switched to a direct connection. If you were sending something, look at your activity before you send it again."}
       </p>
       {stopped && (
@@ -140,6 +140,7 @@ export function NetworkStrip() {
         </p>
       )}
       {stopped && <TurnOff />}
+      {phase === "failed" && <Fold id="network-error" title="The error of the last try"><p>{problem}</p></Fold>}
       <Fold id="network-details" title="What this hides, what it does not, and where this page's requests went">
         <WhatItDoes />
         <p>{SPEED}</p>

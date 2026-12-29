@@ -14,7 +14,7 @@ const ROWS: { name: string; href?: string; says: string }[] = [
   },
   {
     name: "Lattice", href: "https://github.com/kaizen-builds/lattice",
-    says: "Hides the amounts of deposits and withdrawals in batches into the same Venus market. Each direction goes separately, and each batch's total is public. Its contracts let a member send the vault share with a sealed amount (read in the code, not tried); we found no page for that in its app.",
+    says: "Hides the amounts of deposits to and withdrawals from the Venus market that Float uses, in batches. Each direction goes separately, and each batch's total is public. Its contracts let a member send the vault share with a sealed amount (read in the code, not tried); we found no page for that in its app.",
   },
   {
     name: "Float",

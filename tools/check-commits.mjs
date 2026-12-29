@@ -1,5 +1,7 @@
 // pnpm check:commits            every commit, every tracked file, and history against local key files
 // check-commits.mjs --message F  commit-msg hook: the message and the author identity
+// It rejects attribution lines because the owner asked for none in commit messages. That does not hide the use of AI: AI
+// agents wrote the code under the owner's direction and also made commits. AI_USAGE.md says so and lists the work.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

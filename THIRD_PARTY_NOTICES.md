@@ -6,6 +6,8 @@ Float is MIT-licensed (see LICENSE). It builds on the software below, each under
 
 - @fhevm/solidity 0.14.9, Copyright (c) Zama, BSD-3-Clause-Clear
 - @openzeppelin/confidential-contracts 0.5.3 and @openzeppelin/contracts 5.6.1, Copyright (c) 2016-2026 Zeppelin Group Ltd, MIT
+- @openzeppelin/contracts-upgradeable 5.6.1, Copyright (c) 2016-2026 Zeppelin Group Ltd, MIT (needed by the package above; our contracts import nothing from it)
+- encrypted-types 0.0.4, Copyright (c) 2025 Confidential Token Association, MIT
 
 ## Contract addresses and services
 

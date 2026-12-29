@@ -38,6 +38,7 @@ export type RouteState = {
   since: number;
   /** Milliseconds from the start of loading until the tunnel stood. */
   setupMs?: number;
+  /** The error of the last try, as it was thrown. */
   problem?: string;
   flows: readonly Flow[];
 };
@@ -132,7 +133,7 @@ function mix(): Promise<Fetch> {
         return await new Promise<never>(() => {});
       }
       sessionStorage.removeItem(TRIED);
-      change({ phase: "failed", problem: `${ATTEMPTS} tries, the last one: ${String((error as Error)?.message ?? error).slice(0, 160)}` });
+      change({ phase: "failed", problem: String((error as Error)?.message ?? error).slice(0, 160) });
       throw error;
     }
   })());

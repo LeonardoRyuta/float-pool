@@ -2,6 +2,8 @@
 
 AI agents wrote the code, tests, documentation and text in this repository under the direction of a human, who chose the idea and approves what is published.
 
+AI agents also made commits in this repository, under the owner's Git identity. The owner asked for no attribution lines ("Co-Authored-By", "Generated with") in commit messages, and `tools/check-commits.mjs` rejects them; this file is where the use of AI is disclosed. AI agents drafted the submission text and the video script too.
+
 ## Code written during the event before this repository
 
 Spike and simulation code written by this team's agents since 2026-12-25 (inside the event window), outside this repository, is imported as packages need it. Each import is listed here.
@@ -70,3 +72,4 @@ Spike and simulation code written by this team's agents since 2026-12-25 (inside
 - F2 (encryption worker in private mode): AI-generated the change in `encryptWorker()` and its browser test. An AI agent measured it with the self-test over the mixnet; it sent no transaction. Nothing installed.
 - T2 (round line, payment times, top of the README): AI-generated the new wording of the round line with its test, the added payment times in `evidence/timings.md` and the new top of `README.md`. An AI agent looked at BSC testnet, read only; it sent nothing. Nothing new installed beyond the lockfile.
 - T3 (other projects): AI-generated the changed comparisons in `README.md` and `web/src/components/WhatIsNew.tsx` with their tests. An AI agent read the public code of the projects named there and ran none of it. No transaction. Nothing new installed.
+- T4 (small open items): AI-generated the changed sentences in `README.md`, `docs/FINDINGS.md` and the site's table of other projects, the paragraph on commits at the top of this file, two licence notices, and the plain sentence for a missing Nym connection with its test. No transaction. Nothing new installed.
