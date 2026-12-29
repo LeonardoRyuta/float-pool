@@ -83,6 +83,7 @@ export function OutsiderPanel() {
   const d = shownDeployment();
   const pool = usePool(d);
   const [open, setOpen] = useState(false);
+  const { guests } = useSigner();
   return (
     <>
       <button className="drawer-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -105,6 +106,7 @@ export function OutsiderPanel() {
             <li><span>The join total and exit total of a round that has both. With only one, the net is that total</span><SealedAmount /></li>
             <li><span>Every payment amount</span><SealedAmount /></li>
           </ul>
+          {guests.length > 0 && <p data-testid="guests-not-hidden">Not for guest wallets: their keys are published, so anyone can open their amounts.</p>}
         </section>
         <section data-testid="outsider-worked-out">
           <h3>What can be worked out</h3>

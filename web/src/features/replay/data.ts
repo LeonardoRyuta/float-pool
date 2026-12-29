@@ -108,7 +108,7 @@ const STORIES: Record<string, string> = {
   cashout: "Ben turns part of his private dollars into public ones and keeps the rest sealed.",
   publicexit: "Eli leaves without waiting for anybody. Alone, his amount is public.",
   guest: "One visitor, nobody else acting: a guest wallet joins beside our two house wallets, and the hosted keeper finishes the round. The visitor finishes the next one, to leave, and cashes out.",
-  plain: "The same payment without Float: every amount can be read by anyone.",
+  plain: "A payment of the same amount without Float: every amount can be read by anyone.",
 };
 export const storyOf = (run: EvidenceRun): string | undefined => (hasOutsiders(run) ? OUTSIDE_STORY : STORIES[kindOf(run)]);
 

@@ -1,6 +1,6 @@
 // What can be worked out, what happens when something fails, and how long rounds take. Public reads only.
 import {
-  abis, formatDollars, inferences, RAW_PER_SHARE_UNIT, readPublicFacts, sharesToDollars, type Address, type Deployment, type Inference,
+  abis, formatDollars, HOUSE_RANGES, inferences, RAW_PER_SHARE_UNIT, readPublicFacts, sharesToDollars, type Address, type Deployment, type Inference,
 } from "@float/core";
 import { useQueries } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -80,7 +80,7 @@ export function WorkedOut() {
       ) : i.lowDollarUnits !== undefined ? (
         <span key={i.round}>round {i.round}: an amount from {formatDollars(i.lowDollarUnits)} to {formatDollars(i.highDollarUnits!)}.</span>
       ) : (
-        <span key={i.round}>round {i.round}: an amount {i.rule}{open(i.round!) && ", once it closes"}.</span>
+        <span key={i.round}>round {i.round}{open(i.round!) && ", once it closes"}: an amount {i.rule}.</span>
       ),
     );
     if (leftInPublic > 0n) lines.push(<span key="alone">left alone, in public, with {formatDollars(leftInPublic)}.</span>);
@@ -105,6 +105,9 @@ export function WorkedOut() {
         {general.map((i) => <li key={i.text}>{i.text}</li>)}
       </ul>
       <ul className="about">{rows.filter((r) => camera || r.first).map((r) => r.row)}</ul>
+      {all.some((i) => i.who === "outsider" && i.round !== undefined) && (
+        <p data-testid="house-rule">Such a range holds if each house wallet moved {formatDollars(HOUSE_RANGES.joinMin)} to {formatDollars(HOUSE_RANGES.joinMax)} U, as our published rule says.</p>
+      )}
       {camera && <p data-testid="camera-note">Listed here: only the wallets of this recording.</p>}
       {rest.length > 0 && (
         <Fold title={`${rest.length} other ${rest.length === 1 ? "wallet" : "wallets"}${rest.some((r) => r.known) ? "" : ": nothing yet"}`} id="nothing-yet">

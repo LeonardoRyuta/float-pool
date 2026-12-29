@@ -1,6 +1,6 @@
 // Under each round: who can work out what, and what you can do about it. Take back, close (or be told why not), finish,
 // and the slow-network message.
-import { formatDollars, inferences, sharesToDollars, type Address, type Deployment, type RoundView } from "@float/core";
+import { formatDollars, HOUSE_RANGES, inferences, sharesToDollars, type Address, type Deployment, type RoundView } from "@float/core";
 import { useEffect, useState } from "react";
 import { GUEST_ROLE, useCast } from "../../app/cast";
 import { LEAVING_NEEDS } from "../../app/copy";
@@ -68,7 +68,7 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
               : `Anyone else${guest ? " without the guest key" : ""} ${open ? "will get" : "gets"} a range, not the exact figure: ${whose} is ${bound.rule}.`}
           </p>
         )}
-        {bound && <p>That range is certain. Some amounts in it are likelier than others.</p>}
+        {bound && <p>That range holds if each house wallet moved {formatDollars(HOUSE_RANGES.joinMin)} to {formatDollars(HOUSE_RANGES.joinMax)} U, as our published rule says. Some amounts in it are likelier than others.</p>}
         {guest && (
           <p data-testid="guest-members">
             Guest wallets count as ours: they are, and we hand their keys to visitors, so anyone with the key can open that amount.

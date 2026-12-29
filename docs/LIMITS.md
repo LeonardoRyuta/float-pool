@@ -6,7 +6,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 
 - Testnet only. The dollars are test dollars and are worth nothing.
 - The contracts are not audited.
-- Zama's contracts on BNB mainnet are planned, not there, so this cannot hold real money yet.
+- Zama's mainnet on BNB Chain is planned ([Q1 2027, says Zama](https://www.zama.org/post/zama-is-now-multichain-bringing-confidentiality-to-the-bnb-chain-ecosystem)), not there, so this cannot hold real money yet.
 - Money in the pool is lent out through Venus. A loss there is a loss for every member.
 - If Zama's network stops, balances cannot be read or cashed out until it returns. Money can be stuck. Leaving alone also needs it, and needs Venus to pay out.
 - If Venus's supply cap is full, rounds that would supply are refused and rescued. No new money gets in until there is room.
@@ -24,7 +24,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 - A member can subtract what they know. In a round with two joiners and one leaver, a joiner who paid the leaver, and assumes that the leaver takes all of it out, works out the other joiner's amount exactly from their own and the public net. The recorded run `netted-01` is such a round: Ana knows her 200, the 80 she paid Ben and the net of 220, so she knows that Cy put in 100. With a fourth member she knows only what the two others put in together: `netted-02` is such a round (Cy 60 and Dee 40). That is so because she knows neither of them; in a round of any size, whoever knows every amount but one has the last one exactly.
 - Cashing out everything you were paid shows what you were paid.
 - Leaving alone shows the amount.
-- A round hides the amount that goes into or out of Venus, and nothing else needs one. Whoever supplies at Venus alone and wraps the vU can pay sealed without any round, but what they brought in is public ([PRIVACY.md](PRIVACY.md#can-you-do-without-a-round)).
+- A round nets your amount with the other members': outsiders see only the net. What you make private before and cash out after stays public. It does not protect you from someone who fills all the other seats or knows those amounts: they learn yours. Paying needs no round. Whoever supplies at Venus alone and wraps the vU can pay sealed without any round, but what they brought in is public ([PRIVACY.md](PRIVACY.md#can-you-do-without-a-round)).
 - After a rescue the round's net stays public. Joining again with the same amount can give someone's amount away.
 
 More on this, with who can work out what: [PRIVACY.md](PRIVACY.md).

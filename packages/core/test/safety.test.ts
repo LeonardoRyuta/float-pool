@@ -77,7 +77,14 @@ test("inferences: two house joins put a visitor between net minus 240 and net mi
   // Before the net is known the rule itself is stated, without numbers.
   const open = bound(round(visitor, { state: "open" }))!;
   assert.equal(open.lowDollarUnits, undefined);
-  assert.match(open.text, /the net less 240\.00 and the net less 80\.00/);
+  assert.match(open.text, /is 80\.00 to 240\.00 U less than the round's net\.$/);
+  // One house wallet each way, the other mixes, and the direction of the net said wherever it can be either.
+  const rule = (h1: typeof joined, h2: typeof joined, me: typeof joined) => bound(round({ [H1]: h1, [H2]: h2, [ANA]: me }, { state: "open" }))!.rule;
+  assert.equal(rule(joined, left, joined), "at most 80.00 U above or below the round's net into Venus (below zero if money came out)");
+  assert.equal(rule(joined, left, left), "at most 80.00 U above or below the round's net out of Venus (below zero if money went in)");
+  assert.equal(rule(left, left, joined), "80.00 to 240.00 U more than the round's net into Venus (below zero if money came out)");
+  assert.equal(rule(joined, joined, left), "80.00 to 240.00 U more than the round's net out of Venus (below zero if money went in)");
+  assert.equal(rule(left, left, left), "80.00 to 240.00 U less than the round's net");
   // Nothing to bound when two members are not ours, or the visitor went both ways.
   assert.equal(bound(round({ ...visitor, [CY]: joined })), undefined);
   assert.equal(bound(round({ ...visitor, [ANA]: { joined: true, left: true } })), undefined);

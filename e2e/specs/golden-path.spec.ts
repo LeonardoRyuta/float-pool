@@ -48,7 +48,7 @@ test.describe("golden path", () => {
     if (beat && info.status !== "skipped" && info.expectedStatus !== "failed") record(`beat ${beat}, whole test`, info.duration / 1000, info.status === "passed");
   });
 
-  test("A1 the same payment, in public and in Float", async ({ page }) => {
+  test("A1 the same amount, paid in public and in Float", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("headline")).toHaveText(HEADLINE);
     await expect(page.getByTestId("subhead")).toHaveText(SUBHEAD);
@@ -416,7 +416,7 @@ test.describe("golden path", () => {
     const limits = page.getByTestId("limits-panel");
     for (const sentence of [
       /Testnet only/, /Every wallet with a name on this site is ours/, /pool total and each round's net are public/, /Addresses are public/,
-      /Making dollars private or public shows that amount/, /With one team in the pool, the total is that team's cash/, /Zama on BNB mainnet is planned/,
+      /Making dollars private or public shows that amount/, /With one team in the pool, the total is that team's cash/, /Zama says its BNB mainnet is planned for Q1 2027, so this cannot hold real money yet/,
       /not audited/, /three addresses, not three independent people/, /two house wallets are ours/, /Cashing out everything you were paid shows what you were paid/,
       /If Zama's network stops/, /Everyone needs a little BNB for fees/, /Venus's own risks apply/,
     ]) await expect(limits.locator("li").filter({ hasText: sentence })).not.toHaveCount(0);

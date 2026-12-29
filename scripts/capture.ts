@@ -44,7 +44,7 @@ const FACE = { x: 1440, y: 0, width: 480, height: 300 };
 const DESK = { width: 1920, height: 1080 };
 const PHONE = { width: 390, height: 844 };
 const TITLES: Record<string, string> = {
-  A1: "Paying from Venus in public, and the same payment here", A2: "Ana pays Ben; his phone reads it", A3: "The netted round",
+  A1: "Paying from Venus in public, and the same amount paid here", A2: "Ana pays Ben; his phone reads it", A3: "The netted round",
   A4: "The settlement and a sealed leave, on the explorer", A5: "Dee leaves alone: the round is held", A6: "Ana's balance beside what an outsider sees",
   A7: "The aged position", A8: "Ben cashes out part", A9: "If something fails, limits, replay",
 };

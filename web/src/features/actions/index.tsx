@@ -95,6 +95,7 @@ function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Address; pr
           From the round's net an outsider can tell roughly how much it is.
         </p>
       )}
+      <p className="hint" data-testid="venus-risk">The pool lends your money out on Venus. A loss there is a loss for every member.</p>
       <AsksToAdd d={d} me={me} wraps={first || (figures ? !!units && units > figures.privateDollarUnits : undefined)} />
       <button className={`button ${primary ? "" : "secondary"}`} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add to the pool</button>
       <Progress of="add" />

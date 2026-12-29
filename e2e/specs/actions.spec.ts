@@ -217,7 +217,7 @@ test.describe("actions", () => {
     await expect(page.getByTestId("house-truth")).toContainText("When the round closes, its net becomes public");
     await expect(page.locator(".house > p").first()).toContainText("We can work out your amount.");
     await expect(page.getByTestId("house-truth")).toContainText("We know what our wallets moved, and can subtract it.");
-    await expect(page.getByTestId("outsider-bound")).toHaveText("Anyone else will get a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
+    await expect(page.getByTestId("outsider-bound")).toHaveText("Anyone else will get a range, not the exact figure: your amount is 80.00 to 240.00 U less than the round's net.");
     await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());
     await finish(page);

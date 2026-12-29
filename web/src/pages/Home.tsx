@@ -1,4 +1,4 @@
-// Two cards of one shape: the same payment on Venus in public, and in Float.
+// Two cards of one shape: a payment from Venus in public, and one of the same amount in Float.
 import { addressUrl, explainTx, formatDollars, type Address, type Hash } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -99,7 +99,7 @@ export function Home() {
         <PayCard
           id="float-card"
           kind="in-float"
-          title="The same payment in Float"
+          title="The same amount, paid in Float"
           figure={<SealedAmount size="large" />}
           claim={sealed ? `${sealed.actor} paid ${sealed.public.to}: sealed. The money stayed in Venus.` : `Ana pays Ben: sealed. ${LOCAL ? "Still on Venus." : "Still earning."}`}
           foot={

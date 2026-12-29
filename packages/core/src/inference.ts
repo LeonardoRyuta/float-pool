@@ -16,7 +16,7 @@ export type Inference = {
   text: string;
   lowDollarUnits?: bigint;
   highDollarUnits?: bigint;
-  /** In place of the two bounds while the net is not known here: how they follow from it. "between … and …" */
+  /** In place of the two bounds while the net is not known here: how far from it the amount can be. Reads on after "is". */
   rule?: string;
 };
 
@@ -101,20 +101,20 @@ function houseBound(r: PublicRound, seated: Address[], target: Address): Inferen
   const base = { subject: target, round: r.id, who: "outsider" as const };
   if (net === undefined) {
     // Not settled yet: say how the bound follows. Amount = net - house for a join, house - net for a leave.
-    const abs = (v: bigint) => (v < 0n ? -v : v);
-    const term = (net: string, rest: bigint) => `${net} ${rest < 0n ? "less" : "plus"} ${formatDollars(abs(rest))}`;
-    const allJoined = t.joined && !exits;
-    const rule = allJoined
-      ? `between ${term("the net", -most)} and ${term("the net", -least)}`
-      : left // everyone left, so the net came out of Venus: amount = net out - what the house left with
-        ? `between ${term("the net", least)} and ${term("the net", most)}`
-        : t.joined
-          ? `between ${term("the net into Venus", -most)} and ${term("the net into Venus", -least)} (if money came out of Venus instead, subtract it)`
-          : `between ${term("the net out of Venus", least)} and ${term("the net out of Venus", most)} (if money went into Venus instead, subtract it)`;
+    const [from, to] = t.joined ? [-most, -least] : [least, most];
+    const away = (net: string) =>
+      from === -to ? `at most ${formatDollars(to)} U above or below ${net}`
+      : from >= 0n ? `${formatDollars(from)} to ${formatDollars(to)} U more than ${net}`
+      : to <= 0n ? `${formatDollars(-to)} to ${formatDollars(-from)} U less than ${net}`
+      : `from ${formatDollars(-from)} U below to ${formatDollars(to)} U above ${net}`;
+    const oneWay = (t.joined && !exits) || left; // the net's direction is known: nobody went the other way
+    const rule = oneWay ? away("the round's net")
+      : t.joined ? away("the round's net into Venus (below zero if money came out)")
+      : away("the round's net out of Venus (below zero if money went in)");
     const who = `${short(target)} ${verb}`;
     return {
       ...base, rule,
-      text: r.state === "open" ? `Once round ${r.id} closes, anyone will be able to place the amount ${who} ${rule}.` : `Anyone can place the amount ${who} in round ${r.id} ${rule}.`,
+      text: r.state === "open" ? `Once round ${r.id} closes, anyone will be able to tell that the amount ${who} is ${rule}.` : `Anyone can tell that the amount ${who} in round ${r.id} is ${rule}.`,
     };
   }
   const slack = exits ? EXIT_SLACK : 0n;

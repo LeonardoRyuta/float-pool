@@ -236,10 +236,11 @@ test.describe("truth", () => {
       "The round is closed and its net is public: what went in less what went out, as one figure. We know what our wallets moved, and can subtract it.",
     );
     await expect(round.locator(".house > p").first()).toHaveText("2 house members (ours) are in this round. We can work out your amount. Members not known to be ours: 1 of 3."); // in view, and not said again in the fold
-    await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is between the net less 240.00 and the net less 80.00.");
+    await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is 80.00 to 240.00 U less than the round's net.");
     const text = await round.locator(".house").innerText();
     for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);
-    await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount between the net less 240.00 and the net less 80.00.`);
+    await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount 80.00 to 240.00 U less than the round's net.`);
+    await expect(page.getByTestId("house-rule")).toHaveText("Such a range holds if each house wallet moved 40.00 to 120.00 U, as our published rule says.");
     await shot(page, "qa2-n4", round);
     await (await as(PAYER)).finishRound(); // it is closed already, so not through finish(), which takes the open one
     await expect(round.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 0.00 and 120.00.");

@@ -52,6 +52,7 @@ One function carries every request, [`mixnetFetch`](../packages/core/src/route.t
 Limits of these stops:
 
 - `wss:` cannot be narrowed to one host, because the gateway is another one at every load. In the page the code stops a WebSocket. A WebSocket opened inside Nym's own worker is not stopped by us.
+- The site installs a service worker, the package [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker), which adds two headers that isolate the page from other sites. By its code it passes on what the page requests and starts no request of its own. We read that; we did not measure it: our browser tests run with service workers switched off.
 - A Content-Security-Policy in a page does not cover browser extensions or the browser's own services.
 - **What was sent before counts.** The mode is off on a first visit, so the page has asked the nodes directly before anyone can turn it on. To start with it on, open the site with `?route=nym`. A wallet used over the direct connection before has already been seen with that IP address.
 - **So does what is sent after.** A wallet used privately and chosen again over the direct connection is then seen with the IP address, and what it did privately can be connected with it.
@@ -124,7 +125,7 @@ Median of 7 requests in one visit, the first request to each host left out. The 
 | Zama relayer, key list (`GET /v2/keyurl`) | 638 ms | 81 ms | 638 ms | 92 ms |
 | Logs host (`eth_blockNumber`) | 775 ms | 234 ms | 817 ms | 235 ms |
 
-The first request to a host opens a connection inside the tunnel and takes several seconds.
+The first request to a host opens a connection inside the tunnel and takes several seconds. The panel in the app can show a longer median, such as 5 seconds for the BSC node: it counts everything since the page was loaded, so that first request too, many reads sent together, and large answers such as blocks and receipts.
 
 ## 7. Real transactions through the mixnet
 

@@ -170,6 +170,7 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
         <li>
           <b>It opens every sealed amount of your pool balance,</b> from before the permission and until it ends: each balance, each payment sent or received, what
           you leave with, also while that waits in a round, and what a round pays you in shares. So also what the other side of a payment sent or got.
+          This page shows your reader the balance only; with other software they can open the rest.
         </li>
         <li>
           <b>It does not open your private dollars,</b> or a join while it waits. But your reader can work out what you joined with once it is paid out
