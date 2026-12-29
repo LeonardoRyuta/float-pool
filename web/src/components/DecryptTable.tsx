@@ -6,7 +6,7 @@ const ROWS: [string, ReactNode][] = [
   ["A round's join total and exit total", "The pool computes on them and never publishes them. A member alone on a side can publish that side's total, which is their own amount. In a round with only joins, or only exits, the public net is that side's total"],
   ["A round's net and direction", "Everyone, after close, with the key network's signatures checked on chain"],
   ["Pool total, addresses, round membership, amounts made private or public", "Everyone, always"],
-  ["A second reader, such as your accountant", <>Nobody, unless you give a wallet a permission. It covers your pool balance and payments, and it is public. <Link to="/reader" data-testid="reader-page-link">Let somebody read</Link></>],
+  ["A second reader, such as your accountant", <>Only a wallet you give a permission to. It covers your pool balance and payments, and it is public. <Link to="/reader" data-testid="reader-page-link">Let somebody read</Link></>],
 ];
 
 export function DecryptTable() {

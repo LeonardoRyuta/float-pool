@@ -16,7 +16,7 @@ The site shows the short form of this table under "Who can read what" ([`Decrypt
 | A round's join total and exit total | `FloatPool.totalsOf` | The pool computes on them and never publishes them. A member alone on a side can publish that side's total, which is their own amount |
 | A round's net and its direction | `FloatPool.rounds` | Everyone, once the round is closed. The key network's signatures are checked on chain in `settle` |
 | Pool total, addresses, who joined or left which round, amounts made private or public, who paid whom and when | contract storage and events | Everyone, always |
-| A second reader, such as your accountant | a permission on Zama's access list | Nobody, unless you give a wallet one ([below](#a-second-reader)) |
+| A second reader, such as your accountant | a permission on Zama's access list | Only a wallet you give one to ([below](#a-second-reader)) |
 
 Opening your own balance takes one signature, the first time, and no transaction. That signature covers both balances and your amounts in the rounds for 30 days in that browser. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
 
