@@ -2617,3 +2617,12 @@ Two earlier runs failed because the scripts tests and `pnpm local` ran at the sa
 | F5, "5 seconds" without a source | The figure is out of `NYM.md` |
 
 No transaction, no code changed.
+## F1: a frame, a window or a worker in a private tab (29 December 2026)
+
+Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches a BSC node directly. **True**, reproduced on the live site and a local build of `207276d`, read only: `wss://bsc-testnet.drpc.org` answered `0x61` to an empty frame, `srcdoc` and sandboxed frames, an empty window, blob workers and shared workers. Speculation rules (loading an address ahead) got out over HTTPS too. No code of the app or of Nym's client was seen doing it.
+
+- Fix in `web/index.html`: `connect-src wss:` is now `wss://*:9001`, and `script-src` has no `'unsafe-inline'`. In Nym's directory all 575 entry gateways with a `wss` port offered 9001.
+- Still open, now in `docs/NYM.md`, section 5: any host on port 9001, WebRTC from a frame or window, leaving the page or opening another site, a new window with a plain file of this site. Not shown: preconnect and dns-prefetch.
+- One sentence of the private-network strip and two of `docs/NYM.md` said more than was true and are changed.
+- Test: "a frame, a window or a worker brings no direct WebSocket to a BSC node" (private-network.spec.ts). Before the fix all six attempts went out; after it none. The same six run in the test over the real mixnet: 12 passed, 1 skipped (the mock build's).
+- Typecheck clean (web, e2e, test, root). Unit: 34 test, 67 core, 24 keeper, 0 failed; scripts: pass 45 fail 0 . Full browser suite on the local mock chain: 129 passed, 109 skipped. Golden path three times: 39 passed.
