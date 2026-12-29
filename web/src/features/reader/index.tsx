@@ -1,7 +1,7 @@
 // #/reader: a second reader for a pool balance, such as an accountant. One wallet names another on Zama's access list (one
 // public transaction) and can take it back; the other one opens the balance with its own signature. What stands here about a
 // permission is read from the chain, not remembered. Not in private mode: we have not tried it through the mixnet.
-import { formatDollars, letRead, readBalanceOf, readPermission, stopReading, type Address, type Deployment } from "@float/core";
+import { formatDollars, letRead, readBalanceOf, readPermission, stopReading, txUrl, type Address, type Deployment } from "@float/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -87,6 +87,16 @@ function Standing({ d, me, reader, asked, busy, onStop }: { d: Deployment; me: A
   );
 }
 
+/** What one run on chain 97 showed, and nothing more: evidence/reader/second-reader-20261229.json. */
+const RUN = { given: "0xdb66ebd010e334a8ea3642e3e3221981edd31f353d9617a6eb642db2f27fee9a", stopped: "0x0e265437217a730734b9d3bc7e0b5bcecbba9671f0c8665300ca828c4dea41ca" } as const;
+const TriedOnce = () => (
+  <span data-testid="tried-once">
+    We tried this once with this pool on BSC testnet, on 29 December 2026, between two guest wallets of ours: after{" "}
+    <a href={txUrl(RUN.given)} target="_blank" rel="noopener">the permission</a> the reader opened the balance and an older payment, and
+    after <a href={txUrl(RUN.stopped)} target="_blank" rel="noopener">the stop</a> Zama's network refused our first request, about 5 seconds after its block.
+  </span>
+);
+
 function Let({ d, signer }: { d: Deployment; signer: Signer }) {
   const { guests } = useSigner();
   const queries = useQueryClient();
@@ -166,7 +176,7 @@ function Let({ d, signer }: { d: Deployment; signer: Signer }) {
           in shares, and what leaving paid you.
         </li>
         <li><b>The permission is public.</b> Anyone can see which wallet may read for yours, and until when.</li>
-        <li><b>Stopping it does not undo what was read.</b>{!LOCAL && " It takes the permission off Zama's access list. How soon Zama's network then refuses, we have not measured. We have not yet tried any of this with this pool on BSC testnet."}</li>
+        <li><b>Stopping it does not undo what was read.</b>{!LOCAL && <> It takes the permission off Zama's access list. <TriedOnce /></>}</li>
         {signer.kind === "guest" && (
           <li>
             <b>This is a guest wallet, and its key is published.</b> Anyone can already open everything in it, and give or stop permissions

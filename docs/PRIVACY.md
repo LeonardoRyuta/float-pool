@@ -35,7 +35,7 @@ On the page `#/reader`, linked under "Who can read what", a wallet can let anoth
 - It cannot be made narrower. Zama's access list takes a date only for a whole contract. A wallet can add another one to the list of a single amount, but that cannot be taken back, and every new balance is a new amount, so the site does not offer it.
 - **A reader whose key is published is everyone.** When the address is one of the site's guest wallets the page says so, and asks for a second press unless the giver is a guest wallet too.
 - **It is public.** Anyone can see who may read for whom, and until when.
-- **Stopping it does not undo what was read.** How soon Zama's network refuses after a stop, we have not measured.
+- **Stopping it does not undo what was read.** In our one run on BSC testnet Zama's network refused from the first request after the stop (last row below).
 - A guest wallet can try it. That protects nothing: its key is published, so anyone can already open everything in it, and give or stop permissions from it.
 - The page remembers in your browser whom you let read there, and asks the chain whether they still may. From another browser you need the address to stop them. If Zama pauses its access list, a stop fails too; the end date still counts (from the contract's source, not tried).
 - It is not offered while the private network is on. We have not tried it through the mixnet.
@@ -46,7 +46,7 @@ What was shown, and where:
 |---|---|
 | BSC testnet, first contracts (not the pool on the site) | On 26 December Gus let Hal read ([transaction](https://testnet.bscscan.com/tx/0x40aee93a3e3f5c905b0fb3c32fb1d3cc72b04b3430cc04e6453d47fdff2d051f)). Hal's wallet opened Gus's balance then ([`results.json`](../evidence/first-proofs/results.json)), and on 29 December the balance and the amount of a transfer to Gus ([`delegated-read-20261229.json`](../evidence/first-proofs/delegated-read-20261229.json)) |
 | Mock chain, the contracts of the site | What a permission opens and what it does not, over every amount of one wallet; both directions of a payment; a stop, an end date, and the refusals after them ([`chain.test.ts`](../packages/core/test/chain.test.ts), [`reader.spec.ts`](../e2e/specs/reader.spec.ts)) |
-| BSC testnet, the pool on the site | Not done yet: a permission, a read and a stop |
+| BSC testnet, the pool on the site | One run on 29 December 2026 between two guest wallets of ours, whose keys are published: Guest 1 [let Guest 2 read](https://testnet.bscscan.com/tx/0xdb66ebd010e334a8ea3642e3e3221981edd31f353d9617a6eb642db2f27fee9a), Guest 2 opened the balance and an older payment and was refused the private dollars, Guest 1 [stopped it](https://testnet.bscscan.com/tx/0x0e265437217a730734b9d3bc7e0b5bcecbba9671f0c8665300ca828c4dea41ca), and Zama's relayer refused our first request after that, sent 1.5 s and answered 5.2 s after the time of the stop's block ([`second-reader-20261229.json`](../evidence/reader/second-reader-20261229.json), with pictures) |
 
 ## What can be worked out
 

@@ -2537,3 +2537,26 @@ The new reading was also run against the real access list, read only: for the tr
 Page length of `/app` is unchanged: live 1.77, 1.98, 1.98, 1.99; mock 1.73, 2.05, 2.08, and 2.12 after a settled round.
 
 Still not checked: a permission, a read and a stop on the pool of the site, and the time after a stop (the two transactions above, about 0.00001 test BNB from Guest 1). Once that is done the line "We have not yet tried any of this with this pool on BSC testnet" on the page and the last table row in `PRIVACY.md` must change. No transaction was sent on any public chain; round 47 is untouched.
+
+### N6, the run on BSC testnet and two P2s (29 December 2026)
+
+QA passed 7d236eb. The run that BATCH.md asks for was approved for exactly two transactions from Guest 1, and that is what was sent. Record and pictures: `evidence/reader/`.
+
+| Step | Result |
+|---|---|
+| 1. Guest 1 opens its own balance | 140.01 U |
+| 2. Guest 2 tries to read it | refused, "No permission from this wallet to yours ..." |
+| 3. Permission for 7 days | `0xdb66ebd010e334a8ea3642e3e3221981edd31f353d9617a6eb642db2f27fee9a`, block 151253295, 55,667 gas |
+| 4. Guest 2 reads | 140.01 U in 6.1 s; by script both wallets get 139815427 share units |
+| 5. An older payment, and the private dollars | the payment opens, the same amount as for its payer; the dollars are refused by the SDK and, asked directly, by Zama's relayer |
+| 6. The card of that payment, about Guest 2 | "no" before, "yes ... the payer lets it read" with the permission |
+| 7. Stop | `0x0e265437217a730734b9d3bc7e0b5bcecbba9671f0c8665300ca828c4dea41ca`, block 151253472, 37,923 gas |
+| 8. Page and card afterwards | refused; "no" |
+| 9. Relayer asked directly after the stop | refused from the first request, sent 1.5 s and answered 5.2 s after the time of the stop's block. 20 refused, none opened; 12 more say nothing, because the relayer did not accept the timestamp of the signature (our clock was slightly fast) |
+
+Guest 1: 0.0007802081 test BNB before, 0.0007708491 after; the difference is exactly the gas of the two transactions, and its nonce went from 14 to 16. Round 47 was open before and after.
+
+- QA-N6-11: the warning about a published key now also uses the list that is built into the site, so a broken `guest-wallets.json` does not remove it. Without any answer the button stays off and the page says why. Test: "the list of published wallets does not load: ...". Failed before.
+- QA-N6-12: a second press within a second of the last one does not count. Test: "a published guest key as the reader: ...". Failed before.
+- `guestFile` in `web/src/app/cast.tsx` is exported for this; nothing else there changed.
+- QA-N6-13 to 15 are left, as asked.

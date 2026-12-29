@@ -1,0 +1,371 @@
+{
+  "note": "One run on BSC testnet with the pool on the site: a wallet lets a second one read, the second one reads, the first one stops it. Two guest wallets of ours, whose keys are published on the site, so this shows how it works and protects nothing. Two transactions, both from Guest 1. The page was a local build of branch n6 (commit b286a64), driven by a browser script; steps 5 and 9 are a script with the Zama SDK 3.10.0.",
+  "chainId": 97,
+  "at": "2026-12-29T06:24:16.880Z",
+  "acl": "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
+  "pool": "0x11bc7cac6fa5440e9791aadb717497e89af7c1e0",
+  "shares": "0xe8c123a9261dcfad751a9fc935a9c167f8289ccf",
+  "dollars": "0xe8668547fcea93c02cb3de01dc2020d7e6a6d0f5",
+  "owner": {
+    "label": "Guest 1",
+    "address": "0x4dA9c1746e437341bB8a242583752574ED608Bc3"
+  },
+  "reader": {
+    "label": "Guest 2",
+    "address": "0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd"
+  },
+  "steps": [
+    {
+      "n": 1,
+      "what": "Guest 1 opens its own pool balance on /app",
+      "at": "2026-12-29T06:24:16.880Z",
+      "shown": "140.01 U",
+      "picture": "1-guest-1-own-balance.png"
+    },
+    {
+      "n": 2,
+      "what": "Guest 2 tries to read it on #/reader, without a permission",
+      "at": "2026-12-29T06:24:17.714Z",
+      "shown": "No permission from this wallet to yours is on Zama's access list. Only its owner can give one.",
+      "picture": "2-guest-2-refused-before.png"
+    },
+    {
+      "n": 3,
+      "what": "Guest 1 lets Guest 2 read for 7 days",
+      "tx": "0xdb66ebd010e334a8ea3642e3e3221981edd31f353d9617a6eb642db2f27fee9a",
+      "block": 151253295,
+      "blockTime": "2026-12-29T06:24:44.000Z",
+      "status": "success",
+      "gasUsed": "55667",
+      "gasPriceWei": "100000000",
+      "permissionEnds": "2027-01-05T06:24:40.000Z",
+      "picture": "3-permission-given.png"
+    },
+    {
+      "n": 4,
+      "what": "Guest 2 reads the balance on #/reader",
+      "at": "2026-12-29T06:25:08.469Z",
+      "shown": "140.01 U",
+      "ms": 6132,
+      "picture": "4-guest-2-reads.png"
+    },
+    {
+      "n": 5,
+      "what": "By script, with the signature of Guest 2",
+      "block": 151253362,
+      "balance": {
+        "handle": "0x8a45c748db8394ca5b8f1280ec4251f97004df806dff00000000000000610500",
+        "openedByGuest1": {
+          "shareUnits": "139815427",
+          "ms": 4260
+        },
+        "openedByGuest2": {
+          "shareUnits": "139815427",
+          "ms": 3103
+        }
+      },
+      "paymentFromBeforeThePermission": {
+        "tx": "0x8c084da3c448266bbe8913607233693702b27606b7435cc76e577206a78d1292",
+        "to": "0x4df5725CaD25B49BB8536f39A65780a544924a54",
+        "handle": "0xfa6d305ae446a6f5c8dfad825af4b48dc84853a026ff00000000000000610500",
+        "openedByGuest1": {
+          "shareUnits": "9987035",
+          "ms": 2743
+        },
+        "openedByGuest2": {
+          "shareUnits": "9987035",
+          "ms": 2879
+        },
+        "recordedAs": "10.00 U in evidence/runs/guest-01.json"
+      },
+      "privateDollars": {
+        "handle": "0x07f737036e28ebe0a744fcd0cbade15ba8bd943992ff00000000000000610500",
+        "sdk": "DelegationNotFoundError: No active delegation from 0x4dA9c1746e437341bB8a242583752574ED608Bc3 to 0x3C70aB014eF6a89A5c2fe6b4d09155c6CD07e9Dd for 0xE8668547fCeA93C02cB3De01Dc2020D7E6A6D0F5",
+        "relayerAskedDirectly": "{\"status\":\"failed\",\"requestId\":\"a602db4d-1cab-47ef-a674-840f19675306\",\"error\":{\"label\":\"not_allowed_on_host_acl\",\"message\":\"Not allowed on host ACL: ACL check failed for 1 handle(s): handle=0x07f737036e28ebe0a744fcd0cbade15ba8bd943992ff00000000000000610500 check=isHandleDelegatedForUserDecryption\"}}"
+      }
+    },
+    {
+      "n": 6,
+      "what": "'Who can open this?' about Guest 2, on the card of that payment",
+      "before": "Guest 2 0x3C70â€¦e9Dd no Not on the list for this amount at 06:24:17, block 151253234.",
+      "withThePermission": "Guest 2 0x3C70â€¦e9Dd yes Not on the list itself: the payer lets it read. Asked at 06:25:31, block 151253398.",
+      "pictures": [
+        "6a-card-before.png",
+        "6b-card-with-permission.png"
+      ]
+    },
+    {
+      "n": 7,
+      "what": "Guest 1 stops it",
+      "tx": "0x0e265437217a730734b9d3bc7e0b5bcecbba9671f0c8665300ca828c4dea41ca",
+      "block": 151253472,
+      "blockTime": "2026-12-29T06:26:04.000Z",
+      "status": "success",
+      "gasUsed": "37923",
+      "gasPriceWei": "100000000",
+      "picture": "7-stopped.png"
+    },
+    {
+      "n": 8,
+      "what": "Afterwards on the page",
+      "at": "2026-12-29T06:27:12.778Z",
+      "reader": "No permission from this wallet to yours is on Zama's access list. Only its owner can give one.",
+      "card": "Guest 2 0x3C70â€¦e9Dd no Not on the list for this amount at 06:27:12, block 151253623.",
+      "pictures": [
+        "8a-guest-2-refused-after.png",
+        "8b-card-after-stop.png"
+      ]
+    },
+    {
+      "n": 9,
+      "what": "Zama's relayer asked directly with the signature of Guest 2, from the moment the page saw the stop in a block",
+      "how": "The SDK looks at the access list first and would refuse by itself; the script answered that look with yes, so that the relayer had to decide. Each request had a new key and signature. The same script opened an amount with a running permission the same day (Gus and Hal on the first contracts). Six amounts that Guest 2 had never opened, in turn. Times are this computer's clock against the block's time, which is in whole seconds.",
+      "opened": 0,
+      "refused": 20,
+      "notJudged": 12,
+      "firstRequest": {
+        "sentMsAfterStopBlockTime": 1472,
+        "answeredMsAfterStopBlockTime": 5181,
+        "result": "refused: not_allowed_on_host_acl"
+      },
+      "requests": [
+        {
+          "handle": "0xc77badd9547d18d4f16c36ceef457a25921bc3ff2dff00000000000000610500",
+          "firstRequestForThisAmount": true,
+          "sentMsAfterStopBlockTime": 1472,
+          "answeredMsAfterStopBlockTime": 5181,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x00e8be817b52775616c276a95bf134d43c0b8f75baff00000000000000610500",
+          "firstRequestForThisAmount": true,
+          "sentMsAfterStopBlockTime": 5191,
+          "answeredMsAfterStopBlockTime": 7626,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x69a2701d7a19d67d168280aba7084693710ff8cf0aff00000000000000610500",
+          "firstRequestForThisAmount": true,
+          "sentMsAfterStopBlockTime": 7630,
+          "answeredMsAfterStopBlockTime": 10092,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x614e626806e5325ab7809778b742c43e8a41b36f31ff00000000000000610500",
+          "firstRequestForThisAmount": true,
+          "sentMsAfterStopBlockTime": 10099,
+          "answeredMsAfterStopBlockTime": 10456,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0xc6088389d2de9dd07eb8983d82cfbce1ee3d253f4eff00000000000000610500",
+          "firstRequestForThisAmount": true,
+          "sentMsAfterStopBlockTime": 11488,
+          "answeredMsAfterStopBlockTime": 13931,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x031fd3877f489039c081ff5fae2eb8beae67025675ff00000000000000610500",
+          "firstRequestForThisAmount": true,
+          "sentMsAfterStopBlockTime": 13936,
+          "answeredMsAfterStopBlockTime": 14302,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0xc77badd9547d18d4f16c36ceef457a25921bc3ff2dff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 15320,
+          "answeredMsAfterStopBlockTime": 17763,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x00e8be817b52775616c276a95bf134d43c0b8f75baff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 17768,
+          "answeredMsAfterStopBlockTime": 18116,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x69a2701d7a19d67d168280aba7084693710ff8cf0aff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 19130,
+          "answeredMsAfterStopBlockTime": 19454,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x614e626806e5325ab7809778b742c43e8a41b36f31ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 20465,
+          "answeredMsAfterStopBlockTime": 22917,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0xc6088389d2de9dd07eb8983d82cfbce1ee3d253f4eff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 22922,
+          "answeredMsAfterStopBlockTime": 23277,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x031fd3877f489039c081ff5fae2eb8beae67025675ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 24297,
+          "answeredMsAfterStopBlockTime": 26712,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0xc77badd9547d18d4f16c36ceef457a25921bc3ff2dff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 26716,
+          "answeredMsAfterStopBlockTime": 29157,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x00e8be817b52775616c276a95bf134d43c0b8f75baff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 29162,
+          "answeredMsAfterStopBlockTime": 29481,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x69a2701d7a19d67d168280aba7084693710ff8cf0aff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 30506,
+          "answeredMsAfterStopBlockTime": 32950,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x614e626806e5325ab7809778b742c43e8a41b36f31ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 32952,
+          "answeredMsAfterStopBlockTime": 33316,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0xc6088389d2de9dd07eb8983d82cfbce1ee3d253f4eff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 34322,
+          "answeredMsAfterStopBlockTime": 36785,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x031fd3877f489039c081ff5fae2eb8beae67025675ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 36789,
+          "answeredMsAfterStopBlockTime": 37160,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0xc77badd9547d18d4f16c36ceef457a25921bc3ff2dff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 38164,
+          "answeredMsAfterStopBlockTime": 40592,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x00e8be817b52775616c276a95bf134d43c0b8f75baff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 40596,
+          "answeredMsAfterStopBlockTime": 43015,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x69a2701d7a19d67d168280aba7084693710ff8cf0aff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 43021,
+          "answeredMsAfterStopBlockTime": 43395,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x614e626806e5325ab7809778b742c43e8a41b36f31ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 44409,
+          "answeredMsAfterStopBlockTime": 46858,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0xc6088389d2de9dd07eb8983d82cfbce1ee3d253f4eff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 46862,
+          "answeredMsAfterStopBlockTime": 47210,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x031fd3877f489039c081ff5fae2eb8beae67025675ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 48218,
+          "answeredMsAfterStopBlockTime": 50639,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0xc77badd9547d18d4f16c36ceef457a25921bc3ff2dff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 50641,
+          "answeredMsAfterStopBlockTime": 53082,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x00e8be817b52775616c276a95bf134d43c0b8f75baff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 53086,
+          "answeredMsAfterStopBlockTime": 53427,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0x69a2701d7a19d67d168280aba7084693710ff8cf0aff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 54438,
+          "answeredMsAfterStopBlockTime": 56887,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x614e626806e5325ab7809778b742c43e8a41b36f31ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 56891,
+          "answeredMsAfterStopBlockTime": 57241,
+          "result": "not judged: the relayer refused the timestamp of the signature (this computer's clock was slightly fast)"
+        },
+        {
+          "handle": "0xc6088389d2de9dd07eb8983d82cfbce1ee3d253f4eff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 58251,
+          "answeredMsAfterStopBlockTime": 60717,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x031fd3877f489039c081ff5fae2eb8beae67025675ff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 60721,
+          "answeredMsAfterStopBlockTime": 63155,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0xc77badd9547d18d4f16c36ceef457a25921bc3ff2dff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 63157,
+          "answeredMsAfterStopBlockTime": 65594,
+          "result": "refused: not_allowed_on_host_acl"
+        },
+        {
+          "handle": "0x00e8be817b52775616c276a95bf134d43c0b8f75baff00000000000000610500",
+          "firstRequestForThisAmount": false,
+          "sentMsAfterStopBlockTime": 65598,
+          "answeredMsAfterStopBlockTime": 68001,
+          "result": "refused: not_allowed_on_host_acl"
+        }
+      ]
+    }
+  ],
+  "guest1": {
+    "bnbWeiBefore": "780208100000000",
+    "bnbWeiAfter": "770849100000000",
+    "spentWei": "9359000000000",
+    "nonceBefore": 14,
+    "nonceAfter": 16
+  },
+  "openRound": {
+    "before": 47,
+    "after": 47
+  },
+  "notShown": "A second run, other wallets, a real MetaMask, the mixnet, an amount that had been opened before the stop, and what Zama's network does on other days."
+}
