@@ -1,5 +1,5 @@
 // What the round shows for our own recorded amounts, and the technical details: the live check that the two totals stay
-// sealed, and what is new here.
+// sealed, and what other projects do.
 import { abis, disclosedKey, formatDollars, movedVersusSeen, readSealProof, type Address, type Deployment, type RoundView, type TotalSeal } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

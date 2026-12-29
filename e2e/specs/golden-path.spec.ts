@@ -220,8 +220,8 @@ test.describe("golden path", () => {
     await expect(proof).toContainText(/checked on chain at \d\d:\d\d:\d\d/);
     await picture(ana, "A4", "technical-details", "Ana opens Technical details", [proof, round.getByTestId("delta-table")]);
     const rows = round.getByTestId("delta-table").locator("tr");
-    await expect(rows).toHaveCount(4);
-    for (const [i, name] of ["Zama's confidential vault", "OpenZeppelin's batcher", "GhostLend", "Float"].entries()) await expect(rows.nth(i)).toContainText(name);
+    await expect(rows).toHaveCount(5);
+    for (const [i, name] of ["Zama's confidential vault", "OpenZeppelin's batcher", "GhostLend", "Lattice", "Float"].entries()) await expect(rows.nth(i)).toContainText(name);
     // The links point at the functions that do it.
     const source = readFileSync(join(ROOT, "contracts/src/FloatPool.sol"), "utf8").split("\n");
     const body = (name: string) => {

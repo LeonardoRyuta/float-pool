@@ -2649,3 +2649,9 @@ Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches
 - `evidence/timings.md`: four payments of 32.5, 32.8, 37.7 and 38.2 s added in a table of their own, each read at its source. The first three sources (`cuts.json` of the recordings) are not in this repository. "Every run is counted" was not true and now speaks only of what the browser tests wrote; changed in `e2e/timings.ts` too, which writes that section.
 - Top of `README.md` replaced with the text of the pitch stage, each sentence checked. Two differences from that text: the Zama App links to Zama's post about it, because the linked page did not show "send" and "swap"; GhostLend opens the net "and its direction", as its contract does.
 - T2, fix round after QA: the README says again that what you make private before a round is public (`FloatWrapper.wrap` takes the amount in clear and adds it to `publicIn`) and that a round does not protect you from someone who knows the others' amounts; the two Zama vault pages are linked where each network is named; GhostLend's members take their amounts back themselves (`quit` in `GhostGate.sol`).
+
+### T3: comparisons with other projects (29 December 2026)
+
+- Read, not run: Lattice at `6b9374a`, Antiphase at `b53b47c` (both still the newest commit), GhostLend's `GhostGate.sol`.
+- Cut from the README: "New, as far as we know, ..." and "As far as we know, yes, on BNB Chain". Lattice takes deposits and withdrawals to the same Venus market in batches (`VenusBatcher.sol`), and its share is OpenZeppelin's wrapper unchanged (`LatticeWrapper.sol`), so it can be sent. Its app calls no plain transfer.
+- Added: a row for Lattice in the README and on the site, Antiphase's `abortStaleEpoch` after `DECRYPT_TIMEOUT = 1 hours`, and the date. The site's table no longer says "What is new here", nor that GhostLend refunds by itself.

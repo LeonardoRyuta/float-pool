@@ -200,7 +200,7 @@ test.describe("replay", () => {
     await expect(observer).toContainText("Any member of round 2 knows");
     await expect(observer).not.toContainText("200.00");
     await expect(page.locator("main")).toContainText("Zama's key network decrypts only the difference");
-    await expect(page.getByTestId("delta-table").locator("tr")).toHaveCount(4);
+    await expect(page.getByTestId("delta-table").locator("tr")).toHaveCount(5);
     await page.getByRole("button", { name: "Check that the totals are sealed" }).click();
     await expect(page.getByTestId("seal-proof")).toContainText("Round 2 join total: not publicly decryptable, readable by the pool contract, and by none of this run's wallets");
     await expect(page.getByTestId("seal-proof")).toContainText("Fixture, not a real run");

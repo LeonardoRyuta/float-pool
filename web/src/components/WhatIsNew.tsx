@@ -1,4 +1,4 @@
-// What earlier work already does, and what Float adds to it. One table for the round panel, the replay and the README's readers.
+// What other projects do, and what Float does, on the date in the caption. One table for the round panel, the replay and the README's readers.
 const ROWS: { name: string; href?: string; says: string }[] = [
   {
     name: "Zama's confidential vault", href: "https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design",
@@ -10,18 +10,22 @@ const ROWS: { name: string; href?: string; says: string }[] = [
   },
   {
     name: "GhostLend", href: "https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol",
-    says: "Already nets encrypted deposits against withdrawals and opens only the net and its direction, on Sepolia, into a mock vault of its own. If the vault's rate has moved, the batch is cancelled and refunded.",
+    says: "Already nets encrypted deposits against withdrawals and opens only the net and its direction, on Sepolia, into a mock vault of its own. If the vault's rate has moved, the batch is cancelled and its members can take their amounts back.",
+  },
+  {
+    name: "Lattice", href: "https://github.com/kaizen-builds/lattice",
+    says: "Hides the amounts of deposits and withdrawals in batches into the same Venus market. Each direction goes separately, and each batch's total is public. Its contracts let a member send the vault share with a sealed amount (read in the code, not tried); we found no page for that in its app.",
   },
   {
     name: "Float",
-    says: "The same netting, but into a Venus market that is not ours and whose rate moves between closing and settling. A round needs three members, and anyone can rescue a stuck one after an hour. The pool share itself is what people pay with, sealed.",
+    says: "Nets joins against exits, so only the difference reaches a Venus market that is not ours, whose rate moves between closing and settling. A round needs three members, and anyone can rescue a stuck one after an hour. The pool share itself is what people pay with, sealed.",
   },
 ];
 
 export function WhatIsNew({ className }: { className: string }) {
   return (
     <table className={className} data-testid="delta-table">
-      <caption>What is new here, and what is not</caption>
+      <caption>What other projects do, and what Float does, as of 29 December 2026</caption>
       <tbody>
         {ROWS.map((r) => (
           <tr key={r.name}>

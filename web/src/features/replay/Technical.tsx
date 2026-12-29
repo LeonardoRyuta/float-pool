@@ -1,4 +1,4 @@
-// The technical panel: the live check that a round's two totals cannot be publicly decrypted, and what is new here.
+// The technical panel: the live check that a round's two totals cannot be publicly decrypted, and what other projects do.
 import { readSealProof, type Address, type TotalSeal } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

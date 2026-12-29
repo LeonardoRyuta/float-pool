@@ -302,7 +302,7 @@ test.describe("actions", () => {
     await expect(page.getByTestId("seal-proof")).toContainText(/Join total 0x.*not publicly decryptable, readable only by the pool contract/);
     await expect(page.getByTestId("seal-proof")).toContainText("checked on chain at");
     await expect(settled.getByTestId("totals-note")).toContainText("that member can make that side's total public; it shows their own amount");
-    await expect(page.getByTestId("delta-table").locator("tr")).toHaveCount(4);
+    await expect(page.getByTestId("delta-table").locator("tr")).toHaveCount(5);
   });
 
   test("moved versus seen: only for amounts we disclosed that match the chain", async ({ page }) => {
