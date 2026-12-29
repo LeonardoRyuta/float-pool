@@ -2560,3 +2560,48 @@ Guest 1: 0.0007802081 test BNB before, 0.0007708491 after; the difference is exa
 - QA-N6-12: a second press within a second of the last one does not count. Test: "a published guest key as the reader: ...". Failed before.
 - `guestFile` in `web/src/app/cast.tsx` is exported for this; nothing else there changed.
 - QA-N6-13 to 15 are left, as asked.
+
+### T1: text pass before the recording (29 December 2026, branch `t1` from 207276d)
+
+Text, and one run on BSC testnet. No contract and no workflow changed.
+
+**The run.** Step 2 of "Try it in two minutes" on the live site (207276d), driven by a browser script. Record and pictures: `evidence/guest-pay/`.
+
+| | |
+|---|---|
+| Transaction | `0xc9e4a8c8a1c777b6eaaea805aaecd3b9c073501e2d9d7508f39bcac6407bbf26`, block 151262891, 611,332 gas at 0.1 gwei |
+| Guest 1 saw | "Sent 10.00 U to Guest 2"; under "Who can open this?" yes for both guests, "on the list" for the contract, no for House 1, our keeper, our deployer and anyone |
+| Guest 2 saw | "Received from Guest 1: 10.00 U" |
+| Guest 1's test BNB | 0.0007708491 before, 0.0007097159 after: exactly the gas. Nonce 16 to 17. Pool balance before: 140.01 U |
+
+The site picks a guest by chance, so the script pressed "Disconnect" and chose again until it had Guest 1. The script lets one transaction out, only a payment from Guest 1 to Guest 2. Round 47 was open with the same three members before and after.
+
+**Text, from the list in the review:**
+
+| Where | Now |
+|---|---|
+| Home | "The same amount, paid in Float"; also in the replay's text for `plain-01` |
+| The range in "What can be worked out" and "Why this matters" (`inference.ts`) | "at most 80.00 U above or below the round's net into Venus (below zero if money came out)"; for two house joins "80.00 to 240.00 U less than the round's net". Beside it: it holds if each house wallet moved 40.00 to 120.00 U, as our published rule says. Before, the page called the range certain, which the chain cannot show |
+| Under "Hidden" | Guest wallets are the exception |
+| "Add to the pool" | The pool lends your money out on Venus. A loss there is a loss for every member |
+| `#/reader` | The page shows the reader the balance only; other software can open the rest |
+| Replay | "Three moments from our recorded runs" |
+| Limits page and `LIMITS.md` | What a round does and does not do, as in the README; "Zama says" for Q1 2027 |
+| README | Step 2 with its transaction; gas with three payouts; "Would the application break", "Use case", first Nym row |
+| `SAFETY.md`, `NYM.md` | `release` does not check its burn; the service worker, read and not measured; why the panel can show a longer median |
+
+`docs/STATES.md` does not hold the range, so it did not change.
+
+**Not done:** a row for the Zama App under "What is new" (a new claim about another product, to be checked first); folding "What can be worked out" (no warning goes into a fold); a paragraph in the README about what comes after testnet.
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, test, root | OK |
+| `pnpm test`, core, keeper, scripts (status tests for each cell included) | 34, 67, 24, 45 passed |
+| `pnpm e2e`, fresh local chain | 128 passed, 108 skipped, 1 failed: "A9 ..." still asked for the old sentence about Zama's mainnet. It now asks for the whole new one |
+| `pnpm e2e golden-path --repeat-each 3` after that, fresh local chain | 30 passed, A9 included |
+| Page length of `/app`, limit 2.2 | mock 1.73, 2.05, 2.08, and 2.16 after a settled round (2.12 before); live, read only, 1.77, 1.98, 1.99, unchanged |
+| Links | 10 files, 148 local links, 0 broken; BscScan and one npm page answer 403 to scripts |
+| README words | 2,343 in all, 819 before the judges' table |
+
+Two earlier runs failed because the scripts tests and `pnpm local` ran at the same time: both use `packages/core/deployments/31337.json`, and the tests delete it when they end. Run them one after the other. One transaction was sent on a public chain, the one above.
