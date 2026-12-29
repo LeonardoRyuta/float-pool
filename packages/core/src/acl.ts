@@ -14,7 +14,7 @@ const aclAbi = parseAbi([
   "function getCurrentBlockTimestamp() view returns (uint256)",
 ]);
 
-async function aclAddress(pc: PublicClient): Promise<Address> {
+export async function aclAddress(pc: PublicClient): Promise<Address> {
   const chainId = pc.chain?.id ?? (await pc.getChainId());
   const zama = [bscTestnet, hardhat].find((c) => c.id === chainId);
   if (!zama) throw new Error(`no Zama access control list known on chain ${chainId}`);

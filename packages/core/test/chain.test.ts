@@ -7,9 +7,9 @@ import { existsSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createPublicClient, createWalletClient, http, type PublicClient } from "viem";
+import { createPublicClient, createWalletClient, http, parseEventLogs, type PublicClient } from "viem";
 import { hardhat } from "viem/chains";
-import { abis, actions, dollarsToShares, exchangeRate, publicExit, readSealProof, recentRoundTimes, sharesToDollars, type Address, type Deployment, type ZamaClient } from "../src/index.js";
+import { abis, actions, dollarsToShares, exchangeRate, letRead, publicExit, readBalanceOf, readPermission, readSealProof, recentRoundTimes, sharesToDollars, stopReading, type Address, type Deployment, type Hash, type ZamaClient } from "../src/index.js";
 import { createLocalZama } from "../src/local.js";
 
 const DOLLAR = 1_000_000n;
@@ -34,7 +34,7 @@ async function as(i: number) {
   const zama = await createLocalZama(wc, { rpcUrl });
   clients.push(zama);
   const ctx = { pc, wc, zama, d };
-  return { ...actions(ctx), exit: publicExit(ctx), address: accounts[i]! };
+  return { ...actions(ctx), ctx, exit: publicExit(ctx), address: accounts[i]! };
 }
 
 describe("on the local mock chain", () => {
@@ -141,5 +141,58 @@ describe("on the local mock chain", () => {
       await set(0n);
       await cy.exit.redeem();
     });
+  });
+
+  // Nothing is stubbed: the mock's verifier contract asks the mock access list about the permission, as Zama's network does.
+  // That Zama's own network answers the same way is shown on BSC testnet, not here (docs/PRIVACY.md).
+  it("a second reader opens the balance and the payments, for as long as the permission runs", async () => {
+    const [owner, reader, payee, stranger] = [await as(3), await as(4), await as(1), await as(5)];
+    const read = (who: typeof reader, handle: Hash) => who.ctx.zama.decryptFor(owner.address, handle, d.shares);
+    const balance = (who = reader) => readBalanceOf(pc, who.ctx.zama, d, owner.address);
+    const amountOf = async (hash: Hash) =>
+      parseEventLogs({ abi: abis.wrapper, eventName: "ConfidentialTransfer", logs: (await pc.getTransactionReceipt({ hash })).logs })[0]!.args.amount;
+
+    for (const [who, dollars] of [[owner, 100n], [payee, 90n], [stranger, 80n]] as const) await who.addToPool(dollars * DOLLAR);
+    await owner.finishRound();
+    const paid = await owner.pay(payee.address, 10n * DOLLAR);
+    const got = await payee.pay(owner.address, 3n * DOLLAR);
+    const own = await owner.balances();
+
+    assert.deepEqual(await readPermission(pc, d, owner.address, reader.address), { ends: 0, active: false, everywhere: false });
+    await assert.rejects(balance(), /No active delegation/);
+
+    const { gasUsed } = await letRead(owner.ctx, reader.address, 7);
+    const { timestamp } = await pc.getBlock();
+    const p = await readPermission(pc, d, owner.address, reader.address);
+    assert.ok(p.active && !p.everywhere && Math.abs(p.ends - Number(timestamp) - 7 * 86_400) < 60, JSON.stringify(p));
+    assert.ok(gasUsed < 100_000n, `${gasUsed} gas`);
+    assert.deepEqual(await balance(), { shareUnits: own.shareUnits, dollarUnits: own.poolBalanceDollarUnits });
+    // Both directions of a payment, so also what the other side sent or got.
+    assert.equal(await read(reader, await amountOf(paid.hash)), await owner.transferAmount(paid.hash));
+    assert.equal(await read(reader, await amountOf(got.hash)), await payee.transferAmount(got.hash));
+    // A balance written after the permission is covered too.
+    await owner.pay(payee.address, DOLLAR);
+    assert.equal((await balance())!.shareUnits, (await owner.balances()).shareUnits);
+
+    // Nobody else, not the other way round, and no other contract.
+    await assert.rejects(balance(stranger), /No active delegation/);
+    assert.equal((await readPermission(pc, d, reader.address, owner.address)).active, false);
+    const dollars = await pc.readContract({ address: d.dollars, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [owner.address] });
+    await assert.rejects(reader.ctx.zama.decryptFor(owner.address, dollars, d.dollars), /No active delegation/);
+
+    await stopReading(owner.ctx, reader.address);
+    assert.deepEqual(await readPermission(pc, d, owner.address, reader.address), { ends: 0, active: false, everywhere: false });
+    await assert.rejects(balance(), /No active delegation/);
+    await assert.rejects(stopReading(owner.ctx, reader.address), /NotDelegatedYet/);
+    await assert.rejects(letRead(owner.ctx, owner.address, 7), /SenderCannotBeDelegate/);
+
+    // It ends by itself. Last, because it moves the chain's clock.
+    await letRead(owner.ctx, reader.address, 7);
+    assert.equal((await balance())!.shareUnits, (await owner.balances()).shareUnits);
+    await pc.request({ method: "evm_increaseTime", params: [7 * 86_400 + 60] } as never);
+    await pc.request({ method: "evm_mine", params: [] } as never);
+    const ended = await readPermission(pc, d, owner.address, reader.address);
+    assert.ok(!ended.active && ended.ends > 0);
+    await assert.rejects(balance(), /has expired/);
   });
 });

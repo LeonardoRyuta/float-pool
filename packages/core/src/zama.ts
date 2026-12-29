@@ -10,6 +10,8 @@ import type { Address, Hash, Hex } from "./types.js";
 export type ZamaClient = {
   encrypt64(value: bigint, contract: Address, user: Address): Promise<{ handle: Hash; proof: Hex; ms: number }>;
   userDecrypt(handle: Hash, contract: Address): Promise<bigint>;
+  /** An amount of `owner` that this wallet may open for them (reader.ts). Takes a signature of its own the first time. */
+  decryptFor(owner: Address, handle: Hash, contract: Address): Promise<bigint>;
   /** Whether a stored signature already covers what `userDecrypt` needs for this contract. Never asks the wallet. */
   hasPermit(contract: Address): Promise<boolean>;
   publicDecrypt(handles: Hash[]): Promise<{ values: bigint[]; encoded: Hex; proof: Hex; ms: number }>;
@@ -78,6 +80,22 @@ export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl
     return BigInt(value as bigint);
   };
 
+  const decryptFor: ZamaClient["decryptFor"] = async (owner, handle, contract) => {
+    if (ZERO_HANDLE.test(handle)) return 0n;
+    const result = await whenClockAccepted(async () => {
+      try {
+        return await sdk.decryption.delegatedDecryptValues([{ encryptedValue: handle, contractAddress: contract }], owner);
+      } catch (error) {
+        // For the same refusal of a fast clock the relayer has other words here: "Validation failed ... startTimestamp".
+        if (error instanceof Error && error.message.includes("startTimestamp")) throw new Error("requestValidity: the relayer refused the permit's startTimestamp", { cause: error });
+        throw error;
+      }
+    });
+    const value = Object.values(result)[0];
+    if (value === undefined) throw new Error(`no clear value returned for ${handle}`);
+    return BigInt(value as bigint);
+  };
+
   /** The newest handle anyone made publicly decryptable at least a few blocks ago: a fresh ciphertext, at no gas. */
   async function recentPublicHandle(): Promise<{ handle: Hash; age: number } | null> {
     const client = logs ?? pc;
@@ -110,6 +128,7 @@ export function zamaClient(sdk: ZamaSDK, pc: PublicClient, wc: WalletClient, acl
       return { handle: r.encryptedValues[0] as Hash, proof: r.inputProof as Hex, ms: Date.now() - started };
     },
     userDecrypt,
+    decryptFor,
     hasPermit: (contract) => sdk.permits.hasPermit([contract]),
     publicDecrypt,
     async health() {

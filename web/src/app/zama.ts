@@ -32,6 +32,11 @@ const mineBeforeDecrypt = (zama: ZamaClient): ZamaClient => ({
     if (!/^0x0*$/.test(handle)) misbehave(handle);
     return zama.userDecrypt(handle, contract);
   },
+  async decryptFor(owner, handle, contract) {
+    await pc.request({ method: "evm_mine", params: [] } as never);
+    if (!/^0x0*$/.test(handle)) misbehave(handle);
+    return zama.decryptFor(owner, handle, contract);
+  },
 });
 
 export function zamaFor(wc: WalletClient): Promise<ZamaClient> {

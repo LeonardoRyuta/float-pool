@@ -20,4 +20,5 @@ export { revealRisk, type RevealRisk } from "./reveal.js";
 export { HOUSE_RANGES, inferences, type Inference, type PublicRound } from "./inference.js";
 export { NodeBehind, readAccessList, readSealProof, type AccessList, type TotalSeal } from "./acl.js";
 export { publicExit } from "./exit.js";
+export { letRead, readBalanceOf, readPermission, stopReading, type Permission } from "./reader.js";
 export { recentRoundTimes } from "./times.js";
