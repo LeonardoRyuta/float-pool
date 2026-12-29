@@ -2427,3 +2427,16 @@ To keep the README at 2,344 words or fewer, the sentence with the two recorded v
 **Left, not in this package's files:** N3-3 of QA (the commit of the measured "after" build and what changed after it) belongs in `evidence/nym/app-loads-20261228.json` and `docs/NYM.md`; that file still says "branch n3".
 
 10 files: 134 local links, 28 with an anchor, 0 broken; 39 web links, 18 answered 200 (the rest: BscScan and one npm page, 403 to scripts). README words: 2343 in all, 816 before the judges' table, 614 in it, 913 after it. Not run by hand: any build, test or chain; CI is started on this commit. No transaction.
+
+### N4 after QA (qa-n4.md on 5f4bb95: 0 P0, 3 P1, 5 P2; 29 December 2026)
+
+| Finding | Now |
+|---|---|
+| N4-1 (P1) | "Try it", step 3, names the wallet's test BNB as a third condition and says what Guest 2's covers: paying, joining and closing, not settling. Basis: 0.000374537 test BNB (`eth_getBalance`, 29 December); `guest-01.json` at 0.1 gwei: pay 611,296 to 652,274, a guest's join 1,161,984, close 543,083, so 0.000139 to 0.000143 is left; settle 1,253,351 with the quarter that `actions.ts` adds to the gas limit needs 0.000157. A sum, not a run. The guest wallets were not refilled |
+| N4-2 (P1) | A round hides what goes into or out of Venus, from outsiders; what is made private before and cashed out after is public |
+| N4-3 (P1) | README and FINDINGS name the 0.11.1 that OpenZeppelin's package declares (npm registry, `peerDependencies` of 0.6.0-rc.0) |
+| N4-4 to N4-8 (P2) | All taken. The load time is now 75 to 113 seconds to the last figure (`recent`: 74.7 to 113.0), linked to its raw file, the same end point as the direct loads. `docs/NYM.md` keeps 83 to 123, which also waits for the last request |
+
+Cut from the README to stay within 2,344 words: "nothing in the contract stops them" (in PRIVACY), "No round needed" (step 4 of "How it works" says it), "does not cover MetaMask" (in the judges' table), "nobody has audited this code" under Limits (in the judges' table, twice), "the page shows who sits in it", and shorter wordings in steps 1 and 3, the guest paragraph and the last two sections.
+
+Links: 0 broken (136 local). No build, test or chain run by hand; only text changed. Balances were read, nothing was sent.
