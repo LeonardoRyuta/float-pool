@@ -18,9 +18,9 @@ Inside the pool, what each person holds or pays is sealed. Addresses, each round
 
 Float is built for paying a colleague from dollars that sit on Venus. The explorer still shows which address paid which, but not how much. Cashing out is public: whoever cashes out all of their pay shows it. We know of no outside user yet.
 
-**Why a round?** Paying needs none. Going into Venus does, if you want to hide the amount: Venus is public, so whoever goes in or out alone shows theirs. In a round, outsiders see only the net. You could also supply alone, wrap the Venus token and pay with it sealed; what you supply and withdraw is then public (tested on the mock chain only, [compared](docs/PRIVACY.md#can-you-do-without-a-round)).
+**Why a round?** Paying needs none. Going into Venus does, if you want to hide the amount: Venus is public, so whoever goes in or out alone shows theirs. In a round, outsiders see only the net; what you make private before and cash out after stays public. You could also supply alone, wrap the Venus token and pay with it sealed; what you supply and withdraw is then public (tested on the mock chain only, [compared](docs/PRIVACY.md#can-you-do-without-a-round)).
 
-**What a round does not do:** protect you from someone who fills the other seats. Two seats of three give away the third, for about 0.0003 test BNB ([how we got that](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
+**What a round does not do:** protect you from someone who fills the other seats or knows those amounts. Two seats of three give away the third, for about 0.0003 test BNB ([how we got that](docs/PRIVACY.md#what-it-costs-to-single-out-one-member)).
 
 ## How it works
 
@@ -48,9 +48,9 @@ Netting under encryption is not our invention, and neither is a confidential vau
 
 | | What it does |
 |---|---|
-| [Zama App](https://www.zama.org/post/the-zama-app-shield-send-earn-and-swap-confidential-tokens-all-in-one-place) and [its vaults](https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design) | Shield, send, swap and earn. The [vault docs](https://docs.zama.org/protocol/confidential-vault/use-the-app/app.md) cover Ethereum mainnet and Sepolia. Each batch goes [one way](https://docs.zama.org/protocol/confidential-vault/understand/architecture.md) and its total is public. Netting is on the authors' list of next steps |
+| [Zama App](https://www.zama.org/post/the-zama-app-shield-send-earn-and-swap-confidential-tokens-all-in-one-place) and [its vaults](https://www.zama.org/post/private-deposits-into-public-defi-zamas-first-confidential-vault-design) | Shield, send, swap and earn. The vault docs cover Ethereum [mainnet](https://docs.zama.org/protocol/confidential-vault/use-the-app/app.md) and [Sepolia](https://docs.zama.org/protocol/confidential-vault/build/getting-started.md). Each batch goes [one way](https://docs.zama.org/protocol/confidential-vault/understand/architecture.md) and its total is public. Netting is on the authors' list of next steps |
 | [OpenZeppelin's batcher](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts/blob/master/contracts/finance/BatcherConfidential.sol) | One-way batches between two tokens; the total is public |
-| [GhostLend](https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol) (Ethereum Sepolia) | Already nets both directions and opens only the net and its direction, into a mock vault of its own. If the rate has moved meanwhile, the batch is cancelled and refunded |
+| [GhostLend](https://github.com/Himess/ghostlend/blob/main/contracts/market2/GhostGate.sol) (Ethereum Sepolia) | Already nets both directions and opens only the net and its direction, into a mock vault of its own. If the rate has moved meanwhile, the batch is cancelled and its members can take their amounts back |
 | Float | Nets into a Venus market that is not ours, whose rate moves between closing and settling: the rate is fixed at close with a small margin. Anyone can rescue a stuck round after an hour. The pool share is what people pay with |
 
 ## For judges
