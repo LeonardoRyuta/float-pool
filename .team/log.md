@@ -2450,3 +2450,47 @@ Links: 0 broken (136 local). No build, test or chain run by hand; only text chan
 | N4-11 (P2) | No dated balance. Gas per step from `guest-01.json`, all by Guest 1: pay 652,274, join 1,161,984, close 543,083, settle 1,253,351; 3,610,692 in all, 0.00036 test BNB at 0.1 gwei. A sum, not a run. Pay-outs, cash-out and the spare quarter in the site's gas limits are not in it. This replaces the N4-1 wording above |
 
 Cut to stay within 2,344 words: "how we operate the site" and "in one list". Links: 0 broken. Only text changed; nothing run by hand, no transaction.
+
+## N6: a second reader for a pool balance (29 December 2026, branch `n6` from cf15a5c, not merged)
+
+**Feasibility: GREEN with the contracts as deployed.** Three things were checked before any page was written.
+
+| Question | Answer |
+|---|---|
+| Does the deployed contract allow it? | Yes, and it takes no part. Zama's access list (`ACL.sol`) lets a reader open a handle if its owner **and** the contract are on the list for it, and the owner has named the reader for that contract until a date. `ERC7984._update` puts owner and contract on the list for every new balance and for every amount moved. On chain 97 both are true for Guest 1's balance today (read, not sent) |
+| Does Zama's network do it? | Yes, read only, 29 December: Hal's wallet, with the permission Gus gave on 26 December on the spike contracts (it runs until 2 January), opened Gus's balance (60.01 U, 4.3 s) and the amount of a transfer to Gus (2.8 s). `evidence/first-proofs/delegated-read-20261229.json`. That transfer came from the spike pool; a payment between two people has the same entries on the list, but was read this way only on the mock chain |
+| Can the mock chain show it? | Yes, against what BATCH.md expected. The SDK's cleartext relayer calls `delegatedUserDecryptV1` on the mock verifier, which asks the mock access list. So nothing is stubbed in the tests |
+
+| Built | Where |
+|---|---|
+| Permission, stop, the state on the access list, reading for somebody | `packages/core/src/reader.ts` |
+| `#/reader`: let somebody read (address, 7 or 30 days, stop it), read for somebody. What it gives away stands above the button | `web/src/features/reader/` |
+| One link in "Who can read what", inside its fold | `web/src/components/DecryptTable.tsx` |
+| Docs: "Not built" is gone; what was shown on which chain | `docs/PRIVACY.md`, `LIMITS.md`, `ARCHITECTURE.md`, one sentence of `README.md` (still 2,344 words) |
+
+Outside the files BATCH.md names, because it cannot work without them: `decryptFor` in `packages/core/src/zama.ts` and its mock counterpart in `web/src/app/zama.ts`, one `export` in `acl.ts`, one line in `index.ts`, one row of `docs/ARCHITECTURE.md`, and in `golden-path.spec.ts` the expected words of the row that said "Not built".
+
+Found on the way:
+- For a permit from a fast clock the relayer has other words on this path (`startTimestamp`, not `requestValidity`), so our retry and our sentence about the clock would have missed it. Provoked on purpose on chain 97; `decryptFor` turns it into the known case.
+- The access list takes one change per block for a pair of wallets. A stop right after a permission waits for the next block.
+- A permission for every contract at once, made elsewhere, would survive our stop. The page looks for it and says so.
+
+| Command | Result |
+|---|---|
+| typecheck of web, e2e, test, root | OK. `packages/core` has two type errors in old test files, the same on cf15a5c |
+| `pnpm test`, core, keeper, scripts (status cells among them) | 34, 66, 24, 45 passed |
+| `pnpm e2e`, fresh local chain on 8791 | 125 passed, 108 skipped |
+| `pnpm e2e golden-path --repeat-each 3`, fresh local chain | 30 passed |
+| `reader.spec.ts` with the route taken out | 5 failed, as it should |
+| `reader.spec.ts` against chain 97, read only | the private-mode test passed |
+| CI by hand on a482934, run 52434867522 | success: build, test, sim, e2e |
+
+Page length of `/app`, 1440x900: live chain 97, read only: 1.77 without a wallet; 1.98, 1.98, 1.99 for Guests 1 to 3. Mock: 1.73, 2.05 and 2.08, and 2.12 after a settled round; the same as before. Nothing was added outside the fold.
+
+**The real demonstration needs two transactions,** both from Guest 1 (`0x4dA9…8Bc3`) to Zama's access list `0x9Adac873Ae2f737AF011f0778305Cff0B220ac36`, on the page itself:
+1. "Let them read", Guest 2 as reader: 56,471 gas estimated by the node.
+2. "Stop it": 38,289 gas, estimated for Gus's permission on the spike contracts.
+
+Together about 0.00001 test BNB at 0.1 gwei. Guest 1 holds 0.00078, so no funding is needed. The reader sends nothing. Neither touches round 47. Before the stop, Guest 2 should also open one payment of Guest 1's. How long Zama's network still answers after the stop needs a script: the page and the SDK ask the access list first and would refuse by themselves.
+
+Not checked: any of this on the pool of the site; the time after a stop; a payment between two people on chain 97; the mixnet; a real MetaMask. No transaction was sent on any public chain; round 47 is untouched.
