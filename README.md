@@ -69,19 +69,19 @@ In a batch that only goes in or only goes out, the published total is the sum of
 | **Nym** | | |
 | "network-flow coverage" (30%) | With the private network on, every request to a BSC node or Zama's relayer goes through the mixnet or fails. What stays direct is listed with its reason. MetaMask is not covered and cannot be connected in this mode | [NYM.md, section 1](docs/NYM.md#1-every-outbound-flow) |
 | "routing report" (25%) | Flows, the exit address an echo service sees (it differs from ours, which we leave out), eight ways around the mixnet tried and stopped, and times with and without it. Taken on the live site, for opening the app and a balance only | [the report](evidence/nym/routing-report-20261228-live.md) |
-| "end-to-end functionality on BNB Chain" (25%) | Three joins, two take-backs and three payments went through the mixnet, each with its transaction, from guest wallets of ours on earlier builds | [NYM.md, section 7](docs/NYM.md#7-real-transactions-through-the-mixnet) |
+| "end-to-end functionality on BNB Chain" (25%) | Three joins, two take-backs and three payments went through the mixnet, each with its transaction, from guest wallets of ours on earlier builds. No round has been closed or settled that way yet | [NYM.md, section 7](docs/NYM.md#7-real-transactions-through-the-mixnet) |
 | "use of the BNB stack" (20%) | BSC testnet (chain 97), BNB Chain's own public nodes, a Venus market, and the BEP-20 test dollar of that market | [OPERATIONS.md](docs/OPERATIONS.md#contracts) |
 
 ### Try it in two minutes
 
 1. **Watch:** [the replay](https://leonardoryuta.github.io/float-pool/#/replay) fetches the transactions of our recorded runs from the chain and compares them with the files in this repository.
-2. **Do it:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet". It is a test wallet of ours, set up with test BNB, private dollars and a balance in the pool. Join with 100, or pay another guest wallet, which needs no round.
-3. **Try to finish the round.** It can be closed once it has three members. The page shows who sits in it; house wallets are ours, and they count. "Finish this round" then sends the steps from your wallet. We cannot promise that it settles: that depends on Zama's network and on Venus. If it does not, see step 5 of [How it works](#how-it-works).
-4. Open your balance, pay someone, or cash out. "What an outsider sees" is beside it.
+2. **Pay someone:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet", a test wallet of ours. If it has a pool balance, the page opens on "Pay someone" with another guest wallet and 10 U filled in. Press "Pay", then "Who can open this?". No round needed. We tested this order of steps on the mock chain only.
+3. **Join, and try to finish the round.** Under "Add to the pool", join with 100. A round can be closed once it has three members; the page shows who sits in it, and our house wallets count. "Finish this round" sends the steps from your wallet. Whether it settles depends on Zama's network and on Venus. If it does not, see step 5 of [How it works](#how-it-works).
+4. Open your balance or cash out. "What an outsider sees" is beside it.
 
-**Our keeper is not always on.** It closes and settles rounds and seats the two house wallets. We switched it off on 27 December 2026; it is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only in our own test sessions. While it is off, nobody of ours seats the house in a new round, and a round needs three members. [Its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml) shows whether it runs now, and [docs/OPERATIONS.md](docs/OPERATIONS.md#what-is-running-and-when-it-stops) what it does. In two recorded visits with the keeper on, the round settled 25 and 35 seconds after the join ([times](evidence/timings.md#two-visits-to-the-live-site)).
+**Our keeper is not always on.** It closes and settles rounds and seats the two house wallets. We switched it off on 27 December 2026; it is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only in test sessions. While it is off, nobody of ours seats the house in a new round. [Its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml) shows whether it runs now, and [docs/OPERATIONS.md](docs/OPERATIONS.md#what-is-running-and-when-it-stops) what it does.
 
-**The guest wallets are public on purpose.** Their three keys are in [`guest-wallets.json`](web/public/guest-wallets.json), on the site and here. They hold test funds only, anyone can empty them, and anyone can read what they hold. Never send real funds to them. You can also connect your own wallet with a little test BNB for gas.
+**The guest wallets are public on purpose.** Their three keys are in [`guest-wallets.json`](web/public/guest-wallets.json), on the site and here. They hold test funds only; anyone can empty them and read what they hold. Never send them real funds. You can connect your own wallet with a little test BNB.
 
 ## How it uses Zama
 
@@ -105,7 +105,7 @@ In a batch that only goes in or only goes out, the published total is the sum of
 
 Zama's encryption seals the amounts. It does not stop a BSC node or Zama's relayer from seeing a member's IP address next to the wallet address. The switch "Private network" in the wallet chooser (off by default) sends every request to them through the Nym mixnet, with Nym's own browser package, or not at all. Zama's two public key files then come from this site's own copy, directly.
 
-It protects network-level metadata only, does not cover MetaMask, and is slower: about 23 seconds to the first figures instead of 2, and a join took 257, 145 and 85 seconds in three runs, 39 directly in one ([all times](docs/NYM.md#7-real-transactions-through-the-mixnet)).
+It protects network-level metadata only, does not cover MetaMask, and is slower: the whole app page took 83 to 123 seconds in five loads, about 3 directly, and a join took 257, 145 and 85 seconds in three runs, 39 directly in one ([all times](docs/NYM.md#7-real-transactions-through-the-mixnet)).
 
 ## Limits
 
