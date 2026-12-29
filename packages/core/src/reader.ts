@@ -1,7 +1,7 @@
 // A second reader, such as an accountant: Zama's access list lets a wallet name another one that may open its amounts at one
 // contract until a date (ACL.delegateForUserDecryption). Here the contract is always the one that holds pool balances. The
-// permission covers every amount there that the wallet itself may open: its balances, now and later, and both sides of its
-// payments. No contract of ours takes part in it.
+// permission covers every amount there that the wallet itself may open, old and new: its balances, its payments, its exits from the
+// moment they are sent, and what rounds pay it in shares (test/chain.test.ts, "what a permission covers"). No contract of ours takes part in it.
 import { parseAbi, type PublicClient, type WalletClient } from "viem";
 import { aclAddress } from "./acl.js";
 import { abis } from "./abis.js";

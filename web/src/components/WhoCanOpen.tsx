@@ -29,13 +29,22 @@ function anotherMember(hash: string, party: (a: string) => boolean): Asked | und
   }
 }
 
-/** The amount asked about, and the block of its payment. */
-type Amount = { handle: SealedPayment["handle"]; token: Address; block: number };
+/** The amount asked about, its two sides, and the block of its payment. */
+type Amount = { payment: SealedPayment; block: number };
 
-function useAccess({ handle, block }: Amount, who: Address[]) {
-  return useQuery({ queryKey: ["who-can-open", handle, ...who], queryFn: () => readAccessList(pc, handle, who, block), gcTime: 0 });
+function useAccess({ payment: { handle, token, from, to }, block }: Amount, who: Address[]) {
+  const sides = { parties: same(from, to) ? [from] : [from, to], contract: token };
+  return useQuery({ queryKey: ["who-can-open", handle, ...who], queryFn: () => readAccessList(pc, handle, who, block, sides), gcTime: 0 });
 }
 type Access = ReturnType<typeof useAccess>;
+
+/** Whether the i-th address asked about can open the amount, and which sides let it in when it is not on the list itself. */
+function verdict({ data }: Access, i: number, { payment }: Amount) {
+  if (!data) return { yes: undefined, letIn: "" };
+  const by = data.allowed[i] ? [] : (data.letIn?.[i] ?? []);
+  const sides = by.map((a) => (same(a, payment.from) ? "the payer" : "the payee"));
+  return { yes: data.allowed[i] || by.length > 0, letIn: sides.length ? `Not on the list itself: ${sides.join(" and ")} ${sides.length > 1 ? "let" : "lets"} it read.` : "" };
+}
 
 const Address = ({ of }: { of: Address }) =>
   LOCAL ? <code>{short(of)}</code> : <a href={addressUrl(of)} target="_blank" rel="noreferrer"><code>{short(of)}</code></a>;
@@ -70,14 +79,14 @@ function Typed({ amount, address }: { amount: Amount; address: Address }) {
   const access = useAccess(amount, [address]);
   const label = useCast().labels[address];
   useSeen(Boolean(label));
-  const yes = access.data?.allowed[0];
+  const { yes, letIn } = verdict(access, 0, amount);
   return (
     <div data-testid="who-typed">
       <p className="who-line">
         <span>{label && <strong>{label.label}</strong>} <Address of={address} /></span>
-        <Answer access={access} yes={yes} holder={same(address, amount.token)} />
+        <Answer access={access} yes={yes} holder={same(address, amount.payment.token)} />
       </p>
-      {access.data && <p className="hint">{yes ? "On the list" : "Not on the list"} for this amount at {clock(access.data.at)}, block {access.data.block}.</p>}
+      {access.data && <p className="hint">{letIn ? `${letIn} Asked` : `${yes ? "On the list" : "Not on the list"} for this amount`} at {clock(access.data.at)}, block {access.data.block}.</p>}
       <Missing access={access} />
     </div>
   );
@@ -127,7 +136,7 @@ function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment;
     ...(keeper && !party(keeper) ? [{ address: keeper, name: "Our keeper" }] : []),
     ...(deployer && !party(deployer) ? [{ address: deployer, name: "Our deployer" }] : []),
   ];
-  const amount = { handle, token, block };
+  const amount = { payment, block };
   const access = useAccess(amount, asked.map((a) => a.address));
   const { data } = access;
 
@@ -149,12 +158,15 @@ function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment;
         <table>
           <caption>Who is on {LIST} for this amount</caption>
           <tbody>
-            {asked.map((a, i) => (
-              <tr key={a.address} data-testid="who-row" data-address={a.address}>
-                <th scope="row">{a.name && <strong>{a.name}</strong>} <Address of={a.address} /> {a.what && <span>{a.what}</span>}</th>
-                <td><Answer access={access} yes={data?.allowed[i]} holder={same(a.address, token)} /></td>
-              </tr>
-            ))}
+            {asked.map((a, i) => {
+              const { yes, letIn } = verdict(access, i, amount);
+              return (
+                <tr key={a.address} data-testid="who-row" data-address={a.address}>
+                  <th scope="row">{a.name && <strong>{a.name}</strong>} <Address of={a.address} /> {a.what && <span>{a.what}</span>} {letIn && <span>{letIn}</span>}</th>
+                  <td><Answer access={access} yes={yes} holder={same(a.address, token)} /></td>
+                </tr>
+              );
+            })}
             <tr data-testid="who-anyone">
               <th scope="row"><strong>Anyone</strong> <span>publicly decryptable</span></th>
               <td><Answer access={access} yes={data?.publiclyDecryptable} /></td>
@@ -171,7 +183,7 @@ function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment;
       </div>
       <AskAny amount={amount} />
       <p className="hint">
-        {keys}The list does not say what can be worked out from public figures, or whether somebody on it lets another wallet read for them.
+        {keys}Either side can let other wallets read for it; this panel knows only the ones it asked about. The list does not say what can be worked out from public figures.
       </p>
     </div>
   );

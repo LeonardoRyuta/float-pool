@@ -1,11 +1,11 @@
 // "Who can open this?" on the card of a sealed payment. On chain 97 read only; on the mock chain with a payment made here.
 import type { Page } from "@playwright/test";
-import { explainTx, type Address, type Hash } from "@float/core";
-import { createPublicClient, decodeFunctionData, encodeFunctionData, encodeFunctionResult, http, multicall3Abi, pad, parseAbi, toHex } from "viem";
+import { explainTx, letRead, stopReading, type Address, type Hash } from "@float/core";
+import { createPublicClient, createWalletClient, decodeFunctionData, encodeFunctionData, encodeFunctionResult, http, multicall3Abi, pad, parseAbi, toHex, type Account } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { bscTestnet } from "viem/chains";
+import { bscTestnet, hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test } from "../fixtures";
-import { as, DOLLAR, giveBalance, onLocalChain, PAYER } from "../local";
+import { as, DOLLAR, gas, giveBalance, HOUSE, onLocalChain, PAYER, pc } from "../local";
 import { pool } from "../stage";
 
 const SHORT = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -235,6 +235,38 @@ test.describe("who can open this, on the mock chain", () => {
     await expect(card(page).getByTestId("who-can-open")).toHaveAttribute("aria-expanded", "true");
     await card(page).getByRole("button", { name: "Close", exact: true }).click();
     await expect(page).toHaveURL(/#\/app$/);
+  });
+
+  test("somebody whom a side lets read gets yes and by whom, and no again after the stop", async ({ page }) => {
+    // Wallets of this test only: a permission that stays behind would change what other tests read.
+    const [payer, payee, readerOfPayer, readerOfPayee] = [1, 2, 3, 4].map(() => privateKeyToAccount(generatePrivateKey()));
+    await giveBalance(payer!, 100n);
+    const { hash } = await (await as(payer!)).pay(payee!.address, 10n * DOLLAR);
+    await gas(payee!.address);
+    const by = (account: Account) => ({ pc, d: pool(), wc: createWalletClient({ account, chain: hardhat, transport: http(RPC), pollingInterval: 100 }) });
+    await letRead(by(payer!), readerOfPayer!.address, 7);
+    await letRead(by(payee!), readerOfPayee!.address, 7);
+    await letRead(by(payer!), HOUSE[0].address, 7); // one of the fixed rows
+    await page.goto(`/#/app?tx=${hash}`);
+    await card(page).getByTestId("who-can-open").click();
+    await expect(said(page, /^House/)).toHaveText("yes");
+    await expect(row(page, /^House/)).toContainText("Not on the list itself: the payer lets it read.");
+    const typed = page.getByTestId("who-typed");
+    const ask = async (address: string) => {
+      await page.getByTestId("who-address").fill(address);
+      await page.getByTestId("who-ask").click();
+    };
+    for (const [reader, side] of [[readerOfPayer!, "payer"], [readerOfPayee!, "payee"]] as const) {
+      await ask(reader.address);
+      await expect(typed.getByTestId("who-answer")).toHaveText("yes");
+      await expect(typed).toContainText(`Not on the list itself: the ${side} lets it read.`);
+    }
+    await expect(page.getByTestId("who-panel")).toContainText("Either side can let other wallets read for it; this panel knows only the ones it asked about.");
+    await pc.request({ method: "evm_mine", params: [] } as never);
+    await stopReading(by(payer!), readerOfPayer!.address);
+    await ask(readerOfPayer!.address);
+    await expect(typed.getByTestId("who-answer")).toHaveText("no");
+    await stopReading(by(payer!), HOUSE[0].address);
   });
 
   test("paid to a contract: it is on the list, and the panel says that a contract has no key to open it with", async ({ page }) => {
