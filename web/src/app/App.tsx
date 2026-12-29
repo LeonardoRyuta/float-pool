@@ -5,6 +5,7 @@ import { createConfig, WagmiProvider } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { NetworkStrip } from "../components/PrivateNetwork";
 import { TopBar } from "../components/TopBar";
+import { ReaderPage } from "../features/reader";
 import { ReplayPage } from "../features/replay";
 import { AppPage } from "../pages/AppPage";
 import { Home } from "../pages/Home";
@@ -45,6 +46,7 @@ export function App() {
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/app" element={<AppPage />} />
+                  <Route path="/reader" element={<ReaderPage />} />
                   <Route path="/limits" element={<LimitsPage />} />
                   <Route path="/replay" element={<ReplayPage />} />
                   <Route path="/replay/:name" element={<ReplayPage />} />

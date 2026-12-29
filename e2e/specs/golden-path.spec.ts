@@ -308,7 +308,7 @@ test.describe("golden path", () => {
     await picture(ana, "A6", "outsider", "Ana reads her balance beside what an outsider sees", [ana.getByTestId("bal-pool"), open.locator(".nets"), ana.getByTestId("outsider-hidden"), worked]);
     const table = ana.getByTestId("decrypt-table").locator("tr");
     expect(await table.count()).toBeGreaterThanOrEqual(4);
-    await expect(table.filter({ hasText: "A second reader" })).toContainText("Not built");
+    await expect(table.filter({ hasText: "A second reader" })).toContainText("Nobody, unless you give a wallet a permission.");
   });
 
   test("A7 the aged position", async ({ golden }) => {
