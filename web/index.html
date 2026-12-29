@@ -68,8 +68,10 @@
       const policy = document.createElement("meta");
       policy.httpEquiv = "Content-Security-Policy";
       policy.content = "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; form-action 'none'; " +
-        "connect-src 'self' data: blob: https://validator.nymtech.net wss://*:9001";
+        "img-src 'self' data: blob:; font-src 'self' data:; frame-src 'none'; object-src 'none'; form-action 'none'; " +
+        "connect-src 'self' data: blob: https://validator.nymtech.net wss://*:9001; " +
+        // A worker started from a file is not held by this policy, so only the service worker may be one.
+        "worker-src blob: " + new URL("coi-serviceworker.min.js", location.href).href;
       document.head.append(policy);
     })();
   </script>

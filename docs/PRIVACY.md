@@ -106,7 +106,7 @@ The site has no form for the way without a round. A test shows that it works: "v
 
 The chain never shows who is behind a wallet address. But the BSC nodes the app asks, and Zama's relayer, get your internet (IP) address together with your wallet address and with what you read, open and send.
 
-The app has a **private network** switch in the wallet chooser, off by default. When it is on, all of those requests go through the [Nym mixnet](https://nym.com/docs) or fail.
+The app has a **private network** switch in the wallet chooser, off by default. When it is on, all of those requests of this app go through the [Nym mixnet](https://nym.com/docs) or fail.
 
 | | |
 |---|---|

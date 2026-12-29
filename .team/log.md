@@ -2622,7 +2622,15 @@ No transaction, no code changed.
 Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches a BSC node directly. **True**, reproduced on the live site and a local build of `207276d`, read only: `wss://bsc-testnet.drpc.org` answered `0x61` to an empty frame, `srcdoc` and sandboxed frames, an empty window, blob workers and shared workers. Speculation rules (loading an address ahead) got out over HTTPS too. No code of the app or of Nym's client was seen doing it.
 
 - Fix in `web/index.html`: `connect-src wss:` is now `wss://*:9001`, and `script-src` has no `'unsafe-inline'`. In Nym's directory all 575 entry gateways with a `wss` port offered 9001.
-- Still open, now in `docs/NYM.md`, section 5: any host on port 9001, WebRTC from a frame or window, leaving the page or opening another site, a new window with a plain file of this site. Not shown: preconnect and dns-prefetch.
+- Still open, now in `docs/NYM.md`, section 5: any host on port 9001, WebRTC from a frame or window, leaving the page or opening another site, a new window with a plain file of this site. Not shown: preconnect and dns-prefetch. QA found two more, see below.
 - One sentence of the private-network strip and two of `docs/NYM.md` said more than was true and are changed.
 - Test: "a frame, a window or a worker brings no direct WebSocket to a BSC node" (private-network.spec.ts). Before the fix all six attempts went out; after it none. The same six run in the test over the real mixnet: 12 passed, 1 skipped (the mock build's).
 - Typecheck clean (web, e2e, test, root). Unit: 34 test, 67 core, 24 keeper, 0 failed; scripts: pass 45 fail 0 . Full browser suite on the local mock chain: 129 passed, 109 skipped. Golden path three times: 39 passed.
+
+### F1, fix round after QA (29 December 2026)
+
+- QA-F1-1: closed. A worker started through a frame from this site's file of Zama's encryption code had no policy. Reproduced under `/float-pool/` with the service worker on: `0x61` from a BSC node over HTTPS and over WebSocket, and an answer from Zama's relayer. With `worker-src blob: <address of coi-serviceworker.min.js>` all of them end in "worker error" and the network log holds none of the requests; the service worker is in control, the tunnel comes up and the self-test encrypts through the mixnet (56.8 s, then 31.5 s; 0 sends). The attempt is now the seventh in the test and goes out without the fix.
+- QA-F1-2: open, documented. `<link rel="prerender">` reached our listener in the full Chromium 161, not in the headless shell the tests use. The strip now says only what the app does.
+- QA-F1-3, 4, 5 and 7: texts corrected. QA-F1-6 (the raw gateway error at the end of the strip) is left; it is older than F1.
+- Still open for code put into the page: any host on port 9001, WebRTC (UDP and TCP), prerender, leaving the page or opening another site, a new window with a plain file of this site. Not shown: preconnect and dns-prefetch.
+- Real mixnet spec: 12 passed, 1 skipped. Typecheck clean (web, e2e, root).

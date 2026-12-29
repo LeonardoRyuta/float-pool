@@ -36,7 +36,7 @@ const keepNativeFetch = (page: Page) => page.addInitScript(() => ((window as any
  * Ways to a BSC node's WebSocket that do not use the page's own `WebSocket`: a frame, a window and a worker each bring a
  * new one. "WENT OUT" unless the browser reports that the page's Content-Security-Policy refused it.
  */
-const socketsAround = (page: Page) => page.evaluate(async () => {
+const socketsAround = async (page: Page) => page.evaluate(async (zamaFile) => {
   const node = "wss://bsc-testnet.drpc.org";
   const out: Record<string, string> = {};
   const seen = (told: Promise<unknown>) => Promise.race([told.then(() => "blocked by the browser"), new Promise<string>((done) => setTimeout(() => done("WENT OUT"), 5_000))]);
@@ -58,6 +58,23 @@ const socketsAround = (page: Page) => page.evaluate(async () => {
     out[name] = await seen(new Promise((done) => (worker.onmessage = done)));
     worker.terminate();
   }
+  // Zama's worker, from this site's own file: started from its address it has no policy. It takes commands by message
+  // (Comlink); these two make a function from text in it and run it.
+  const plain: Worker = new (frame.contentWindow as any).Worker(zamaFile, { type: "module" });
+  out["Zama's worker file, started through a frame"] = await new Promise((done) => {
+    setTimeout(() => done("no answer"), 20_000);
+    plain.onerror = () => done("blocked by the browser");
+    plain.onmessage = ({ data }) => {
+      const text = `return new Promise((ok) => { const s = new WebSocket(${JSON.stringify(node)}); s.onopen = () => { s.close(); ok("WENT OUT"); }; s.onerror = () => ok("no answer from the node"); })`;
+      if (data === "zama-encrypt-worker-ready") plain.postMessage({ id: "1", type: "CONSTRUCT", path: ["init", "constructor"], argumentList: [{ type: "RAW", value: text }] });
+      else if (data?.id === "1") {
+        const made: MessagePort = data.value;
+        made.onmessage = (m) => done(String(m.data.value));
+        made.postMessage({ id: "2", type: "APPLY", path: [], argumentList: [] });
+      }
+    };
+  });
+  plain.terminate();
   // A script written into a frame, and one that asks the browser to load an address ahead: both are inline scripts.
   const ran = new Promise((done) => addEventListener("message", (e) => e.data === "ran" && done(0)));
   const written = document.createElement("iframe");
@@ -73,7 +90,18 @@ const socketsAround = (page: Page) => page.evaluate(async () => {
   frame.remove();
   written.remove();
   return out;
-});
+}, await zamaWorkerFile(page));
+
+/** The address of Zama's encryption worker, read from the site's own scripts. */
+async function zamaWorkerFile(page: Page) {
+  const get = async (url: string) => (await page.request.get(url)).text();
+  const main = (await page.evaluate(() => [...document.scripts].map((s) => s.src))).find((src) => /assets\/index-/.test(src))!;
+  for (const [file] of (await get(main)).matchAll(/encrypt\.worker-[\w-]+\.js/g)) {
+    const url = new URL(file, main).href;
+    if ((await get(url)).includes("zama-encrypt-worker-ready")) return url;
+  }
+  throw new Error("Zama's worker is not among the site's files");
+}
 
 test.describe("private network", () => {
   test.afterEach(async ({ page }, info) => {
@@ -137,7 +165,7 @@ test.describe("private network", () => {
     await expect(strip(page)).toBeVisible();
     const tried = await socketsAround(page);
     expect(Object.entries(tried).filter(([, result]) => result !== "blocked by the browser")).toEqual([]);
-    expect(Object.keys(tried)).toHaveLength(6);
+    expect(Object.keys(tried)).toHaveLength(7);
     expect([...hosts.keys()].filter((h) => h !== new URL(baseURL!).host && h !== DIRECTORY)).toEqual([]);
     expect(sockets).toEqual([]);
   });

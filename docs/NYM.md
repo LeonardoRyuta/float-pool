@@ -118,6 +118,8 @@ PASS: none went out.
 
 Until 29 December the policy allowed `wss:` to every host and inline scripts. Code running in the page could take a fresh `WebSocket` from an empty frame, an empty window or a worker of its own and reach a BSC node directly: on the live site `wss://bsc-testnet.drpc.org` answered with chain id 0x61. The browser could also be told to load an address of another host ahead (speculation rules). **No code of this app or of Nym's client was seen doing either; it takes code put into the page.** Now both are refused, and `e2e/specs/private-network.spec.ts` tries them ("a frame, a window or a worker brings no direct WebSocket to a BSC node").
 
+A worker started through a frame from this site's own file of Zama's encryption code had no policy either. It takes commands by message, and it reached a BSC node over HTTPS and WebSocket and Zama's relayer over HTTPS. The policy now allows a worker only from a blob, which it holds, and from the file of the service worker. The same test tries that too.
+
 Tried in Chromium by hand, on a local build with this policy, with the browser's network log on:
 
 | Tried by code put into the page | Result |
@@ -126,17 +128,19 @@ Tried in Chromium by hand, on a local build with this policy, with the browser's
 | `WebSocket` to any host on port 9001 from such a frame, window or worker | **not blocked** |
 | `fetch`, `XMLHttpRequest`, `EventSource`, `WebTransport` from an empty frame; `fetch`, `EventSource`, `WebTransport` from a worker | blocked by the browser |
 | A frame with a file of this site, another site, a `blob:` or a `data:` address; a frame that moves itself to another site | blocked by the browser |
+| A worker from this site's file of Zama's encryption code, started through a frame | blocked by the browser |
 | A worker from a `data:` address | refused by the page |
 | Form sent to another site, `ping` of a link, `prefetch`, `modulepreload`, style sheet or script of another site, speculation rules | blocked by the browser |
 | A service worker from a `blob:` address | refused by the browser |
-| WebRTC from an empty frame or window | **not blocked**: UDP packets reached a listener. The policy has no working rule for it (`webrtc 'block'` changed nothing). WebRTC does not speak a BSC node's protocol, but a server chosen by that code would see the IP address |
+| WebRTC from an empty frame or window | **not blocked**: UDP packets reached a listener and, with a relay (TURN) server named by that code, a TCP connection too. The policy has no working rule for it (`webrtc 'block'` changed nothing). WebRTC does not speak a BSC node's protocol, but a server chosen by that code would see the IP address |
 | Moving the page to another site, or opening one in a new window | **not blocked**: this is an ordinary visit, and the address can carry data |
 | `WebSocket` or `fetch` from a new window with a plain file of this site (`favicon.svg`) | **not blocked**: the policy is written into the page, and that window has none |
+| `<link rel="prerender">` | **not blocked**: in a full Chromium and in Edge the request goes out. The code cannot read the answer, but that server sees the IP address and the address asked for. We know of no policy rule for it. The browser our tests use ignores this tag |
 | `preconnect`, `dns-prefetch` | not shown: our test browser did neither, even without the policy. The policy has no rule for them |
 
-So these stops hold for what the app and its libraries do, and for a library that reaches out by itself. They do not hold against hostile code running in the page, which could read a throwaway or guest wallet's key anyway. Other browsers than Chromium were not tried.
+So these stops hold for the requests we saw the app and its libraries make. They do not hold against hostile code running in the page, which could read a throwaway or guest wallet's key anyway. Our QA also ran the attempts in Playwright's Firefox 162 and WebKit 27.2 on 29 December 2026, before the rule for workers from a file was added: the WebSocket ways that the first change closes were blocked in both, port 9001 and the window with a plain file were open in both, and WebRTC got out in Firefox and could not be tested in WebKit. The rows about tags were not verified there.
 
-The live site also runs [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker), a service worker of this site that adds headers to the answers. It passes the page's requests on and adds none. The tests block service workers; the attempts from frames, windows and workers were first made on the live site with it running, and `fetch` was blocked there too.
+The tests block the service worker of section 2. The attempts from frames, windows and workers were first made on the live site with it running, and `fetch` was blocked there too.
 
 ## 6. Time per request
 
