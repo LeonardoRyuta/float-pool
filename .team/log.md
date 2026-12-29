@@ -2496,3 +2496,44 @@ Page length of `/app`, 1440x900: live chain 97, read only: 1.77 without a wallet
 Together about 0.00001 test BNB at 0.1 gwei. Guest 1 holds 0.00078, so no funding is needed. The reader sends nothing. Neither touches round 47. Before the stop, Guest 2 should also open one payment of Guest 1's. How long Zama's network still answers after the stop needs a script: the page and the SDK ask the access list first and would refuse by themselves.
 
 Not checked: any of this on the pool of the site; the time after a stop; a payment between two people on chain 97; the mixnet; a real MetaMask. No transaction was sent on any public chain; round 47 is untouched.
+
+### N6, fix round after QA (29 December 2026)
+
+QA failed bbcf616: two sentences understated what a reader gets, and a panel answered "no" for a wallet that could open the amount. The entry above says "what it gives away stands above the button"; it did not say all of it.
+
+**What a permission opens, measured on the mock chain** over every sealed amount of one wallet (`chain.test.ts`, "what a permission covers"):
+
+| Opens | Stays closed |
+|---|---|
+| Every balance in the pool, also from before the permission | Private dollars: the balance and every amount moved |
+| Every payment, both ways | A join while it waits |
+| What the wallet leaves with, from the moment it is sent, so also while it waits in a round | The pool's own copy of a waiting join or exit, asked for at any contract |
+| What a round pays in shares. With the public rate that is the join, to within a cent | |
+
+Zama's list takes a date for a whole contract only, so this cannot be made narrower. Shares that come back from a take-back, and shares burnt in a public exit, follow the same rule in the code; no test opens those two.
+
+| Finding | Fix | Test that failed before |
+|---|---|---|
+| QA-N6-1 (P0), waiting exits | Page and `PRIVACY.md` say what is in the table above | `chain.test.ts` "what a permission covers: ..."; `reader.spec.ts` "a guest lets another guest read, ..." |
+| QA-N6-2 (P0), a published guest key as reader | Said above the button; a second press for an own wallet; no press before the published keys are known. A guest is told that its own key is published | `reader.spec.ts` "a published guest key as the reader: ..." |
+| QA-N6-3 (P1), the other side's reader | Said in the table on `/app`, `PRIVACY.md`, `ARCHITECTURE.md`, `LIMITS.md` | `shell.spec.ts` "app: two columns, outsider panel, ..." |
+| QA-N6-4 (P1), "Who can open this?" said "no" | It also asks the list whether the payer or the payee lets that wallet read, and says which. For the fixed rows and a typed address | `who-can-open.spec.ts` "somebody whom a side lets read gets yes and by whom, ..." |
+| QA-N6-5 (P1), old amounts | "from before the permission and until it ends" | the two of QA-N6-1 |
+| QA-N6-6 (P1), after a reload | Readers are remembered per wallet in the browser, their state is read from the chain, each has its own "Stop it". The page says that others are not listed | `reader.spec.ts` "after a reload an own wallet still sees everyone ..." |
+| P2: N6-7 | The button names reader and days. Addresses without a key (the wildcard, the chain's own functions) are refused; other contracts are not | `reader.spec.ts` |
+| P2: N6-8, N6-9, N6-10 | "Not yet tried with this pool on BSC testnet", "It does not update by itself", and words for a permission Zama's network does not know yet | none: the first and the last cannot be shown on the mock chain |
+
+The new reading was also run against the real access list, read only: for the transfer of `delegated-read-20261229.json` it answers that Gus lets Hal read, and nothing for a stranger.
+
+| Command, on the fixed code | Result |
+|---|---|
+| typecheck of web, e2e, root | OK |
+| `pnpm test`, core, keeper, scripts | 34, 67, 24, 45 passed |
+| `pnpm e2e`, fresh local chain | 128 passed, 108 skipped |
+| `pnpm e2e golden-path --repeat-each 3`, fresh local chain | 30 passed |
+| the new and changed tests against bbcf616's pages, before the fix | 7 failed in e2e, 1 in core (on the missing words of `PRIVACY.md`; what it opens was the same before) |
+| `who-can-open.spec.ts` and the private-mode test against chain 97, read only | 9 passed |
+
+Page length of `/app` is unchanged: live 1.77, 1.98, 1.98, 1.99; mock 1.73, 2.05, 2.08, and 2.12 after a settled round.
+
+Still not checked: a permission, a read and a stop on the pool of the site, and the time after a stop (the two transactions above, about 0.00001 test BNB from Guest 1). Once that is done the line "We have not yet tried any of this with this pool on BSC testnet" on the page and the last table row in `PRIVACY.md` must change. No transaction was sent on any public chain; round 47 is untouched.
