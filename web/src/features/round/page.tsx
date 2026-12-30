@@ -157,7 +157,6 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
   const task = useTask();
   const navigate = useNavigate();
   const unpaid = useUnpaid(d, round);
-  const { wanted } = useFigures();
   const [held, setHeld] = useState(false);
   const key = `round-${round.id}`;
   const { phase, action, waited } = status;
@@ -210,9 +209,6 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
         </div>
       )}
       {finishable && !task && <AsksToFinish round={round} unpaid={unpaid} />}
-      {action === "balance" && !wanted && (
-        <p><Link className="button secondary" data-testid="next-balance" to={paths.wallet} onClick={() => askForFigures(signer.address)}>Open my balance</Link></p>
-      )}
       <Progress of={key} />
     </>
   );
@@ -235,6 +231,7 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
   const pending = usePendingHandles(d, round);
   const own = useOwn(d, round, signer?.address);
   const mine = round.members.find((m) => sits(signer?.address, { members: [m] }));
+  const { wanted } = useFigures();
   const { phase } = status;
   const ready = phase === "ready" && !status.busy;
   const settled = round.state === "settled";
@@ -264,6 +261,7 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
       {mine && !over && !own.amounts && <Asks opens={["pool"]} />}
       <Press d={d} round={round} pool={pool} status={status} mine={!!mine} wide={wide} />
       <Links d={d} shown={round.id}>
+        {signer && status.action === "balance" && !wanted && <Link data-testid="next-balance" to={paths.wallet} onClick={() => askForFigures(signer.address)}>Open my balance</Link>}
         {ready && mine && <TakeBack round={round} quiet />}
         {round.members.length > 0 && <Link data-testid="round-details" to={roundPath(round.id, true)}>{status.stuck ? `Receipts, and ${STUCK[0]!.toLowerCase()}${STUCK.slice(1)}` : "Receipts and sealed totals"}</Link>}
         {signer && round.state === "open" && <><Link to={paths.add}>Put money in</Link><Link to={paths.takeOut}>Take out</Link></>}
