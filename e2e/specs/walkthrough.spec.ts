@@ -8,8 +8,9 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, isRpc, RPC, useTestKey } from "../fixtures";
 import { addToPool, as, dev, finish, gas, giveBalance, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, openHistory, tab, visitor } from "../local";
 import { picture as shot } from "../pictures";
-import { expect, keyFile, nettedRound, openBalance, payBen, roundPanel, script, SLOW, test, withKeeper } from "../stage";
+import { expect, keyFile, nettedRound, openBalance, payBen, pool, roundPanel, script, SLOW, test, withKeeper } from "../stage";
 import { lookOutside } from "../pages/outside";
+import { disclose } from "../pages/round";
 import { card, closeCard } from "../pages/tx";
 
 const DIR = process.env.FLOAT_WALKTHROUGH_DIR!;
@@ -58,6 +59,7 @@ test.describe("walkthrough", () => {
     await shot(ana, "A3", "before", "Nothing yet: the joins of Cy and Dee wait in the open round", [roundPanel(ana, netted).getByTestId("round-members")]);
     await nettedRound(g, ana, ben);
     const round = roundPanel(ana, netted);
+    await disclose(ana, pool().pool, netted, { joins: { [g.address("ana")]: 200 }, exits: { [g.address("ben")]: 80 } });
     await expect(round.getByTestId("moved-vs-seen")).toBeVisible(SLOW);
     await shot(ana, "A3", "netted-round", "Ben leaves with 80, Ana joins with 200, the keeper closes and settles", [round.getByTestId("round-lines"), round.getByTestId("moved-vs-seen")]);
     await openCard(ana, round.getByRole("button", { name: /^Sent to Venus/ }));
