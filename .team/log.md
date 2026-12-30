@@ -2827,3 +2827,14 @@ Built: the cover on the left of every page (name, address, Disconnect, menu, ros
 - The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
 - The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
 - Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.
+
+## R6: private network page
+
+Built: `/network` says On or Off, how many answers came through the mixnet since the page was loaded (the length of the page's own list of requests, without failed ones and those under way), the same for BNB Chain's node and for Zama's server, what is reached directly, and "Ask again", which sends one real `eth_blockNumber`. `/network/details` has everything that stood in the fold: what it hides, measured times, the table of hosts, and the way to turn it off.
+
+- The strip on top of every page is out of sight once the connection stands. It stays in the page with `data-phase`, which other spec files wait for. While it connects and when it stops it shows on every page, with the button that turns the mode off.
+- The fold in the wallet chooser is a link to `/network` now, `data-testid="network-choice"` as before.
+- Before an answer a server's line says "nothing asked yet", "waiting for an answer" or "no answer", never a way that was not used. A server that Zama's library asks besides these two is named in a line of its own, because the total counts it.
+- `app/missing.ts` no longer names "the rest of what can be worked out" on `/app` (it is on `/outside`), and names "earlier rounds" only while the page waits for them.
+- Tests: helper `e2e/pages/network.ts` with a stand-in for Nym's client; three new tests in `private-network.spec` (count against the requests the stand-in was given, the three states on every page, one screen and free corner). In the old ones the mode is turned off from the strip or the details page instead of the fold; one check that the chain is read again looks at the last block instead of the rate on `/app`. No test was removed.
+- The page keeps the last 2,000 requests (`route.ts`, not touched), so the count stops rising there.
