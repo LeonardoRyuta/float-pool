@@ -2827,3 +2827,22 @@ Built: the cover on the left of every page (name, address, Disconnect, menu, ros
 - The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
 - The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
 - Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.
+
+## R3: Round
+
+Built: `/round` and `/round/N` are a page of their own now (`features/round/page.tsx`), and `/round/N/details` is what stood on the card: receipts, steps, whose wallets and why that matters, both totals with the live check, recent times, the comparison with other projects. The page has the round line, one row per person with the sealed amount's name on the chain, one button, and after the settlement in, out and what Venus saw as a sum with the transaction's line. The details page has no buttons.
+
+- `/round` without a number opens the round that comes first (`pickRound`), or the one before the open one while it waits, or the open one. The choice is made once and kept until the page is left, so that nothing else is under the pointer when somebody presses; from the press on the number stands in the address. A result that was old already when the page opened gives way: right after a join elsewhere the first reading may still show the round before.
+- The sentences come from `status.ts`. New there, each with its reason in `docs/STATES.md`: what stands beside the button (`FINAL`, `THEN`, `PRESS`), "putting in" and "taking out" (`moving`), "2 of these 3 are ours" (`whose`), the one-sided round (`oneSided`, moved from the card), "300 and 80 are amounts we chose, not readable on chain." (`notOnChain`). `Status.waited` is how long a round that can close has waited, once that is half an hour.
+- "In" and "out" are figures only where this browser knows every member's amount and they add up to the net on chain. Otherwise they are "sealed", and only once Zama's access list has said that neither total was opened. A round with one side has only the net and the sentence for it.
+- Not taken away: the box at the top of `/app` with the part that stays while the page scrolls. `/app` is there until R8, `pay.spec.ts` (R2) tests that part, and the round's own page has none of it. "Finish this round" is still the name of the button there; on the round's page it is "Close the round" while the round is open and "Finish this round" once it is closed.
+
+| Test ids on the page of a round | |
+|---|---|
+| kept | `round-id`, `round-state`, `round-members`, `round-status`, `round-net`, `member-row`, `own-pending`, `moved-vs-seen`, `disclosed-label`, `one-sided`, `rescued-note`, `round-held`, `take-back`, `finish-round`, `rescue-round`, `next-balance`, `slow-state`, `no-company` |
+| `close-round` | on this page the button of every open round, also of one that can close; on `/app` as before only of one that has too few members |
+| new | `round-page`, `round-headline`, `round-needed`, `round-ours`, `round-details`, `round-back`, `round-wallet`, `other-round`, `moving`, `show-mine`, `show-mine-failed`, `settled-block` |
+
+Tests: the five of `states.spec.ts` run on the round's page now, with the steps and the net read on the details page. No test was taken away. Changed with a reason: "rescue is one press away" is "rescue is on the details page", because the fold is a link there; after one of two waiting rounds is finished the page stays with it and the other one is a link, where the box went on to the next by itself. New in `round.spec.ts`: seven on the mock chain and two that read chain 97. `golden/a3-round` looks at the sum on the page as well, for Ana and for a stranger; `golden/a5-held` presses "Close the round" there.
+
+Outside the package: `e2e/local.ts`, one line, `finish()` presses "Close the round" on the round's page.
