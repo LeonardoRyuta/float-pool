@@ -46,9 +46,10 @@ const settled = (steps: TrailStep[], sending: string) =>
   steps.flatMap((s): TrailStep[] => (s.state !== "now" ? [s] : s.text === sending || s.text === WAITING ? [] : [{ ...s, state: "done", text: s.text === ENCRYPTING ? "Encrypted on your device" : s.text }]));
 
 /** This transaction got into a block and was undone there. */
+export const failedInBlock = (block: number) => `This transaction is in block ${block.toLocaleString("en-US")}, marked as failed. Nothing moved in it; its fee was paid.`;
 class FailedOnChain extends Error {
   constructor(block: number) {
-    super(`This transaction is in block ${block.toLocaleString("en-US")}, marked as failed. Nothing moved in it; its fee was paid.`);
+    super(failedInBlock(block));
   }
 }
 

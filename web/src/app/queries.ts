@@ -29,8 +29,8 @@ export function useLastBlock(): { block?: number; askAgain(): Promise<number> } 
   return { block: data, askAgain };
 }
 
-/** The block a transaction is in. Asked until there is a receipt, then kept for good. */
-export const useTxBlock = (hash?: Hash): number | undefined =>
+/** The block a transaction is in, and whether it was undone there. Asked until there is a receipt, then kept for good. */
+export const useTxBlock = (hash?: Hash): { block: number; failed: boolean } | undefined =>
   useQuery({
     queryKey: ["tx-block", hash],
     enabled: !!hash,
@@ -39,7 +39,8 @@ export const useTxBlock = (hash?: Hash): number | undefined =>
     refetchInterval: (q) => (q.state.data ? false : EVERY),
     queryFn: async () => {
       try {
-        return Number((await pc.getTransactionReceipt({ hash: hash! })).blockNumber);
+        const { blockNumber, status } = await pc.getTransactionReceipt({ hash: hash! });
+        return { block: Number(blockNumber), failed: status !== "success" };
       } catch (error) {
         if (error instanceof TransactionReceiptNotFoundError) return null; // not in a block that this node knows
         throw error;
