@@ -13,7 +13,7 @@ export const ROUTES = [
 
 export const sidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** Text, controls and surfaces that reach into the camera's corner (x 1440 to 1920, y 0 to 300 of the window). */
+/** Text, controls and every box one can see that reach into the camera's corner (x 1440 to 1920, y 0 to 300 of the window). */
 export const inCorner = (page: Page) =>
   page.evaluate(() => {
     const hits: string[] = [];
@@ -25,8 +25,21 @@ export const inCorner = (page: Page) =>
       range.selectNodeContents(node);
       if ([...range.getClientRects()].some(inBox)) hits.push(node.textContent.trim().slice(0, 60));
     }
-    for (const el of document.querySelectorAll("button, a, img, svg, input, table, summary, header, footer, section, .panel, .seal"))
-      if (el.checkVisibility() && inBox(el.getBoundingClientRect())) hits.push(`${el.tagName} ${el.getAttribute("class") ?? ""}`);
+    const always = "button, a, img, svg, canvas, video, iframe, input, table, summary, header, footer, section, .panel, .seal";
+    const seen = (colour: string) => !/^transparent$|^rgba\(.*, 0\)$|\/ 0\)$/.test(colour);
+    // A box shows without any text by its background, its picture or a border. The ground of the whole page is not a box.
+    const drawn = (el: Element) => {
+      const [r, s] = [el.getBoundingClientRect(), getComputedStyle(el)];
+      if (inBox(r) && (seen(s.backgroundColor) || s.backgroundImage !== "none")) return true;
+      const [top, right, bottom, left] = (["Top", "Right", "Bottom", "Left"] as const).map((side) => (seen(s[`border${side}Color`]) ? parseFloat(s[`border${side}Width`]) : 0));
+      return [
+        new DOMRect(r.left, r.top, r.width, top), new DOMRect(r.right - right!, r.top, right, r.height),
+        new DOMRect(r.left, r.bottom - bottom!, r.width, bottom), new DOMRect(r.left, r.top, left, r.height),
+      ].some(inBox);
+    };
+    for (const el of document.querySelectorAll("body *"))
+      if (el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && (el.matches(always) ? inBox(el.getBoundingClientRect()) : !el.matches("#root, .frame") && drawn(el)))
+        hits.push(`${el.tagName} ${el.getAttribute("class") ?? ""}`);
     return hits;
   });
 
