@@ -281,7 +281,10 @@ test.describe("who can open this, on the mock chain", () => {
       const rows = await page.getByTestId("who-row").evaluateAll((all) => all.map((r) => `${r.getAttribute("data-address")} ${r.querySelector("[data-testid=who-answer]")!.textContent}`));
       return [await card(page).getByRole("heading", { level: 1 }).innerText(), ...rows];
     };
+    // The name of the payer comes with the cast, not with a wallet: the same names both times.
+    await page.addInitScript((c) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels: { [PAYER.address]: { label: "Payer", team: "test wallet" } }, disclosed: {} }));
     const outside = await read();
+    await page.goto("about:blank"); // from a hash of the site itself a new address would not load the page again
     await visitor(page, useTestKey, generatePrivateKey());
     expect(await read()).toEqual(outside);
   });

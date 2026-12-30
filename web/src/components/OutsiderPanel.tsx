@@ -54,7 +54,7 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
   const mine = busy && !has(busy) ? rounds.find(has) : undefined;
   return (
     <>
-      <p className="figure"><Money units={pool.poolValueDollarUnits} size="total" public unit /></p>
+      <p className="figure"><Money units={pool.poolValueDollarUnits} size="figure" public unit /></p>
       <p>in Venus for the whole pool.</p>
       {busy && (
         <ul className="outside-wallets">
