@@ -1,6 +1,7 @@
 // Beat A3 of the demo script, through the real page. How to run it: ./beat.ts.
 import { readRound } from "@float/core";
 import { LOCAL } from "../../fixtures";
+import { openRoundPage, roundPage } from "../../pages/round";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";
 import { chain, expect, nettedRound, pool, recordEncryption, recordSettlement, roundPanel, SLOW, test } from "../../stage";
@@ -50,10 +51,21 @@ test.describe("golden path", () => {
     await recordEncryption(ben);
     await picture(ana, "A3", "netted-round", "Ben leaves with 80, Ana joins with 200, the keeper closes and settles", [round.getByTestId("round-lines"), caption]);
 
+    // The same on the page of the round: a sum, with what Venus saw last.
+    await openRoundPage(ana, id);
+    const sum = roundPage(ana).locator(".ui-sum > li");
+    await expect(sum).toHaveText([/300\.00$/, /80\.00$/, /^Venus saw .*220\.00$/], SLOW);
+    await expect(roundPage(ana).getByTestId("disclosed-label")).toHaveText("300 and 80 are amounts we chose, not readable on chain.");
+    await expect(roundPage(ana).getByTestId("tx-line")).toContainText("Settled", SLOW);
+    await picture(ana, "A3", "round-page", "The page of the round: in, out, and what Venus saw", [roundPage(ana).locator(".ui-sum")]);
+
     const stranger = await g.stranger();
     await expect(roundPanel(stranger, id).getByTestId("round-net")).toContainText("Net 220.00 U into Venus", SLOW);
     await stranger.waitForTimeout(LOCAL ? 3_000 : 15_000);
     await expect(stranger.getByTestId("moved-vs-seen")).toHaveCount(0);
+    await openRoundPage(stranger, id);
+    await expect(roundPage(stranger).locator(".ui-sum > li")).toHaveText([/sealed$/, /sealed$/, /220\.00$/], SLOW);
+    await expect(stranger.locator("[data-money]")).toHaveCount(1);
     await stranger.context().close();
   });
 });

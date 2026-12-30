@@ -62,7 +62,7 @@
 .round-page .buttons > .beside { flex: 1 1 20em; }
 .round-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); font-size: var(--size-foot); }
 /* Rows that go on to the right of x = 1,440 have to begin below the corner of the camera. */
-@media (min-width: 1441px) { .round-top:has(+ .ui-wide) { min-height: 290px; } }
+@media (min-width: 1441px) { .round-top:has(+ .ui-wide) { min-height: 290px; align-content: end; } }
 @media (max-width: 900px) {
   .round-page { gap: var(--space-4); }
   .round-line + .ui-rows { margin-top: calc(-1 * var(--space-4)); }

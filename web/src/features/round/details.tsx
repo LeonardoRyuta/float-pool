@@ -113,8 +113,9 @@ function useLines(open: boolean) {
   }).data;
 }
 
-export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView }) {
-  const [open, setOpen] = useState(false);
+/** `reading`: on the details page, where it stands open. */
+export function TechnicalDetails({ d, round, reading }: { d: Deployment; round: RoundView; reading?: boolean }) {
+  const [open, setOpen] = useState(!!reading);
   const { signer } = useSigner();
   const lines = useLines(open);
   const proof = useQuery({
@@ -131,7 +132,7 @@ export function TechnicalDetails({ d, round }: { d: Deployment; round: RoundView
   const alone = (side: "joined" | "left") => !!known && Object.values(known.kinds).filter((k) => k[side]).length === 1;
   const source = `${REPO}/blob/main/contracts/src/FloatPool.sol`;
   return (
-    <details className="technical" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="technical" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Technical details</summary>
       {open && (
         <>

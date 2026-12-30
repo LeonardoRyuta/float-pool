@@ -119,14 +119,15 @@ export const RescuedNote = () => (
 export function TakeBack({ round, quiet }: { round: RoundView; quiet?: boolean }) {
   const run = useRun();
   const task = useTask();
+  const Line = quiet ? "span" : "p";
   return (
-    <p className="buttons">
+    <Line className={quiet ? "" : "buttons"}>
       <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
         Take it back
       </button>
       <Asks tx={1} />
       <Progress of="take-back" />
-    </p>
+    </Line>
   );
 }
 

@@ -151,7 +151,7 @@ function Result({ d, round }: { d: Deployment; round: RoundView }) {
 }
 
 /** The one button, with what cannot be undone beside it before it is pressed. */
-function Press({ d, round, pool, status, mine }: { d: Deployment; round: RoundView; pool: PoolView; status: Status; mine: boolean }) {
+function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: RoundView; pool: PoolView; status: Status; mine: boolean; wide: boolean }) {
   const { signer, elsewhere } = useSigner();
   const run = useRun();
   const task = useTask();
@@ -177,7 +177,7 @@ function Press({ d, round, pool, status, mine }: { d: Deployment; round: RoundVi
   if (!signer) {
     if (action !== "wallet") return null;
     return (
-      <div className="buttons">
+      <div className={`buttons ${wide ? "ui-wide" : ""}`}>
         {!elsewhere && <Link className="button" data-testid="round-wallet" to={paths.app}>Choose a wallet</Link>}
         {can && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{can} {PRESS}</p>}
       </div>
@@ -203,12 +203,11 @@ function Press({ d, round, pool, status, mine }: { d: Deployment; round: RoundVi
   return (
     <>
       {finishable && (
-        <div className="buttons">
+        <div className={`buttons ${wide ? "ui-wide" : ""}`}>
           <Button main={!payout} data-testid={id} disabled={!!task} onClick={finish}>{label}</Button>
           {can && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{THEN} {can}</p>}
         </div>
       )}
-      {round.state === "open" && mine && <TakeBack round={round} quiet />}
       {finishable && !task && <AsksToFinish round={round} unpaid={unpaid} />}
       {action === "balance" && !wanted && (
         <p><Link className="button secondary" data-testid="next-balance" to={paths.wallet} onClick={() => askForFigures(signer.address)}>Open my balance</Link></p>
@@ -227,7 +226,7 @@ function Others({ d, shown }: { d: Deployment; shown: number }) {
 }
 
 function Links({ d, shown, children }: { d: Deployment; shown: number; children?: ReactNode }) {
-  return <p className="round-links">{children}<Others d={d} shown={shown} /></p>;
+  return <div className="round-links">{children}<Others d={d} shown={shown} /></div>;
 }
 
 function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView; pool: PoolView; status: Status; also?: string }) {
@@ -261,8 +260,9 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
         </ul>
       )}
       {mine && !over && !own.amounts && <Asks opens={["pool"]} />}
-      <Press d={d} round={round} pool={pool} status={status} mine={!!mine} />
+      <Press d={d} round={round} pool={pool} status={status} mine={!!mine} wide={wide} />
       <Links d={d} shown={round.id}>
+        {can && mine && <TakeBack round={round} quiet />}
         {round.members.length > 0 && <Link data-testid="round-details" to={roundPath(round.id, true)}>Receipts, sealed totals, and who can work out what</Link>}
         {status.stuck && <Link data-testid="round-stuck" to={roundPath(round.id, true)}>{STUCK}</Link>}
         {signer && round.state === "open" && <><Link to={paths.add}>Put money in</Link><Link to={paths.takeOut}>Take out</Link></>}
@@ -287,7 +287,8 @@ export function RoundById({ d, id, also }: { d: Deployment; id: number; also?: s
 /**
  * Without a number in the address: the round that comes first for this visitor (pickRound of status.ts), otherwise the one before
  * while it waits, otherwise the open one. Picked once, when everything it depends on is read, and kept: what is on the page must
- * not be another round a moment before somebody presses.
+ * not be another round a moment before somebody presses. Only a result that was old news already gives way: nothing can be
+ * pressed there, and the reading of a round this wallet has just gone into may come seconds later.
  */
 export function FirstRound({ d }: { d: Deployment }) {
   const { signer } = useSigner();
@@ -296,8 +297,11 @@ export function FirstRound({ d }: { d: Deployment }) {
   const { handles } = useFigures();
   const known = !!useOlder(d) && !!current && (pool?.currentRound === 1 || !!previous) && (!signer || !!handles);
   const paid = useUnpaid(d, previous) !== undefined || previous?.state === "open" || !previous;
-  const [picked, setPicked] = useState<number>();
-  if (picked === undefined && known && paid) setPicked(next?.round.id ?? (previousOver || !previous ? current.id : previous.id));
-  if (picked === undefined) return <p><Reading /></p>;
-  return <RoundById d={d} id={picked} also={next?.round.id === picked ? next.also : undefined} />;
+  const [picked, setPicked] = useState<{ id: number; old: boolean }>();
+  if (known && paid && (!picked || picked.old)) {
+    const id = next?.round.id ?? (previousOver || !previous ? current.id : previous.id);
+    if (id !== picked?.id) setPicked({ id, old: !!next && ["paid", "rescued"].includes(next.status.phase) });
+  }
+  if (!picked) return <p><Reading /></p>;
+  return <RoundById d={d} id={picked.id} also={next?.round.id === picked.id ? next.also : undefined} />;
 }

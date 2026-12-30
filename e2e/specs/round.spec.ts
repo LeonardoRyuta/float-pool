@@ -1,10 +1,13 @@
 // A round on the page: its state, the one thing to do next, whose wallets are in it, and what became of it.
-import { disclosedKey, readRound } from "@float/core";
+import { abis, disclosedKey, dollarsToShares, exchangeRate, readRound, type Address } from "@float/core";
 import type { Locator, Page } from "@playwright/test";
+import { toFunctionSelector } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, isRpc, test, useTestKey } from "../fixtures";
 import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { inCorner } from "../pages/frame";
 import { lookOutside, openOutside } from "../pages/outside";
+import { belowTheFold, fontSize, memberRow, openRoundDetails, openRoundPage, roundPage } from "../pages/round";
 import { closeCard } from "../pages/tx";
 
 /** Wholly inside the window without scrolling. */
@@ -443,5 +446,285 @@ test.describe("round", () => {
     await page.reload();
     await expect(round.getByTestId("round-state")).toHaveText("rescued");
     await expect(round.getByTestId("rescue-round")).toHaveCount(0);
+  });
+});
+
+/** One screen, at both sizes a viewer sees, with the camera's corner free and the page's one button in view. */
+async function oneScreen(page: Page, what: string) {
+  for (const [width, height] of [[1920, 1080], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    const below = await belowTheFold(page);
+    console.log(`      ${what}, ${width} x ${height}: ${below} px below the window`);
+    expect(below, `${what} at ${width} x ${height}`).toBeLessThanOrEqual(0);
+    expect(await page.locator("[data-money]").count(), "amounts on the page").toBeLessThanOrEqual(3);
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  expect(await inCorner(page), "the camera's corner").toEqual([]);
+}
+async function pictures(page: Page, name: string) {
+  for (const [width, height] of [[1920, 1080], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await shot(page, `r3-${name}-${width}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name}: no sideways scroll`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+}
+/** What a leave takes: shares, at the rate of now. */
+const inShares = async (dollars: bigint) => dollarsToShares(dollars * DOLLAR, await exchangeRate(pc, d.vToken));
+const wallet = () => {
+  const key = generatePrivateKey();
+  return { key, account: privateKeyToAccount(key), address: privateKeyToAccount(key).address };
+};
+
+test.describe("the page of a round", () => {
+  onLocalChain();
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test("three put in 300 and Ben takes out 80: he closes it with one press and no keeper, and sees that Venus saw 220; a stranger sees 220 alone", async ({ page, browser, baseURL }) => {
+    const [ana, ben, cy, dee] = [wallet(), wallet(), wallet(), wallet()];
+    for (const who of [ana, cy, dee]) await gas(who.address);
+    await giveBalance(ben.account, 100n);
+    await emptyRound();
+    await joinAs(ana.account, 200n);
+    await joinAs(cy.account, 60n);
+    await joinAs(dee.account, 40n);
+    const { id } = await openRound();
+    const labels = Object.fromEntries([[ana, "Ana"], [ben, "Ben"], [cy, "Cy"], [dee, "Dee"]].map(([who, label]) => [(who as typeof ana).address, { label: label as string, team: "test wallet" }]));
+    const joins = { [ana.address]: "200000000", [cy.address]: "60000000", [dee.address]: "40000000" };
+    await visitor(page, useTestKey, ben.key, { labels, disclosed: { [disclosedKey(d.pool, id)]: { joins, exits: { [ben.address]: "80000000" } } } });
+    await (await as(ben.account)).leave(await inShares(80n));
+
+    await openRoundPage(page);
+    const main = roundPage(page);
+    await expect(main.getByTestId("round-id")).toHaveText(`Round ${id}`);
+    await expect(main.locator(".round-line")).toHaveText(`Round ${id}, open 4 members 3 needed All of these are ours`);
+    await expect(main.getByTestId("member-row")).toHaveCount(4);
+    for (const who of [ana, cy, dee]) await expect(memberRow(page, who.address).getByTestId("moving")).toHaveText("putting in");
+    await expect(memberRow(page, ben.address)).toContainText("Ben, you");
+    await expect(memberRow(page, ben.address).getByTestId("moving")).toHaveText("taking out");
+    // The handles are the chain's, and the amounts are sealed until Ben opens his own.
+    for (const who of [ana, ben, cy, dee]) {
+      const [join, exit] = (await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(id), who.address] })) as readonly [Address, Address];
+      await expect(memberRow(page, who.address).getByTestId("handle")).toHaveAttribute("title", who === ben ? exit : join);
+      await expect(memberRow(page, who.address).getByTestId("sealed-amount")).toHaveText("sealed");
+    }
+    await expect(page.locator("[data-money]")).toHaveCount(0);
+    await main.getByTestId("show-mine").click();
+    await expect(page.locator("h1")).toHaveText("You are taking out 80.00U");
+    await expect(memberRow(page, ben.address).getByTestId("own-pending")).toHaveText("80.00");
+    // Before the press: what cannot be undone, and what the same press goes on to do.
+    const button = main.getByTestId("close-round");
+    await expect(button).toHaveText("Close the round");
+    await expect(main.locator(".buttons .button")).toHaveCount(1);
+    await expect(main.locator(".beside b")).toHaveText("Once it closes, nobody can take their part back.");
+    await expect(main.locator(".beside")).toContainText("This page then asks for the settlement and the payouts too.");
+    await pictures(page, "open");
+    await oneScreen(page, "a round with four members");
+    for (const part of [button, main.locator(".beside"), main.locator(".round-line"), memberRow(page, dee.address)]) await expect(part).toBeInViewport({ ratio: 1 });
+
+    await button.click();
+    await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
+    await expect(main.getByTestId("round-headline")).toHaveText(new RegExp(`^Round ${id} is settled`));
+    await expect(main.getByTestId("round-headline")).toContainText("paid out");
+    const sum = main.locator(".ui-sum > li");
+    await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw into Venus\s*220\.00$/]);
+    await expect(main.getByTestId("disclosed-label")).toHaveText("300 and 80 are amounts we chose, not readable on chain.");
+    const [came, went, saw] = await Promise.all([0, 1, 2].map((i) => fontSize(sum.nth(i).locator("[data-money]"))));
+    expect(saw!, "the largest of the three").toBeGreaterThan(Math.max(came!, went!));
+    // The line of the settlement is the chain's: its hash emitted the event, in the block that the pool recorded.
+    const { settledBlock } = await readRound(pc, d, id);
+    await expect(main.getByTestId("tx-line")).toContainText(`Settled`);
+    await expect(main.getByTestId("tx-line")).toContainText(`block ${settledBlock!.toLocaleString("en-US")}`);
+    const hash = (await main.getByTestId("tx-line").locator("a").first().getAttribute("title")) as Address;
+    expect(Number((await pc.getTransactionReceipt({ hash })).blockNumber)).toBe(settledBlock);
+    await expect(main.getByTestId("finish-round")).toHaveCount(0);
+    await oneScreen(page, "the result");
+    for (const part of [sum.nth(2), main.getByTestId("disclosed-label"), main.getByTestId("tx-line")]) await expect(part).toBeInViewport({ ratio: 1 });
+    await pictures(page, "result");
+
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1920, height: 1080 } });
+    const stranger = await context.newPage();
+    await openRoundPage(stranger, id);
+    await expect(roundPage(stranger).locator(".ui-sum > li")).toHaveText([/^in\s*sealed$/, /^out\s*sealed$/, /220\.00$/]);
+    await stranger.waitForTimeout(3_000);
+    await expect(stranger.locator("[data-money]")).toHaveText(["220.00"]);
+    await expect(stranger.locator("main")).not.toContainText(/\b(300|80|200|60|40)(\.00)?\b/);
+    await expect(stranger.getByTestId("disclosed-label")).toHaveCount(0);
+    await oneScreen(stranger, "the result, for a stranger");
+    await pictures(stranger, "result-stranger");
+    await context.close();
+  });
+
+  test("who puts in and takes out in one round keeps both; a handle that is not read leaves \"sealed\" alone", async ({ page }) => {
+    const both = wallet();
+    await giveBalance(both.account, 100n);
+    await emptyRound();
+    await joinAs(HOUSE[0], 60n);
+    const a = await as(both.account);
+    await a.addToPool(50n * DOLLAR);
+    await a.leave(await inShares(20n));
+    // Slow: the one question for everybody's handles gets no answer for now.
+    const pendingOf = toFunctionSelector("pendingOf(uint256,address)").slice(2);
+    let hold = true;
+    let held = 0;
+    await page.route(isRpc, (route) => {
+      if (!hold || !(route.request().postData() ?? "").includes(pendingOf)) return route.continue();
+      held++;
+      return route.abort();
+    });
+    await visitor(page, useTestKey, both.key);
+    const { id } = await openRound();
+    await openRoundPage(page, id);
+    const row = memberRow(page, both.address);
+    await expect(row.getByTestId("moving")).toHaveText("putting in and taking out");
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await expect(page.getByTestId("member-row")).toHaveCount(2);
+    await expect(page.getByTestId("handle")).toHaveCount(0);
+    for (const seal of await page.getByTestId("member-row").all()) await expect(seal.getByTestId("sealed-amount")).toHaveText("sealed");
+    hold = false;
+    await expect(row.getByTestId("handle"), "one for each way").toHaveCount(2, { timeout: 45_000 });
+    await expect(memberRow(page, HOUSE[0].address).getByTestId("handle")).toHaveCount(1);
+    await row.getByTestId("show-mine").click();
+    await expect(row.getByTestId("own-pending")).toHaveText("50.00 in 20.00 out");
+    await pictures(page, "both-sides");
+    await emptyRound();
+  });
+
+  test("too few members: how many are missing, the reason when one presses all the same, and one's part back", async ({ page }) => {
+    await emptyRound();
+    await visitor(page);
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await openRoundPage(page);
+    const main = roundPage(page);
+    await expect(page.locator("h1")).toHaveText("You are putting in 100.00U");
+    await expect(main.getByTestId("round-status")).toContainText("It needs 2 more members to close, and nothing happens until then.");
+    await expect(main.locator(".round-line")).toContainText(`Round ${id}, open 1 member 3 needed`);
+    await expect(main.getByTestId("round-ours"), "a wallet without a name is not called ours").toHaveCount(0);
+    await expect(page.locator(".beside")).toHaveCount(0);
+    await pictures(page, "too-few");
+    await main.getByTestId("close-round").click();
+    await expect(main.getByTestId("round-held")).toContainText("Round held. 1 of 3 members.");
+    await pictures(page, "held");
+    await main.getByTestId("take-back").click();
+    await expect.poll(async () => (await openRound()).members.length).toBe(0);
+    await expect(main.locator("h1")).not.toContainText("You are");
+    await expect(main.getByTestId("member-row")).toHaveCount(0);
+    await pictures(page, "nobody");
+  });
+
+  test("a round that one side used: the net is called that side's total, and no total is called sealed", async ({ page }) => {
+    await seatHouse();
+    await joinAs(PAYER, 100n);
+    const { id } = await openRound();
+    await openRoundPage(page);
+    // Without a wallet: the same rows, and where to get one instead of the button.
+    await expect(roundPage(page).getByTestId("round-ours")).toHaveText("2 of these 3 are ours");
+    await expect(page.getByTestId("close-round")).toHaveCount(0);
+    await expect(roundPage(page).locator(".beside")).toContainText("Once it closes, nobody can take their part back.");
+    await expect(roundPage(page).locator(".beside")).toContainText("Choose a wallet to press the button.");
+    await expect(page.getByTestId("round-wallet")).toHaveText("Choose a wallet");
+    await pictures(page, "open-visitor");
+    await (await as(PAYER)).finishRound();
+    await expect(page.getByTestId("one-sided")).toHaveText("Nobody left in this round, so the net is the join total: public. Each person's own amount stays sealed.");
+    await expect(page.locator(".ui-sum > li")).toHaveCount(1);
+    await expect(page.locator(".ui-sum")).toContainText("200.00");
+    await expect(page.locator(".ui-sum")).not.toContainText("sealed");
+    await oneScreen(page, "a round with joins alone");
+    await pictures(page, "one-sided");
+
+    // What stands behind it, on a page without buttons.
+    await openRoundDetails(page, id);
+    const panel = panelOf(page, id);
+    await expect(panel.getByTestId("round-lines")).toContainText("Net 200.00 U into Venus");
+    await expect(panel.locator(".stepper li.done")).toHaveCount(4);
+    await expect(panel.getByTestId("seal-proof"), "open, not folded away").toContainText("Net: publicly decryptable, on purpose.");
+    for (const press of ["finish-round", "close-round", "take-back", "rescue-round"]) await expect(page.getByTestId(press)).toHaveCount(0);
+    expect(await inCorner(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight), "screens").toBeLessThanOrEqual(2.2);
+    await pictures(page, "details");
+    await page.getByTestId("round-back").click();
+    await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
+    await openRoundPage(page, id).then(() => page.goto(`/#/round/${id + 50}`));
+    await expect(page.locator("h1")).toHaveText(`Round ${id + 50} does not exist`);
+  });
+
+  test("settled by somebody else and unpaid: the page pays everyone, and the reminder is on the other pages until then", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const line = page.getByTestId("round-reminder");
+    const everywhere = async (check: () => Promise<void>) => {
+      for (const path of ["/pay", "/cash-out", "/wallet"]) {
+        await page.goto(`/#${path}`);
+        await expect(page.locator("main")).toBeVisible();
+        await check();
+      }
+    };
+    await everywhere(async () => {
+      await expect(line).toContainText(`You are in round ${id}.`);
+      for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await inView(line), `without scrolling at ${width} x ${height}`).toBe(true);
+      }
+      await page.setViewportSize({ width: 1920, height: 1080 });
+    });
+    const keeper = await as(PAYER);
+    await keeper.close();
+    await keeper.settle(id, await keeper.decryptNet(id));
+    await expect(line).toContainText(`Round ${id} is settled.`);
+    await line.getByRole("link", { name: "See the round" }).click();
+    const main = roundPage(page);
+    await expect(main).toContainText("0 of 3 members paid out; yours is still to come.");
+    await expect(main.getByTestId("finish-round")).toHaveText("Pay out this round");
+    await expect(main.getByTestId("finish-round")).toHaveClass(/secondary/);
+    await pictures(page, "unpaid");
+    await main.getByTestId("finish-round").click();
+    await expect(main).toContainText(`Round ${id} is settled and paid out.`);
+    await expect(main.getByTestId("finish-round")).toHaveCount(0);
+    await everywhere(async () => {
+      await page.waitForTimeout(1_500);
+      await expect(line, "nothing is left to press").toHaveCount(0);
+    });
+  });
+
+  test("a failed press is said beside the button, and the button can be pressed again", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await openRoundPage(page);
+    let refuse = true;
+    await page.route(isRpc, (route) => (refuse && /eth_(sendRawTransaction|estimateGas)/.test(route.request().postData() ?? "") ? route.abort() : route.continue()));
+    await page.getByTestId("close-round").click();
+    await expect(roundPage(page).getByTestId("action-error")).toBeInViewport({ ratio: 1 });
+    refuse = false;
+    await page.getByTestId("close-round").click();
+    await expect(roundPage(page)).toContainText(`Round ${id} is settled and paid out.`);
+  });
+
+  // Last: it moves the chain's clock an hour ahead.
+  test("closed, then late, then rescued: each with its sentence, and rescue from the page", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "12.00");
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    await openRoundPage(page);
+    const main = roundPage(page);
+    await expect(main).toContainText(`Round ${id} is closed. Next: try to finish it.`);
+    await expect(main.getByTestId("round-state")).toHaveText("closed");
+    await pictures(page, "closed");
+    await advance(3_700);
+    await expect(main.getByTestId("rescue-round")).toHaveText("Rescue this round", { timeout: 45_000 });
+    await pictures(page, "late");
+    await main.getByTestId("rescue-round").click();
+    await expect(main.getByTestId("round-state")).toHaveText("rescued");
+    await expect(main.getByTestId("rescued-note")).toContainText("choose a different amount");
+    for (const press of ["rescue-round", "finish-round", "close-round"]) await expect(main.getByTestId(press)).toHaveCount(0);
+    await expect(page.locator(".ui-sum"), "nothing went to Venus").toHaveCount(0);
+    await pictures(page, "rescued");
   });
 });

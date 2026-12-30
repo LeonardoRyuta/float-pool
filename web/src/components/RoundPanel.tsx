@@ -206,7 +206,7 @@ export function RoundPanel({ d, round, pool, aside, reading }: { d: Deployment; 
         <ReplayHint after="in the meantime." />
       )}
       <RoundControls deployment={d} round={round} reading={reading} />
-      <TechnicalDetails d={d} round={round} />
+      <TechnicalDetails d={d} round={round} reading={reading} />
       <RecentRounds />
     </section>
   );
