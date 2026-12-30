@@ -2840,3 +2840,14 @@ Built: `/pay` and `/received` for film shots 1 and 2. `/pay` shows one thing at 
 - The mock node gives out no hash for a transaction that fails, so "failed" and "no confirmation" are tested by changing the node's answer on its way to the page, as in R1b.
 - Run: `pay` and `received` on the mock chain, 17 passed; the whole browser suite on the mock chain, 157 passed, 1 failed; `pnpm walkthrough` on a fresh mock chain, 8 passed; `received`, `shell`, `chain-parts` and `private-network` on BSC testnet, read only, 31 passed.
 - The one that failed is "the handles that wait in a round…" of `chain-parts.spec.ts` (R1b): its helper notes a request before it has the answer, and reads "Block NaN" when the page is quicker. Alone it passed 3 times out of 4 here; it passed in CI. Neither the test nor its page was changed in this package.
+
+### R2 after QA
+
+- `/pay?to=…` with the receiver changed: what became of the payment is shown. The page remembers the link a press was made under, not the address that was paid.
+- A receipt that comes after the page stopped waiting and says success: "Your transaction to Ben is in a block", its block, and that its amount was not read. The same heading stands over a payment whose read-back failed. "You paid" is only said of an amount that was read back.
+- Once something was sent, on `/pay` and on `/app`, the form comes back without the amount.
+- A reload while a payment waits: the tab keeps its hash and receiver (sessionStorage, no amount) until the receipt is read, and `/pay` shows the transaction instead of the form.
+- `/received`: "Received from Ana. Worth now: 80.00". The chain holds shares; what they were worth when they were sent needs Venus's rate at that block, and the two BNB nodes this page asks first answer "missing trie node" for a block three days old. `/app`, `/wallet` and `/cash-out` say it in the same words.
+- "In the pool, on Venus." only while the opened pool balance has at least as many shares as the payment.
+- Nothing moved: the cause that was a guess is gone; "This happens when the wallet holds less than the amount" is a rule of the token.
+- The guest's payment, the refusals and the hints are tested on `/app` as well as on `/pay`, as long as `/app` has a form.
