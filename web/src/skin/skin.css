@@ -1,0 +1,61 @@
+/* The shape of what every page has: the base of the page, the frame of a member and of an outsider, menu, buttons and fields. */
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body { margin: 0; font: 400 var(--size-body)/1.45 var(--font-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+h1, h2, h3, h4, p, ul, ol, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.2; }
+h1 { font-size: var(--size-sentence); font-weight: var(--weight-display); line-height: 1.12; letter-spacing: -.015em; text-wrap: balance; }
+h2 { font-size: var(--size-lead); font-weight: 700; }
+h3, h4 { font-size: var(--size-body); font-weight: 700; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code { font: inherit; }
+small { font-size: var(--size-foot); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* The frame. At most 1,440 px from the left edge, menu included: the corner of a 1920 px screen stays empty on every page. */
+.frame { max-width: 1440px; min-height: 100vh; display: grid; grid-template-columns: clamp(150px, 11.5vw, 220px) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 0 var(--space-6); padding: 0 var(--space-6) 0 var(--space-10); }
+.topbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--ink); }
+.viewer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+.viewer-name { font: var(--weight-display) var(--size-row)/1.2 var(--font-display); color: inherit; text-decoration: none; }
+.viewer-note, .frame-notes { font-size: var(--size-foot); color: var(--ink-soft); }
+.wordmark { display: inline-flex; align-items: baseline; gap: var(--space-2); font: 800 var(--size-lead)/1.2 var(--font-display); color: inherit; text-decoration: none; }
+.wordmark svg { width: 1.3em; height: auto; align-self: center; }
+.menu { padding: var(--space-5) 0; font-size: var(--size-foot); }
+.menu ul { display: grid; gap: var(--space-2); position: sticky; top: var(--space-5); }
+.menu a { color: inherit; text-decoration: none; }
+.menu a:hover { text-decoration: underline; }
+.menu a[aria-current="page"] { font-weight: 800; text-decoration: underline; text-decoration-thickness: var(--rule); }
+.frame-main { min-width: 0; grid-column: 2; }
+.frame-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--line); font-size: var(--size-foot); color: var(--ink-soft); }
+.frame-line { font-size: var(--size-foot); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+/* An outsider has no menu, another paper and a double rule: not told apart by colour alone. */
+.frame-outsider { background: var(--outside-paper); color: var(--outside-ink); grid-template-columns: minmax(0, 1fr); }
+.frame-outsider .frame-main { grid-column: 1; }
+.frame-outsider .topbar { border-bottom: calc(3 * var(--rule)) double var(--outside-ink); }
+html:has(.frame-outsider) { background: var(--outside-paper); }
+
+.button, button { font: 650 var(--size-body)/1.2 var(--font-text); cursor: pointer; border-radius: var(--radius); }
+.button { display: inline-block; padding: .7em 1.2em; background: var(--accent); color: var(--on-accent); border: var(--rule) solid var(--accent); text-decoration: none; text-align: center; }
+.button.secondary { background: transparent; color: var(--accent); }
+button.quiet { background: none; border: 0; padding: var(--space-1) 0; color: var(--accent); text-align: left; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; font-size: var(--size-foot); }
+button:disabled { opacity: .5; cursor: default; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+
+.field { display: grid; gap: var(--space-1); width: 100%; font-weight: 600; font-size: var(--size-foot); }
+.field input { width: 100%; min-width: 0; font: 500 var(--size-body)/1.3 var(--font-text); color: var(--ink); background: var(--field); border: 0; border-bottom: var(--rule) solid var(--ink); border-radius: var(--radius); padding: .4em .2em; }
+.field input::placeholder { color: var(--ink-soft); font-weight: 400; }
+.amount-input { display: flex; align-items: center; gap: var(--space-2); }
+.amount-input input { font-size: var(--size-lead); }
+
+@media (max-width: 900px) {
+  .frame { display: block; padding: 0 var(--space-4); }
+  .topbar { padding: var(--space-2) 0; }
+  .viewer-name { font-size: var(--size-lead); }
+  .menu { padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
+  .menu ul { position: static; display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+  .menu .wordmark { font-size: inherit; }
+  .menu .wordmark svg { display: none; }
+}

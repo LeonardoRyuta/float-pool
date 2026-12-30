@@ -1,0 +1,10 @@
+.network { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--size-foot); }
+.network-stopped { padding-inline: 14px; background: var(--badge); color: var(--badge-ink); }
+.network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
+.network .fold { border: 0; padding: 0; }
+.network-page { display: grid; gap: 14px; padding-bottom: 28px; }
+.network-ask { display: grid; gap: 8px; padding: 12px 16px; border: 2px solid var(--line); background: var(--badge); color: var(--badge-ink); }
+.network-hosts { border-collapse: collapse; font-size: var(--size-foot); }
+.network-hosts caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.network-hosts :is(th, td) { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (max-width: 700px) { .network-hosts :is(th, td) { padding-right: 8px; } }

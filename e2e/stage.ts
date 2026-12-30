@@ -17,6 +17,8 @@ import { createPublicClient, http, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { test as base, expect, LOCAL, RPC } from "./fixtures";
+import { fillPay } from "./pages/pay";
+import { roundPanel } from "./pages/round";
 import { record } from "./timings";
 import { emptyRound, giveBalance, onLocalChain, openRound, tab } from "./local";
 
@@ -302,8 +304,6 @@ export async function recordSettlement(id: number): Promise<void> {
   const { closedAt, settledBlock } = await readRound(chain, pool(), id);
   record("round closed to settled, by the chain's clock", Number((await chain.getBlock({ blockNumber: BigInt(settledBlock!) })).timestamp) - closedAt!);
 }
-export const roundPanel = (page: Page, id: number) =>
-  page.locator(".round", { has: page.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${id}$`) }) });
 /** "239.99 U" as a number, once the balance is open. */
 export async function openBalance(page: Page): Promise<number> {
   await expect(page.getByTestId("show-balance").or(page.getByTestId("bal-pool")).first()).toBeVisible(SLOW);
@@ -317,8 +317,7 @@ export async function openBalance(page: Page): Promise<number> {
 /** Beat A2, Ana's side. Returns the time of the click and of "Sent". */
 export async function payBen(g: Golden, ana: Page): Promise<{ clicked: number; sent: number }> {
   await tab(ana, "pay");
-  await ana.getByTestId("pay-to").fill(g.address("ben"));
-  await ana.getByTestId("pay-amount").fill("80");
+  await fillPay(ana, g.address("ben"), "80");
   const clicked = Date.now();
   await ana.getByTestId("pay").click();
   await expect(ana.getByTestId("sent-amount")).toHaveText("Sent 80.00 U to Ben", SLOW);
@@ -352,3 +351,4 @@ export const test = base.extend<{ golden: { at(want: Phase): Promise<Golden> } }
   },
 });
 export { expect };
+export { roundPanel };

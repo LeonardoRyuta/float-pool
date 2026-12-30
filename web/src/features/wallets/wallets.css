@@ -1,4 +1,4 @@
 .wallets { display: grid; gap: 14px; }
-.wallets li { display: grid; grid-template-columns: 17em minmax(0, 1fr); gap: 8px 20px; align-items: center; }
-.wallets p { color: var(--soft); font-size: 16px; }
+.wallets li { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 8px 20px; align-items: center; }
+.wallets p { color: var(--soft); font-size: var(--size-foot); }
 @media (max-width: 900px) { .wallets li { grid-template-columns: minmax(0, 1fr); } }

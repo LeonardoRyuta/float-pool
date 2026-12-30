@@ -2,7 +2,9 @@
 // somebody has to finish, and the round itself may be a screen further down.
 import type { Address, Deployment, RoundView } from "@float/core";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { captureMode } from "../../app/env";
+import { paths } from "../../app/paths";
 import { usePool, useRound } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { Fold } from "../../components/Fold";
@@ -124,6 +126,7 @@ export function NextStep({ d }: { d: Deployment }) {
   const run = useRun();
   const task = useTask();
   const box = useRef<HTMLElement>(null);
+  const navigate = useNavigate();
   const pressed = useRef(false);
   const failed = useTaskError(`round-${next?.round.id}`);
   // The button can be pressed from further down, and why it failed is said in the box.
@@ -167,7 +170,9 @@ export function NextStep({ d }: { d: Deployment }) {
               className="button" data-testid="next-balance"
               onClick={() => {
                 askForFigures(signer.address);
-                document.getElementById("balance")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                const balance = document.getElementById("balance");
+                if (balance) balance.scrollIntoView({ behavior: "smooth", block: "center" });
+                else navigate(paths.wallet); // a page without the balance on it
               }}
             >
               Open my balance

@@ -1,0 +1,11 @@
+.outsider { display: grid; gap: 20px; padding-bottom: 28px; }
+.outsider section { display: grid; gap: 10px; }
+.outsider h3 { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.outside-wallets { display: grid; gap: 8px; }
+.outside-wallets li, .nets li, .hidden-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.hidden-list li { flex-wrap: nowrap; align-items: center; }
+.hidden-list .seal { flex: none; }
+.decrypt { border-collapse: collapse; width: 100%; font-size: var(--size-foot); }
+.decrypt caption { text-align: left; font-size: var(--size-body); font-weight: 700; padding-bottom: 6px; }
+.decrypt th, .decrypt td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); }
+.decrypt th { font-weight: 500; width: 52%; }

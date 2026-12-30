@@ -10,6 +10,7 @@ import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { directRow } from "../mask";
 import { deployedCommit } from "../send-checks";
+import { lookOutside } from "../pages/outside";
 
 const RELAYER = "https://relayer.testnet.zama.org/v2/keyurl";
 const DIRECTORY = "validator.nymtech.net";
@@ -322,12 +323,12 @@ test.describe("private network", () => {
     await answers(true);
     await expect(note).toHaveCount(0, SLOW);
     // Only now, with everything on the page: nothing comes after the line has gone.
-    await expect(page.getByTestId("outsider-public").getByText("in Venus for the whole pool")).toBeVisible();
     await expect(page.getByTestId("recent-rounds").first()).toBeVisible({ timeout: 500 });
     const length = () => page.locator("main").evaluate((e) => (e as HTMLElement).innerText.length);
     const whole = await length();
     await page.waitForTimeout(4_000);
     expect(Math.abs((await length()) - whole), "figures may change by a digit, no part may come").toBeLessThan(20);
+    await lookOutside(page, () => expect(page.getByTestId("outsider-public").getByText("in Venus for the whole pool")).toBeVisible());
     // It does not come back for later reads, and a wallet has first reads of its own.
     await answers(false);
     await page.waitForTimeout(3_000);
@@ -389,7 +390,7 @@ test.describe("private network", () => {
     const did = rows.locator(".did");
     await expect.poll(async () => (await did.allTextContents()).every((t) => /^(joined|left|joined and left)$/.test(t)), SLOW).toBe(true);
     expect(slow.filter((s) => s === "transaction"), "nothing was looked up for a receipt").toEqual([]);
-    await expect(page.locator(".outside-wallets li").first()).toContainText(/(joined|left) round \d+/, SLOW);
+    await lookOutside(page, () => expect(page.locator(".outside-wallets li").first()).toContainText(/(joined|left) round \d+/, SLOW));
     const note = page.getByTestId("still-reading");
     await expect(note, "it names what is still missing").toContainText("earlier rounds");
     await expect(note, "and not what is on the page").not.toContainText(/the rounds,|who joined or left/);
@@ -402,8 +403,10 @@ test.describe("private network", () => {
     await expect(page.getByTestId("explorer-card").getByRole("link", { name: /BscScan/ }).first()).toBeVisible(SLOW);
     await page.getByTestId("explorer-card").getByRole("button", { name: "Close" }).click();
     await expect(row.getByRole("button", { name: "Receipt" })).toBeEnabled();
-    await page.getByTestId("earlier-rounds").locator("summary").click();
-    await expect(page.getByTestId("earlier-rounds").locator("li").first()).toContainText(/Round \d+: \d+ member/, SLOW);
+    await lookOutside(page, async () => {
+      await page.getByTestId("earlier-rounds").locator("summary").click();
+      await expect(page.getByTestId("earlier-rounds").locator("li").first()).toContainText(/Round \d+: \d+ member/, SLOW);
+    });
     await expect(note).toHaveCount(0, SLOW);
     const lines = await page.evaluate(() => [...(window as any).lines] as string[]);
     console.log(lines.map((line) => `      ${line}`).join("\n"));

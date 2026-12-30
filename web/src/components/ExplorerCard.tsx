@@ -1,7 +1,7 @@
 // "What the explorer shows": who, to whom, and an amount or a sealed pill, from the real receipt.
 import { explainTx, type CardRow } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { fixtureDeployment } from "../app/card";
 import { useCast, useSeen } from "../app/cast";
 import { LOCAL, shownDeployment, pc } from "../app/env";
@@ -9,6 +9,7 @@ import { Pending } from "./Pending";
 import { NoAnswer } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
 import { WhoCanOpen } from "./WhoCanOpen";
+import "./explorer-card.css";
 
 function Row({ row }: { row: CardRow }) {
   const venus = row.role === "venus";
@@ -34,10 +35,6 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
   const fixture = fixtureDeployment();
   const d = fixture ?? shownDeployment();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
   const labels = Object.fromEntries(Object.entries(cast.labels).map(([a, i]) => [a, i.label]));
   const card = useQuery({
     queryKey: ["card", d?.pool, hash, Object.keys(labels).length],
@@ -53,9 +50,9 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
   useSeen(names.some((n) => n.startsWith("0x")) ? false : names.some((n) => Object.values(labels).includes(n)) || undefined);
 
   return (
-    <dialog ref={ref} className="card-dialog" data-testid="explorer-card" onClose={onClose}>
+    <section className="explorer" data-testid="explorer-card">
       <div className="card-head">
-        <h2>{card.data?.title ?? "What the explorer shows"}</h2>
+        <h1>{card.data?.title ?? "What the explorer shows"}</h1>
         <button className="quiet" onClick={onClose}>Close</button>
       </div>
       {!d && <p>There is no Float pool on this chain to read the transaction against yet.</p>}
@@ -89,6 +86,6 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
           )}
         </>
       )}
-    </dialog>
+    </section>
   );
 }

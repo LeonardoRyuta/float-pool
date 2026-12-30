@@ -12,6 +12,7 @@ import { Step, stepQuery } from "./Step";
 import { findStory, Story } from "./Story";
 import { Sums } from "./Sums";
 import { Technical } from "./Technical";
+import { Page } from "../../ui";
 import "./replay.css";
 
 function Tally({ replay }: { replay: Replay }) {
@@ -130,7 +131,8 @@ export function ReplayPage() {
   const real = all.filter((r) => !r.fixture);
   const chosen = name ? all.find((r) => r.run.name === name) : (real.filter((r) => r.run.name.startsWith("netted")).sort((a, b) => byLead(a.run, b.run))[0] ?? real[0] ?? all[0]);
   return (
-    <main className="replay">
+    <Page>
+    <div className="replay">
       {chosen?.fixture && (
         <p className="fixture-banner" role="note" data-testid="replay-fixture-label">
           {FIXTURE_LABEL}. Invented test data: no transaction was sent, and the ticks below come from the test harness.
@@ -158,6 +160,7 @@ export function ReplayPage() {
       {name && !chosen && <p>There is no recorded run called {name}.</p>}
       {chosen && <Run key={`${chosen.fixture}-${chosen.run.name}`} replay={chosen} told={!!story} />}
       {all.length > 0 && <RunList all={all} chosen={chosen} />}
-    </main>
+    </div>
+    </Page>
   );
 }

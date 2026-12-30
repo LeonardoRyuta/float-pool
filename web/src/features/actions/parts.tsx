@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Pending } from "../../components/Pending";
 import { parseDollars } from "./money";
-import { useTask, useTaskError } from "./session";
+import { shows, useTask, useTaskError } from "./session";
+import "./actions.css";
 
 /** The step a running action is at, or why the last one stopped. Sits next to the button that started it. */
 export function Progress({ of }: { of: string }) {
+  useEffect(() => shows(of), [of]);
   const task = useTask();
   const error = useTaskError(of);
   if (task?.key === of)

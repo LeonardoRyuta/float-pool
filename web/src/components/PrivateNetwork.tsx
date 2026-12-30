@@ -7,6 +7,7 @@ import { useSigner } from "../app/signer";
 import { useTask } from "../features/actions/session";
 import { Fold } from "./Fold";
 import { short } from "./Who";
+import "./private-network.css";
 
 const doc = `${REPO}/blob/main/docs/NYM.md`;
 
@@ -113,9 +114,43 @@ function TurnOff() {
   );
 }
 
+/** Where this page's requests went, by host. */
+function Hosts() {
+  const { setupMs, flows } = useRouteState();
+  return (
+    <table className="network-hosts" data-testid="network-hosts">
+      <caption>Since this page was loaded{setupMs !== undefined && ` (the connection took ${(setupMs / 1000).toFixed(1)} s)`}</caption>
+      <thead><tr><th scope="col">Host</th><th scope="col">Way</th><th scope="col">Requests</th><th scope="col">Failed</th><th scope="col">Median</th></tr></thead>
+      <tbody>
+        {byHost(flows).map((r) => (
+          <tr key={r.way + r.host}><td>{r.host}</td><td>{r.way}</td><td>{r.n}</td><td>{r.failed}</td><td>{r.median === undefined ? "" : `${(r.median / 1000).toFixed(1)} s`}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const ByBrowser = () => (
+  <p>
+    The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
+    developer tools show it. <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>
+  </p>
+);
+
+/** All of it on a page of its own. */
+export function NetworkDetails() {
+  return (
+    <div className="network-page">
+      <WhatItDoes />
+      <p>{SPEED}</p>
+      {PRIVATE ? <><Hosts /><ByBrowser /></> : <p><a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a></p>}
+    </div>
+  );
+}
+
 /** Under the top bar, while it is on. */
 export function NetworkStrip() {
-  const { phase, since, attempt, setupMs, problem, flows } = useRouteState();
+  const { phase, since, attempt, problem, flows } = useRouteState();
   const starting = phase === "loading" || phase === "connecting" || phase === "checking";
   const seconds = useSeconds(PRIVATE && starting, since);
   if (!PRIVATE) return null;
@@ -144,19 +179,8 @@ export function NetworkStrip() {
       <Fold id="network-details" title="What this hides, what it does not, and where this page's requests went">
         <WhatItDoes />
         <p>{SPEED}</p>
-        <table className="network-hosts" data-testid="network-hosts">
-          <caption>Since this page was loaded{setupMs !== undefined && ` (the connection took ${(setupMs / 1000).toFixed(1)} s)`}</caption>
-          <thead><tr><th scope="col">Host</th><th scope="col">Way</th><th scope="col">Requests</th><th scope="col">Failed</th><th scope="col">Median</th></tr></thead>
-          <tbody>
-            {byHost(flows).map((r) => (
-              <tr key={r.way + r.host}><td>{r.host}</td><td>{r.way}</td><td>{r.n}</td><td>{r.failed}</td><td>{r.median === undefined ? "" : `${(r.median / 1000).toFixed(1)} s`}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <p>
-          The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
-          developer tools show it. <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>
-        </p>
+        <Hosts />
+        <ByBrowser />
         {!stopped && <TurnOff />}
       </Fold>
     </section>

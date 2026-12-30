@@ -1,0 +1,30 @@
+/* The parts pages are drawn with. Only the variables of skin/tokens.css: no colour, font or size of its own. */
+.page-title { padding: var(--space-5) 0 var(--space-3); }
+.ui-money { font-family: var(--font-display); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.ui-mine { color: var(--mine); }
+.ui-public { color: var(--public); }
+.ui-figure { font-size: var(--size-figure); }
+.ui-total { font-size: var(--size-total); }
+.ui-row { font-size: var(--size-row); }
+.ui-rows > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.ui-rows .ui-label { display: grid; }
+.ui-rows .ui-note, .ui-field small { font-size: var(--size-foot); color: var(--ink-soft); font-weight: 400; }
+.ui-field-big input { font-size: var(--size-row); }
+.ui-field .ui-error { color: var(--wrong); font-weight: 600; }
+.ui-steps { display: grid; gap: var(--space-2); }
+.ui-steps .ui-reported { color: var(--ink-soft); }
+.ui-answer-large { font: 800 var(--size-figure)/1.1 var(--font-display); }
+.ui-answer-soft { color: var(--ink-soft); }
+.ui-warn { color: var(--warn); font-weight: 600; }
+.ui-wrong { color: var(--wrong); font-weight: 600; }
+
+/* A sealed amount: a solid block, so that it is not taken for a figure. */
+.seal { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius); padding: .1em .6em; white-space: nowrap; line-height: 1.4; }
+.seal-sealed, .seal-decrypting { background: var(--accent); color: var(--on-accent); }
+.seal-face { display: inline-flex; align-items: center; gap: .4em; font-weight: 650; }
+.seal-open { border: 1px solid var(--ink); white-space: normal; }
+.seal-decrypting { animation: seal-opens 1s ease-in-out infinite alternate; }
+.seal-large { font-size: var(--size-figure); }
+.seal-row { font-size: var(--size-row); }
+@keyframes seal-opens { to { opacity: .6; } }
+@media (max-width: 900px) { .page-title { padding: var(--space-3) 0 var(--space-2); } }

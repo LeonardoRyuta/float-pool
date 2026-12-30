@@ -16,6 +16,9 @@ export type Task = { key: string; phase?: string; step: string; usual?: string; 
 
 let task: Task | null = null;
 const errors = new Map<string, string>();
+/** What the last run of an action did, so that its page can say it again after a visit to another one. In memory, like the errors: after a reload the form is empty, and nothing is shown that this page did not see happen. */
+export type Result = { key: string; at: number; hash?: Hash; units?: string; to?: Address; round?: number };
+const results = new Map<string, Result>();
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 const changed = () => listeners.forEach((f) => f());
@@ -40,13 +43,15 @@ export type Session = {
   /** What the action is doing with a round, for the sentences about that round. */
   at(id: number, step: Own["step"]): void;
   record(hash: Hash, title: string, detail?: string): void;
+  /** What there is to say about this run. Shown when it has ended, also if a later step failed. */
+  result(r: Omit<Result, "key" | "at">): void;
   /** Called with the hash of every transaction from now on, before its receipt is there. */
   onSent(f: ((hash: Hash) => void) | undefined): void;
   /** True from the moment the wallet was first asked to send something. */
   sending(): boolean;
 };
 
-export async function openSession(signer: Signer, d: Deployment, show: (t: Partial<Task>) => void = () => {}): Promise<Session> {
+export async function openSession(signer: Signer, d: Deployment, show: (t: Partial<Task>) => void = () => {}, result: Session["result"] = () => {}): Promise<Session> {
   const base = await zamaFor(signer.walletClient);
   const me = signer.address;
   let now: Partial<Task> = {};
@@ -99,7 +104,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
   }) as Signer["walletClient"]["writeContract"];
   const context = { pc, wc: { ...signer.walletClient, writeContract }, zama, d };
   return {
-    d, me, zama, step,
+    d, me, zama, step, result,
     patience: (ms) => (patience = ms),
     onSent: (f) => (onSent = f),
     sending: () => sending,
@@ -183,6 +188,7 @@ export function useRun() {
       if (!signer || !d || task) return false;
       const errorKey = `${signer.address}:${key}`;
       errors.delete(errorKey);
+      results.delete(errorKey);
       task = { key, step: first };
       holdRegularReads(true);
       changed();
@@ -191,8 +197,9 @@ export function useRun() {
         changed();
       };
       let session: Session | undefined;
+      let result: Result | undefined;
       try {
-        session = await openSession(signer, d, show);
+        session = await openSession(signer, d, show, (r) => (result = { ...r, key, at: Date.now() }));
         await work(session);
         // "Sent" must not stand beside the old total without a word: with the new handles read, the balance says it is updating.
         await Promise.race([queries.invalidateQueries({ queryKey: ["handles"] }), new Promise((done) => setTimeout(done, 3_000))]);
@@ -202,6 +209,7 @@ export function useRun() {
         errors.set(errorKey, explain(error, session?.sending()));
         return false;
       } finally {
+        if (result) results.set(errorKey, result);
         task = null;
         holdRegularReads(false);
         changed();
@@ -218,3 +226,17 @@ export function useTaskError(key: string): string | undefined {
   const { signer } = useSigner();
   return useSyncExternalStore(subscribe, () => errors.get(`${signer?.address}:${key}`));
 }
+export function useResult(key: string): Result | undefined {
+  const { signer } = useSigner();
+  return useSyncExternalStore(subscribe, () => results.get(`${signer?.address}:${key}`));
+}
+
+/** The actions whose step has a place on the page now (parts.tsx, Progress), by how many places. */
+const shown = new Map<string, number>();
+export function shows(key: string) {
+  const count = (by: number) => (shown.set(key, (shown.get(key) ?? 0) + by), changed());
+  count(1);
+  return () => count(-1);
+}
+/** The running action, while nothing on the page says what it is doing. */
+export const useRunningElsewhere = () => useSyncExternalStore(subscribe, () => (task && !shown.get(task.key) ? task : null));

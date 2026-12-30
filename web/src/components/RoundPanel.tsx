@@ -15,7 +15,7 @@ import { useRoundStatus } from "../features/round/facts";
 import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
-import { RecentRounds } from "../features/safety";
+import { RecentRounds } from "../features/safety/recent-rounds";
 import { Fold } from "./Fold";
 import { NoAnswer } from "./Reading";
 import { ReplayHint } from "./ReplayLink";

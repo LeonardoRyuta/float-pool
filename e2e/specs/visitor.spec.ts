@@ -11,10 +11,11 @@ import { bscTestnet } from "viem/chains";
 import { LOCAL, RPC } from "../fixtures";
 import { gas, noFalseClaims, openHistory, tab } from "../local";
 import { chain, expect, keyFile, keyOf, onEitherChain, openBalance, pendingSeen, pool, recordEncryption, recordSettlement, roundPanel, script, SLOW, test, watchPending, withKeeper } from "../stage";
+import { lookOutside } from "../pages/outside";
+import { card, closeCard } from "../pages/tx";
 import { picture } from "../pictures";
 import { record } from "../timings";
 
-const card = (page: Page) => page.getByTestId("explorer-card");
 const currentRound = async () => Number(await chain.readContract({ address: pool().pool, abi: abis.pool, functionName: "currentRound" }));
 const members = async (id: number) => (await readRound(chain, pool(), id)).members;
 /** Somebody to pay: an address nobody keeps the key of. */
@@ -32,7 +33,7 @@ async function newestCard(page: Page, title: RegExp) {
   await expect(card(page).locator(".rows .row").first()).toBeVisible(SLOW);
   if (!LOCAL) await expect(page.getByTestId("explorer-open-bscscan")).toBeVisible();
   const text = await card(page).innerText();
-  await card(page).getByRole("button", { name: "Close", exact: true }).click();
+  await closeCard(page);
   return text;
 }
 
@@ -224,8 +225,10 @@ async function loneVisitor(page: Page): Promise<number> {
   // The visitor's own public line stays once the house has filled the next round.
   await expect.poll(async () => (await members(await currentRound())).length, SLOW).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(5_000);
-  await expect(page.getByTestId("outsider-public").locator(".outside-wallets li").filter({ hasText: me.slice(0, 6) })).toContainText(/\d+\.\d\d U public again/, SLOW);
-  await picture(page, "Guest", "guest-cashed-out", "Leaves the pool with everything and cashes out 25; the outsider column keeps this wallet's line beside the next round", [page.getByTestId("outsider-public").locator(".outside-wallets")]);
+  await lookOutside(page, async () => {
+    await expect(page.getByTestId("outsider-public").locator(".outside-wallets li").filter({ hasText: me.slice(0, 6) })).toContainText(/\d+\.\d\d U public again/, SLOW);
+    await picture(page, "Guest", "guest-cashed-out", "Leaves the pool with everything and cashes out 25; the outsider's page keeps this wallet's line beside the next round", [page.getByTestId("outsider-public").locator(".outside-wallets")]);
+  });
   await noFalseClaims(page);
   for (const step of ["Encrypting on your device", "Sending", "Step 2 of 2"]) expect(await pendingSeen(page)).toContain(step);
   return seconds;

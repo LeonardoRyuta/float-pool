@@ -3,7 +3,7 @@ import { MAIN_POOL_URL, onRescueDemo, REPO, RESCUE_DEMO_URL, rescueDemo, shownDe
 import { PRIVATE } from "../app/route";
 import { useSigner } from "../app/signer";
 import { ReplayHint } from "./ReplayLink";
-import { IfSomethingFails } from "../features/safety";
+import { IfSomethingFails } from "../features/safety/if-fails";
 
 /** Only where guest wallets are set up: without them nobody has their keys. */
 export const GUEST_LIMIT = "Guest wallets are ours and shared: every visitor can have their keys, so anyone can open the amounts in them.";
