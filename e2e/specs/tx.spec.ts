@@ -55,8 +55,7 @@ test.describe("tx of a payment", () => {
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer: 25.00 U");
     await page.locator(".received").getByRole("button").click();
-    await expect(card(page)).toContainText("Payment");
-    await expect(card(page)).toContainText("Payer");
+    await expect(card(page).getByRole("heading", { level: 1 })).toContainText("Payer paid 0x");
     await expect(card(page).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await closeCard(page);
     // The round was closed and settled by the keeper stand-in, not from this page.

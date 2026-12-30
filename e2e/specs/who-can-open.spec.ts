@@ -1,19 +1,20 @@
 // "Who can open this?" on the card of a sealed payment. On chain 97 read only; on the mock chain with a payment made here.
 import type { Page } from "@playwright/test";
-import { explainTx, letRead, stopReading, type Address, type Hash } from "@float/core";
+import { abis, explainTx, letRead, readMember, stopReading, type Address, type Hash } from "@float/core";
 import { createPublicClient, createWalletClient, decodeFunctionData, encodeFunctionData, encodeFunctionResult, http, multicall3Abi, pad, parseAbi, toHex, type Account } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
-import { expect, isRpc, LOCAL, RPC, test } from "../fixtures";
-import { as, DOLLAR, gas, giveBalance, HOUSE, onLocalChain, PAYER, pc } from "../local";
-import { inCorner } from "../pages/frame";
-import { card, closeCard } from "../pages/tx";
+import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { as, DOLLAR, gas, giveBalance, HOUSE, onLocalChain, openRound, PAYER, pc, visitor } from "../local";
+import { inCorner, viewer } from "../pages/frame";
+import { card, closeCard, others } from "../pages/tx";
 import { pool } from "../stage";
 
 const SHORT = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const row = (page: Page, name: string | RegExp) => page.getByTestId("who-row").filter({ has: page.locator("strong", { hasText: name }) });
 const said = (page: Page, name: string | RegExp) => row(page, name).getByTestId("who-answer");
-const everyAnswer = (page: Page) => page.getByTestId("who-panel").locator("table").getByTestId("who-answer").allTextContents();
+// Before anybody has typed an address: the leading rows and the others behind their line.
+const everyAnswer = (page: Page) => page.getByTestId("who-panel").getByTestId("who-answer").allTextContents();
 
 const MEANING = "A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.";
 
@@ -143,12 +144,12 @@ test.describe("who can open this, on BSC testnet", () => {
   test("no such button on a public payment, a join or a settlement", async ({ page }) => {
     await page.goto("/#/");
     await page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" }).click();
-    await expect(card(page)).toContainText("Block ");
+    await expect(card(page).getByTestId("tx-line")).toContainText("block ");
     await expect(card(page).getByTestId("who-can-open")).toHaveCount(0);
     // netted-07: Ana's join and the settlement.
     for (const tx of ["0x890025c4a6000e7a2a64a0d8981316abdcf3c1b4bbdf80a733907fe69863c049", "0xb0f85c9e6091cb916aafaada2e238a17c986626a248c3a2f0674becf76f86ee0"]) {
       await page.goto(`/#/app?tx=${tx}`);
-      await expect(card(page)).toContainText("Block ");
+      await expect(card(page).getByTestId("tx-line")).toContainText("block ");
       await expect(card(page).getByTestId("who-can-open")).toHaveCount(0);
     }
   });
@@ -182,7 +183,28 @@ test.describe("who can open this, on BSC testnet", () => {
     await expect(page.getByTestId("who-typed").getByTestId("who-answer")).toHaveText("no", { timeout: 90_000 });
     expect(asked.filter((b) => b.includes(acl.slice(2).toLowerCase())).length).toBeGreaterThanOrEqual(2);
     expect(asked.some((b) => b.includes(stranger.slice(2).toLowerCase()))).toBe(true);
+    // Any of these addresses may be the visitor's own: none of them leads to BscScan in this mode.
+    await expect(page.getByTestId("who-panel").locator("a")).toHaveCount(0);
     expect(direct).toEqual([]);
+  });
+
+  test("private mode: the visitor's own line on the outsider's page does not lead to BscScan", async ({ page }) => {
+    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export const setupMixTunnel = async () => {};
+          export const getTunnelState = async () => ({ state: "ready" });
+          export const mixFetch = async (url, init) => fetch(url, init);`,
+      }));
+    const key = generatePrivateKey();
+    const own = privateKeyToAccount(key).address;
+    await useTestKey(page, key);
+    await page.goto("/?route=nym#/outside");
+    await page.getByTestId("worked-out-fold").locator(":scope > summary").click();
+    const line = page.getByTestId("worked-out").locator(".about li", { has: page.locator(".tag-you") });
+    await expect(line).toContainText(SHORT(own), { timeout: 90_000 });
+    await expect(line.locator("a")).toHaveCount(0);
+    await expect(page.locator(`a[href*="${own}" i]`)).toHaveCount(0);
   });
 
   test("it fits: 1366 and 390 px without sideways scroll, and nothing under the face cam", async ({ page }) => {
@@ -210,6 +232,74 @@ test.describe("who can open this, on BSC testnet", () => {
 
 test.describe("who can open this, on the mock chain", () => {
   onLocalChain();
+
+  test("the page of a payment: the chain's handle and block, three rows, and a stranger's no without scrolling", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const { hash } = await (await as(PAYER)).pay(privateKeyToAccount(generatePrivateKey()).address, 25n * DOLLAR);
+    const { handle } = (await explainTx(pc, pool(), hash))!.payment!;
+    const block = Number((await pc.getTransactionReceipt({ hash })).blockNumber).toLocaleString("en-US");
+    await page.goto(`/#/tx/${hash}`);
+    await expect(card(page).getByRole("heading", { level: 1 })).toContainText(/ paid 0x.* sealed$/);
+    await expect(card(page).getByTestId("sealed-amount")).toHaveCount(1);
+    await expect(card(page).getByTestId("handle")).toHaveText(`ciphertext handle ${handle.slice(0, 14)}…`);
+    await expect(card(page).getByTestId("handle")).toHaveAttribute("title", handle);
+    await expect(card(page).getByTestId("tx-line")).toContainText(`block ${block}`);
+    await expect(card(page).locator("[data-money]")).toHaveCount(0);
+
+    for (const [width, height] of [[1920, 1080], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("about:blank");
+      await page.goto(`/#/tx/${hash}`);
+      await page.getByTestId("who-can-open").click();
+      const leading = page.locator(".who-lead > .ui-rows > li");
+      await expect(leading.getByTestId("who-answer")).toHaveText(["yes", "yes", "no"]);
+      await expect(leading.filter({ visible: true })).toHaveCount(3);
+      await expect(said(page, "Pool balance contract")).toBeHidden();
+      await page.getByTestId("who-address").fill(privateKeyToAccount(generatePrivateKey()).address);
+      await page.getByTestId("who-ask").click();
+      const answer = page.getByTestId("who-typed").getByTestId("who-answer");
+      await expect(answer).toHaveText("no");
+      await expect(page.getByTestId("who-typed")).toContainText("Not on the list for this amount");
+      expect(await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight]), `${width}: one screen`).toEqual([0, 0]);
+      await expect(answer).toBeInViewport({ ratio: 1 });
+      if (width === 1920) expect(await inCorner(page)).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath(`tx-${width}.png`) });
+    }
+    await others(page).click();
+    await expect(said(page, "Pool balance contract")).toBeVisible();
+    await expect(said(page, "Pool balance contract")).toHaveText("on the list");
+  });
+
+  test("a signed-in wallet changes nothing on the page of a transaction", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const { hash } = await (await as(PAYER)).pay(privateKeyToAccount(generatePrivateKey()).address, 25n * DOLLAR);
+    const read = async () => {
+      await page.goto("about:blank");
+      await page.goto(`/#/tx/${hash}?who=1`);
+      await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
+      await expect(viewer(page)).toHaveText("Outsider");
+      const rows = await page.getByTestId("who-row").evaluateAll((all) => all.map((r) => `${r.getAttribute("data-address")} ${r.querySelector("[data-testid=who-answer]")!.textContent}`));
+      return [await card(page).getByRole("heading", { level: 1 }).innerText(), ...rows];
+    };
+    const outside = await read();
+    await visitor(page, useTestKey, generatePrivateKey());
+    expect(await read()).toEqual(outside);
+  });
+
+  test("a join and a public payment have their transaction line and no such button", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const id = (await openRound()).id - 1;
+    const join = (await readMember(pc, pool(), id, PAYER.address)).actionTx!;
+    const payer = createWalletClient({ account: PAYER, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
+    const paid = await payer.writeContract({ address: pool().underlying, abi: abis.erc20, functionName: "transfer", args: [HOUSE[0].address, 1n] });
+    await pc.waitForTransactionReceipt({ hash: paid });
+    for (const [tx, title] of [[join, `Joined round ${id}`], [paid, "Public transfer"]] as const) {
+      await page.goto(`/#/tx/${tx}`);
+      await expect(card(page).getByRole("heading", { level: 1 })).toHaveText(title);
+      await expect(card(page).getByTestId("tx-line")).toContainText("block ");
+      await expect(card(page).getByTestId("who-can-open")).toHaveCount(0);
+    }
+  });
 
   test("a visitor's own payment: both sides yes, a house wallet and a stranger no", async ({ page }) => {
     await giveBalance(PAYER, 100n);
@@ -277,7 +367,7 @@ test.describe("who can open this, on the mock chain", () => {
     const answer = (address: string) => page.locator(`[data-testid=who-row][data-address="${address}" i]`).getByTestId("who-answer");
     await expect(answer(pool().dollars)).toHaveText("yes");
     await expect(answer(pool().shares)).toHaveText("on the list");
-    await expect(page.getByTestId("who-panel").locator("caption")).toHaveText("Who is on the mock chain's stand-in for Zama's access list for this amount");
+    await expect(page.getByTestId("who-list-name")).toHaveText("Who is on the mock chain's stand-in for Zama's access list for this amount");
     await expect(page.getByTestId("who-meaning")).toHaveText(MEANING);
     await expect(page.getByTestId("who-panel")).not.toContainText("may open");
   });
