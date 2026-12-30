@@ -186,7 +186,7 @@ test.describe("walkthrough", () => {
   test("no wallet in the browser, and an empty throwaway wallet", async ({ page }) => {
     await page.goto("/#/app");
     await page.getByTestId("wallet-connect").click();
-    await shot(page, EDGE, "no-wallet", "Presses Connect my wallet in a browser without one", [page.getByTestId("elsewhere")]);
+    await shot(page, EDGE, "no-wallet", "Presses Connect my wallet in a browser without one", [page.locator(".you > [role=alert]")]);
     await page.getByTestId("wallet-throwaway").click();
     await shot(page, EDGE, "no-test-bnb", "Creates a throwaway wallet, which has no test BNB", [page.getByTestId("no-gas-note")]);
   });
@@ -196,7 +196,7 @@ test.describe("walkthrough", () => {
     await gas(privateKeyToAccount(key).address);
     await installInjectedWallet(page, key, "0x1");
     await page.goto("/#/app");
-    await shot(page, EDGE, "wrong-network", "Comes with a wallet set to another chain and declines to switch", [page.locator(".you > [role=alert]")]);
+    await shot(page, EDGE, "wrong-network", "Comes with a wallet set to another chain and declines to switch", [page.getByTestId("elsewhere")]);
   });
 
   test("the RPC is down", async ({ page }) => {
