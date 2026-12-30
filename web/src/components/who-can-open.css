@@ -2,7 +2,7 @@
 .who-can-open table { width: 100%; border-collapse: collapse; }
 .who-can-open caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
 .who-can-open th { text-align: left; font-weight: 400; padding: 7px 12px 7px 0; }
-.who-can-open th span { color: var(--soft); font-size: 16px; }
+.who-can-open th span { color: var(--soft); font-size: var(--size-foot); }
 .who-can-open td { text-align: right; white-space: nowrap; vertical-align: top; padding: 7px 0; }
 .who-can-open tr { border-top: 1px solid var(--line); }
 .who-can-open .hint { margin-top: 6px; }

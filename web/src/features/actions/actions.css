@@ -1,45 +1,24 @@
-.tabs { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 2px solid var(--line); }
-.tabs button { background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 0; margin-bottom: -2px; padding: 8px 14px; color: var(--soft); font-weight: 600; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: var(--rule) solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: calc(-1 * var(--rule)); padding: 8px 14px; color: var(--soft); font-weight: 600; font-size: var(--size-foot); }
 .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--seal); }
 .tabs button:hover { color: var(--ink); }
-/* the tab already says it */
-[role="tabpanel"] .move { border-top: 0; padding-top: 0; }
+/* the tab, or the title of the page, already says it */
+[role="tabpanel"] .move, main > .you > .actions > .move { border-top: 0; padding-top: 0; }
 [role="tabpanel"] .move:first-child > h3 { display: none; }
 [role="tabpanel"] .move + .move { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
-[role="tabpanel"] .field { max-width: 560px; }
-.move { display: grid; gap: 12px; align-content: start; justify-items: start; border-top: 3px solid var(--ink); padding-top: 12px; }
+.actions .field { max-width: 720px; }
+.actions { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.move { display: grid; gap: 12px; align-content: start; justify-items: start; border-top: var(--rule) solid var(--ink); padding-top: 12px; }
 .move > * { max-width: 100%; }
-.field { display: grid; gap: 4px; width: 100%; font-weight: 600; font-size: 16px; }
-.field input { width: 100%; min-width: 0; font: 600 20px/1.3 "Archivo", system-ui, sans-serif; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 6px; padding: 10px 12px; }
-.field input:focus { border-color: var(--seal); }
-.field input::placeholder { color: #75898f; font-weight: 400; }
-.amount-input { display: flex; align-items: center; gap: 10px; }
-.amount-input input { font-size: 26px; font-stretch: 110%; }
-.hint { color: var(--soft); font-size: 16px; }
-/* Brought into view after a payment: clear of the strip that may stay at the top and of the bar at the bottom of a phone. */
+/* Brought into view after a payment: clear of the strip that may stay at the top. */
 .paid-who { scroll-margin: 84px 0 16px; }
-@media (max-width: 900px) { .paid-who { scroll-margin-bottom: 80px; } }
-.done, .earning { color: var(--earn); font-weight: 600; }
-.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-.reveal { background: #fff3dc; border-left: 5px solid #d88a00; border-radius: 6px; padding: 12px 16px; display: grid; gap: 6px; color: #4a2c00; }
+.reveal { background: var(--warn-paper); color: var(--warn); padding: 12px 16px; display: grid; gap: 6px; }
 .leave-public { display: grid; gap: 10px; justify-items: start; }
-.unfinished { background: #fff3dc; border-radius: 6px; padding: 14px 18px; display: grid; gap: 10px; justify-items: start; }
-.pending { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.spinner { width: 16px; height: 16px; border: 3px solid var(--line); border-top-color: var(--seal); border-radius: 50%; animation: turn .9s linear infinite; }
-@keyframes turn { to { transform: rotate(360deg); } }
-
-.balance-line { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
-.stale { opacity: .35; }
-.updating { font-size: 20px; font-weight: 650; }
-.earned { font-size: 24px; color: var(--earn); }
-.received { font-size: 21px; }
-.was-paid .received { font-size: 34px; font-weight: 650; line-height: 1.25; }
-.can-do { display: grid; gap: 6px; }
-.can-do ul { display: grid; gap: 4px; }
-.balance { gap: 11px; }
-.lead-label { font-weight: 650; margin-bottom: -8px; }
-.guest-note { font-size: 16px; font-stretch: 94%; }
-.split { display: flex; flex-wrap: wrap; gap: 4px 32px; }
-.position { display: grid; justify-items: start; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
-
+.unfinished { background: var(--warn-paper); padding: 14px 18px; display: grid; gap: 10px; justify-items: start; }
 .amount-hint { color: var(--warn); font-weight: 400; }
+@media (max-width: 900px) {
+  .actions, .actions .move { gap: 8px; }
+  .actions .tabs button { padding: 4px 8px; }
+  .actions .hint { line-height: 1.35; }
+  .actions .button { padding: 10px 18px; }
+}

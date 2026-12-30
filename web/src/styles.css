@@ -1,270 +1,35 @@
-/* One family, Archivo, used across its width axis: wide for headlines and money, normal for reading.
-   One idea: a sealed amount wears the printed inside of a security envelope. */
-@font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
-
-:root { --out: clamp(360px, 37vw, 680px); }
-* { box-sizing: border-box; }
-html { background: var(--mist); color: var(--ink); }
-body { margin: 0; font: 400 18px/1.5 "Archivo", system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
-ul, ol { list-style: none; }
-h1 { font-weight: 750; font-stretch: 112%; line-height: 1.08; letter-spacing: -.015em; text-wrap: balance; }
-h2 { font-size: 22px; font-weight: 700; line-height: 1.25; }
-h3 { font-size: 18px; font-weight: 700; }
-a { color: var(--seal); }
-code { font-family: inherit; font-size: .85em; font-stretch: 88%; }
-:focus-visible { outline: 3px solid #f0a11a; outline-offset: 2px; }
-
-.button, button { font: 650 18px/1.2 "Archivo", system-ui, sans-serif; cursor: pointer; border-radius: 6px; }
-.button { display: inline-block; padding: 16px 24px; background: var(--seal); color: #fff; border: 2px solid var(--seal); text-decoration: none; text-align: center; }
-.button.secondary { background: transparent; color: var(--seal); }
-button.quiet { background: none; border: 0; padding: 4px 0; color: var(--seal); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; font-size: 16px; }
-button:disabled { opacity: .45; cursor: default; }
-
-.topbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding: 14px 40px; border-bottom: 1px solid var(--line); font-size: 16px; }
-.wordmark { font-size: 24px; font-weight: 850; font-stretch: 122%; color: var(--ink); text-decoration: none; }
-.wordmark svg { width: 34px; height: auto; vertical-align: -4px; margin-right: 10px; }
-.badge { background: #ffe3a3; color: #4a2c00; padding: 1px 10px; border-radius: 4px; font-weight: 650; }
+/* What more than one feature uses. The page's base, frame, buttons and fields are in skin/skin.css; what one feature has to
+   itself lies beside it. */
+.badge { background: var(--badge); color: var(--badge-ink); padding: 1px 10px; font-weight: 650; }
 .ours { color: var(--soft); }
-
-/* home: the claim, the way in and the picture that explains it share the first screen */
-.home { padding: 26px 40px 32px; max-width: 1400px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.home h1 { font-size: var(--text-hero); max-width: 22.5em; }
-.lead { display: grid; gap: 10px; }
-.subhead { font-size: clamp(18px, 1.75vw, 26px); line-height: 1.35; color: var(--soft); max-width: 48em; text-wrap: balance; }
-.net-line { font-size: 24px; max-width: 70ch; }
+.panel { border-top: var(--rule) solid var(--ink); padding: 14px 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.figure { font-family: var(--font-display); font-size: var(--size-figure); font-weight: 800; line-height: 1.1; }
+.note { color: var(--earn); }
+.empty, .soon { color: var(--soft); }
+.warn { color: var(--warn); font-weight: 600; }
+.hint { color: var(--soft); font-size: var(--size-foot); }
+.done, .earning { color: var(--earn); font-weight: 600; }
+.disclosed { font-size: var(--size-foot); color: var(--warn); }
+.net-line { font-size: var(--size-lead); max-width: 70ch; }
 .net-line button.quiet { font-size: inherit; font-weight: 750; }
-.disclosed { font-size: 16px; color: var(--warn); }
-.trust, .why, .home > p { max-width: 80ch; }
-.home > .net-line { max-width: 70ch; }
-.pay-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 620px)); gap: 24px; }
-.pay-card { display: grid; grid-template-rows: auto 96px auto 1fr; gap: 8px; padding: 20px 28px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); }
-.pay-card.in-float { border: 3px solid var(--seal); padding: 18px 26px; }
-.pay-figure { display: flex; align-items: center; }
-.clear-amount { font-size: 76px; font-weight: 800; font-stretch: 118%; line-height: 1; white-space: nowrap; }
-.pay-claim { font-size: 21px; font-weight: 650; }
-.in-float .pay-claim { color: var(--earn); }
-.pay-foot { align-self: end; }
-.example { font-size: 15px; color: var(--warn); }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; }
-.live-numbers { color: var(--soft); }
-footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 14px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
+.clear-amount { font-family: var(--font-display); font-size: var(--size-figure); font-weight: 800; line-height: 1; white-space: nowrap; }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tag { font-size: var(--size-foot); border: 1px solid var(--line); padding: 0 6px; color: var(--soft); }
+.tag-you { background: var(--seal); border-color: var(--seal); color: var(--on-accent); }
+.fold { border-top: 1px solid var(--line); padding-top: 8px; }
+.fold > summary { cursor: pointer; color: var(--seal); font-weight: 600; font-size: var(--size-foot); }
+.fold-body { display: grid; gap: 12px; padding-top: 12px; }
+.proof { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.chain-down { display: grid; gap: 10px; margin: 12px 0; padding: 14px 18px; border: 3px solid var(--warn); background: var(--warn-paper); }
+.pending { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.spinner { width: 16px; height: 16px; border: 3px solid var(--line); border-top-color: var(--seal); border-radius: 50%; animation: turn .9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
 
 /* who needs this */
 .demand { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 20px; margin-top: 8px; }
-.demand p { font-size: 16px; color: var(--soft); max-width: 80ch; }
+.demand p { font-size: var(--size-foot); color: var(--soft); max-width: 80ch; }
 .quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 18px 28px; }
 .quotes figure { border-left: 4px solid var(--seal); padding-left: 16px; }
-.quotes blockquote { margin: 0; font-size: 17px; }
-.quotes figcaption { font-size: 14px; margin-top: 6px; }
-.limits-page { padding: 32px 40px 60px; max-width: 1000px; display: grid; gap: 22px; }
-.limits-page h1 { font-size: 34px; }
-.limits-page p > .button { margin-top: 6px; }
-
-/* sealed amount */
-.seal { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-seal); padding: 3px 6px; min-width: 8.5em; white-space: nowrap; }
-.seal-sealed, .seal-decrypting { background: var(--hatch), var(--seal-deep); color: #fff; }
-.seal-face { display: inline-flex; align-items: center; gap: 6px; background: var(--seal-deep); border-radius: var(--radius-window); padding: 0 10px; font-weight: 650; font-size: .92em; }
-.seal-open { background: var(--paper); color: var(--ink); border: 2px solid var(--seal); padding: 2px 14px; white-space: normal; }
-.seal-decrypting { animation: hatch 1s linear infinite; }
-.seal-large { font-size: 34px; min-width: 9em; min-height: 92px; border-radius: var(--radius-card); }
-@keyframes hatch { to { background-position: 17px 0, 17px 0, 0 0; } }
-
-/* app */
-.app { display: grid; grid-template-columns: minmax(0, 1fr) var(--out); align-items: start; }
-.you { display: grid; gap: 14px; padding: 18px 40px 20px; max-width: 1240px; grid-template-columns: minmax(0, 1fr); }
-.you > h1 { font-size: 30px; }
-.outsider { background: var(--outside); color: var(--outside-ink); align-self: stretch; }
-/* Shorter than the left column, so it stays beside whatever you do there. */
-.outsider-in { position: sticky; top: 0; padding: 20px 28px 32px; display: grid; gap: 20px; font-size: 16px; }
-.outsider h2 { font-size: 28px; font-stretch: 112%; }
-.outsider .figure { font-size: 40px; }
-.outsider section { display: grid; gap: 10px; }
-.outsider .fold { border-color: #3b5a64; }
-.outsider .fold > summary { color: #b7c6ff; }
-.outsider h3 { border-bottom: 1px solid #3b5a64; padding-bottom: 4px; }
-.outsider a { color: #b7c6ff; }
-.outsider .tag { border-color: #56737d; color: var(--outside-soft); }
-.outsider .tag-you { border-color: var(--seal); color: #fff; }
-.outsider .figure { color: #fff; }
-.outsider p, .outsider .empty { color: var(--outside-soft); }
-.outside-wallets { display: grid; gap: 8px; }
-.outside-wallets li, .nets li, .hidden-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; border-bottom: 1px solid #27464f; padding-bottom: 6px; }
-.decrypt { border-collapse: collapse; font-size: 15px; width: 100%; }
-.decrypt caption { text-align: left; font-size: 18px; font-weight: 700; padding-bottom: 6px; }
-.decrypt th, .decrypt td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid #3b5a64; }
-.decrypt th { font-weight: 500; width: 52%; }
-.hidden-list li { flex-wrap: nowrap; align-items: center; }
-.hidden-list .seal { flex: none; }
-.drawer-toggle { display: none; }
-
-/* The one thing to do next. Its headline and button stay in view while the page scrolls (features/round/next.tsx), its sentence
-   does not. The strip that stays is 72 px high at most. */
-.next { display: grid; gap: 6px; padding: 8px 20px; background: #dfe5fb; border: 2px solid var(--seal); border-radius: 10px; }
-.next-strip { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 4px 20px; }
-.next-strip .button { flex: none; padding: 9px 20px; }
-.next-headline { flex: 1; }
-.next-detail { margin-top: 6px; font-size: 16px; line-height: 1.4; }
-.next-stays { position: fixed; top: 0; z-index: 3; max-height: 72px; padding: 8px 20px; background: #dfe5fb; border: 2px solid var(--seal); border-radius: 0 0 10px 10px; }
-.next-stays .next-headline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
-.fold { border-top: 1px solid var(--line); padding-top: 8px; }
-.fold > summary { cursor: pointer; color: var(--seal); font-weight: 600; font-size: 16px; }
-.fold-body { display: grid; gap: 12px; padding-top: 12px; }
-.limits-line { font-size: 16px; color: var(--soft); max-width: 85ch; }
-.rail { display: grid; grid-template-columns: auto auto auto; gap: 8px; font-size: 16px; }
-.rail li { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 4px solid var(--line); color: var(--soft); }
-.rail li.now { border-color: var(--seal); color: var(--ink); font-weight: 700; }
-.rail li.done { border-color: var(--earn); color: var(--earn); }
-.num { font-weight: 850; font-stretch: 122%; font-size: 20px; white-space: nowrap; }
-.phone { display: none; }
-/* sealed: one row, so that the next step is on the first screen too */
-.balance.balance-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 10px; }
-.balance-row .balance-line .figure { font-size: 20px; line-height: 1.4; }
-.balance-row .balance-line { display: contents; }
-.balance-row .balance-line .button { padding: 9px 20px; }
-.balance-row > :not(h2, .balance-line) { flex-basis: 100%; }
-.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px 24px; display: grid; gap: 14px; }
-.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
-.state { border: 2px solid currentColor; border-radius: 4px; padding: 0 8px; font-weight: 700; font-size: 15px; }
-.state-open { color: var(--seal); } .state-closed { color: var(--warn); } .state-settled { color: var(--earn); }
-.round-empty { padding-block: 12px; }
-.figure { font-size: 52px; font-weight: 800; font-stretch: 115%; line-height: 1.1; }
-.note { color: var(--earn); }
-.chain-down { display: grid; gap: 10px; padding: 18px 22px; border: 3px solid var(--warn); border-radius: 10px; background: #fff6e2; }
-.chain-down .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.empty, .soon { color: var(--soft); }
-.warn { color: var(--warn); font-weight: 600; }
-.member { display: grid; grid-template-columns: minmax(9em, 1.4fr) minmax(4.5em, .8fr) fit-content(50%) auto; gap: 6px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
-.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.tag { font-size: 14px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--soft); }
-.tag-you { background: var(--seal); border-color: var(--seal); color: #fff; }
-.did { color: var(--soft); }
-.amount { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-end; }
-.stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 16px; }
-.stepper li { border-top: 5px solid var(--line); padding-top: 6px; color: var(--soft); }
-.stepper li.done { border-color: var(--earn); color: var(--ink); }
-.stepper li.now { border-color: var(--seal); color: var(--ink); font-weight: 700; }
-.lines li { padding: 2px 0; }
-.lines .net { font-size: 19px; }
-.round-settled .lines .net strong { font-size: 26px; font-stretch: 110%; }
-.live-rate { color: var(--soft); }
-.activity li { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; border-top: 1px solid var(--line); padding: 6px 0; }
-.limits ul { display: grid; gap: 4px; list-style: disc; padding-left: 20px; }
-.proof { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
-.signer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 16px; }
-.signer > span:first-child { font-stretch: 75%; } /* a wide address stays on one line with the rest at 1440 px */
-
-/* explorer card */
-/* A sheet over the outsider column: it is what an outsider sees, and it leaves your round readable beside it. */
-.card-dialog { margin: 0 0 0 auto; width: var(--out); height: 100dvh; max-width: none; max-height: none; overflow: auto; border: 0; border-top: 8px solid var(--seal); padding: 24px 28px; color: var(--ink); background: var(--paper); box-shadow: -12px 0 40px rgb(16 42 51 / .3); }
-.card-dialog::backdrop { background: none; }
-.card-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin-bottom: 12px; }
-.card-head h2 { font-size: 28px; }
-.card-head button { white-space: nowrap; flex-shrink: 0; }
-.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
-.row-venus { display: block; background: #e3f2ea; border-radius: 8px; padding: 16px 18px; margin-bottom: 10px; border: 0; }
-.venus-line { font-size: 46px; font-weight: 800; font-stretch: 112%; line-height: 1.1; color: var(--earn); }
-.rows-internal { font-size: 16px; color: var(--soft); }
-.card-foot { margin: 14px 0; font-size: 16px; color: var(--soft); }
-
-.replay, .selftest { padding: 40px; max-width: 900px; }
-:root:not(.capture) :is(.replay, .limits-page) { margin-inline: auto; } /* the recording has a layout of its own, below */
-.selftest td, .selftest th { text-align: left; padding: 4px 16px 4px 0; }
-
-/* On a large screen reading text is 18 px and labels are 16. The recording has sizes of its own, below. */
-@media (min-width: 1600px) {
-  :root:not(.capture) :is(.topbar, .rail, .next-detail, .signer, .outsider-in, .hint, .field, .fold > summary, .limits-line, .stepper, .rows-internal, .card-foot, .disclosed, .demand p, .quotes blockquote, .decrypt, .house, .delta, .recent-rounds, .wallets p, .run-details), :root:not(.capture) button.quiet:not(.net-line *) { font-size: 18px; }
-  :root:not(.capture) code { font-size: 1em; }
-  :root:not(.capture) :is(.seal:not(.seal-large), .seal:not(.seal-large) .seal-face) { font-size: 18px; }
-  :root:not(.capture) :is(.tag, .state, .quotes figcaption, .example, footer) { font-size: 16px; }
-}
-
-/* phone */
-@media (max-width: 900px) {
-  .topbar { padding: 10px 16px; font-size: 14px; }
-  .wordmark svg { width: 28px; }
-  .home { padding: 16px; gap: 14px; }
-  .pay-cards { gap: 10px; }
-  .pay-card, .pay-card.in-float { padding: 12px; grid-template-rows: auto 52px auto 1fr; gap: 6px; }
-  .pay-card h2, .pay-claim { font-size: 16px; }
-  .clear-amount { font-size: clamp(26px, 8.4vw, 54px); font-stretch: 100%; }
-  .pay-card .seal-large { font-size: 18px; min-width: 0; width: 100%; min-height: 48px; border-radius: 10px; }
-  .example { font-size: 13px; line-height: 1.3; }
-  .cta .button { padding: 13px 16px; font-size: 16px; }
-  .next, .next-stays { padding-inline: 12px; }
-  .next-strip { gap: 4px 12px; font-size: 16px; }
-  .next-strip .button { padding: 9px 12px; font-size: 16px; }
-  .limits-page { padding: 20px 16px; }
-  .card-dialog { width: auto; height: auto; max-height: 86dvh; margin: auto 0 0; max-width: 100vw; padding: 18px 16px; }
-  .venus-line { font-size: 34px; }
-  .app { display: block; }
-  .you { padding: 8px 16px 90px; gap: 11px; }
-  .you > h1 { font-size: 24px; }
-  /* From the wallet's line to the button of the first form fits above the button at the bottom of an 844 px screen. */
-  .you .guest-note { font-stretch: 85%; line-height: 1.3; }
-  .you .panel { gap: 10px; }
-  /* The notices above everything else: whole, but in less room, so that the sealed balance is still on the first screen. */
-  .you > :is([data-testid="no-company"], [data-testid="out-of-gas"]) { padding: 12px 14px; font-size: 16px; line-height: 1.4; }
-  .you .actions { padding: 10px 14px 12px; }
-  .you .actions .tabs button { font-size: 15px; padding: 4px 9px; }
-  .you .actions .move { gap: 8px; font-size: 16px; }
-  .you .actions .hint { font-size: 14px; line-height: 1.4; }
-  .you .actions .field { gap: 2px; }
-  .you .actions .field input { padding: 6px 12px; }
-  .you .actions .button { padding: 11px 20px; }
-  .you .balance-row { padding-inline: 14px; }
-  .you .balance.balance-row { gap: 8px 12px; }
-  .balance-row h2 { font-size: 18px; }
-  .balance-row .balance-line .figure { font-size: 16px; }
-  .rail { grid-template-columns: 1fr; gap: 0; }
-  .rail:has(.now) li:not(.now) { display: none; }
-  .rail .now .phone { display: inline; }
-  .rail .now { padding-inline: 0; font-size: 15px; }
-  .rail .now .num { font-size: 15px; font-stretch: 100%; }
-  .panel { padding: 16px; }
-  .member { grid-template-columns: minmax(0, 1fr) auto; }
-  .amount { justify-content: flex-start; }
-  .stepper { grid-template-columns: 1fr; }
-  .stepper li { border-top: 0; border-left: 5px solid var(--line); padding: 0 0 0 10px; }
-  .outsider { display: none; position: fixed; inset: 0; overflow: auto; z-index: 5; }
-  .outsider-in { position: static; padding: 20px 16px 90px; }
-  .outsider-open { display: block; }
-  .drawer-toggle { display: block; position: fixed; bottom: 12px; left: 16px; right: 16px; z-index: 6; padding: 14px; background: var(--outside); color: #fff; border: 1px solid #56737d; }
-  .replay, .selftest { padding: 20px 16px; }
-}
-
-/* capture: the face cam sits over x >= 1440, y < 300 of a 1920 x 1080 frame. Nothing is drawn there, also after scrolling. */
-.capture .topbar, .capture .home, .capture .replay { max-width: 1420px; }
-.capture .topbar { border: 0; }
-/* The recording is watched in a player of about half its size, so everything is a third larger than on the site. */
-@media (min-width: 901px) {
-  .capture .you > *, .capture .card-dialog > *, .capture .outsider-in { zoom: 1.35; }
-  .capture .home, .capture .replay, .capture .limits-page { zoom: 1.25; max-width: 1130px; }
-  .capture .home h1 { font-size: var(--text-hero-capture); }
-  .capture .you { padding: 16px 24px 40px; }
-  .capture .outsider .decrypt { font-size: 16px; }
-  /* The phone lies over this column in the cut. */
-  .capture.phone-up .you { visibility: hidden; }
-}
-.capture .app { grid-template-columns: minmax(0, 900px); }
-.capture .card-dialog { width: calc(100vw - 944px); height: auto; max-height: calc(100vh - 344px); margin: 320px 24px 0 auto; border-radius: 10px; box-shadow: none; }
-/* On the home page the card ends above the proof line, which has to stay readable while it is open. */
-.capture:has(.home) .card-dialog { height: fit-content; max-height: 480px; }
-.capture .outsider-in { position: static; }
-.capture .outsider { position: fixed; top: 300px; right: 0; bottom: 0; width: calc(100vw - 920px); overflow: auto; }
-
-[hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
-
-/* Private network mode (components/PrivateNetwork.tsx) */
-.network { display: grid; gap: 8px; padding: 12px 40px; background: var(--earn-tint); border-bottom: 1px solid var(--line); font-size: 18px; }
-.network-stopped { background: var(--badge); color: var(--badge-ink); }
-.network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
-.network .fold { border: 0; padding: 0; }
-.network .fold-body { max-width: 1000px; }
-.network .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
-.network-ask { max-width: 1000px; display: grid; gap: 8px; padding: 12px 16px; border: 2px solid var(--line); background: var(--badge); color: var(--badge-ink); }
-.network-hosts { border-collapse: collapse; font-size: 16px; }
-.network-hosts caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
-.network-hosts :is(th, td) { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-@media (max-width: 700px) { .network { padding: 10px 16px; font-size: 16px; } .network-hosts :is(th, td) { padding-right: 8px; } }
+.quotes blockquote { margin: 0; }
+.quotes figcaption { font-size: var(--size-foot); margin-top: 6px; }

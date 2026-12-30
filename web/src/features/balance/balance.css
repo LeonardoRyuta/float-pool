@@ -1,0 +1,22 @@
+.balance { gap: 10px; }
+.balance-line { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
+/* sealed: one row, so that the next step is on the first screen too */
+.balance.balance-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 10px; }
+.balance-row .balance-line { display: contents; }
+.balance-row .balance-line .figure { font-size: var(--size-lead); line-height: 1.4; }
+.balance-row .balance-line .button { padding: 9px 20px; }
+.balance-row > :not(h2, .balance-line) { flex-basis: 100%; }
+.stale { opacity: .35; }
+.updating { font-size: var(--size-lead); font-weight: 650; }
+.earned { font-size: var(--size-lead); color: var(--earn); }
+.received { font-size: var(--size-lead); }
+.was-paid .received { font-size: var(--size-row); font-weight: 650; line-height: 1.25; }
+.can-do { display: grid; gap: 6px; }
+.can-do ul { display: grid; gap: 4px; }
+.lead-label { font-weight: 650; margin-bottom: -8px; }
+.split { display: flex; flex-wrap: wrap; gap: 4px 32px; }
+.position { display: grid; justify-items: start; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 900px) {
+  .balance.balance-row { gap: 6px 12px; padding-block: 6px; }
+  .balance-row h2, .balance-row .balance-line .figure { font-size: var(--size-body); }
+}

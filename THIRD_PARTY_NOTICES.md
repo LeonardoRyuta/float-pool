@@ -721,7 +721,7 @@ Copyright Nym Technologies SA and contributors. Loaded only in private network m
 
 ## Font
 
-- Archivo, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1. The latin subset is served from web/public/fonts with its licence (OFL.txt).
+- Hepta Slab, Copyright 2018 The Hepta Slab Project Authors (https://github.com/mjlagattuta/Hepta-Slab), SIL Open Font License 1.1. The latin subset is served from web/public/fonts with its licence (OFL.txt).
 
 ## Web app libraries
 

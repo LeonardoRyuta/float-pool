@@ -1,0 +1,44 @@
+/* The look, as variables. Nothing outside this folder holds a colour, a font family or a font size (scripts/test/skin.test.ts).
+   This is the plain default: black on white, one family, one rule, no boxes. A new look replaces the values, not the names. */
+:root {
+  --paper: #fff;
+  --ink: #111;
+  --ink-soft: #4d4d4d;
+  --line: #bdbdbd;              /* rules; never text */
+  --field: #fff;
+  --accent: #111;               /* buttons, links, the seal */
+  --on-accent: #fff;
+  --outside-paper: #ececec;     /* the outsider's page */
+  --outside-ink: #111;
+  --mine: #111;                 /* an amount that is yours */
+  --public: #111;               /* an amount that anyone can read */
+  --warn: #7a3d00;
+  --warn-paper: #fbeed5;
+  --wrong: #a3142b;
+
+  --font-display: "Hepta Slab", Rockwell, Georgia, serif;
+  --font-text: "Hepta Slab", Rockwell, Georgia, serif;
+  --weight-display: 700;
+
+  /* The second value is a share of the window: at 1920 px it gives the third, which a recording needs. */
+  --size-foot: clamp(16px, 1.0417vw, 20px);
+  --size-body: clamp(17px, 1.25vw, 24px);
+  --size-lead: clamp(18px, 1.5vw, 29px);
+  --size-row: clamp(23px, 1.9vw, 36px);
+  --size-sentence: clamp(25px, 2.9vw, 56px);
+  --size-figure: clamp(38px, 3.75vw, 72px);
+  --size-total: clamp(52px, 6.25vw, 120px);
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px; --space-9: 36px; --space-10: 40px;
+  --radius: 0;
+  --rule: 2px;
+
+  /* The names today's parts still use. They go with those parts (R10). */
+  --soft: var(--ink-soft);
+  --mist: var(--paper);
+  --seal: var(--accent);
+  --seal-deep: var(--accent);
+  --earn: var(--ink);
+  --badge: var(--warn-paper);
+  --badge-ink: var(--warn);
+}

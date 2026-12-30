@@ -1,0 +1,25 @@
+/* A column of today's parts, on /app and on the pages made of them. */
+.you { display: grid; gap: 12px; padding: 12px 0 20px; grid-template-columns: minmax(0, 1fr); }
+.you > .panel:first-child { border-top: 0; padding-top: 0; }
+.limits-line { font-size: var(--size-foot); color: var(--soft); max-width: 85ch; }
+.live-rate { color: var(--soft); font-size: var(--size-foot); }
+.rail { display: grid; grid-template-columns: auto auto auto; gap: 8px; font-size: var(--size-foot); }
+.rail li { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 4px solid var(--line); color: var(--soft); }
+.rail li.now { border-color: var(--seal); color: var(--ink); font-weight: 700; }
+.rail li.done { border-color: var(--earn); color: var(--earn); }
+.num { font-weight: 850; white-space: nowrap; }
+.phone { display: none; }
+.activity li { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; border-top: 1px solid var(--line); padding: 6px 0; }
+.signer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: var(--size-foot); }
+.signer .quiet { padding: 0; }
+.guest-note { font-size: var(--size-foot); line-height: 1.3; }
+@media (max-width: 900px) {
+  .you { padding: 6px 0 20px; gap: 8px; }
+  .you .panel { gap: 8px; padding: 8px 0; }
+  /* The notices above everything else: whole, but in less room, so that the sealed balance is still on the first screen. */
+  .you > :is([data-testid="no-company"], [data-testid="out-of-gas"]) { padding: 10px 0; font-size: var(--size-foot); line-height: 1.35; }
+  .rail { grid-template-columns: 1fr; gap: 0; }
+  .rail:has(.now) li:not(.now) { display: none; }
+  .rail .now .phone { display: inline; }
+  .rail .now { padding-inline: 0; }
+}
