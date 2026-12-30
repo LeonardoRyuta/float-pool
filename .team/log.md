@@ -2827,3 +2827,16 @@ Built: the cover on the left of every page (name, address, Disconnect, menu, ros
 - The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
 - The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
 - Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.
+
+## R2: Pay and Received
+
+Built: `/pay` and `/received` for film shots 1 and 2. `/pay` shows one thing at a time: the balance and the form, then the steps while the payment runs ("You are paying Ben" until the amount is read back), then "You paid Ben", with the handle from the payment's own event, what is left, the transaction and its block. Failed, moved nothing and no confirmation each have their own heading; declined, refused and offline bring the form back with what was typed. `/received` opens with who paid and how much.
+
+- The form of `/app` and the one of `/pay` share their checks and their sending (`useForm` in `features/actions/pay.tsx`). `/app` looks as before; its rendering `Pay` goes when that page goes.
+- `#pay-to` shows the name of a known address, and the address itself while the field has the focus. What is sent is always the address; the test reads the receiver from the event.
+- "on Venus" is said only of an opened balance above zero. A sealed one is "in the pool", because it may be zero.
+- What was asked for (receiver and amount) is kept in memory by wallet, not in the browser's storage: after a reload `/pay` shows the form.
+- `e2e/specs/shell.spec.ts` (not of this package) has two changed expectations, the name in the field and the new sentence.
+- The mock node gives out no hash for a transaction that fails, so "failed" and "no confirmation" are tested by changing the node's answer on its way to the page, as in R1b.
+- Run: `pay` and `received` on the mock chain, 17 passed; the whole browser suite on the mock chain, 157 passed, 1 failed; `pnpm walkthrough` on a fresh mock chain, 8 passed; `received`, `shell`, `chain-parts` and `private-network` on BSC testnet, read only, 31 passed.
+- The one that failed is "the handles that wait in a round…" of `chain-parts.spec.ts` (R1b): its helper notes a request before it has the answer, and reads "Block NaN" when the page is quicker. Alone it passed 3 times out of 4 here; it passed in CI. Neither the test nor its page was changed in this package.
