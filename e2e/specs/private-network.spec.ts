@@ -506,6 +506,7 @@ test.describe("private network", () => {
       }
       await openNetwork(page);
       await expect(page.getByTestId("network-ask-again")).toHaveCount(0);
+      await shot(page, `network-${phase}`);
     };
     let cut = () => {};
     const held = new Promise<void>((done) => (cut = done));
@@ -536,6 +537,7 @@ test.describe("private network", () => {
     await page.getByTestId("network-more").click();
     await page.getByTestId("network-off").click();
     await expect(page.getByTestId("network-ask")).toContainText("Turn it off in this tab?");
+    await shot(page, "network-details");
     await page.getByTestId("network-stay").click();
     await turnOff(page);
     await expect(strip(page)).toHaveCount(0);
@@ -558,6 +560,17 @@ test.describe("private network", () => {
         expect(long, `${mode}, ${width}: screens`).toBeLessThanOrEqual(width === 390 ? 2.2 : 1);
         expect(await sidewaysScroll(page), `${mode}, ${width}`).toBe(0);
         await shot(page, `network-${mode}-${width}`);
+        // While the film runs the count gets longer. The text is put there and back; the page did not count it.
+        if (mode === "on") {
+          const places = (figure: string) => page.getByTestId("network-node").evaluate((e, to) => {
+            const [li, was] = [e.closest("li")!, e.firstChild!.nodeValue];
+            e.firstChild!.nodeValue = to;
+            const boxes = [li, li.querySelector(".ui-aside")!, li.querySelector(".ui-note")!].map((x) => x.getBoundingClientRect()).map((r) => [r.height, r.top]);
+            e.firstChild!.nodeValue = was;
+            return boxes;
+          }, figure);
+          expect(await places("1888"), `${width}: nothing moves down`).toEqual(await places("1"));
+        }
         if (width !== 1920) continue;
         expect(await cornerAfterScrolling(page)).toEqual([]);
         const sizes = await page.locator(".network-now").evaluate((e) => [...e.querySelectorAll("*")].filter((x) => [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())).map((x) => parseFloat(getComputedStyle(x).fontSize)));
