@@ -91,12 +91,12 @@ export function Handle({ value, label }: { value?: Hash; label?: boolean }) {
 }
 
 /** A transaction: ours to read, and BscScan's page of it. Nothing without a hash; the block only when a receipt gave it. */
-export function TxLine({ hash, label = "Transaction", block }: { hash?: Hash; label?: string; block?: number }) {
+export function TxLine({ hash, label = "Transaction", block, linkTestId }: { hash?: Hash; label?: string; block?: number; linkTestId?: string }) {
   if (!hash) return null;
   return (
     <p className="tx-line" data-testid="tx-line">
       <span>{label}</span> <TxHash hash={hash} /> {block !== undefined && <Block n={block} />}{" "}
-      {!LOCAL && <a href={txUrl(hash)} target="_blank" rel="noreferrer">View on BscScan</a>}
+      {!LOCAL && <a href={txUrl(hash)} target="_blank" rel="noreferrer" data-testid={linkTestId}>View on BscScan</a>}
     </p>
   );
 }
