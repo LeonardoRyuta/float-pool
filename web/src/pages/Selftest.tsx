@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { shownDeployment } from "../app/env";
-import { useLastBlock, usePendingHandles, useRound } from "../app/queries";
+import { useLastBlock, usePendingHandles, usePool, useRound } from "../app/queries";
 import { Who } from "../components/Who";
 import { runSelftest } from "../selftest";
 import { Button, Handle, Page, Row, Rows, Sealed } from "../ui";
@@ -21,17 +21,19 @@ function Measure() {
 /** `/selftest?round=N`: the parts that read the chain, by themselves. The handles of that round, and the last block on request. */
 function Parts({ id }: { id: number }) {
   const d = shownDeployment();
-  const round = useRound(d, id).data;
+  const pool = usePool(d).data;
+  const missing = !!pool && id > pool.currentRound;
+  const round = useRound(d, pool && !missing ? id : undefined).data;
   const handles = usePendingHandles(d, round);
   const { askAgain } = useLastBlock();
   const [answered, setAnswered] = useState<number>();
   return (
     <div className="selftest">
-      <h1>Round {id}</h1>
+      <h1>Round {id}{missing && " does not exist"}</h1>
       <Rows>
         {round && handles && round.members.map((who) => (
           <Row
-            key={who} label={<Who address={who} />} value={handles[who] ? <Sealed size="row" /> : <span>0</span>}
+            key={who} label={<Who address={who} />} value={handles[who] ? <Sealed size="row" /> : <span>none</span>}
             aside={<span data-testid="round-handles" data-member={who}><Handle value={handles[who]?.join} label /> <Handle value={handles[who]?.exit} label /></span>}
           />
         ))}
