@@ -2,7 +2,8 @@
 //   KEEPER_ROUNDS=20 node --import tsx --test --test-name-pattern keeper scripts/test/stage.test.ts   the long run
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { abis, formatDollars, HOUSE_RANGES, readRound, type Address, type Hash } from "@float/core";
@@ -11,6 +12,121 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { GAS } from "../lib/gas.js";
 import { dev, mockChain, ROOT } from "./lib.js";
+
+/** A pass-through to the mock chain that writes down every method asked of it. */
+async function recording(url: string) {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c)).on("end", async () => {
+      for (const call of [JSON.parse(body)].flat() as { method: string }[]) asked.push(call.method);
+      const answer = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body });
+      res.setHeader("content-type", "application/json");
+      res.end(await answer.text());
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, asked, close: () => server.close() };
+}
+
+// First in this file: the keeper tests below leave lines in the keeper's log, and a take refuses to start beside a keeper.
+test("film: the whole take from a clean chain; a stranger stops it; a dry run sends nothing", { timeout: 900_000 }, async (t) => {
+  const { d, pc, rpc, act, run, keys } = await mockChain(t);
+  const proxy = await recording(pc.transport.url as string);
+  const runFile = join(ROOT, "out/local-mock/runs/film-01.json");
+  const kept = existsSync(runFile) ? readFileSync(runFile) : null;
+  t.after(() => (proxy.close(), kept ? writeFileSync(runFile, kept) : rmSync(runFile, { force: true })));
+
+  const step = async (code: number, ...args: string[]) => {
+    const got = await run(["scripts/film-stage.ts", ...args]);
+    assert.equal(got.code, code, `${args.join(" ")}:\n${got.text}`);
+    return got.text;
+  };
+  /** The same step without --send: exit code as expected, nothing signed to the chain, no key or file written. */
+  const dry = async (code: number, ...args: string[]) => {
+    const files = () => readdirSync(keys, { recursive: true }).map(String).sort().map((f) => (f.endsWith(".json") ? `${f}:${readFileSync(join(keys, f), "utf8")}` : f));
+    const before = files();
+    const from = proxy.asked.length;
+    const got = await run(["scripts/film-stage.ts", ...args], { FLOAT_LOCAL_RPC: proxy.url });
+    assert.equal(got.code, code, `${args.join(" ")}:\n${got.text}`);
+    const asked = proxy.asked.slice(from);
+    assert.ok(asked.includes("eth_chainId"), "the dry run really went through the recording proxy");
+    assert.deepEqual(asked.filter((m) => /^eth_(send|signTransaction)|^personal_|setBalance|impersonate/.test(m)), [], args.join(" "));
+    assert.deepEqual(files(), before, `${args.join(" ")} wrote something`);
+    return got.text;
+  };
+
+  assert.match(await dry(0, "rehearsal"), /dry run/);
+  assert.match(await step(0, "rehearsal", "--send"), /stand-in cast ready: round 1 settled, the open round is 2/);
+  const key = (name: string) => privateKeyToAccount(readFileSync(join(keys, `${name}.key`), "utf8").trim() as Hex);
+  const [ana, cy, dee] = [key("cast-8/ana"), key("cast-8/cy"), key("cast-8/dee")];
+  const nonces = () => Promise.all([ana, cy, dee, dev(6)].map((a) => pc.getTransactionCount({ address: a.address })));
+  const at = await nonces();
+
+  const checked = await dry(0, "check");
+  assert.match(checked, /open round 2: 0 member[\s\S]*no Ben yet[\s\S]*Ana +in the pool +240\.00[\s\S]*ready for a take/);
+  assert.match(await dry(0, "fund"), /a new Ben would be made[\s\S]*dry run: nothing sent, nothing written/);
+  assert.match(await dry(1, "joins"), /no take on this pool yet/);
+  assert.deepEqual(await nonces(), at, "nothing was sent by any of the dry runs");
+
+  assert.match(await step(0, "fund", "--send"), /take 1: a new Ben[\s\S]*200, 60, 40 in and 80 out in round 2/);
+  const film = JSON.parse(readFileSync(join(keys, "film-31337.json"), "utf8"));
+  const ben = key(film.keys.ben);
+  assert.deepEqual(Object.values(film.labels as Record<string, { label: string }>).map((l) => l.label), ["Ana", "Ben", "Cy", "Dee"]);
+  assert.ok(!JSON.stringify(film).includes(readFileSync(join(keys, `${film.keys.ben}.key`), "utf8").trim().slice(2)), "no key in the staging data");
+
+  // Somebody else joins the round: nothing of ours follows him in.
+  const stranger = await act(dev(2));
+  await stranger.addToPool(5_000_000n);
+  const before = await nonces();
+  assert.match(await step(1, "joins", "--send"), new RegExp(`STOP: round 2 holds a wallet we do not know \\(${dev(2).address}\\)`, "i"));
+  assert.deepEqual(await nonces(), before);
+  await stranger.withdrawPending();
+
+  // Shot 1 by hand: Ana pays Ben 80 from the pool.
+  const asAna = await act(ana);
+  await asAna.pay(ben.address, 80_000_000n);
+  assert.match(await dry(0, "joins"), /Cy joins 60[\s\S]*Dee joins 40[\s\S]*Ana joins 200[\s\S]*dry run/);
+  assert.match(await step(0, "joins", "--send"), /Ana: joined 200/);
+  assert.match(await step(0, "joins", "--send"), /Ana is already in round 2/, "a second run sends nothing twice");
+  assert.match(await step(1, "members"), /round 2 is missing Ben/);
+  const asBen = await act(ben);
+  await asBen.leave("all");
+  assert.match(await step(0, "members"), /exactly Ana, Cy and Dee putting in and Ben taking out/);
+
+  await stranger.addToPool(5_000_000n);
+  assert.match(await step(1, "members"), /STOP: round 2 holds a wallet we do not know/);
+  await stranger.withdrawPending();
+  await step(0, "members");
+
+  // Ben closes; his wallet settles and pays all four out. Then he cashes out part.
+  await asBen.finishRound();
+  const round = await readRound(pc, d, 2);
+  assert.equal(round.state, "settled");
+  assert.ok(round.netSupply! > 219_900_000n && round.netSupply! < 220_100_000n, `Venus saw ${formatDollars(round.netSupply!)}`);
+  const { requestId } = await asBen.cashOutRequest(30_000_000n);
+  assert.equal((await asBen.cashOutFinalize(requestId)).dollarUnits, 30_000_000n);
+
+  const record = await run(["scripts/record-film.ts", "--write"]);
+  assert.equal(record.code, 0, record.text);
+  const written = JSON.parse(readFileSync(runFile, "utf8"));
+  assert.equal(written.simulated, true, "a mock run is marked as such");
+  assert.deepEqual(written.steps.map((s: { kind: string }) => s.kind), ["pay", "join", "join", "join", "leave", "close", "settle", "claim", "claim", "claim", "claim", "cashOutRequest", "cashOutFinalize"]);
+  assert.deepEqual(written.wallets.map((w: { label: string }) => w.label), ["Ana", "Ben", "Cy", "Dee"]);
+
+  // The take's Ben is used: the next fund makes another.
+  assert.match(await dry(0, "fund"), /take 2: a new Ben would be made/);
+
+  // close-47 on a stuck round of three: only with its flag, and only with --send.
+  for (const i of [3, 4, 5]) await (await act(dev(i))).addToPool(5_000_000n);
+  await rpc("evm_mine", []);
+  assert.match(await step(1, "joins", "--send"), /STOP: round 3 holds/);
+  assert.match(await dry(1, "close-47", "--round", "3"), /needs its own flag, --close-47/);
+  await step(1, "close-47", "--send", "--round", "3");
+  assert.match(await dry(0, "close-47", "--close-47", "--round", "3"), /dry run: nothing sent/);
+  assert.match(await step(0, "close-47", "--close-47", "--send", "--round", "3"), /round 3 finished; the open round is 4/);
+  assert.match(await step(0, "close-47", "--close-47", "--send", "--round", "3"), /it is finished: nothing to do/);
+});
 
 test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000 }, async (t) => {
   const { d, pc, rpc, act: actAs, run } = await mockChain(t);
@@ -44,12 +160,11 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
   const ana = privateKeyToAccount(stored["float.testKey"] as Hex).address;
   assert.equal(JSON.parse(stored["float.cast"]!).labels[ana].label, "Ana");
 
-  // capture says at once what is missing (Fay's position), instead of waiting for it in the seventh beat.
+  // capture says at once what is missing (the cast of its take), instead of waiting for it in a shot.
   const started = Date.now();
   const capture = await run(["scripts/capture.ts"]);
   assert.equal(capture.code, 1, capture.text);
-  assert.match(capture.text, /capture cannot start:[\s\S]*Fay has no pool balance[\s\S]*pnpm proof --local[\s\S]*Nothing sent/);
-  assert.doesNotMatch(capture.text, /should hold/, "the staged cast itself is fine");
+  assert.match(capture.text, /capture cannot start, missing:[\s\S]*cast-8\/ana\.key[\s\S]*film-stage\.ts rehearsal[\s\S]*Nothing sent/);
   assert.ok(Date.now() - started < 120_000, "it did not wait");
 
   // A dry run of rate:log writes nothing, a real one does.

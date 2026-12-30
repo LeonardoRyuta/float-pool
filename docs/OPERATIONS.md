@@ -7,6 +7,7 @@ What is deployed, what runs and when it stops, and how to run everything from a 
 - [The judging window](#the-judging-window-13-to-22-january-2027)
 - [Check a recorded run](#check-a-recorded-run)
 - [From a fresh clone to a member action](#from-a-fresh-clone-to-a-member-action)
+- [Record the video](#record-the-video)
 
 ## Contracts
 
@@ -130,7 +131,7 @@ pnpm demo:stage --resume      # starts a house keeper in the background and wait
 
 `--resume` prints the process id of the keeper it starts. Stop that process when you are done, or let the next `--fresh` do it.
 
-The filmed round has four members (Ana and Ben come to Cy and Dee), so that nobody in it can work out one other person's amount. Three are enough for the pool, so run the keeper of that recording with `ROUND_MIN_MEMBERS=4`; `pnpm capture` does.
+The video does not use this scene: see [Record the video](#record-the-video).
 
 ### 5. Browser tests
 
@@ -146,3 +147,28 @@ To get screenshots of the whole demo instead, with an `index.md` that says what 
 Tests that need BSC testnet or a recorded run are reported as skipped.
 
 `./init.sh` does the install and the build in one step and serves the app (testnet setting by default).
+
+## Record the video
+
+The video is nine shots of the app, recorded in one sitting, with no captions or other marks on them. The pointer is the one thing added: a headless browser draws none. Three scripts do it. All wallets are ours, and each line below can be rehearsed on the local mock chain by adding `--local`.
+
+**The keeper must be off** (`gh variable set KEEPER_APPROVED --body false`, and no run of it left, no local one either): it would close the round in mid-take. The take needs an empty round and `ffmpeg` on the PATH.
+
+```bash
+pnpm compile
+tsx() { pnpm exec tsx "$@"; }              # or: node --import tsx
+tsx scripts/film-stage.ts check            # reads only: cast balances, open round, keeper, and what is in the way
+tsx scripts/film-stage.ts fund             # a dry run: prints what it would send
+tsx scripts/film-stage.ts fund --send      # a new Ben with 0.001 test BNB, Ana, Cy and Dee topped up to 0.0005
+pnpm capture                               # the nine shots, into evidence/capture/
+tsx scripts/record-film.ts                 # finds the take's transactions; --write makes evidence/runs/film-NN.json
+pnpm verify:run evidence/runs/film-01.json
+```
+
+- **`film-stage.ts` is a dry run unless `--send`.** Its steps: `check`, `fund`, `joins` (Cy 60, Dee 40, Ana 200), `members` (stops unless exactly Ana, Ben, Cy and Dee are in the round), `close-47` (closes, settles and pays out round 47, which stood in the way on 30 December 2026; needs `--close-47` as well as `--send`), and on the mock chain `rehearsal`, which makes stand-ins for the cast. `joins` and `members` are run by `pnpm capture` itself between shots 3 and 4.
+- **Who is in a take.** Ana, Cy and Dee are those of staged cast 8 (`FLOAT_KEYS_DIR/cast-8/`). Ben is new for every take (`film-N/ben.key`), so that all he ever received is this payment. The names and amounts the page shows are kept in `FLOAT_KEYS_DIR/film-97.json`; no key is in that file.
+- **Somebody else in the round stops the take.** The pool is public. `joins`, `members` and the press that closes the round all check first. What was already joined stays in the round until it is taken back or the round is closed.
+- **What comes out** (`evidence/capture/`, or `out/local-mock/capture/`): `shot-1.mp4` to `shot-9.mp4` at 1920x1080 with 3 spare seconds at both ends, `shot-N.png`, `shots.json` (lengths, notes, how long each wait off camera took) and `demo-cut.mp4`, the shots in order without the spare seconds. Waits fall between shots, so nothing is cut out of one. The top right 480x300 is left free for a webcam; capture fails if the page draws anything there.
+- **Again.** Shots 2, 3, 5, 8 and 9 only read: `pnpm capture --shot 8,9` records them again. Any other shot needs a new take (`fund --send` makes the next Ben). Read the notes capture prints: if the cash-out warning offers another figure than the script says, it is recorded as the page shows it.
+- Shot 8 needs the testnet build: the mock build has no private mode.
+
