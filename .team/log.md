@@ -2663,3 +2663,146 @@ Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches
 - Licence notices added: `encrypted-types` 0.0.4 (MIT, read in its LICENCE file) and `@openzeppelin/contracts-upgradeable` 5.6.1 (MIT in its package.json; the npm package holds no licence file, so the copyright line is from the LICENSE of the same version on GitHub).
 - QA-F1-6: without a connection to the Nym mixnet the strip says how often it tried; the raw error is in a fold. Test: "without a connection the strip says so in plain words, and the raw error is in a fold" (chain 97 build, skipped on the mock).
 - judge-eye-26: nothing changed. A typed address that is not on the list already gets "no" and "Not on the list for this amount", with time and block. That is the access list's answer, not a refused attempt to decrypt.
+
+### R1: skeleton of the redesign (30 December 2026)
+
+- Every address of the route map opens (`web/src/app/App.tsx`, `app/paths.ts`), with today's parts inside. `/app` is still the page with everything on it (`pages/Entry.tsx` hands on to `AppPage.tsx`); leading on to `/received`, `/pay` or `/add` belongs to R8.
+- Old addresses: `?tx=0x…` behind any page, with `&who=1`, leads to `/tx/0x…` with `replace`; what stands before the hash stays. The receipt was a dialog and is now the page `/tx/:hash`. "Close" goes back, or to the page the old address named.
+- Theme layer `web/src/skin/`, parts `web/src/ui/`, frame `ui/Page.tsx`: whose view, menu on the left (none for an outsider), connection, reminders, the step of an action whose form is not on the page, foot. Nothing right of x = 1440. Font: Hepta Slab instead of Archivo, notices changed.
+- `scripts/test/skin.test.ts` fails on a colour, a font family or a font size outside `skin/`. Tried with planted ones: thirteen in CSS and five in TSX in the test itself, and one put into `pages/home.css` by hand.
+- Results of actions are kept in memory beside the errors (`useResult`), for each wallet; after a reload the form is empty.
+- Splits without a change of behaviour: `features/actions` into `add`, `pay`, `take-out`, `cash-out`, `unfinished` (what they share is in `forms.ts`); `features/balance` into `lead`, `received`, `position`; `features/safety` into `worked-out`, `if-fails`, `recent-rounds`; `styles.css` into one file per feature. The parts of `AppPage` that other pages need: `features/round/panels.tsx`, `features/wallets/signer-line.tsx`, `components/ChainDown.tsx`.
+- Gone from the screen: the outsider's column and its button on a phone (now `/outside`), the heading "What you see", the layout of `?capture=1` (the address still works).
+- New test ids: `viewer`, `viewer-note`, `menu`, `foot`, `how-link`, `outside-link`, `task-line`, `round-reminder`, `unfinished-reminder`. None renamed. The class `drawer-toggle` and the `dialog` are gone.
+
+Tests: 240 in 18 files before. A test that moved kept its title, unless the last column says otherwise. Changed in what they assert, because the thing is gone or has moved:
+
+- "capture mode keeps the tabs and is larger": `?capture=1` has no layout any more. Replaced by the menu on every page.
+- "1920 px: the replay and the limits stand in the middle ...": they stand in the left column now, and the corner is free.
+- "capture: nothing under the face cam ...": now without `capture`, on every route, as a visitor and as a guest.
+- "P1-2: the caption appears ...": the receipt no longer lies beside the round, so the check that it leaves the line readable is replaced by closing it and finding the line again.
+- "home: headline ...": subhead and trust line are read on `/how`; golden beat A1 still reads them on home.
+- Whatever looked at the outsider's column opens `/outside` first (`e2e/pages/outside.ts`).
+
+| Old file | Title | New file | New title |
+|---|---|---|---|
+| actions.spec.ts | own pending: your row is opened, too much is refused before sending | pay.spec.ts | same |
+| actions.spec.ts | cash out: the warning, both steps, and public dollars arrive | cash-out.spec.ts | same |
+| actions.spec.ts | reveal guard: Ben is stopped from giving his pay away | cash-out.spec.ts | same |
+| actions.spec.ts | public exit: a lone leaver needs nobody | take-out.spec.ts | same |
+| actions.spec.ts | house truth: the page says what we can work out | add.spec.ts | same |
+| actions.spec.ts | slow state: the message and the rescue time after two minutes, and a refresh resumes | round.spec.ts | same |
+| actions.spec.ts | my payments: the list and the CSV | wallet.spec.ts | same |
+| actions.spec.ts | found tx: a payment and a settlement this wallet did not send | tx.spec.ts | same |
+| actions.spec.ts | moved versus seen: only for amounts we disclosed that match the chain | round.spec.ts | same |
+| actions.spec.ts | 390 px and capture: the forms fit | entry.spec.ts | 390 px: the forms fit |
+| clarity.spec.ts | a settled round is not called closed, and paying out is offered at once, as the second thing | round.spec.ts | same |
+| clarity.spec.ts | the outsider column never says joined of someone who left, and a settlement moves the pool's total with it | outside.spec.ts | the outsider's page never says joined of someone who left, and a settlement moves the pool's total with it |
+| clarity.spec.ts | while a new balance is opened the old one is dimmed and called old | wallet.spec.ts | same |
+| clarity.spec.ts | somebody who has money never sees the first steps, also while the page loads | entry.spec.ts | same |
+| clarity.spec.ts | interest: what is waited for is said until a cent is there, then the cent is shown | wallet.spec.ts | same |
+| clarity.spec.ts | capture mode keeps the tabs and is larger | shell.spec.ts | the menu is on every page of a member, on the left, and none on an outsider's |
+| clarity.spec.ts | a round of only joins, or only exits, says that its total is public; on camera only the staged cast is listed | outside.spec.ts | same |
+| clarity.spec.ts | the limits do not promise that more members hide an amount from someone who knows the others | limits.spec.ts | same |
+| clarity.spec.ts | with nobody to finish a round with, the page says so before anything is added, and stops when the house is there | round.spec.ts | same |
+| clarity.spec.ts | keeper off: a guest joins beside the seated house, is told at once to finish, and does; the next one is told that he cannot | round.spec.ts | same |
+| clarity.spec.ts | the limits say that guest keys are shared only where guest wallets are set up | limits.spec.ts | same |
+| clarity.spec.ts | a bare refusal of the contract is said in words, not in its bytes | add.spec.ts | same |
+| clarity.spec.ts | a guest whose pool balance is empty: the form says why, and nothing is sent | pay.spec.ts | same |
+| clarity.spec.ts | a guest pays another guest and sees it as the person paid | pay.spec.ts | same |
+| clarity.spec.ts | Watch a real round lands on the netted round as a story, the result first | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-02: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-03: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-04: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-05: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-06: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | cashout-07: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | guest-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | guest-02: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | held-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-02: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-03: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-04: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-05: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-06: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | netted-07: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | plain-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | proof-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | publicexit-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | redeem-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | rescue-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-01: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-02: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-03: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-04: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-05: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-06: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | staged-07: the result first, and no code names | replay-runs.spec.ts | same |
+| clarity.spec.ts | redeem-01: what Venus saw is the figure in the receipt, and an all-public run has no amounts to disclose | replay-runs.spec.ts | same |
+| clarity.spec.ts | home says whose wallets are on it before anything is opened | home.spec.ts | same |
+| clarity.spec.ts | with nobody to finish a round with, watching a recorded one is the first thing to do | entry.spec.ts | same |
+| clarity.spec.ts | no node answers: the recorded figures stay and are called recorded, and no sentence ends twice | home.spec.ts | same |
+| clarity.spec.ts | no node answers: the replay does not say that it read the chain | replay-runs.spec.ts | same |
+| clarity.spec.ts | the home page: what moved and what Venus saw on the first screen, why there are rounds, and that it earns | home.spec.ts | same |
+| clarity.spec.ts | alone beside round at 1366 px: both cards on home and in the replay, and each opens its own transaction | home.spec.ts | same |
+| clarity.spec.ts | alone beside round at 390 px: both cards on home and in the replay, and each opens its own transaction | home.spec.ts | same |
+| clarity.spec.ts | no node answers: the two cards stand, as recorded figures | home.spec.ts | same |
+| clarity.spec.ts | on a full screen no address and no seal on /app is smaller than 18 px | entry.spec.ts | same |
+| clarity.spec.ts | the list of runs tells them apart in plain words | replay-runs.spec.ts | same |
+| clarity.spec.ts | 390 px: the button that closes the explorer card is on one line, whatever the title | tx.spec.ts | same |
+| clarity.spec.ts | 1920 px: the replay and the limits stand in the middle, and not in the recording layout | shell.spec.ts | 1920 px: the pages of reading stand in the left column, and the corner is free |
+| clarity.spec.ts | the site goes on when the first node does not answer | shell.spec.ts | same |
+| golden-path.spec.ts | A1 the same amount, paid in public and in Float | golden/a1-home.spec.ts | same |
+| golden-path.spec.ts | A2 Ana pays Ben 80 and his phone reads it | golden/a2-pay.spec.ts | same |
+| golden-path.spec.ts | A3 300 in, 80 out, and Venus sees 220 | golden/a3-round.spec.ts | same |
+| golden-path.spec.ts | A4 the settlement and Ben's leave on the explorer, and the technical details | golden/a4-tx.spec.ts | same |
+| golden-path.spec.ts | A5 Dee leaves alone: the round is held | golden/a5-held.spec.ts | same |
+| golden-path.spec.ts | A6 what an outsider sees matches the chain | golden/a6-outside.spec.ts | same |
+| golden-path.spec.ts | A7 the aged position | golden/a7-position.spec.ts | same |
+| golden-path.spec.ts | A8 Ben takes out 30, not 80, and Ana keeps her own list | golden/a8-cash-out.spec.ts | same |
+| golden-path.spec.ts | A9 if something fails, the limits, and the replay link | golden/a9-limits.spec.ts | same |
+| golden-path.spec.ts | A9 the proof links include the privacy page | golden/a9-limits.spec.ts | same |
+| shell.spec.ts | home: headline and both cards with numbers | home.spec.ts | same |
+| shell.spec.ts | home: the proof line is built from a netted run and its round on chain | home.spec.ts | same |
+| shell.spec.ts | app: two columns, outsider panel, who can read what, limits | outside.spec.ts | app and outside: the outsider's page, who can read what, limits |
+| shell.spec.ts | explorer card: a settlement is one Venus row and 3 internal moves | tx.spec.ts | same |
+| shell.spec.ts | 390 px: no horizontal scroll, the outsider view is a drawer | shell.spec.ts | 390 px: no horizontal scroll, the outsider view is a page of its own |
+| shell.spec.ts | capture: nothing under the face cam, also after scrolling | shell.spec.ts | nothing in the corner of the camera, also after scrolling, on any route: a visitor |
+| shell.spec.ts | signers: no wallet in this browser is said in plain words | entry.spec.ts | same |
+| shell.spec.ts | signers: a wallet on another network gets a way on | entry.spec.ts | same |
+| shell.spec.ts | signers: the test key and an injected wallet | entry.spec.ts | same |
+| truth.spec.ts | P0-1: money you were paid is never shown as interest | wallet.spec.ts | same |
+| truth.spec.ts | P0-1: a join from outside this browser is not interest either, unless we disclosed it | wallet.spec.ts | same |
+| truth.spec.ts | the keeper's stand-in house wallets are labelled as ours without any staging file | round.spec.ts | same |
+| truth.spec.ts | P0-2: 'all wallets are ours' only while no other wallet is on screen | shell.spec.ts | same |
+| truth.spec.ts | P0-3, P0-4, P2-5: no 'only you', no 'never decrypted', and the join note goes when the money does | round.spec.ts | same |
+| truth.spec.ts | P1-2: the caption appears on a round made in the page, from this browser's own wallets | round.spec.ts | same |
+| truth.spec.ts | P1-5: with a slow connection a round that closes is never shown twice | round.spec.ts | same |
+| truth.spec.ts | P2-1: a wallet short of gas is told so | add.spec.ts | same |
+| truth.spec.ts | P2-4: an amount or address the form refuses is explained | pay.spec.ts | same |
+| truth.spec.ts | QA2 N4: once the round is closed the house statement says so, in words a first visitor can follow | round.spec.ts | same |
+| truth.spec.ts | QA2 N9: a wallet without gas gets a whole sentence | add.spec.ts | same |
+| truth.spec.ts | P1-1: a rescued round says so and offers no button | round.spec.ts | same |
+| ux.spec.ts | ux: headline, line under it, both cards and the buttons share the first screen at 1366 x 768 | home.spec.ts | same |
+| ux.spec.ts | ux: headline, line under it, both cards and the buttons share the first screen at 390 x 844 | home.spec.ts | same |
+| ux.spec.ts | ux: home says who needs this, with sources; the app does not repeat it, and every limit is one click away | home.spec.ts | same |
+| ux.spec.ts | the figure on top is everything the wallet holds hidden, before and after it leaves the pool, and says how it earns | wallet.spec.ts | same |
+| ux.spec.ts | money from a house wallet is said to be a demo payment of ours | received.spec.ts | same |
+| ux.spec.ts | a round with one house wallet on each side says so, and that both are ours | round.spec.ts | same |
+| ux.spec.ts | the page says how often a member's own wallet will ask, and the wallet asks that often | actions.spec.ts | same |
+| ux.spec.ts | a guest wallet is not an independent member and its amount is not called hidden | add.spec.ts | same |
+| ux.spec.ts | a round with only joins, or only exits, does not call its public total sealed | round.spec.ts | same |
+| ux.spec.ts | after joining, the next step is in view and does it | round.spec.ts | same |
+| ux.spec.ts | a guest's sealed balance and next step share the first screen at 1366 x 768, and the strip covers no field | pay.spec.ts | same |
+| ux.spec.ts | a guest's sealed balance and next step share the first screen at 390 x 844, and the strip covers no field | pay.spec.ts | same |
+| ux.spec.ts | the button that stays at the top finishes the round, and a failure is said where it can be read | round.spec.ts | same |
+| ux.spec.ts | the app is about two screens long while a round that can close waits above a settled one | entry.spec.ts | same |
+| ux.spec.ts | the app is about two screens long, with and without a wallet | entry.spec.ts | same |
+
+Same file, same title: actions.spec.ts (2), confirmed.spec.ts (5), hardening.spec.ts (14), independent.spec.ts (9), member.spec.ts (1), private-network.spec.ts (15), private-send.spec.ts (7), reader.spec.ts (9), replay.spec.ts (40), shell-local.spec.ts (1), shell.spec.ts (5), states.spec.ts (5), visitor.spec.ts (2), who-can-open.spec.ts (11).
+
+New: "nothing in the corner of the camera, also after scrolling, on any route: a guest" (shell.spec.ts); "every route opens for a visitor, with the frame around it" (shell.spec.ts); "every route opens for a guest, with the frame around it" (shell.spec.ts); "every old address leads to its page, and what stands before and after the hash is kept" (shell.spec.ts); "a payment from an address: nothing is sent for it, its step is said on other pages, and its result is there again until a reload" (shell.spec.ts); "a round of your own that waits for a press is said on every other page, and the line leads to it" (shell.spec.ts).
+
+Known gaps: `docs/PRIVACY.md` and `docs/STATES.md` still speak of the outsider's column; `scripts/capture.ts` (R9) expects it on `/app`; the reading line of private mode on `/app` still names "earlier rounds" and "the rest of what can be worked out", which are shown on `/outside` now (`app/missing.ts`, R6).
