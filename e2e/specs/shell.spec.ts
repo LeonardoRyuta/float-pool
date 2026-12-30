@@ -308,7 +308,8 @@ test.describe("shell on the testnet", () => {
       await page.goto(`/#${path}`);
       await expect(page.locator(selector)).toBeVisible();
       const { left, right } = await page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; });
-      const menuEnds = await menu(page).evaluate((e) => e.getBoundingClientRect().right).catch(() => 0);
+      // An outsider's page has no menu.
+      const menuEnds = (await menu(page).count()) ? await menu(page).evaluate((e) => e.getBoundingClientRect().right) : 0;
       expect(left).toBeGreaterThanOrEqual(menuEnds);
       expect(left).toBeLessThan(300);
       expect(right).toBeLessThanOrEqual(1440);
