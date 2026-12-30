@@ -309,15 +309,16 @@ test.describe("shell on the local chain", () => {
 test.describe("shell on the testnet", () => {
   test.skip(LOCAL, "run files are chain 97");
 
-  test("1920 px: the pages of reading stand in the left column, and the corner is free", async ({ page }) => {
+  test("1920 px: the pages of reading stand beside the slim cover, and the corner is free", async ({ page }) => {
     for (const [path, selector] of [["/replay", ".replay"], ["/limits", ".limits-page"], ["/reader", ".reader-page"]] as const) {
       await page.goto(`/#${path}`);
       await expect(page.locator(selector)).toBeVisible();
       const { left, right } = await page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; });
-      // An outsider's page has no menu.
-      const menuEnds = (await menu(page).count()) ? await menu(page).evaluate((e) => e.getBoundingClientRect().right) : 0;
-      expect(left).toBeGreaterThanOrEqual(menuEnds);
-      expect(left).toBeLessThan(300);
+      // Right beside the slim cover, which an outsider's page has too.
+      const coverEnds = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().right);
+      expect(coverEnds).toBe(300);
+      expect(left).toBeGreaterThanOrEqual(coverEnds);
+      expect(left).toBeLessThanOrEqual(coverEnds + 80);
       expect(right).toBeLessThanOrEqual(1440);
       await shot(page, `left-${selector.slice(1)}`);
     }
