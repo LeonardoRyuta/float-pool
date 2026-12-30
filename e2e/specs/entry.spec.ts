@@ -29,15 +29,15 @@ test.describe("entry", () => {
     await page.goto("/#/app");
     const notice = page.getByRole("alert").filter({ hasText: "Your wallet is on another network (chain 1)" });
     await expect(notice).toBeVisible(); // it refused the switch asked for on load
-    await page.getByTestId("wallet-connect").click();
+    await page.getByTestId("switch-network").click();
     await expect(page.locator("main")).not.toContainText("already connected");
     await expect(notice).toBeVisible();
     // Accepted without moving, as some wallets do: still not silent.
     await page.evaluate(() => ((window as any).floatSwitch = "ignore"));
-    await page.getByTestId("wallet-connect").click();
+    await page.getByTestId("switch-network").click();
     await expect(notice).toBeVisible();
     await page.evaluate(() => ((window as any).floatSwitch = "accept"));
-    await page.getByTestId("wallet-connect").click();
+    await page.getByTestId("switch-network").click();
     await expect(page.getByTestId("signer-address")).toHaveText(privateKeyToAccount(key).address);
     await expect(notice).toHaveCount(0);
   });

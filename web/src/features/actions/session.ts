@@ -19,12 +19,39 @@ const errors = new Map<string, string>();
 /** What the last run of an action did, so that its page can say it again after a visit to another one. In memory, like the errors: after a reload the form is empty, and nothing is shown that this page did not see happen. */
 export type Result = { key: string; at: number; hash?: Hash; units?: string; to?: Address; round?: number };
 const results = new Map<string, Result>();
+/**
+ * What a run did, step by step, with the hash its wallet returned and the block of the receipt. Kept like the results, also
+ * after a failure. `now` on a run that is over: it was sent and no receipt came, so nobody here knows more. A step that
+ * ended in any other way without a word from the wallet or the chain is left out.
+ */
+export type TrailStep = { text: string; state: "now" | "done" | "declined" | "failed"; hash?: Hash; block?: number };
+/** `sentAt`: when the wallet returned the newest hash (this computer's clock). */
+export type Trail = { steps: TrailStep[]; sentAt?: number };
+const trails = new Map<string, Trail>();
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 const changed = () => listeners.forEach((f) => f());
 
 /** The wait for the input proof on chain 97, as measured in the browser (evidence/timings.md). The local mock is instant, so it promises nothing. */
 const ENCRYPT_USUAL = LOCAL ? undefined : PRIVATE ? "half a minute to a minute through the mixnet" : "about 15 s";
+
+const ENCRYPTING = "Encrypting on your device";
+const WAITING = "Waiting for a block";
+/** Only a browser wallet asks its owner; the others sign at once. */
+const sendingStep = (signer: Signer) => (signer.kind === "injected" ? "Confirm it in your wallet" : "Sending");
+const isSending = (text: string) => /^Sending(: confirm|$)/.test(text);
+
+/** The step before is over. Sending and waiting are not done because something else begins: the hash and the receipt say that. */
+const settled = (steps: TrailStep[], sending: string) =>
+  steps.flatMap((s): TrailStep[] => (s.state !== "now" ? [s] : s.text === sending || s.text === WAITING ? [] : [{ ...s, state: "done", text: s.text === ENCRYPTING ? "Encrypted on your device" : s.text }]));
+
+/** This transaction got into a block and was undone there. */
+export const failedInBlock = (block: number) => `This transaction is in block ${block.toLocaleString("en-US")}, marked as failed. Nothing moved in it; its fee was paid.`;
+class FailedOnChain extends Error {
+  constructor(block: number) {
+    super(failedInBlock(block));
+  }
+}
 
 /** The key network needs a moment after a transaction before it can open a new value. */
 const PATIENCE_MS = 180_000;
@@ -51,16 +78,23 @@ export type Session = {
   sending(): boolean;
 };
 
-export async function openSession(signer: Signer, d: Deployment, show: (t: Partial<Task>) => void = () => {}, result: Session["result"] = () => {}): Promise<Session> {
+export async function openSession(signer: Signer, d: Deployment, show: (t: Partial<Task>) => void = () => {}, result: Session["result"] = () => {}, trace: (change: (t: Trail) => Trail) => void = () => {}): Promise<Session> {
   const base = await zamaFor(signer.walletClient);
   const me = signer.address;
   let now: Partial<Task> = {};
-  const step = (text: string, usual?: string) => show((now = { step: text, usual }));
+  const say = (text: string, usual?: string) => show((now = { step: text, usual }));
+  const send = sendingStep(signer);
+  const begin = (text: string) =>
+    trace((t) => (t.steps.some((s) => s.state === "now" && s.text === text) ? t : { ...t, steps: [...settled(t.steps, send), { text, state: "now" }] }));
+  const step = (text: string, usual?: string) => {
+    say(text, usual);
+    begin(isSending(text) ? send : text);
+  };
   let patience = PATIENCE_MS;
   const zama: ZamaClient = {
     ...base,
     async encrypt64(value, contract, user) {
-      step("Encrypting on your device", ENCRYPT_USUAL);
+      step(ENCRYPTING, ENCRYPT_USUAL);
       const sealed = await base.encrypt64(value, contract, user);
       step(signer.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending");
       return sealed;
@@ -68,7 +102,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     async userDecrypt(handle, contract) {
       const before = now;
       const started = Date.now();
-      step("Reading your own amount");
+      say("Reading your own amount"); // part of the step it interrupts, so it is not one of its own
       try {
         for (;;)
           try {
@@ -76,11 +110,11 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
           } catch (error) {
             // A balance written seconds ago may not be ready there yet. The signature is kept, so asking again needs no other.
             if (final(error) || Date.now() - started > patience) throw error;
-            step("Reading your own amount: Zama's network is not ready with it yet, asking again");
+            say("Reading your own amount: Zama's network is not ready with it yet, asking again");
             await new Promise((done) => setTimeout(done, 4_000));
           }
       } finally {
-        if (before.step) step(before.step, before.usual);
+        if (before.step) say(before.step, before.usual);
       }
     },
     async publicDecrypt(handles) {
@@ -98,11 +132,25 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
   let onSent: ((hash: Hash) => void) | undefined;
   const writeContract = (async (call: Parameters<Signer["walletClient"]["writeContract"]>[0]) => {
     sending = true;
+    begin(send);
     const hash = await signer.walletClient.writeContract(call);
     onSent?.(hash);
+    trace((t) => ({ sentAt: Date.now(), steps: [...settled(t.steps, send), { text: "Sent", state: "done", hash }, { text: WAITING, state: "now", hash }] }));
     return hash;
   }) as Signer["walletClient"]["writeContract"];
-  const context = { pc, wc: { ...signer.walletClient, writeContract }, zama, d };
+  // The action waits for this receipt anyway: no question more than before.
+  const waitForTransactionReceipt = (async (args: Parameters<typeof pc.waitForTransactionReceipt>[0]) => {
+    const before = now;
+    if (before.step && isSending(before.step)) say(WAITING);
+    const receipt = await pc.waitForTransactionReceipt(args);
+    const block = Number(receipt.blockNumber);
+    const failed = receipt.status !== "success";
+    trace((t) => ({ ...t, steps: t.steps.map((s) => (s.state === "now" && s.hash === args.hash ? { text: "In a block", state: failed ? "failed" : "done", block, ...(failed && { hash: args.hash }) } : s)) }));
+    if (failed) throw new FailedOnChain(block);
+    if (now.step === WAITING) say(before.step!, before.usual);
+    return receipt;
+  }) as typeof pc.waitForTransactionReceipt;
+  const context = { pc: { ...pc, waitForTransactionReceipt }, wc: { ...signer.walletClient, writeContract }, zama, d };
   return {
     d, me, zama, step, result,
     patience: (ms) => (patience = ms),
@@ -153,6 +201,7 @@ export function explain(error: unknown, sending = false): string {
   const after = sending
     ? "The last step may have gone through all the same. Check your balance and the list of transactions before you try again."
     : "Nothing was sent and your money has not moved. Try again in a moment.";
+  if (error instanceof FailedOnChain) return error.message;
   if (isClockFast(error)) return `${CLOCK} ${sending ? "A step before it may have gone through: check the list of transactions." : "Nothing was sent."}`;
   if (isOffline(error)) return `This page lost its connection to ${CHAIN_NAME}. ${after}`;
   if (caused(error, (e) => e instanceof WaitForTransactionReceiptTimeoutError)) return `No confirmation of the last step came from ${CHAIN_NAME}. ${after}`;
@@ -189,6 +238,13 @@ export function useRun() {
       const errorKey = `${signer.address}:${key}`;
       errors.delete(errorKey);
       results.delete(errorKey);
+      const trace = (change: (t: Trail) => Trail) => {
+        trails.set(errorKey, change(trails.get(errorKey) ?? { steps: [] }));
+        changed();
+      };
+      /** `now`, once the run is over. */
+      const close = (end: (s: TrailStep) => TrailStep[]) => trace((t) => ({ ...t, steps: t.steps.flatMap((s) => (s.state === "now" ? end(s) : [s])) }));
+      trails.set(errorKey, { steps: [{ text: isSending(first) ? sendingStep(signer) : first, state: "now" }] });
       task = { key, step: first };
       holdRegularReads(true);
       changed();
@@ -199,14 +255,17 @@ export function useRun() {
       let session: Session | undefined;
       let result: Result | undefined;
       try {
-        session = await openSession(signer, d, show, (r) => (result = { ...r, key, at: Date.now() }));
+        session = await openSession(signer, d, show, (r) => (result = { ...r, key, at: Date.now() }), trace);
+        session.step(first);
         await work(session);
+        close((s) => (s.hash ? [s] : settled([s], sendingStep(signer))));
         // "Sent" must not stand beside the old total without a word: with the new handles read, the balance says it is updating.
         await Promise.race([queries.invalidateQueries({ queryKey: ["handles"] }), new Promise((done) => setTimeout(done, 3_000))]);
         return true;
       } catch (error) {
         console.warn(`${key} failed`, error);
         errors.set(errorKey, explain(error, session?.sending()));
+        close((s) => (s.hash ? [s] : isDeclined(error) ? [{ ...s, state: "declined" }] : []));
         return false;
       } finally {
         if (result) results.set(errorKey, result);
@@ -229,6 +288,11 @@ export function useTaskError(key: string): string | undefined {
 export function useResult(key: string): Result | undefined {
   const { signer } = useSigner();
   return useSyncExternalStore(subscribe, () => results.get(`${signer?.address}:${key}`));
+}
+
+export function useTrail(key: string): Trail | undefined {
+  const { signer } = useSigner();
+  return useSyncExternalStore(subscribe, () => trails.get(`${signer?.address}:${key}`));
 }
 
 /** The actions whose step has a place on the page now (parts.tsx, Progress), by how many places. */

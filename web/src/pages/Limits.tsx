@@ -8,7 +8,7 @@ import "./limits.css";
 
 export function LimitsPage() {
   return (
-    <Page>
+    <Page cover="slim">
     <div className="limits-page">
       <h1>Limits, and what happens when something fails</h1>
       {onRescueDemo() && <p>These are the rescue demo pool's figures.</p>}

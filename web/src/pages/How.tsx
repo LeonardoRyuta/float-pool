@@ -13,7 +13,7 @@ import "./home.css";
 
 export function HowPage() {
   return (
-    <Page title="How this works">
+    <Page cover="slim" title="How this works">
       <div className="home">
         <p className="subhead" data-testid="subhead">{SUBHEAD}</p>
         <p><Link to={paths.outside}>What an outsider sees</Link></p>

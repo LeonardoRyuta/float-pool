@@ -16,8 +16,13 @@
   --warn-paper: #fbeed5;
   --wrong: #a3142b;
 
+  --cover: #111;                /* the left side of every page */
+  --cover-ink: #fff;
+  --cover-line: #8a8a8a;        /* rosette; never text */
+
   --font-display: "Hepta Slab", Rockwell, Georgia, serif;
   --font-text: "Hepta Slab", Rockwell, Georgia, serif;
+  --font-mono: "Courier New", Courier, monospace; /* what comes from the chain: address, hash, handle, block */
   --weight-display: 700;
 
   /* The second value is a share of the window: at 1920 px it gives the third, which a recording needs. */

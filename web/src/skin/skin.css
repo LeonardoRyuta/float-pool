@@ -15,27 +15,57 @@ small { font-size: var(--size-foot); }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
-/* The frame. At most 1,440 px from the left edge, menu included: the corner of a 1920 px screen stays empty on every page. */
-.frame { max-width: 1440px; min-height: 100vh; display: grid; grid-template-columns: clamp(150px, 11.5vw, 220px) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 0 var(--space-6); padding: 0 var(--space-6) 0 var(--space-10); }
-.topbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--ink); }
-.viewer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
-.viewer-name { font: var(--weight-display) var(--size-row)/1.2 var(--font-display); color: inherit; text-decoration: none; }
-.viewer-note, .frame-notes { font-size: var(--size-foot); color: var(--ink-soft); }
-.wordmark { display: inline-flex; align-items: baseline; gap: var(--space-2); font: 800 var(--size-lead)/1.2 var(--font-display); color: inherit; text-decoration: none; }
+/* The frame: the cover on the left, the page beside it. DOM order: .topbar, .menu, .cover-foot, .frame-main, .frame-foot. */
+.frame { --cover-width: clamp(250px, 24.48vw, 470px); --cover-pad: clamp(20px, 3.3334vw, 64px); --cover-gap: clamp(28px, 4.1667vw, 80px); min-height: 100vh; display: grid; grid-template-columns: var(--cover-width) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: var(--cover-gap); padding-right: var(--space-6); }
+.frame::before { content: ""; grid-column: 1; grid-row: 1 / -1; background: var(--cover); }
+.topbar, .menu, .cover-foot { grid-column: 1; position: relative; padding: 0 var(--space-6) 0 var(--cover-pad); color: var(--cover-ink); }
+.topbar a, .topbar button.quiet, .menu a, .cover-foot a { color: inherit; }
+.frame :is(.topbar, .menu, .cover-foot) :focus-visible { outline-color: currentColor; }
+
+.topbar { grid-row: 1; padding-top: clamp(20px, 2.5vw, 48px); }
+.wordmark { display: inline-flex; align-items: baseline; gap: var(--space-2); width: fit-content; font: 800 var(--size-lead)/1.2 var(--font-display); text-decoration: none; }
 .wordmark svg { width: 1.3em; height: auto; align-self: center; }
-.menu { padding: var(--space-5) 0; font-size: var(--size-foot); }
-.menu ul { display: grid; gap: var(--space-2); position: sticky; top: var(--space-5); }
-.menu a { color: inherit; text-decoration: none; }
+.viewer { display: block; margin-top: clamp(16px, 2.5vw, 48px); }
+.viewer-name { display: block; font: var(--weight-display) clamp(34px, 3.75vw, 72px)/1.05 var(--font-display); letter-spacing: -.03em; text-decoration: none; }
+:is([data-viewer="guest"], [data-viewer="outsider"], [data-viewer="elsewhere"]) .viewer-name { font-size: clamp(30px, 3vw, 57px); }
+.viewer-note { display: block; margin-top: var(--space-1); font-size: var(--size-foot); }
+.account { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); margin-top: var(--space-2); font-size: var(--size-foot); }
+.topbar button.quiet { font-size: inherit; padding: 0; }
+
+.menu { grid-row: 2; padding-top: clamp(18px, 2.5vw, 48px); }
+.menu ul { display: grid; gap: var(--space-2); justify-items: start; }
+.menu a { text-decoration: none; white-space: nowrap; }
 .menu a:hover { text-decoration: underline; }
-.menu a[aria-current="page"] { font-weight: 800; text-decoration: underline; text-decoration-thickness: var(--rule); }
-.frame-main { min-width: 0; grid-column: 2; }
-.frame-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--line); font-size: var(--size-foot); color: var(--ink-soft); }
+.menu a[aria-current="page"] { font-weight: 800; text-decoration: underline; text-decoration-thickness: calc(2 * var(--rule)); }
+
+/* Stays at the foot of the window while a long page scrolls. */
+.cover-foot { grid-row: 3 / -1; align-self: end; position: sticky; bottom: 0; padding-bottom: clamp(16px, 1.7709vw, 34px); font-size: var(--size-foot); }
+.network-line code { display: block; }
+.rosette { display: block; width: clamp(90px, 10.42vw, 200px); height: auto; margin: var(--space-6) auto; color: var(--cover-line); }
+.rosette path { fill: none; stroke: currentColor; stroke-width: 2.6; }
+.rosette-small { display: inline-block; width: 1.5em; margin: 0 .45em 0 0; vertical-align: -.42em; color: var(--accent); }
+.rosette-small path { stroke-width: 14; }
+@media (max-height: 800px) and (min-width: 901px) { .cover-foot .rosette { display: none; } }
+
+.frame-main { grid-column: 2; grid-row: 1 / 4; min-width: 0; max-width: 1240px; padding-top: var(--space-3); }
+.frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-3) 0; border-top: 1px solid var(--line); font-size: var(--size-foot); color: var(--ink-soft); }
+.frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-6); }
 .frame-line { font-size: var(--size-foot); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
-/* An outsider has no menu, another paper and a double rule: not told apart by colour alone. */
-.frame-outsider { background: var(--outside-paper); color: var(--outside-ink); grid-template-columns: minmax(0, 1fr); }
-.frame-outsider .frame-main { grid-column: 1; }
-.frame-outsider .topbar { border-bottom: calc(3 * var(--rule)) double var(--outside-ink); }
+code, .handle { font-family: var(--font-mono); }
+
+/* Nobody's cover: dashed and empty, so that it is not told by colour alone. */
+.frame-outsider { background: var(--outside-paper); color: var(--outside-ink); }
 html:has(.frame-outsider) { background: var(--outside-paper); }
+:is(.frame-outsider, [data-viewer="elsewhere"])::before { background: none; border: 3px dashed var(--accent); border-left: 0; }
+:is(.frame-outsider, [data-viewer="elsewhere"]) :is(.topbar, .menu, .cover-foot) { color: var(--outside-ink); }
+/* The front: Home. */
+.frame-front::before { background: var(--cover); border: 0; }
+.frame-front :is(.topbar, .menu, .cover-foot) { color: var(--cover-ink); }
+.frame-front .wordmark { font-size: var(--size-sentence); }
+/* Reading pages: a slim cover. */
+.frame-slim { --cover-width: clamp(210px, 15.625vw, 300px); --cover-pad: clamp(18px, 1.875vw, 36px); }
+.frame-slim :is(.topbar, .menu, .cover-foot) { padding-right: var(--space-3); }
+.frame-slim .viewer-name { font-size: clamp(30px, 2.4vw, 46px); }
 
 .button, button { font: 650 var(--size-body)/1.2 var(--font-text); cursor: pointer; border-radius: var(--radius); }
 .button { display: inline-block; padding: .7em 1.2em; background: var(--accent); color: var(--on-accent); border: var(--rule) solid var(--accent); text-decoration: none; text-align: center; }
@@ -51,11 +81,24 @@ button:disabled { opacity: .5; cursor: default; }
 .amount-input input { font-size: var(--size-lead); }
 
 @media (max-width: 900px) {
-  .frame { display: block; padding: 0 var(--space-4); }
-  .topbar { padding: var(--space-2) 0; }
-  .viewer-name { font-size: var(--size-lead); }
-  .menu { padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
-  .menu ul { position: static; display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
-  .menu .wordmark { font-size: inherit; }
-  .menu .wordmark svg { display: none; }
+  .frame { --cover-pad: var(--space-4); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; padding: 0; }
+  .frame::before { grid-row: 1 / 4; }
+  .frame > * { grid-column: 1; }
+  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 var(--space-3); padding: var(--space-2) var(--space-4) 0; }
+  .frame .wordmark { font-size: var(--size-lead); }
+  .viewer { margin: 0; text-align: right; }
+  .frame .viewer .viewer-name { font-size: 24px; }
+  .frame[data-viewer="guest"] .viewer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--space-2); }
+  .viewer-note { margin: 0; line-height: 1.2; }
+  .account { grid-column: 1 / -1; margin: 0; }
+  .cover-foot { grid-row: 2; position: static; padding: 0 var(--space-4); }
+  .cover-foot .rosette, .network-said { display: none; }
+  .network-line code { display: inline; white-space: nowrap; }
+  .menu { grid-row: 3; padding: 0 var(--space-4) var(--space-1); }
+  .menu ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+  :is(.frame-outsider, [data-viewer="elsewhere"]) .cover-foot { padding-bottom: var(--space-2); }
+  .frame-main { grid-row: 4; padding: 0 var(--space-4); }
+  .frame-foot { grid-row: 5; padding: var(--space-3) var(--space-4); }
+  /* The pool's address is enough on a phone; the others are on a wide screen. */
+  .contracts > :nth-child(n + 2) { display: none; }
 }

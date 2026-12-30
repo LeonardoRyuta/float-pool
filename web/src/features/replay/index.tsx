@@ -131,7 +131,7 @@ export function ReplayPage() {
   const real = all.filter((r) => !r.fixture);
   const chosen = name ? all.find((r) => r.run.name === name) : (real.filter((r) => r.run.name.startsWith("netted")).sort((a, b) => byLead(a.run, b.run))[0] ?? real[0] ?? all[0]);
   return (
-    <Page>
+    <Page cover="slim">
     <div className="replay">
       {chosen?.fixture && (
         <p className="fixture-banner" role="note" data-testid="replay-fixture-label">

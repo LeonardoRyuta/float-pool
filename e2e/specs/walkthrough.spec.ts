@@ -196,7 +196,7 @@ test.describe("walkthrough", () => {
     await gas(privateKeyToAccount(key).address);
     await installInjectedWallet(page, key, "0x1");
     await page.goto("/#/app");
-    await shot(page, EDGE, "wrong-network", "Comes with a wallet set to another chain and declines to switch", [page.locator(".you > [role=alert]")]);
+    await shot(page, EDGE, "wrong-network", "Comes with a wallet set to another chain and declines to switch", [page.getByTestId("elsewhere")]);
   });
 
   test("the RPC is down", async ({ page }) => {

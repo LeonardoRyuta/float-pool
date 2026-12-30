@@ -38,6 +38,7 @@ test.describe("confirmed amounts", () => {
     await page.getByTestId("pay").click();
     await expect(page.getByTestId("action-error")).toContainText("Nothing moved. The transaction went through, but this wallet no longer held that much");
     await expect(page.getByTestId("sent-amount")).toHaveCount(0);
+    await expect(page.getByTestId("tx-line")).toContainText(/Transaction 0x\w{4}…\w{4} block [\d,]+/);
     await expect(page.locator("main")).not.toContainText(/Sent 80|Paid 80|80\.00 U to/);
     await openHistory(page);
     await expect(page.getByTestId("activity-row").first()).toContainText("Payment that moved nothing");

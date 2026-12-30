@@ -2819,3 +2819,22 @@ Runs for R1: CI skips 111 tests on the mock chain. Of those, 107 ran on BSC test
 ## R9 QA fixes
 
 R9-1, R9-2, R9-3, R9-4 fixed on rd9; R9-5 left for the R10 rehearsal. Mock chain only, nothing sent on 97 or 56.
+
+## R1b: cover and on-chain parts
+
+Built: the cover on the left of every page (name, address, Disconnect, menu, rosette, network, last block read; full, front and slim; dashed for an outsider, on the entry page and for a wallet elsewhere), the contracts in the foot, the viewer `elsewhere` with one button that asks for the switch, `useLastBlock`, `useTxBlock`, `usePendingHandles`, `useTrail`, and the parts `Steps`, `Handle`, `TxLine`, `Money unit`, `Row aside`. The step list stands next to the button of every action; for the finishing of a round only its current step, because that button is in the strip that stays at the top.
+
+- `/selftest?round=N` shows the pending handles of a round and asks for the last block on request. No page uses those two yet; the tests need a place that does.
+- A failed transaction, a receipt that is late, and a node that is silent are made in the tests by changing the node's answer on its way to the page: the mock node gives out no hash for a transaction that fails. The page's code is the same for both.
+- Requests about a payment (receipt 2, transaction 1, estimate 1, sent 1) were counted on ecf33c7 first, in the same way; the test holds the new build to these numbers. The cover adds one question of its own to every page, `eth_blockNumber` on the timer of the regular reads. It is not part of a payment and that test does not count it.
+- Files of other packages, small edits: `cover` on ten pages; `signer-line.tsx` lost its "Disconnect" (the cover has it, twice was ambiguous); on Home the testnet line moved up under the two cards, because the page got narrower and it had left the first screen, and the second card got a little wider, because the seal reached into the corner of the camera.
+- Tests: the menu no longer has the name of the product in it (it is on the cover); the entry page says "No wallet" and has no note; Home has no name on it for a visitor. The corner test is unchanged.
+- On BSC testnet, by name, read only: `private-network`, `chain-parts`, `home` and `shell`. One test of `shell` failed first: it wanted the reading pages to begin left of x = 300, where the slim cover stands now. It measures against the cover's edge instead (300 px, page at most 80 px beside it) and has "beside the slim cover" in its name.
+
+### R1b after QA
+
+- A receipt that comes after the page stopped waiting carries its status: a failed one is called failed, in the words of one that came in time. `useTxBlock` returns `{ block, failed }` now, not a number.
+- Wallet on another network: one sentence and one button in the frame, on `/round` and `/reader` too. The wallet chooser does not stand below it; "Disconnect" leads back to it. A refused switch is said. The sentence names the button that is there ("press Switch to BSC testnet").
+- The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
+- The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
+- Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.

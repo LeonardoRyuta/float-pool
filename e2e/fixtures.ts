@@ -22,10 +22,11 @@ export async function useTestKey(page: Page, key: Hex) {
  * `window.ethereum` for one account. Signing happens here in Node; the page only sees the provider.
  * `elsewhere`: the wallet starts on that chain and refuses to switch, until the test sets window.floatSwitch to "ignore"
  * (say yes, stay there) or "accept".
- * Returns what the wallet has been asked for so far; with `declines` set it refuses every signature.
+ * Returns what the wallet has been asked for so far; with `declines` set it refuses every signature, with `refuses` every
+ * transaction, with `refusesAfter` those after that many.
  */
 export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: Hex) {
-  const asked = { transactions: 0, signatures: 0, declines: false };
+  const asked = { transactions: 0, signatures: 0, declines: false, refuses: false, refusesAfter: Infinity };
   const account = privateKeyToAccount(key);
   const wc = createWalletClient({ account, chain, transport: http(RPC) });
   await page.exposeFunction("floatWalletRpc", async (method: string, params: any[] = []) => {
@@ -45,6 +46,7 @@ export async function installInjectedWallet(page: Page, key: Hex, elsewhere?: He
         if (asked.declines) return "declined";
         return account.signTypedData(typeof params[1] === "string" ? JSON.parse(params[1]) : params[1]);
       case "eth_sendTransaction": {
+        if (asked.refuses || asked.transactions >= asked.refusesAfter) return "declined";
         asked.transactions++;
         const { to, data, value, gas } = params[0];
         return wc.sendTransaction({ to, data, value: value ? BigInt(value) : undefined, gas: gas ? BigInt(gas) : undefined });

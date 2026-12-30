@@ -174,9 +174,15 @@ test.describe("shell", () => {
         await expect(page.locator("main"), path).toHaveCount(1);
         await expect(page.locator("main"), path).toContainText(/\w/);
         const outside = path === "/outside" || path.startsWith("/tx/");
-        await expect(viewer(page), path).toHaveText(outside ? "Outsider" : name);
-        if (!outside || who === "a visitor") await expect(page.getByTestId("viewer-note"), path).toHaveText(note);
+        // The front of the book has no name on it until there is a wallet; the entry page is not yet anybody's.
+        const front = path === "/" && who === "a visitor";
+        const entry = path === "/app" && who === "a visitor";
+        if (front) await expect(viewer(page), path).toHaveCount(0);
+        else await expect(viewer(page), path).toHaveText(outside ? "Outsider" : entry ? "No wallet" : name);
+        if (!front && !entry && (!outside || who === "a visitor")) await expect(page.getByTestId("viewer-note"), path).toHaveText(note);
         else await expect(page.getByTestId("viewer-note"), path).toHaveCount(0);
+        await expect(page.locator(".topbar").getByRole("link", { name: "Float" }), path).toHaveAttribute("href", "#/");
+        await expect(page.getByTestId("network-line"), path).toContainText(LOCAL ? "Local mock chain, chain 31337" : "BSC testnet, chain 97");
         await expect(menu(page), path).toHaveCount(!outside && who === "a guest" ? 1 : 0);
         await expect(foot(page), path).toContainText(LOCAL ? "Local mock chain: nothing here is encrypted for real." : "BSC testnet, test dollars, unaudited.");
         await expect(foot(page).getByRole("link", { name: "How this works" }), path).toHaveAttribute("href", "#/how");
@@ -256,11 +262,11 @@ test.describe("shell on the local chain", () => {
       if (outsiders.includes(route)) {
         await expect(menu(page), route).toHaveCount(0);
         await expect(viewer(page)).toHaveText("Outsider");
-        await expect(page.getByRole("link", { name: "Try it" }).first()).toBeVisible();
+        await expect(page.locator(".topbar").getByRole("link", { name: "Connect wallet" })).toHaveAttribute("href", "#/app");
         continue;
       }
       await expect(viewer(page), route).toHaveText("You");
-      await expect(menu(page).getByRole("link")).toHaveText(["Float", "Pay", "Round", "Cash out", "Private network"]);
+      await expect(menu(page).getByRole("link")).toHaveText(["Pay", "Round", "Cash out", "Private network"]);
       const { x, width } = (await menu(page).boundingBox())!;
       expect(x + width, route).toBeLessThan(480);
     }
@@ -323,15 +329,16 @@ test.describe("shell on the local chain", () => {
 test.describe("shell on the testnet", () => {
   test.skip(LOCAL, "run files are chain 97");
 
-  test("1920 px: the pages of reading stand in the left column, and the corner is free", async ({ page }) => {
+  test("1920 px: the pages of reading stand beside the slim cover, and the corner is free", async ({ page }) => {
     for (const [path, selector] of [["/replay", ".replay"], ["/limits", ".limits-page"], ["/reader", ".reader-page"]] as const) {
       await page.goto(`/#${path}`);
       await expect(page.locator(selector)).toBeVisible();
       const { left, right } = await page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; });
-      // An outsider's page has no menu.
-      const menuEnds = (await menu(page).count()) ? await menu(page).evaluate((e) => e.getBoundingClientRect().right) : 0;
-      expect(left).toBeGreaterThanOrEqual(menuEnds);
-      expect(left).toBeLessThan(300);
+      // Right beside the slim cover, which an outsider's page has too.
+      const coverEnds = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().right);
+      expect(coverEnds).toBe(300);
+      expect(left).toBeGreaterThanOrEqual(coverEnds);
+      expect(left).toBeLessThanOrEqual(coverEnds + 80);
       expect(right).toBeLessThanOrEqual(1440);
       await shot(page, `left-${selector.slice(1)}`);
     }

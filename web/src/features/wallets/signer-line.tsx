@@ -10,14 +10,13 @@ const KIND = { injected: "your wallet", guest: "shared guest wallet, not private
 
 /** The wallet in use, or the ways to choose one. */
 export function SignerLine() {
-  const { signer, disconnect, error } = useSigner();
+  const { signer, error } = useSigner();
   const facts = usePublicFacts(shownDeployment(), signer?.address).data;
   return (
     <>
       {signer ? (
         <p className="signer">
           <span data-testid="signer-address">{signer.address}</span> <span className="tag">{KIND[signer.kind]}</span>{" "}
-          <button className="quiet" onClick={disconnect}>Disconnect</button>
           {facts && (
             <span className="public-dollars">
               Public dollars (visible to everyone): <b data-testid="bal-public-dollars">{formatDollars(facts.publicDollars)}</b>

@@ -11,8 +11,22 @@
 .ui-rows .ui-note, .ui-field small { font-size: var(--size-foot); color: var(--ink-soft); font-weight: 400; }
 .ui-field-big input { font-size: var(--size-row); }
 .ui-field .ui-error { color: var(--wrong); font-weight: 600; }
-.ui-steps { display: grid; gap: var(--space-2); }
-.ui-steps .ui-reported { color: var(--ink-soft); }
+.ui-steps > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
+.ui-steps > li[aria-current="step"] { font-weight: 700; }
+.ui-steps small { font-weight: 400; }
+.ui-steps > :is(.ui-reported, .ui-next) { color: var(--ink-soft); }
+.ui-steps > :is(.ui-declined, .ui-failed) { color: var(--wrong); font-weight: 700; }
+.ui-steps code, .tx-line code, .handle { white-space: nowrap; }
+.ui-unit { font-size: var(--size-body); font-weight: 600; margin-left: .35em; }
+.ui-rows .ui-aside { margin-left: auto; }
+.handle { color: var(--ink-soft); }
+.tx-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-5); }
+.progress { display: grid; gap: var(--space-2); width: 100%; }
+.elsewhere { display: grid; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--line); }
+/* On a wide screen a page ends at x = 1,440, so that the corner stays empty. A row, a form or a list of steps that begins
+   below y = 300 may go on, with .ui-wide. */
+.frame-main > *, .frame-main > main > *, .frame-foot { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
+.frame-main > main, .frame-main > main > .ui-wide { max-width: none; }
 .ui-answer-large { font: 800 var(--size-figure)/1.1 var(--font-display); }
 .ui-answer-soft { color: var(--ink-soft); }
 .ui-warn { color: var(--warn); font-weight: 600; }

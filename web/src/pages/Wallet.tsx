@@ -14,7 +14,7 @@ export function WalletPage() {
   const { signer } = useSigner();
   const { labels } = useCast();
   return (
-    <Page title={(signer && labels[signer.address]?.label) ?? "Wallet"}>
+    <Page cover="slim" title={(signer && labels[signer.address]?.label) ?? "Wallet"}>
       <WithWallet>
         <SignerLine />
         <BalanceCard />
