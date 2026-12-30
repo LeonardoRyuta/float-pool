@@ -313,7 +313,9 @@ test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000
 
 const ROUNDS = Number(process.env.KEEPER_ROUNDS || 3);
 
-test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuelled; empty, it exits 2`, { timeout: 120_000 + ROUNDS * 90_000 }, async (t) => {
+test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuelled; empty, it exits 2`, async (t) => {
+  // No clock over the whole: starting a program takes from two seconds to two minutes, by the disk. Each wait and each run has its own.
+  const RUN = 180_000;
   const { d, pc, rpc, act, run, keys, env } = await mockChain(t);
   const [house1, house2, keeper, deployer] = [dev(8), dev(9), dev(7), dev(6)];
   const HOUSE = [house1, house2];
@@ -335,13 +337,14 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
   const lines = () => text.split("\n").filter((l) => l.startsWith("{") && l.endsWith("}")).map((l) => JSON.parse(l) as Line);
   const pool = <T>(functionName: string, args: readonly unknown[] = []) => pc.readContract({ address: d.pool, abi: abis.pool, functionName, args } as never) as Promise<T>;
   const kind = async (round: number, a: Address) => (await pool<readonly [number, bigint, bigint]>("memberInfo", [BigInt(round), a]))[0];
-  const until = async (what: string, done: () => Promise<boolean>) => {
+  const until = async (what: string, done: () => Promise<boolean>, within = 80_000) => {
     for (const started = Date.now(); !(await done()); await new Promise((r) => setTimeout(r, 300))) {
       assert.equal(child.exitCode, null, `the keeper stopped while waiting for: ${what}\n${text.slice(-3000)}`);
-      assert.ok(Date.now() - started < 80_000, `${what}: not within 80 s\n${text.slice(-3000)}`);
+      assert.ok(Date.now() - started < within, `${what}: not within ${within / 1000} s\n${text.slice(-3000)}`);
     }
   };
 
+  await until("the keeper is at work", async () => text.includes('"event":"pass start"'), RUN);
   const houseActs = await Promise.all(HOUSE.map(act));
   const secondTimer = privateKeyToAccount(generatePrivateKey());
   const received = async (a: Address) => Number(await pc.readContract({ address: d.shares, abi: abis.wrapper, functionName: "receivedCount", args: [a] }));
@@ -405,17 +408,17 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
   assert.equal(status().state, "ok");
   await set(deployer.address, 0n);
   await set(keeper.address, 0n);
-  const drained = await run(["keeper/index.ts", "--once", "--house"]);
+  const drained = await run(["keeper/index.ts", "--once", "--house"], {}, RUN);
   assert.equal(drained.code, 2, drained.text);
   assert.match(drained.text, /KEEPER STOPPED on chain 31337: Out of gas: keeper cannot pay for one more round/);
   assert.equal(status().state, "stopped");
-  const health = await run(["scripts/health.ts", "deployer"]);
+  const health = await run(["scripts/health.ts", "deployer"], {}, RUN);
   assert.equal(health.code, 1, health.text);
   assert.match(health.text, /keeper on this machine: stopped/);
 
   // Money in the funding wallet, but the day's cap is used up: the same.
   await set(deployer.address, parseEther("50"));
-  const capped = await run(["keeper/index.ts", "--loop", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001" });
+  const capped = await run(["keeper/index.ts", "--loop", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001" }, RUN);
   assert.equal(capped.code, 2, capped.text);
   assert.match(capped.text, /daily top-up cap of 0\.000001 test BNB is used up/);
 
@@ -427,7 +430,7 @@ test(`keeper: ${ROUNDS} rounds with one visitor each are netted, paid and refuel
   await filler.getTestDollars();
   await filler.addToPool(10_000_000n);
   assert.equal((await readRound(pc, d, waiting)).members.length, 3);
-  const houseless = await run(["keeper/index.ts", "--once", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001", ROUND_MIN_SECONDS: "1" });
+  const houseless = await run(["keeper/index.ts", "--once", "--house"], { KEEPER_TOPUP_DAILY_CAP: "0.000001", ROUND_MIN_SECONDS: "1" }, RUN);
   assert.equal(houseless.code, 0, houseless.text);
   assert.match(houseless.text, /OUT OF GAS.*house1 cannot pay.*Rounds are still closed, settled and paid out/);
   assert.equal((await readRound(pc, d, waiting)).state, "settled");
