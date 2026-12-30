@@ -8,12 +8,11 @@ import { useSigner } from "../app/signer";
 import { useRoundStatus } from "../features/round/facts";
 import { useReadAfterSettlement } from "../features/round/panels";
 import type { Status } from "../features/round/status";
-import { WorkedOut } from "../features/safety/worked-out";
+import { OutsideWho, WorkedOut } from "../features/safety/worked-out";
+import { Money, Sealed } from "../ui";
 import { DecryptTable } from "./DecryptTable";
 import { Fold } from "./Fold";
 import { Reading } from "./Reading";
-import { SealedAmount } from "./SealedAmount";
-import { Who } from "./Who";
 import "./outsider.css";
 
 function Wallet({ d, round, member, you }: { d: Deployment; round: number; member: Address; you: boolean }) {
@@ -21,7 +20,7 @@ function Wallet({ d, round, member, you }: { d: Deployment; round: number; membe
   const facts = usePublicFacts(d, member).data;
   return (
     <li>
-      <Who address={member} you={you} />
+      <OutsideWho address={member} you={you} />
       <span>
         {/* Which side is not known until it is read: say no more than that until then. */}
         {!did ? "in" : did.joined && did.left ? "joined and left" : did.left ? "left" : "joined"} round {round}
@@ -55,7 +54,7 @@ function Public({ d, pool }: { d: Deployment; pool: PoolView }) {
   const mine = busy && !has(busy) ? rounds.find(has) : undefined;
   return (
     <>
-      <p className="figure">{formatDollars(pool.poolValueDollarUnits)} U</p>
+      <p className="figure"><Money units={pool.poolValueDollarUnits} size="total" public unit /></p>
       <p>in Venus for the whole pool.</p>
       {busy && (
         <ul className="outside-wallets">
@@ -97,17 +96,22 @@ export function OutsiderPanel() {
       <section data-testid="outsider-hidden">
         <h3>Hidden</h3>
         <ul className="hidden-list">
-          <li><span>Each member's amount, unless they leave alone or cash out</span><SealedAmount /></li>
-          <li><span>The join total and exit total of a round that has both. With only one, the net is that total</span><SealedAmount /></li>
-          <li><span>Every payment amount</span><SealedAmount /></li>
+          <li><span>Each member's amount, unless they leave alone or cash out</span><Sealed size="row" /></li>
+          <li><span>The join total and exit total of a round that has both. With only one, the net is that total</span><Sealed size="row" /></li>
+          <li><span>Every payment amount</span><Sealed size="row" /></li>
         </ul>
         {guests.length > 0 && <p data-testid="guests-not-hidden">Not for guest wallets: their keys are published, so anyone can open their amounts.</p>}
       </section>
-      <section data-testid="outsider-worked-out">
-        <h3>What can be worked out</h3>
-        <WorkedOut />
+      <section className="outside-more">
+        {/* Open or not, it is read and worked out, as before. */}
+        <div data-testid="outsider-worked-out">
+          <details className="fold" data-testid="worked-out-fold">
+            <summary>What can be worked out</summary>
+            <div className="fold-body"><WorkedOut /></div>
+          </details>
+        </div>
+        <Fold title="Who can read what" id="who-reads"><DecryptTable /></Fold>
       </section>
-      <Fold title="Who can read what" id="who-reads"><DecryptTable /></Fold>
     </div>
   );
 }
