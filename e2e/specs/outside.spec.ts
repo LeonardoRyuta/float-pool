@@ -1,5 +1,5 @@
 // /outside, what somebody without a wallet sees.
-import { abis, disclosedKey, dollarsToShares, exchangeRate } from "@float/core";
+import { abis, disclosedKey, dollarsToShares, exchangeRate, readRound } from "@float/core";
 import { type AbiFunction, toFunctionSelector } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, test, useTestKey } from "../fixtures";
@@ -62,9 +62,17 @@ test.describe("outside of a round", () => {
     expect(said.filter((s) => s.includes("joined"))).toEqual([]);
 
     // How many of the recent rounds were never settled: earlier tests leave rescued ones. This round must not add to them.
-    const unsettled = async () => Number(/(\d+) of them not settled/.exec(await page.getByTestId("recent-rounds").first().innerText())?.[1] ?? 0);
+    // The whole paragraph has to be the known one, so that a new wording is not read as "none". Undefined if it is not.
+    const unsettled = async () => {
+      const said = /^From close to settled, recent rounds: median \d+ s, worst \d+ s \(last \d+, read from chain\)\.(?: (\d+) of them not settled\.)?$/
+        .exec((await page.getByTestId("recent-rounds").first().innerText()).trim());
+      return said ? Number(said[1] ?? 0) : undefined;
+    };
     await page.goto("/#/app");
-    const left = await unsettled();
+    await expect.poll(unsettled, "the sentence about recent rounds is the known one").toBeDefined();
+    const left = (await unsettled())!;
+    // The page looks at the last 20 rounds before the open one: with this round in, the oldest of them is out.
+    const gone = id > 20 && (await readRound(pc, d, id - 20)).state !== "settled" ? 1 : 0;
     await page.goBack();
     const total = page.getByTestId("outsider-public").locator(".figure");
     const before = await total.innerText();
@@ -73,7 +81,7 @@ test.describe("outside of a round", () => {
     await expect(total).not.toHaveText(before, { timeout: 1_400 });
     await page.goto("/#/app");
     await expect(page.getByTestId("round-id").filter({ hasText: `Round ${id}` })).toHaveCount(1);
-    expect(await unsettled()).toBeLessThanOrEqual(left);
+    await expect.poll(unsettled).toBe(left - gone);
   });
 
   test("a round of only joins, or only exits, says that its total is public; on camera only the staged cast is listed", async ({ page }) => {
