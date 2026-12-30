@@ -2846,3 +2846,13 @@ Built: `/round` and `/round/N` are a page of their own now (`features/round/page
 Tests: the five of `states.spec.ts` run on the round's page now, with the steps and the net read on the details page. No test was taken away. Changed with a reason: "rescue is one press away" is "rescue is on the details page", because the fold is a link there; after one of two waiting rounds is finished the page stays with it and the other one is a link, where the box went on to the next by itself. New in `round.spec.ts`: seven on the mock chain and two that read chain 97. `golden/a3-round` looks at the sum on the page as well, for Ana and for a stranger; `golden/a5-held` presses "Close the round" there.
 
 Outside the package: `e2e/local.ts`, one line, `finish()` presses "Close the round" on the round's page.
+
+### R3: fixes after QA (qa-r3.md)
+
+- F1, F2: the sentence under in and out is chosen from what happened (`Source` in `status.ts`): "we chose", "disclosed by us", or how many members' amounts the wallet read here and how many we disclosed. It says that only the sum was checked. Published amounts that do not add up to the net are refused with a sentence (`not-adding`, new id).
+- F3: of the amounts kept in this browser a page uses only that of the wallet in use; without one, none. What is stored has not changed.
+- F4: less than half a cent is shown in full; a net of zero "nothing went to Venus", also in the steps of the details page.
+- F5, F6: the button in `docs/STATES.md`; the whole page of a refused round, with its button, has to be inside the window again.
+- F7: `session.ts` (R1b's), own commit: an error that the node gives to the sending itself is "No confirmation of the last step came from ...".
+
+Tests changed, with the reason: P1-2 and `golden/a3-round` read the caption from amounts that two wallets had opened in one browser. That is what F3 ends, so both first check that the caption is absent, then disclose the amounts of the test's own wallets. `walkthrough.spec.ts` (own commit) discloses them too. New: three tests in `round.spec.ts` and two in `status.test.ts`. The zero net is simulated by changing the node's answer; the mock chain always rounds up a little.
