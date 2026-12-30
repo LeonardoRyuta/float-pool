@@ -466,8 +466,8 @@ test.describe("private network", () => {
     const blocks = () => nym.given.filter((g) => g.what === "eth_blockNumber").length;
     const asked = blocks();
     await page.getByTestId("network-ask-again").click();
-    await expect(page.getByTestId("network-asked")).toHaveText(/^Block [\d,]+ answered\.$/);
-    expect(await page.getByTestId("network-asked").innerText()).toBe(`Block ${(await lastBlock(page)).toLocaleString("en-US")} answered.`);
+    await expect(page.getByTestId("network-asked")).toHaveText(/^The node is at block [\d,]+\.$/);
+    expect(await page.getByTestId("network-asked").innerText()).toBe(`The node is at block ${(await lastBlock(page)).toLocaleString("en-US")}.`);
     expect(blocks()).toBe(asked + 1);
     await expect.poll(async () => (await counts(page)).node).toBeGreaterThanOrEqual(before.node + 1);
     expect((await counts(page)).zama).toBe(0);
@@ -484,13 +484,111 @@ test.describe("private network", () => {
     const last = await counts(page);
     const tries = nym.given.length;
     await page.getByTestId("network-ask-again").click();
-    await expect(page.getByTestId("network-asked")).toHaveText(/^BNB Chain's node did not answer\.$|^The private connection has stopped/, SLOW);
+    await expect(page.getByTestId("network-asked")).toHaveText("BNB Chain's node gave no block.", SLOW);
     expect(nym.given.length).toBeGreaterThan(tries);
     expect(await counts(page)).toEqual(last);
     await expect(page.locator("main")).not.toContainText(/payment|round|everyone/i);
 
     expect([...hosts.keys()], "the browser asked nobody but this site").toEqual([new URL(baseURL!).host]);
     expect(sockets).toEqual([]);
+  });
+
+  test("a node that refuses is not asked in a storm, and what the page says of it goes when a block came", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    const nym = await standInForNym(page);
+    await page.goto("/?route=nym#/network");
+    await expect(page.getByTestId("last-block")).toBeVisible();
+    const says = page.getByTestId("network-asked");
+    for (const mood of ["429", "limit"] as const) {
+      await expect.poll(async () => (await counts(page)).total === nym.given.length).toBe(true);
+      nym.mood = mood;
+      const [asked, shown] = [nym.given.length, (await counts(page)).total];
+      await page.getByTestId("network-ask-again").click();
+      await expect(says).toHaveText("BNB Chain's node gave no block.");
+      await page.waitForTimeout(12_000);
+      const more = nym.given.length - asked;
+      console.log(`      ${mood}: ${more} requests in the 12 s after the press`);
+      // The press is given twice to each of the two addresses. The page's own reads may fall into the same time, with as many.
+      expect(more, "requests after one press").toBeLessThanOrEqual(12);
+      expect((await counts(page)).total - shown, "each refusal is an answer, and nothing else is counted").toBe(more);
+      await expect(says).toHaveText("BNB Chain's node gave no block.");
+      // Without another press: the next regular read brings a block, and then that is said.
+      nym.mood = "answer";
+      await expect(says).toHaveText(/^The node is at block [\d,]+\.$/, { timeout: 60_000 });
+      expect(await says.innerText()).toBe(`The node is at block ${(await lastBlock(page)).toLocaleString("en-US")}.`);
+    }
+    // And it goes on with the cover, not with the press.
+    const then = await lastBlock(page);
+    await expect.poll(() => lastBlock(page), { timeout: 60_000 }).toBeGreaterThan(then);
+    await expect(says).toHaveText(`The node is at block ${(await lastBlock(page)).toLocaleString("en-US")}.`);
+    // A press that takes long says so.
+    nym.mood = "hold";
+    await page.getByTestId("network-ask-again").click();
+    await expect(says).toHaveText(/^Asking BNB Chain's node: \d s\.$/);
+    await expect(says).toHaveText(/^BNB Chain's node has not answered for 1\d s\.$/);
+  });
+
+  test("the count goes on after the 2,000 requests that the page keeps a list of", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    const nym = await standInForNym(page);
+    await page.goto("/?route=nym#/limits"); // where no count is shown
+    await expect(page.getByTestId("last-block")).toBeVisible();
+    nym.mood = "empty";
+    await page.evaluate(async (url) => {
+      for (let i = 0; i < 21; i++) await Promise.all(Array.from({ length: 100 }, () => fetch(url)));
+    }, RELAYER);
+    nym.mood = "answer";
+    await openNetwork(page);
+    await expect(page.getByTestId("network-zama")).toHaveText("2,100");
+    expect((await flowsOf(page)).length).toBeLessThanOrEqual(2_000);
+    await expect.poll(async () => { const c = await counts(page); return c.total - c.node; }).toBe(2_100);
+    await expect.poll(async () => (await counts(page)).total).toBe(nym.given.filter((g) => g.answered).length);
+    await page.getByTestId("network-more").click();
+    await expect(page.getByTestId("network-hosts").locator("caption")).toContainText("The last 2,000 requests");
+  });
+
+  test("turning it on: with the site's service worker at work, no direct request ends after the private page was asked for", async ({ browser, baseURL }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    test.setTimeout(240_000);
+    // The other tests block service workers. This one lets the site's own finish what a page has left behind.
+    const context = await browser.newContext({ baseURL, serviceWorkers: "allow", viewport: { width: 1920, height: 1080 } });
+    const page = await context.newPage();
+    await context.route(`https://${DIRECTORY}/**`, () => {}); // held: the mixnet is not needed for this
+    type Direct = { host: string; from: string; began: number; ended?: number };
+    const direct = new Map<Request, Direct>();
+    context.on("request", (r) => {
+      const url = new URL(r.url());
+      if (isRpc(url) || url.host.endsWith("zama.org")) direct.set(r, { host: url.host, from: r.serviceWorker() ? "service worker" : "page", began: Date.now() });
+    });
+    for (const event of ["requestfinished", "requestfailed"] as const) context.on(event, (r) => { const one = direct.get(r); if (one) one.ended = Date.now(); });
+    // Slow enough that reads are always under way at the press.
+    await context.route(isRpc, async (route) => {
+      await new Promise((later) => setTimeout(later, 400));
+      await route.continue().catch(() => {});
+    });
+    await page.goto("/#/network");
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller).catch(() => false), "it reloads the page once").toBe(true);
+    let through = 0;
+    for (let i = 0; i < 4; i++) {
+      await page.goto("about:blank");
+      await page.goto("/#/network");
+      await expect(page.getByTestId("last-block")).toBeVisible();
+      await page.waitForRequest((r) => isRpc(new URL(r.url())));
+      direct.clear();
+      const asked = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes("route=nym")).then(() => Date.now());
+      await page.waitForTimeout(i * 100);
+      await page.getByTestId("network-on").click();
+      const left = await asked;
+      await expect(page.locator("main h1")).toHaveText("Private network is On");
+      await page.waitForTimeout(3_000);
+      const all = [...direct.values()];
+      through += all.filter((d) => d.from === "service worker").length;
+      const late = all.filter((d) => !d.ended || d.ended > left || d.began > left).map((d) => `${d.host} (${d.from}) began ${d.began - left}, ended ${d.ended && d.ended - left}`);
+      expect(late, `round ${i + 1}, ms from the request for the private page`).toEqual([]);
+      await page.evaluate(() => { sessionStorage.setItem("float.route", "direct"); localStorage.removeItem("float.route"); });
+    }
+    expect(through, "the service worker did carry the page's requests").toBeGreaterThan(0);
+    await context.close();
   });
 
   test("connecting, failed and stopped are said on every page, and nothing is counted meanwhile", async ({ page }) => {
@@ -506,6 +604,11 @@ test.describe("private network", () => {
       }
       await openNetwork(page);
       await expect(page.getByTestId("network-ask-again")).toHaveCount(0);
+      for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight), `${phase}, ${width}: screens`).toBeLessThanOrEqual(1);
+      }
+      expect(await cornerAfterScrolling(page)).toEqual([]);
       await shot(page, `network-${phase}`);
     };
     let cut = () => {};
@@ -522,6 +625,8 @@ test.describe("private network", () => {
     cut();
     await expect(strip(page)).toHaveAttribute("data-phase", "failed", SLOW);
     await everywhere("failed", /There is no connection to the Nym mixnet/);
+    await expect(page.locator("main")).not.toContainText("gateway");
+    await expect(page.getByTestId("network-direct-hosts")).toHaveText(/^Reached directly: this site\. This page tried to reach Nym directly as well, and no connection came of it\./);
     await nothing();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await standInForNym(page);
@@ -819,8 +924,8 @@ test.describe("private network", () => {
     const blocks = () => flowsOf(page).then((all) => all.filter((f) => f.done && /eth_blockNumber/.test(f.what)).length);
     const blocksBefore = await blocks();
     await page.getByTestId("network-ask-again").click();
-    await expect(page.getByTestId("network-asked")).toHaveText(/^Block [\d,]+ answered\.$/, SLOW);
-    expect(await page.getByTestId("network-asked").innerText()).toBe(`Block ${(await lastBlock(page)).toLocaleString("en-US")} answered.`);
+    await expect(page.getByTestId("network-asked")).toHaveText(/^The node is at block [\d,]+\.$/, SLOW);
+    expect(await page.getByTestId("network-asked").innerText()).toBe(`The node is at block ${(await lastBlock(page)).toLocaleString("en-US")}.`);
     expect(await blocks()).toBeGreaterThan(blocksBefore);
     // Without a press the page's own reads go on.
     await expect.poll(async () => (await counts(page)).node, SLOW).toBeGreaterThan(before.node + 1);

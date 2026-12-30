@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Flow } from "@float/core";
 import { REPO, RPC_URL } from "../app/env";
+import { askNothingMore } from "../app/leaving";
 import { paths } from "../app/paths";
 import { useLastBlock } from "../app/queries";
 import { chooseRoute, PRIVATE, PRIVATE_POSSIBLE, useRouteState } from "../app/route";
@@ -11,7 +12,6 @@ import { useSigner } from "../app/signer";
 import { useTask } from "../features/actions/session";
 import { Button, Row, Rows, Sentence } from "../ui/parts";
 import { Fold } from "./Fold";
-import { noAnswer } from "./waiting";
 import { short } from "./Who";
 import "./private-network.css";
 
@@ -52,11 +52,12 @@ const OnlyInside = () => (
 /** In the wallet chooser, while it is off. */
 export function NetworkChoice() {
   if (PRIVATE || !PRIVATE_POSSIBLE) return null;
-  return <p><Link to={paths.network} data-testid="network-choice">Private network: off. It hides your internet address from the chain's nodes and from Zama's relayer</Link></p>;
+  return <p><Link to={paths.network} data-testid="network-choice">Private network: off. {WITH_IT_ON}</Link></p>;
 }
 
 /** Between sealing and sending, a reload would lose the action. */
 const BUSY = " Not while something of yours is on its way.";
+const WITH_IT_ON = "With it on, the chain's nodes and Zama's relayer see the address of a Nym exit instead of yours";
 const DETAILS = "What this hides, what it does not, and where this page's requests went";
 
 function useSeconds(running: boolean, since: number): number {
@@ -71,6 +72,22 @@ function useSeconds(running: boolean, since: number): number {
 
 /** An answer that came back through the mixnet. A request that failed, or is still under way, is none. */
 const answered = (f: Flow) => f.via === "mixnet" && f.ms !== undefined && !f.error;
+
+/**
+ * How many answers came since the page was loaded, by host. The list of requests (route.ts) keeps only the last 2,000, so they
+ * are counted here as they come. The strip is on every page and looks at each change of the list.
+ */
+const tally = new Map<string, number>();
+const counted = new WeakSet<Flow>();
+const LISTED = 2_000;
+function useTally(): ReadonlyMap<string, number> {
+  for (const f of useRouteState().flows)
+    if (answered(f) && !counted.has(f)) {
+      counted.add(f);
+      tally.set(f.host, (tally.get(f.host) ?? 0) + 1);
+    }
+  return tally;
+}
 
 /** One line for each host and way, busiest first. */
 function byHost(flows: readonly Flow[]) {
@@ -126,7 +143,7 @@ function Hosts() {
   const { setupMs, flows } = useRouteState();
   return (
     <table className="network-hosts" data-testid="network-hosts">
-      <caption>Since this page was loaded{setupMs !== undefined && ` (the connection took ${(setupMs / 1000).toFixed(1)} s)`}</caption>
+      <caption>{flows.length < LISTED ? "Since this page was loaded" : "The last 2,000 requests"}{setupMs !== undefined && ` (the connection took ${(setupMs / 1000).toFixed(1)} s)`}</caption>
       <thead><tr><th scope="col">Host</th><th scope="col">Way</th><th scope="col">Requests</th><th scope="col">Failed</th><th scope="col">Median</th></tr></thead>
       <tbody>
         {byHost(flows).map((r) => (
@@ -137,12 +154,19 @@ function Hosts() {
   );
 }
 
-const ByBrowser = () => (
-  <p>
-    The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
-    developer tools show it. <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>
-  </p>
-);
+/** What the browser reaches without the mixnet. Without a tunnel the page does not know whether a gateway was reached. */
+function ReachedDirectly() {
+  const { phase, setupMs } = useRouteState();
+  const check = <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>;
+  if (phase === "failed" && setupMs === undefined)
+    return <p data-testid="network-direct-hosts">Reached directly: this site. This page tried to reach Nym directly as well, and no connection came of it. {check}</p>;
+  return (
+    <p>
+      The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
+      developer tools show it. {check}
+    </p>
+  );
+}
 
 /** All of it on a page of its own. */
 export function NetworkDetails() {
@@ -151,7 +175,7 @@ export function NetworkDetails() {
     <div className="network-page">
       <WhatItDoes />
       <p>{SPEED}</p>
-      {PRIVATE ? <><Hosts /><ByBrowser /></> : <p><a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a></p>}
+      {PRIVATE ? <><Hosts /><ReachedDirectly /></> : <p><a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a></p>}
       {PRIVATE && phase === "ready" && <TurnOff />}
       <p><Link to={paths.network}>Private network</Link></p>
     </div>
@@ -167,7 +191,8 @@ const RELAYER = "relayer.testnet.zama.org";
 function Server({ name, id, usual, mine }: { name: string; id: string; usual: string; mine(host: string): boolean }) {
   const { phase, setupMs, flows } = useRouteState();
   const asked = flows.filter((f) => f.via === "mixnet" && mine(f.host));
-  const came = asked.filter(answered);
+  const came = [...useTally()].filter(([host]) => mine(host));
+  const n = came.reduce((sum, [, one]) => sum + one, 0);
   const up = phase === "ready" || phase === "silent";
   const waits =
     // Until the connection stands the page's requests wait in the page. Only the connection check has gone out, to the node.
@@ -178,11 +203,11 @@ function Server({ name, id, usual, mine }: { name: string; id: string; usual: st
   return (
     <Row
       label={name}
-      note={<code>{[...new Set(came.map((f) => f.host))].join(", ") || usual}</code>}
-      aside={PRIVATE && came.length > 0 && "through the Nym mixnet"}
+      note={<code>{came.map(([host]) => host).join(", ") || usual}</code>}
+      aside={PRIVATE && n > 0 && "through the Nym mixnet"}
       value={
         !PRIVATE ? <b data-testid={id}>directly</b>
-        : came.length ? <b className="ui-money ui-row" data-testid={id}>{came.length}</b>
+        : n ? <b className="ui-money ui-row" data-testid={id}>{n.toLocaleString("en-US")}</b>
         : <span className="ui-answer-soft" data-testid={id}>{waits}</span>
       }
     />
@@ -197,39 +222,41 @@ const Servers = () => (
 
 /** Servers that a library asks now and then. They are in the total, so they are named. */
 function Others() {
-  const more = byHost(useRouteState().flows.filter((f) => answered(f) && !isNode(f.host) && !isZama(f.host)));
+  const more = [...useTally()].filter(([host]) => !isNode(host) && !isZama(host));
   if (!more.length) return null;
-  return <p data-testid="network-others">Also through the Nym mixnet: {more.map((r) => `${r.host} (${r.n})`).join(", ")}.</p>;
+  return <p data-testid="network-others">Also through the Nym mixnet: {more.map(([host, n]) => `${host} (${n})`).join(", ")}.</p>;
 }
 
-/** One real question to the chain's node, now. */
+/**
+ * One real question to the chain's node, now. What it says after that is never old: the block is the one on the cover, which
+ * the page's own reads go on renewing, and "gave no block" goes when a later one came.
+ */
 function AskAgain() {
-  const { askAgain } = useLastBlock();
-  const { phase } = useRouteState();
-  const [asked, setAsked] = useState<{ at: number; block?: number; failed?: boolean }>();
-  const asking = !!asked && !asked.block && !asked.failed;
+  const { block, askAgain } = useLastBlock();
+  const [asked, setAsked] = useState<{ at: number; over?: "answered" | "nothing"; before?: number }>();
+  const asking = !!asked && !asked.over;
   const seconds = useSeconds(asking, asked?.at ?? 0);
   const ask = () => {
     const at = Date.now();
     setAsked({ at });
-    askAgain().then((block) => setAsked({ at, block }), () => setAsked({ at, failed: true }));
+    askAgain().then(() => setAsked({ at, over: "answered" }), () => setAsked({ at, over: "nothing", before: block }));
   };
   return (
     <div className="buttons">
       <Button main data-testid="network-ask-again" disabled={asking} onClick={ask}>Ask again</Button>
       <p role="status" data-testid="network-asked">
-        {!asked ? `This asks ${NODE} only.`
-          : asking ? `Asking ${NODE}: ${seconds} s.`
-          : asked.block ? `Block ${asked.block.toLocaleString("en-US")} answered.`
-          : noAnswer(phase, NODE)}
+        {asking ? (seconds < 10 ? `Asking ${NODE}: ${seconds} s.` : `${NODE} has not answered for ${seconds} s.`)
+          : asked?.over === "nothing" && asked.before === block ? `${NODE} gave no block.`
+          : asked && block !== undefined ? `The node is at block ${block.toLocaleString("en-US")}.`
+          : `This asks ${NODE} only.`}
       </p>
     </div>
   );
 }
 
 function On() {
-  const { phase, setupMs, flows } = useRouteState();
-  const total = flows.filter(answered).length;
+  const { phase, setupMs } = useRouteState();
+  const total = [...useTally().values()].reduce((sum, n) => sum + n, 0);
   return (
     <>
       <Sentence>Private network is <span className="ui-inline-figure">On</span></Sentence>
@@ -239,7 +266,7 @@ function On() {
       </p>
       <Servers />
       <Others />
-      {setupMs === undefined ? <ByBrowser /> : <p data-testid="network-direct-hosts">Reached directly: this site, Nym's directory, one Nym gateway.</p>}
+      {setupMs === undefined ? <ReachedDirectly /> : <p data-testid="network-direct-hosts">Reached directly: this site, Nym's directory, one Nym gateway.</p>}
       {phase === "ready" && <AskAgain />}
     </>
   );
@@ -247,19 +274,25 @@ function On() {
 
 function Off() {
   const busy = !!useTask();
+  const [turning, setTurning] = useState(false);
+  const turnOn = async () => {
+    setTurning(true);
+    await askNothingMore();
+    chooseRoute("nym");
+  };
   return (
     <>
       <Sentence>Private network is <span className="ui-inline-figure">Off</span></Sentence>
       <Servers />
-      <p>It hides your internet address from the chain's nodes and from Zama's relayer.</p>
+      <p>{WITH_IT_ON}.</p>
       <OnlyInside />
       <p>
         Turn it on before you choose a wallet. What a wallet has asked for over the direct connection has already shown your internet address
         to the nodes and to the relayer. This tab then stays private until you turn it off in it, and new tabs of this browser start private.
       </p>
       <p>
-        <Button main data-testid="network-on" disabled={busy} onClick={() => chooseRoute("nym")}>Turn it on and reload</Button>
-        {busy && BUSY}
+        <Button main data-testid="network-on" disabled={busy || turning} onClick={() => void turnOn()}>Turn it on and reload</Button>
+        {turning ? " Waiting for the requests already on their way." : busy && BUSY}
       </p>
     </>
   );
@@ -285,6 +318,7 @@ export function NetworkStrip() {
   const { phase, since, attempt, problem } = useRouteState();
   const starting = phase === "loading" || phase === "connecting" || phase === "checking";
   const seconds = useSeconds(PRIVATE && starting, since);
+  useTally(); // also on the pages that do not show it
   if (!PRIVATE) return null;
   const stopped = phase === "failed" || phase === "silent";
   return (
@@ -299,12 +333,10 @@ export function NetworkStrip() {
         {phase === "failed" && `There is no connection to the Nym mixnet, so nothing was sent and nothing can be read. This page tried ${attempt} times.`}
         {phase === "silent" && "The Nym mixnet has stopped passing this page's requests on. This page has not switched to a direct connection. If you were sending something, look at your activity before you send it again."}
       </p>
-      {stopped && (
-        <p className="buttons">
-          <button className="button" data-testid="network-retry" onClick={() => chooseRoute("nym")}>Connect again (reloads the page)</button>
-        </p>
-      )}
-      {phase !== "ready" && <TurnOff />}
+      <div className="buttons">
+        {stopped && <button className="button" data-testid="network-retry" onClick={() => chooseRoute("nym")}>Connect again (reloads the page)</button>}
+        {phase !== "ready" && <TurnOff />}
+      </div>
       {phase === "failed" && <Fold id="network-error" title="The error of the last try"><p>{problem}</p></Fold>}
       <p><Link to={paths.networkDetails}>{DETAILS}</Link></p>
     </section>

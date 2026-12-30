@@ -26,7 +26,8 @@ export async function counts(page: Page) {
 }
 
 export type StandIn = {
-  mood: "answer" | "hold" | "fail";
+  /** `429` and `limit`: the node answers, and says no. `empty`: an answer at once, without asking anybody. */
+  mood: "answer" | "hold" | "fail" | "429" | "limit" | "empty";
   /** Every request that the page gave to the mixnet's client, without the connection check. */
   given: { host: string; what: string; answered: boolean }[];
 };
@@ -38,6 +39,16 @@ export async function standInForNym(page: Page, mood: StandIn["mood"] = "answer"
     state.given.push(one);
     while (state.mood === "hold") await new Promise((next) => setTimeout(next, 50));
     if (state.mood === "fail") throw new Error("the test refuses it");
+    const made = (status: number, text: string) => {
+      one.answered = true;
+      return { status, type: "application/json", body: Buffer.from(text).toString("base64") };
+    };
+    if (state.mood === "429") return made(429, "too many requests");
+    if (state.mood === "empty") return made(200, "{}");
+    if (state.mood === "limit") {
+      const [asked, no] = [JSON.parse(body!), ({ id }: { id: unknown }) => ({ jsonrpc: "2.0", id, error: { code: -32005, message: "limit exceeded" } })];
+      return made(200, JSON.stringify(Array.isArray(asked) ? asked.map(no) : no(asked)));
+    }
     const r = await fetch(url, { method, headers, body });
     const answer = { status: r.status, type: r.headers.get("content-type") ?? "", body: Buffer.from(await r.arrayBuffer()).toString("base64") };
     one.answered = true;
