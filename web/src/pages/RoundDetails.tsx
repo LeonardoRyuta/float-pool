@@ -11,7 +11,7 @@ export function RoundDetailsPage() {
   const d = shownDeployment();
   const id = useRoundId();
   return (
-    <Page title="Round">
+    <Page cover="slim" title="Round">
       <div className="you">
         {id ? <OneRound id={id} /> : d && <RoundPanels d={d} />}
         <WhatIsNew className="delta" />

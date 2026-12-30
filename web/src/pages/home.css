@@ -5,7 +5,7 @@
 .subhead { font-size: var(--size-lead); line-height: 1.35; color: var(--soft); max-width: 60em; }
 .trust, .why, .home > p { max-width: 80ch; }
 .home > .net-line { max-width: 70ch; }
-.pay-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 620px)); gap: 28px; }
+.pay-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; }
 .pay-card { display: grid; grid-template-rows: auto auto auto 1fr; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .pay-card.in-float { border-top: calc(2 * var(--rule)) solid var(--ink); }
 .pay-figure { display: flex; align-items: center; min-height: calc(1.6 * var(--size-figure)); }
@@ -17,7 +17,7 @@
 .home footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: var(--size-foot); color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
 @media (max-width: 900px) {
   .home { padding: 12px 0; gap: 12px; }
-  .pay-cards { gap: 14px; }
+  .pay-cards { gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pay-card { padding: 8px 0; }
   .pay-figure { min-height: 48px; }
   .pay-card .clear-amount { font-size: var(--size-row); }

@@ -69,7 +69,7 @@ export function Home() {
     : [["Venus vU market", VENUS_VU], ["Test dollar contract", TEST_U]];
 
   return (
-    <Page>
+    <Page cover="front">
     <div className="home">
       <div className="lead">
         <h1 data-testid="headline">{HEADLINE}</h1>
@@ -115,10 +115,10 @@ export function Home() {
         />
       </div>
 
+      <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
       <NetLine />
       <AloneOrRound id="why-rounds" heading="h2" more={<a href={`${REPO}/blob/main/contracts/src/FloatPool.sol`} target="_blank" rel="noreferrer">Read the contract</a>} />
       <EarnedLine />
-      <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
       <Demand />
       <p className="live-numbers" data-testid="live-numbers">
         {(LOCAL || rate.data !== undefined) && pool.data ? "Read from the chain just now. " : ""}Venus's supply rate: <b>{apr}</b>. In the Float pool:{" "}

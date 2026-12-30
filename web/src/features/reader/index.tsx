@@ -269,7 +269,7 @@ export function ReaderPage() {
   const sentHere = useSearchParams()[0].has("of"); // through the link for a reader: reading comes first
   const forms = signer && d ? [<Let key={`let-${signer.address}`} d={d} signer={signer} />, <Read key={`read-${signer.address}`} d={d} signer={signer} />] : [];
   return (
-    <Page>
+    <Page cover="slim">
     <div className="limits-page reader-page">
       <h1>Let somebody else read your pool balance</h1>
       <p>An accountant, for example. They read with their own wallet and cannot move anything; your key stays with you.</p>

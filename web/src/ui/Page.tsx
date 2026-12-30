@@ -1,21 +1,25 @@
-// The frame around every page: whose view it is, the menu on the left, what needs a word (connection, reminder, a step that
-// goes on), the page itself, and the foot. Nothing of it reaches the top right corner of a wide screen.
+// The frame around every page. On the left its cover: whose view it is, the menu, the network and the last block read. Then what
+// needs a word (connection, network, reminder, a step that goes on), the page itself, and the foot with the contracts.
+// Nothing of it reaches the top right corner of a wide screen.
+import { addressUrl, type Address } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useOursOnScreen, useSeen } from "../app/cast";
-import { LOCAL, onRescueDemo, shownDeployment } from "../app/env";
+import { chain, CHAIN_ID, LOCAL, onRescueDemo, shownDeployment } from "../app/env";
 import { paths } from "../app/paths";
-import { useChainDown } from "../app/queries";
-import { useSigner } from "../app/signer";
+import { useChainDown, useLastBlock } from "../app/queries";
+import { PRIVATE } from "../app/route";
+import { onAnotherNetwork, useSigner } from "../app/signer";
 import { useViewer, type Viewer } from "../app/viewer";
 import { ChainDown } from "../components/ChainDown";
 import { NetworkStrip } from "../components/PrivateNetwork";
+import { short } from "../components/Who";
 import { useHandles } from "../features/actions/figures";
 import { useRunningElsewhere } from "../features/actions/session";
 import { UnfinishedReminder } from "../features/actions/unfinished";
 import { RoundReminder } from "../features/round/reminder";
-import { Wordmark } from "../skin/marks";
+import { Rosette, Wordmark } from "../skin/marks";
 
 const NOBODY: Viewer = { kind: "outsider", name: "Outsider" }; // a signed-in wallet changes nothing on such a page
 
@@ -30,7 +34,6 @@ function Menu() {
   return (
     <nav className="menu" aria-label="Menu" data-testid="menu">
       <ul>
-        <li><Link className="wordmark" to={paths.home}><Wordmark /></Link></li>
         {items.map(([to, name]) => <li key={to}><NavLink to={to}>{name}</NavLink></li>)}
       </ul>
     </nav>
@@ -44,52 +47,119 @@ function TaskLine() {
   return <p className="frame-line" role="status" data-testid="task-line">{task.phase ? `${task.phase}. ${task.step}` : task.step}</p>;
 }
 
+/** Short, and the whole of it on BscScan. The mock chain is not there. */
+function Contract({ name, address }: { name: string; address: Address }) {
+  const code = <code>{short(address)}</code>;
+  return <span>{name} {LOCAL ? code : <a href={addressUrl(address)} title={address} target="_blank" rel="noreferrer">{code}</a>}</span>;
+}
+
 function Foot() {
   const ours = useOursOnScreen();
+  const d = shownDeployment();
   return (
     <footer className="frame-foot" data-testid="foot">
-      {LOCAL
-        ? <span data-testid="local-mock-badge">Local mock chain: nothing here is encrypted for real.</span>
-        : <span>BSC testnet, test dollars, unaudited.</span>}
-      {ours !== "none" && (
-        <span data-testid="ours-label">
-          {ours === "all" ? "All wallets on this screen are ours (test wallets)." : "Wallets with a name are ours (test wallets)."}
-        </span>
+      {d && (
+        <p className="contracts" data-testid="contracts">
+          <Contract name="Pool" address={d.pool} /> <Contract name="Venus market vU" address={d.vToken} /> <Contract name="Test dollar U" address={d.underlying} />
+        </p>
       )}
-      <Link to={paths.how} data-testid="how-link">How this works</Link>
+      <p>
+        {LOCAL
+          ? <span data-testid="local-mock-badge">Local mock chain: nothing here is encrypted for real.</span>
+          : <span>BSC testnet, test dollars, unaudited.</span>}{" "}
+        {ours !== "none" && (
+          <span data-testid="ours-label">
+            {ours === "all" ? "All wallets on this screen are ours (test wallets)." : "Wallets with a name are ours (test wallets)."}
+          </span>
+        )}{" "}
+        {PRIVATE && <span>BscScan links open outside the mixnet.</span>}{" "}
+        <Link to={paths.how} data-testid="how-link">How this works</Link>
+      </p>
     </footer>
   );
 }
 
-/** `viewer="outsider"`: the page of somebody without a wallet, whoever is signed in. `title`: its first line, where it has none of its own. */
-export function Page({ viewer, title, children }: { viewer?: "outsider"; title?: string; children: ReactNode }) {
+/** Address and way out. In private mode the address stays on this site: BscScan would see it together with your internet address. */
+function Account({ address }: { address: Address }) {
+  const { disconnect } = useSigner();
+  const code = <code>{short(address)}</code>;
+  return (
+    <p className="account">
+      {LOCAL || PRIVATE
+        ? <Link to={paths.wallet} title={address} data-testid="account">{code}</Link>
+        : <a href={addressUrl(address)} title={address} target="_blank" rel="noreferrer" data-testid="account">{code}</a>}{" "}
+      <button type="button" className="quiet" onClick={disconnect}>Disconnect</button>
+    </p>
+  );
+}
+
+function CoverFoot({ address }: { address?: Address }) {
+  const { block } = useLastBlock();
+  return (
+    <div className="cover-foot">
+      {address && <Rosette address={address} />}
+      <p className="network-line" data-testid="network-line">
+        <b>{LOCAL ? "Local mock chain" : "BSC testnet"}</b>, chain {CHAIN_ID}{" "}
+        {block !== undefined && <code data-testid="last-block"><span className="network-said">last block read </span>{block.toLocaleString("en-US")}</code>}
+      </p>
+    </div>
+  );
+}
+
+/** Where a wallet is needed and the connected one is on another network. These pages have the button the sentence names. */
+const NEEDS_WALLET: string[] = [paths.app, paths.pay, paths.received, paths.add, paths.takeOut, paths.cashOut, paths.wallet];
+function Elsewhere({ chainId }: { chainId: number }) {
+  const { switchNetwork } = useSigner();
+  return (
+    <section className="elsewhere" role="alert" data-testid="elsewhere">
+      <p>{onAnotherNetwork(chainId)}</p>
+      <p className="buttons"><button type="button" className="button" data-testid="switch-network" onClick={switchNetwork}>Switch to {chain.name}</button></p>
+    </section>
+  );
+}
+
+/**
+ * `viewer="outsider"`: the page of somebody without a wallet, whoever is signed in. `title`: its first line, where it has none
+ * of its own. `cover`: `front` on Home, `slim` on pages for reading.
+ */
+export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; title?: string; cover?: "front" | "slim"; children: ReactNode }) {
   const signedIn = useViewer();
-  const who = viewer && signedIn.kind !== "outsider" ? NOBODY : signedIn;
-  const outsider = who.kind === "outsider";
   const { pathname } = useLocation();
   const queries = useQueryClient();
   const down = useChainDown(shownDeployment());
-  useSeen(outsider ? undefined : who.kind !== "own");
+  const noWallet = signedIn.kind === "outsider";
+  const who = viewer && !noWallet ? NOBODY : noWallet && pathname === paths.app ? { ...NOBODY, name: "No wallet" } : signedIn;
+  const outsider = who.kind === "outsider";
+  const elsewhere = who.kind === "elsewhere";
+  const member = !outsider && !elsewhere;
+  useSeen(member ? who.kind !== "own" : undefined);
   // These pages have the box with the button themselves.
   const hasRound = pathname === paths.app || pathname.startsWith(paths.round);
   const hasCashOut = pathname === paths.app || pathname === paths.cashOut;
   return (
-    <div className={`frame ${outsider ? "frame-outsider" : ""}`} data-viewer={who.kind}>
+    <div className={`frame ${outsider ? "frame-outsider" : ""} ${cover ? `frame-${cover}` : ""}`} data-viewer={who.kind}>
       <header className="topbar">
-        <span className="viewer">
-          {outsider ? <b className="viewer-name" data-testid="viewer">{who.name}</b> : <Link className="viewer-name" data-testid="viewer" to={paths.wallet}>{who.name}</Link>}
-          {who.note && <span className="viewer-note" data-testid="viewer-note">{who.note}</span>}
-        </span>
-        {outsider && <><Link className="wordmark" to={paths.home}><Wordmark /></Link><Link className="frame-try" to={paths.app}>Try it</Link></>}
+        <Link className="wordmark" to={paths.home}><Wordmark /></Link>
+        {!(cover === "front" && outsider) && (
+          <span className="viewer">
+            {member ? <Link className="viewer-name" data-testid="viewer" to={paths.wallet}>{who.name}</Link> : <b className="viewer-name" data-testid="viewer">{who.name}</b>}
+            {who.note && <span className="viewer-note" data-testid="viewer-note">{who.note}</span>}
+          </span>
+        )}
+        {who.address && <Account address={who.address} />}
+        {/* Somebody who is signed in and looks at an outsider's page has a wallet already. */}
+        {outsider && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">{noWallet ? "Connect wallet" : "Try it"}</Link></p>}
       </header>
-      {!outsider && <Menu />}
+      {member && <Menu />}
+      <CoverFoot address={member ? who.address : undefined} />
       <div className="frame-main">
         {onRescueDemo() && <p className="frame-line" data-testid="rescue-demo-badge">Rescue demo pool, not the main pool</p>}
         <NetworkStrip />
         {down && <ChainDown retry={() => void queries.refetchQueries({ type: "active", predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) })} />}
+        {elsewhere && NEEDS_WALLET.includes(pathname) && <Elsewhere chainId={who.chainId!} />}
         <TaskLine />
-        {!outsider && !hasRound && <RoundReminder />}
-        {!outsider && !hasCashOut && <UnfinishedReminder />}
+        {member && !hasRound && <RoundReminder />}
+        {member && !hasCashOut && <UnfinishedReminder />}
         <main>
           {title && <h1 className="page-title">{title}</h1>}
           {children}
