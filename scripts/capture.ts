@@ -1,122 +1,147 @@
-// pnpm capture [--dry-run|--local] [--out <folder>] [--beat A1|A4|A7|A9]
-// Records beats A1 to A9 on the real page with a freshly staged cast (`pnpm demo:stage --fresh` first): one clip and one
-// screenshot per beat, the waits in cuts.json, and the silent cut demo-cut.mp4. On chain 97 the output is
-// evidence/capture/. The site is FLOAT_SITE_URL, or this tree built and served here. Every action is a real click by a
-// wallet of ours; the keeper runs without the house while this records, and is stopped at the end.
-// --beat records one beat again, on the chain as it is now, and puts it into the recording that --out holds. Only the
-// beats that send nothing can be repeated like this: no staging, no keeper, no gas.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+// pnpm capture [--dry-run|--local] [--out <folder>] [--shot 2,3,5,6,7,8,9] [--cash-out 30]
+// The nine shots of the video, recorded from the real pages at 1920x1080: nothing cropped, zoomed or written over them,
+// a visible pointer that moves slowly, and 3 spare seconds before and after each. Every change on chain is a press by a
+// wallet of ours. Before it: `tsx scripts/film-stage.ts fund --send` (the take and its Ben). Between shots 3 and 4 it
+// runs the `joins` and `members` steps of film-stage itself. Waits fall between shots, so nothing is cut out of one.
+// Output (evidence/capture, or out/local-mock/capture): shot-1.mp4 to shot-9.mp4 with their spare seconds, a picture of
+// the end of each, shots.json and demo-cut.mp4 (the shots in order without the spare seconds). The site is
+// FLOAT_SITE_URL, or this tree built and served here. shots.json is written after every shot, so a run that stops can be
+// taken up: --shot records the shots that only read again (2, 3, 5, 8, 9), and 6 and 7 together as long as Ben has not
+// cashed out. Shot 6 stops before the press when the warning offers another amount than --cash-out (the script's 30).
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { abis, allDeployments, exchangeRate, readRound, readRoundTxs, sharesToDollars, txUrl, type Hash } from "@float/core";
+import { formatDollars, readRound, type Address } from "@float/core";
 import { rpcUrls, setting } from "@float/core/node";
-import { recentHouseKeepers } from "../keeper/log.js";
-import { readStage, type CastName } from "../keeper/stage.js";
-import { args, DRY, env, fail, finish, LOCAL, outPath, preflight, reason, recordedRuns, ROOT, say, shown, start, writeText, zamaOf } from "./lib/common.js";
-import { cutBeat, joinCuts, LIMIT, lengthOf, PANE, seconds, segments, type Beat, type Wait } from "./lib/film.js";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { args, DRY, env, fail, finish, LOCAL, outPath, reason, ROOT, say, shown, start, zamaOf } from "./lib/common.js";
+import {
+  addressesOf, AMOUNTS, check, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE, takeLateness,
+  type Ctx, type Film, type Member,
+} from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
 
-/** The beats that only read. The others pay, join, leave or cash out; A6 shows the panel as it is before Ben's cash-out. */
-const READ_ONLY = ["A1", "A4", "A7", "A9"];
-const USAGE = `usage: pnpm capture [--dry-run|--local] [--out <folder>] [--beat ${READ_ONLY.join("|")}]`;
+/** The shots of pitch/VIDEO_PLAN_V2.md, section 3, with their planned seconds. */
+const SHOTS: Record<number, { title: string; seconds: number }> = {
+  1: { title: "Ana pays Ben", seconds: 21 },
+  2: { title: "Ben reads what he was paid", seconds: 8 },
+  3: { title: "The payment seen from outside", seconds: 15 },
+  4: { title: "The round, as Ben sees it; he closes it", seconds: 24 },
+  5: { title: "300 in, 80 out, Venus saw 220", seconds: 16 },
+  6: { title: "Ben's cash-out and its warning", seconds: 15 },
+  7: { title: "What arrived in public, what stays sealed", seconds: 6 },
+  8: { title: "The private network page", seconds: 32 },
+  9: { title: "Check the payment yourself", seconds: 25 },
+};
+/** These only read, so they can be recorded again after the take. */
+const READ_ONLY = [2, 3, 5, 8, 9];
+/** Ben's cash-out sends: these two can be recorded again only together, and only while he has not asked for it. */
+const CASH_OUT = [6, 7];
+
+/**
+ * How the script finds things on the pages: the routes of plan/REDESIGN.md, section 2, and the test ids that the redesign
+ * keeps on the same elements (rule 6). TO CONFIRM AT R10, when the new pages exist: every entry here, and the two buttons
+ * found by their words ("Use …" of the warning, "Ask again" of the private network page).
+ */
+const PAGE = {
+  pay: (to: Address) => `/pay?to=${to}`,
+  received: "/received",
+  tx: (hash: string) => `/tx/${hash}`,
+  takeOut: "/take-out",
+  round: (id: number) => `/round/${id}`,
+  openRound: "/round",
+  cashOut: "/cash-out",
+  network: "/network",
+};
+
+const USAGE = `usage: pnpm capture [--dry-run|--local] [--out <folder>] [--shot ${READ_ONLY.join(",")} and/or 6,7] [--cash-out ${AMOUNTS.cashOut}]`;
 const option = (name: string) => {
   const at = args.indexOf(name);
   if (at < 0) return undefined;
   const [, value] = args.splice(at, 2);
   return value && !value.startsWith("--") ? value : fail(USAGE);
 };
-const only = option("--beat");
+const shotOption = option("--shot");
 const outOption = option("--out");
-if (args.length) fail(USAGE);
-if (only && !READ_ONLY.includes(only)) fail(`${only} cannot be recorded alone: it sends transactions or needs the cast as it was in mid-recording.\n${USAGE}`);
+const expected = Number(option("--cash-out") ?? AMOUNTS.cashOut);
+if (args.length || !(expected > 0)) fail(USAGE);
+const only = shotOption?.split(",").map(Number);
+const refused = only?.filter((n) => !READ_ONLY.includes(n) && !CASH_OUT.includes(n));
+if (refused?.length) fail(`shot ${refused.join(", ")} cannot be recorded alone: it sends a transaction or shows what only the take itself has.\n${USAGE}`);
+if (only && only.includes(6) !== only.includes(7)) fail(`shots 6 and 7 are one cash-out: name both.\n${USAGE}`);
 const OUT = outOption ? resolve(outOption) : outPath("capture");
-// A full recording empties its folder first, so it only takes one that holds nothing else.
 if (!only && outOption && existsSync(OUT) && readdirSync(OUT).length) fail(`${OUT} is not empty: name a new folder`);
-type Cuts = { round: number; totalSeconds: number; measured: Record<string, string>; beats: (Beat & { faceCamAreaFree: boolean })[] };
-const CUTS = join(OUT, "cuts.json");
-const earlier: Cuts | null = only && existsSync(CUTS) ? JSON.parse(readFileSync(CUTS, "utf8")) : null;
-if (only === "A4" && !earlier) fail(`A4 shows the round of an earlier recording, and there is no ${CUTS}`);
+type Shot = { shot: number; title: string; planned: number; length: number; file: string; recordedAt: string; cornerFree: boolean; failed?: boolean; notes: string[] };
+type Recording = { chainId: number; simulated: boolean; take: number; round: number; payment: string; site: string; recordedAt: string; totalSeconds: number; measured: Record<string, string>; shots: Shot[] };
+const SHOTS_FILE = join(OUT, "shots.json");
+const earlier: Recording | null = existsSync(SHOTS_FILE) ? JSON.parse(readFileSync(SHOTS_FILE, "utf8")) : null;
 await start("capture");
 
-const FACE = { x: 1440, y: 0, width: 480, height: 300 };
-const DESK = { width: 1920, height: 1080 };
-const PHONE = { width: 390, height: 844 };
-const TITLES: Record<string, string> = {
-  A1: "Paying from Venus in public, and the same amount paid here", A2: "Ana pays Ben; his phone reads it", A3: "The netted round",
-  A4: "The settlement and a sealed leave, on the explorer", A5: "Dee leaves alone: the round is held", A6: "Ana's balance beside what an outsider sees",
-  A7: "The aged position", A8: "Ben cashes out part", A9: "If something fails, limits, replay",
-};
-const TIMEOUT = 300_000;
+const missing = missingKeys();
+const hint = LOCAL ? "\nOn the mock chain `tsx scripts/film-stage.ts rehearsal --send --local` makes stand-ins for the cast." : "";
+if (missing.length) fail(`capture cannot start, missing:\n${missing.map((m) => `- ${m}`).join("\n")}${hint}\nNothing sent.`);
 
-const stage = readStage();
-if (!stage && !DRY && (!only || only === "A4")) fail("no staged cast: run `pnpm demo:stage --fresh` first");
-const d = stage && allDeployments(env.CHAIN_ID).find((x) => env.sameAddress(x.pool, stage.pool));
-if (stage && !d) fail(`the staged cast belongs to pool ${stage.pool}, which is not a deployment here: run \`pnpm demo:stage --fresh\` again`);
-const keyOf = (name: CastName) => stage?.keys[name] ?? name;
-
-// ---------------------------------------------------------------- everything the nine beats need, before anything is sent
+// ---------------------------------------------------------------- everything the shots need, before anything is sent
 
 const borrow = (pkg: string, name: string) => import(pathToFileURL(createRequire(join(ROOT, pkg, "package.json")).resolve(name)).href);
 const playwright = await borrow("e2e", "@playwright/test");
 const { chromium } = playwright.default ?? playwright;
-const ROUND = earlier ? earlier.round : d ? Number(await env.pc.readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })) : 0;
+const film: Film | null = readFilm();
+const ctx: Ctx = { send: true, say, zamaOf };
+const flag = LOCAL ? " --local" : "";
 
-/** What a wallet holds in the pool, in dollar units. Its own decryption; sends nothing. */
-async function inPool(name: string): Promise<bigint> {
-  const handle = await env.shareHandle(env.who(name).address);
-  if (/^0x0*$/.test(handle)) return 0n;
-  return sharesToDollars(await (await zamaOf(name)).userDecrypt(handle, d!.shares), await exchangeRate(env.pc, d!.vToken));
-}
-
-/** Each entry says what is missing and what to run. A beat that waits for something absent would hang for five minutes. */
-async function missing(): Promise<string[]> {
+/** Each entry says what is missing and what to run. A shot that waits for something absent would hang for minutes. */
+async function lacking(): Promise<string[]> {
   const out: string[] = [];
   if (spawnSync("ffmpeg", ["-version"]).status !== 0) out.push("ffmpeg is not on the PATH: install it");
   if (!existsSync(chromium.executablePath())) out.push("the browser is not installed: run `pnpm --filter ./e2e exec playwright install chromium`");
-  if (only || !stage || !d) return out;
-  const flag = LOCAL ? " --local" : "";
-  if (recentHouseKeepers(env.CHAIN_ID, 60).length) out.push("a house keeper was active in the last minute: `pnpm demo:stage --fresh` stops it");
-  const { members } = await readRound(env.pc, d, ROUND);
-  const staged = members.length === 2 && (["cy", "dee"] as const).every((n) => members.some((m) => env.sameAddress(m, env.who(keyOf(n)).address)));
-  if (!staged) out.push(`round ${ROUND} should hold the joins of Cy and Dee and nothing else: run \`pnpm demo:stage --fresh${flag}\``);
-  // An earlier recording that stopped after A2 leaves the round as it was, but Ana has paid.
-  else if ((await inPool(keyOf("ana"))) < 119n * env.DOLLAR || (await inPool(keyOf("ben"))) > 0n)
-    out.push(`Ana should hold 120 and Ben nothing, but this cast has been used: run \`pnpm demo:stage --fresh${flag}\``);
-  if (!env.hasKey("fay") || (await inPool("fay")) === 0n)
-    out.push(
-      "Fay has no pool balance, and beat A7 shows it. `pnpm proof` gives her one and needs an empty round, so it comes before the staging: " +
-        (LOCAL
-          ? "restart `pnpm local`, then run `pnpm proof --local`, `pnpm demo:stage --fresh --local` and `pnpm capture --local`" +
-            (env.hasKey("fay") ? "" : ". There is no fay.key in FLOAT_KEYS_DIR: on the mock chain any new private key will do for fay.key, gus.key and hal.key")
-          : "run `pnpm proof`, `pnpm demo:stage --fresh` and `pnpm capture`"),
-    );
+  if (!film || !env.hasKey(film.keys.ben)) return [...out, `there is no take yet: run \`tsx scripts/film-stage.ts fund --send${flag}\``];
+  if (only) {
+    if (earlier && earlier.take !== film.take) out.push(`${shown(OUT)} holds the recording of take ${earlier.take}, not ${film.take}: name another folder with --out`);
+    const found = await findTake(film);
+    if (!found.pay) out.push("Ana has not paid in this take: there is nothing to record again");
+    if (only.some((n) => [5, 6, 7].includes(n)) && (await readRound(env.pc, env.deployment(), film.round)).state !== "settled")
+      out.push(`round ${film.round} is not settled: shots 5, 6 and 7 show its result`);
+    if (only.includes(6)) {
+      if (found.cashOutRequest) out.push("Ben has already asked to cash out in this take: shots 6 and 7 need a new take");
+      const late = await takeLateness(found);
+      if (late) say(late);
+    }
+    return out;
+  }
+  // The same reading as `film-stage check`: empty round, keeper off, enough in Ana's, Cy's and Dee's balances.
+  out.push(...(await check({ ...ctx, say: () => {} })));
+  const cast = addressesOf(film.keys) as Record<Member, Address>;
+  if ((await findTake(film)).pay) out.push(`this take has been used (Ana has paid its Ben): run \`tsx scripts/film-stage.ts fund --send${flag}\` for a new one`);
+  if ((await env.pc.getBalance({ address: cast.ben })) === 0n) out.push(`Ben has no test BNB: run \`tsx scripts/film-stage.ts fund --send${flag}\``);
   return out;
 }
-const lacking = await missing();
-if (lacking.length) {
-  const text = `capture cannot start:\n${lacking.map((l) => `- ${l}`).join("\n")}`;
+const stopping = await lacking();
+if (stopping.length) {
+  const text = `capture cannot start:\n${stopping.map((l) => `- ${l}`).join("\n")}`;
   if (!DRY) fail(`${text}\nNothing sent.`);
   say(`${text}\nA real run would stop here.`);
 }
+if (DRY) finish(`dry run: ${only ? `shot ${only.join(", ")}` : "the nine shots"} would be recorded into ${shown(OUT)}. Nothing sent.`);
 
-if (only) {
-  say(`only ${only}: it reads the chain and sends nothing`);
-  if (DRY) finish("Dry run: nothing recorded.");
-} else await preflight({
-  deployer: [], keeper: ["close", "settle", "claim", "claim", "claim", "claim"],
-  [keyOf("ana")]: ["pay", "join"], [keyOf("ben")]: ["leave", "cashOutRequest", "cashOutFinalize"], [keyOf("dee")]: ["leave", "takeBack"],
-});
-if (!only && (!stage || !d)) fail("no staged cast");
-
-/** One beat is recorded beside the clips it replaces, so a failed take leaves them alone. */
-const WORK = only ? join(OUT, "retake") : OUT;
+const take = film!;
+const cast = addressesOf(take.keys) as Record<Member, Address>;
+mkdirSync(OUT, { recursive: true });
+// A new take does not mix its files with an earlier one's: those move into a folder of their own.
+if (!only && earlier) {
+  const aside = join(OUT, `take-${earlier.take}-${Date.now()}`);
+  mkdirSync(aside);
+  for (const f of readdirSync(OUT)) if (/^(shot-\d.*|shots\.json|demo-cut\.mp4)$/.test(f)) renameSync(join(OUT, f), join(aside, f));
+  say(`the earlier recording is in ${shown(aside)}`);
+}
+rmSync(join(OUT, "demo-cut.mp4"), { force: true });
+const WORK = join(OUT, "work");
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
-const RPC = LOCAL ? setting("FLOAT_LOCAL_RPC") || rpcUrls(31337)[0]! : rpcUrls(97)[0]!;
 
-// ---------------------------------------------------------------- the site, the keeper, the browser
+// ---------------------------------------------------------------- the site, the browser, the pointer
 
 const closers: (() => unknown)[] = [];
 
@@ -124,7 +149,7 @@ async function site(): Promise<string> {
   const live = setting("FLOAT_SITE_URL");
   if (live) return live.replace(/\/?$/, "/");
   process.env.VITE_FLOAT_CHAIN = LOCAL ? "local" : "";
-  process.env.VITE_FLOAT_RPC_URL = RPC;
+  process.env.VITE_FLOAT_RPC_URL = LOCAL ? setting("FLOAT_LOCAL_RPC") || rpcUrls(31337)[0]! : rpcUrls(97)[0]!;
   const vite = await borrow("web", "vite");
   const root = join(ROOT, "web");
   const outDir = join(ROOT, "out", "capture-site");
@@ -135,524 +160,392 @@ async function site(): Promise<string> {
   return server.resolvedUrls.local[0];
 }
 
-function keeper(): ChildProcess {
-  const child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", "--no-house", "--max-seconds", "3000", ...(LOCAL ? ["--local"] : [])], {
-    cwd: ROOT, stdio: "ignore", windowsHide: true, env: { ...process.env, ROUND_MIN_MEMBERS: "4", ...(LOCAL && { ROUND_MIN_SECONDS: "5" }) },
-  });
-  closers.push(() => child.kill());
-  return child;
-}
+const DESK = { width: 1920, height: 1080 };
+/** The owner's webcam goes here. */
+const FACE = { x: 1440, y: 0, width: 480, height: 300 };
+/** Where the pointer rests before it has moved. */
+const REST = { x: 1100, y: 820 };
+const TIMEOUT = 300_000;
 
-type Rec = { page: any; close(): Promise<void>; file: string; t0: number };
-/**
- * Ana and Ben are two tabs of one browser context for the whole recording: the app captions the netted round only from
- * amounts that this browser's own wallets saw, which they share in local storage.
- */
-let pair: any;
-
-async function newContext(): Promise<any> {
-  const context = await browser.newContext({ viewport: DESK, serviceWorkers: "block", colorScheme: "light" });
-  if (stage) await context.addInitScript((c: string) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels: stage.labels, disclosed: stage.disclosed }));
-  return context;
-}
-
-/** A tab of one person: their key and the staged names go in through session storage, as the test harness does it. */
-async function open(url: string, person: string | null, phone = false): Promise<{ page: any; close(): Promise<void> }> {
-  const paired = person === keyOf("ana") || person === keyOf("ben");
-  const context = paired ? (pair ??= await newContext()) : await newContext();
-  const page = await context.newPage();
-  if (person) await page.addInitScript((k: string) => sessionStorage.setItem("float.testKey", k), rawKey(person));
-  if (phone) await page.setViewportSize(PHONE);
-  page.setDefaultTimeout(TIMEOUT);
-  await page.goto(`${base}?capture=1#${url}`);
-  if (person) {
-    await page.getByTestId("signer-address").filter({ hasText: env.who(person).address }).waitFor();
-    await page.getByTestId("show-balance").waitFor(); // filming starts with the page full, not with "Reading"
-    // "in round N" becomes "joined" or "left" once that is read.
-    await page.locator(".outside-wallets li").first().waitFor({ state: "attached" });
-    await page.waitForFunction(() => [...document.querySelectorAll(".outside-wallets li")].every((l) => /(joined|left) round \d+; made/.test(l.textContent ?? "")));
-  }
-  return { page, close: () => (paired ? page.close() : context.close()) };
-}
-
-async function film(p: { page: any; close(): Promise<void> }, file: string, size: { width: number; height: number }): Promise<Rec> {
-  await p.page.screencast.start({ path: join(WORK, file), size, quality: 95, fps: 25 });
-  return { ...p, file, t0: Date.now() };
-}
-
-// ---------------------------------------------------------------- one beat
-
-const beats: Beat[] = [];
-const facts: Record<string, string> = {};
-
-type Scene = {
-  page: any;
-  hold(s: number): Promise<void>;
-  /** Runs something slow and remembers when it started and ended. */
-  wait<T>(what: string, work: () => Promise<T>): Promise<T>;
-  pane(person: string): Promise<any>;
-  /** Takes the phone off the picture. */
-  paneOff(): Promise<void>;
-  show(locator: any): Promise<void>;
-  note(text: string): void;
-  /** Seconds since the start; `endAt` leaves out of the clip whatever came after that moment. */
-  now(): number;
-  endAt(s: number): void;
-};
-
-/** `ready`: what has to be on the page before filming starts. */
-async function beat(id: string, person: string | null, url: string, play: (s: Scene) => Promise<void>, ready?: (page: any) => Promise<void>): Promise<void> {
-  if (only && only !== id) return;
-  const opened = await open(url, person);
-  await ready?.(opened.page);
-  const main = await film(opened, `${id}.webm`, DESK);
-  const waits: Wait[] = [];
-  const notes: string[] = [];
-  let last: number | undefined;
-  let pane: (Rec & { from: number; to?: number }) | undefined;
-  const now = () => (Date.now() - main.t0) / 1000;
-  const scene: Scene = {
-    page: main.page,
-    hold: (s) => main.page.waitForTimeout(s * 1000),
-    async wait(what, work) {
-      const from = now();
-      const result = await work();
-      waits.push({ from, to: now(), what });
-      return result;
-    },
-    async pane(name) {
-      const opened = await open("/app", name, true);
-      pane = { ...(await film(opened, `${id}-phone.webm`, PHONE)), from: now() };
-      await main.page.evaluate(() => document.documentElement.classList.add("phone-up"));
-      return opened.page;
-    },
-    async paneOff() {
-      await main.page.evaluate(() => document.documentElement.classList.remove("phone-up"));
-      pane!.to = now();
-    },
-    show: (l) => l.evaluate((el: Element) => el.scrollIntoView({ block: "center", behavior: "smooth" })),
-    now,
-    endAt: (s) => (last = s),
-    note: (text) => (notes.push(text), say(`  ${id}: ${text}`)),
-  };
-  try {
-    await play(scene);
-  } catch (error) {
-    await main.page.screenshot({ path: join(WORK, `${id}-failed.png`) }).catch(() => {});
-    await pane?.page.screenshot({ path: join(WORK, `${id}-phone-failed.png`) }).catch(() => {});
-    throw new Error(`${id} (${TITLES[id]}): ${reason(error)}`);
-  }
-  const end = last ?? now();
-  await main.page.screencast.stop();
-  if (pane) await pane.page.screencast.stop();
-  const free = await cornerIsFree(main.page);
-  if (!free) notes.push("something is drawn under the face-cam rectangle");
-  await screenshot(id, main.page, pane && !pane.to ? pane.page : undefined);
-  await main.close();
-  await pane?.close();
-  beats.push({
-    id, title: TITLES[id]!, clip: main.file, seconds: Math.min(end, seconds(join(WORK, main.file))), waits,
-    ...(pane && { pane: { file: pane.file, from: pane.from, to: pane.to ?? end } }), notes,
-  });
-  corners[id] = free;
-  say(`${id} recorded: ${end.toFixed(0)} s, ${waits.length} waits${free ? "" : ", NOT CLEAR under the face cam"}`);
-}
-const corners: Record<string, boolean> = {};
-
-/** One flat colour means nothing is drawn where the face cam goes. */
-async function cornerIsFree(page: any): Promise<boolean> {
-  const png = (await page.screenshot({ clip: FACE })).toString("base64");
-  return canvas.evaluate(async (data: string) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
-    c.drawImage(image, 0, 0);
-    const p = new Uint32Array(c.getImageData(0, 0, image.width, image.height).data.buffer);
-    return p.every((v) => v === p[0]);
-  }, png);
-}
-
-/** Every one of them wholly inside the picture, and none over another. */
-async function allInFrame(...parts: any[]): Promise<boolean> {
-  const rects: { x: number; y: number; width: number; height: number }[] = [];
-  for (const part of parts) {
-    const r = await part.boundingBox();
-    if (!r || r.x < 0 || r.y < 0 || r.x + r.width > DESK.width || r.y + r.height > DESK.height) return false;
-    if (rects.some((o) => r.x < o.x + o.width && o.x < r.x + r.width && r.y < o.y + o.height && o.y < r.y + r.height)) return false;
-    rects.push(r);
-  }
-  return true;
-}
-
-const box = (content: string) =>
-  `<body style="margin:0;font:600 26px system-ui,sans-serif">${content}</body>`;
-
-/** The last frame of the beat with the phone pane where the cut puts it and the face-cam rectangle drawn. */
-async function screenshot(id: string, page: any, phone?: any): Promise<void> {
-  const uri = async (p: any) => `data:image/png;base64,${(await p.screenshot()).toString("base64")}`;
-  await canvas.setViewportSize(DESK);
-  await canvas.setContent(box(`<img src="${await uri(page)}" style="position:absolute;left:0;top:0">
-    ${phone ? `<img src="${await uri(phone)}" width="${PANE.width}" style="position:absolute;left:${PANE.x}px;top:6px;border:6px solid #102a33">` : ""}
-    <div style="position:absolute;box-sizing:border-box;left:${FACE.x}px;top:0;width:${FACE.width}px;height:${FACE.height}px;border:4px dashed #b3261e;color:#b3261e;display:grid;place-items:center">face cam</div>`));
-  await canvas.screenshot({ path: join(WORK, `${id}.png`) });
-}
-
-/** 3 seconds of the real BscScan page, in its own beat page. A bot check is noted, not worked around, and not filmed. */
-async function bscscan(s: Scene, hash: Hash): Promise<void> {
-  if (LOCAL) return s.note("no BscScan shot: the local mock chain has no block explorer");
-  const asked = s.now();
-  const look = await canvas.context().newPage(); // out of the picture
-  const answer = await look.goto(txUrl(hash), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => null);
-  const refused = !answer?.ok() || /just a moment|attention required|verify/i.test(await look.title());
-  await look.close();
-  if (refused) {
-    s.endAt(asked); // the shot is the last of its beat, and asking for it took some seconds
-    s.note(`BscScan showed a check to the automated browser: record this shot by hand in a normal window, ${txUrl(hash)}`);
-    return;
-  }
-  await s.page.goto(txUrl(hash), { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await s.page.evaluate(() => ((document.body.style as any).zoom = "1.25"));
-  await s.hold(3);
-}
-
-// ---------------------------------------------------------------- the nine beats
+/** A headless browser draws no pointer, so the page gets one that follows the real mouse events. It is all that is added. */
+const POINTER = `addEventListener("DOMContentLoaded", () => {
+  const p = document.createElement("div");
+  p.id = "film-pointer";
+  p.setAttribute("aria-hidden", "true");
+  p.style.cssText = "position:fixed;left:${REST.x}px;top:${REST.y}px;width:30px;height:30px;z-index:2147483647;pointer-events:none";
+  p.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2l15 12h-7l4 7-3 1.5-4-7-5 4.5z" fill="#111" stroke="#fff" stroke-width="1.5"/></svg>';
+  document.documentElement.appendChild(p);
+  addEventListener("mousemove", (e) => { p.style.left = e.clientX - 5 + "px"; p.style.top = e.clientY - 2 + "px"; }, true);
+});`;
 
 let base = "";
 let browser: any;
-let canvas: any;
+const pointers = new WeakMap<object, { x: number; y: number }>();
+
+/** A browser of its own for one person, or for an outsider with no wallet (`key` null). */
+async function visit(key: string | null, url: string, query = ""): Promise<any> {
+  const context = await browser.newContext({ viewport: DESK, colorScheme: "light", ...(!query && { serviceWorkers: "block" }) });
+  await context.addInitScript((c: string) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels: take.labels, disclosed: take.disclosed }));
+  if (key) await context.addInitScript((k: string) => sessionStorage.setItem("float.testKey", k), rawKey(key));
+  await context.addInitScript({ content: POINTER });
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT);
+  await page.goto(`${base}${query}#${url}`);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.mouse.move(REST.x, REST.y);
+  pointers.set(page, REST);
+  return page;
+}
+
+/** To another page of the same app, without a reload: what the person opened stays open. */
+async function to(page: any, url: string): Promise<void> {
+  await page.evaluate((hash: string) => (location.hash = hash), url);
+}
+
+/** Opens the sealed balance if the page asks for a press first. Off camera only. */
+async function openBalance(page: any): Promise<void> {
+  const show = page.getByTestId("show-balance").first();
+  await show.or(page.locator("[data-money]").first()).or(page.getByTestId("received-amount")).first().waitFor();
+  if (await show.isVisible()) await show.click();
+}
+
+/** The pointer takes about a second to its target and rests half a second. */
+async function glide(page: any, locator: any): Promise<void> {
+  await locator.waitFor();
+  const box = await locator.boundingBox();
+  const from = pointers.get(page) ?? REST;
+  const aim = { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
+  const steps = 40;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const ease = t * t * (3 - 2 * t);
+    await page.mouse.move(from.x + (aim.x - from.x) * ease, from.y + (aim.y - from.y) * ease);
+    await page.waitForTimeout(22);
+  }
+  pointers.set(page, aim);
+  await page.waitForTimeout(500);
+}
+
+async function press(page: any, locator: any): Promise<void> {
+  await glide(page, locator);
+  await locator.click();
+}
+
+/**
+ * What is drawn where the face cam goes: any text, field, button or picture that reaches into the rectangle. It runs in the
+ * page as text: tsx adds a helper to named functions, which the page does not have.
+ */
+const CORNER = `(() => {
+  const face = ${JSON.stringify(FACE)};
+  const hits = (r) => r.width > 0 && r.height > 0 && r.right > face.x && r.left < face.x + face.width && r.bottom > face.y && r.top < face.y + face.height;
+  const out = [];
+  for (const el of document.body.querySelectorAll("*")) {
+    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    if (/^(INPUT|BUTTON|SELECT|TEXTAREA|IMG|CANVAS|VIDEO)$/.test(el.tagName) && hits(el.getBoundingClientRect())) out.push(el.tagName.toLowerCase());
+    for (const node of el.childNodes) {
+      if (node.nodeType !== 3 || !node.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (Array.from(range.getClientRects()).some(hits)) out.push(node.textContent.trim().slice(0, 40));
+    }
+  }
+  return [...new Set(out)];
+})()`;
+const inCorner = (page: any): Promise<string[]> => page.evaluate(CORNER);
+
+// ---------------------------------------------------------------- one shot
+
+/** Every shot recorded for this take, this run's and earlier ones'. */
+const kept = new Map<number, Shot>((only ? (earlier?.shots ?? []) : []).map((s) => [s.shot, s]));
+const measured: Record<string, string> = {};
+/** The shots this run recorded or failed at. */
+const ran: Shot[] = [];
+/** The shot being made ready or recorded, for the note when something throws. */
+let doing = 0;
+let payment = (only && earlier?.payment) || "";
+const recordedAt = (only && earlier?.recordedAt) || new Date().toISOString();
+let total = only ? (earlier?.totalSeconds ?? 0) : 0;
+
+/** shots.json as it stands: written after every shot, so that a run that stops can be taken up. Never half a file. */
+function save(): void {
+  const temp = `${SHOTS_FILE}.tmp`;
+  writeFileSync(temp, JSON.stringify({
+    chainId: env.CHAIN_ID, simulated: LOCAL, ...(LOCAL && { note: "LOCAL MOCK: a rehearsal of the recording, not the demo" }),
+    take: take.take, round: take.round, payment, site: LOCAL ? "local" : base, recordedAt,
+    totalSeconds: total, measured: { ...(only && earlier?.measured), ...measured },
+    shots: [...kept.values()].sort((a, b) => a.shot - b.shot),
+  }, null, 2) + "\n");
+  renameSync(temp, SHOTS_FILE);
+}
+
+/** How often the webcam corner is looked at while a shot records. */
+const LOOK_MS = 250;
+
+type Cues = {
+  /** Holds until `s` seconds into the shot proper (after the spare seconds). Returns at once when that has passed. */
+  at(s: number): Promise<void>;
+  note(text: string): void;
+};
+
+async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = async () => {}): Promise<void> {
+  if (only && !only.includes(n)) return;
+  doing = n;
+  const { title, seconds: planned } = SHOTS[n]!;
+  const recording = join(WORK, `shot-${n}.webm`);
+  const notes: string[] = [];
+  await page.screencast.start({ path: recording, size: DESK, quality: 95, fps: 25 });
+  const t0 = Date.now();
+  const now = () => (Date.now() - t0) / 1000;
+  const until = (s: number) => page.waitForTimeout(Math.max(0, s - now()) * 1000);
+  // The corner is looked at all the way through: something drawn there for a moment is in the film all the same.
+  let covered = "";
+  const found = (what: string[]) => {
+    if (what.length && !covered) covered = `drawn where the face cam goes at ${now().toFixed(1)} s: ${what.join(" | ")}`;
+  };
+  let filming = true;
+  const watch = (async () => {
+    while (filming) {
+      await inCorner(page).then(found, () => {}); // a page between two renders is looked at again at once
+      await env.sleep(LOOK_MS);
+    }
+  })();
+  try {
+    await page.waitForTimeout(SPARE * 1000);
+    await play({ at: (s) => until(SPARE + s), note: (text) => (notes.push(text), say(`  shot ${n}: ${text}`)) });
+    if (LOCAL && Number(process.env.FLOAT_FILM_FAIL_SHOT) === n) throw new Error("a failure staged by a test (FLOAT_FILM_FAIL_SHOT)");
+    // Its planned length and the spare seconds; longer when an action was slow, so the spare after it stays.
+    await until(Math.max(planned + 2 * SPARE, now() + SPARE));
+    filming = false;
+    await watch;
+    found(await inCorner(page));
+  } catch (error) {
+    filming = false;
+    await watch;
+    await page.screenshot({ path: join(OUT, `shot-${n}-failed.png`) }).catch(() => {});
+    throw new Error(`shot ${n} (${title}): ${reason(error)}`);
+  }
+  const length = Number(now().toFixed(1));
+  await page.screencast.stop();
+  if (covered) notes.push(covered);
+  if (length > planned + 2 * SPARE + 1) notes.push(`ran ${(length - planned - 2 * SPARE).toFixed(1)} s over its ${planned} s`);
+  await page.screenshot({ path: join(OUT, `shot-${n}.png`) });
+  const file = `shot-${n}.mp4`;
+  shotFile(recording, length, join(WORK, file));
+  renameSync(join(WORK, file), join(OUT, file));
+  // A shot with something in the corner fails, but the run goes on: stopping between two presses would lose the take.
+  const done: Shot = { shot: n, title, planned, length, file, recordedAt: new Date().toISOString(), cornerFree: !covered, ...(covered && { failed: true }), notes };
+  kept.set(n, done);
+  ran.push(done);
+  save();
+  say(`shot ${n} recorded: ${length} s${covered ? `, FAILED: ${covered}` : ""}`);
+}
+
+/** Something slow that happens between shots, off camera. Its time is written down, not shown. */
+async function wait<T>(what: string, work: () => Promise<T>): Promise<T> {
+  const from = Date.now();
+  const result = await work();
+  measured[what] = `${((Date.now() - from) / 1000).toFixed(1)} s`;
+  say(`  off camera, ${what}: ${measured[what]}`);
+  return result;
+}
+
+async function until(what: string, done: () => Promise<boolean>): Promise<void> {
+  for (const started = Date.now(); !(await done()); await env.sleep(1000))
+    if (Date.now() - started > TIMEOUT) throw new Error(`${what}: not within ${TIMEOUT / 60_000} minutes`);
+}
+
+// ---------------------------------------------------------------- the nine shots
 
 async function record(): Promise<void> {
   base = await site();
   browser = await chromium.launch();
   closers.push(() => browser.close());
-  canvas = await (await browser.newContext({ viewport: DESK })).newPage();
-  const [ana, ben, dee] = [keyOf("ana"), keyOf("ben"), keyOf("dee")];
-  const card = (page: any) => page.getByTestId("explorer-card");
-  const closeCard = (page: any) => card(page).getByRole("button", { name: "Close", exact: true }).click();
-  const readCard = async (page: any) => (await card(page).waitFor(), await card(page).locator(".rows .row").first().waitFor());
+  const full = !only;
+  if (only && !payment) payment = (await findTake(take)).pay!.tx;
+  save();
 
-  const openFold = async (page: any, id: string) => {
-    const fold = page.getByTestId(id);
-    await fold.waitFor();
-    if (!(await fold.evaluate((e: HTMLDetailsElement) => e.open))) await fold.locator(":scope > summary").click();
-  };
-
-  await beat("A1", null, "/", async (s) => {
-    const proof = s.page.getByTestId("net-line");
-    const told = (await proof.count()) > 0;
-    if (!told) s.note("no netted run is bundled, so there is no proof line");
-    if (told && !(await allInFrame(s.page.getByTestId("headline"), s.page.getByTestId("plain-card"), s.page.getByTestId("float-card"), proof, s.page.getByTestId("trust-line"))))
-      throw new Error("the headline, both cards, the proof line and the trust line are not all in the picture");
-    await s.hold(4);
-    const see = s.page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" });
-    if (!(await see.count())) return s.note("no recorded public payment is bundled, so the card shows its example text"), s.hold(3);
-    await see.click();
-    await readCard(s.page);
-    if (told && !(await allInFrame(card(s.page), proof))) throw new Error("the explorer card covers the proof line");
-    await s.hold(3);
-    const paid = recordedRuns().flatMap((r) => r.steps).find((x) => x.kind === "plainPay" && x.tx);
-    if (paid) await bscscan(s, paid.tx!);
-  }, async (page) => {
-    // Filming starts with the figures on the page, not with "reading". The mock site has no recorded run to show.
-    await page.getByTestId("plain-card").filter({ hasText: /\d+\.\d\d U/ }).waitFor();
-    if (!LOCAL) await page.getByTestId("net-line").waitFor();
-    await page.getByTestId("live-numbers").filter({ hasNotText: "reading" }).waitFor();
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  });
-
-  await beat("A2", ana, "/app", async (s) => {
-    const p = s.page;
-    await s.wait("decrypting Ana's balance", async () => {
-      await p.getByTestId("show-balance").click();
-      await p.getByTestId("bal-pool").filter({ hasText: "120.00" }).waitFor();
+  // Shot 1: her balance is opened before the camera runs.
+  if (full) {
+    doing = 1;
+    const ana = await visit(take.keys.ana, PAGE.pay(cast.ben));
+    await openBalance(ana);
+    await ana.getByTestId("pay-to").waitFor();
+    await shot(1, ana, async (t) => {
+      await t.at(13);
+      await glide(ana, ana.getByTestId("pay-amount"));
+      await ana.getByTestId("pay-amount").focus();
+      await ana.getByTestId("pay-amount").pressSequentially(String(AMOUNTS.pay), { delay: 400 });
+      await t.at(17);
+      await press(ana, ana.getByTestId("pay"));
     });
-    await s.hold(1.5);
-    await p.getByTestId("pay-to").fill(env.who(ben).address);
-    await p.getByTestId("pay-amount").pressSequentially("80", { delay: 120 });
-    await s.hold(0.5);
-    const from = Date.now();
-    await s.wait("paying", async () => {
-      await p.getByTestId("pay").click();
-      await p.getByTestId("sent-amount").waitFor();
-    });
-    const paid = Date.now();
-    await s.hold(1);
-    await p.locator("p.done", { has: p.getByTestId("sent-amount") }).getByRole("button", { name: "What the explorer shows" }).click();
-    await readCard(p);
-    const phone = await s.pane(ben);
-    await s.wait("decrypting on Ben's phone", async () => {
-      await phone.getByTestId("show-balance").click();
-      await phone.getByTestId("received-amount").filter({ hasText: "80.00" }).waitFor();
-    });
-    facts["Ana clicks Pay to payment sent"] = `${((paid - from) / 1000).toFixed(1)} s`;
-    facts["paid to readable on Ben's phone"] = `${((Date.now() - paid) / 1000).toFixed(1)} s`;
-    await phone.getByTestId("received-amount").evaluate((el: Element) => el.scrollIntoView({ block: "center" }));
-    await s.hold(5);
-  });
-
-  const started = Date.now();
-  await beat("A3", ana, "/app", async (s) => {
-    const p = s.page;
-    const round = p.locator(".round", { has: p.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${ROUND}$`) }) }).last();
-    await round.waitFor();
-    await s.show(round);
-    await s.hold(1.5);
-    await s.wait("Ben leaves with everything", async () => {
-      const b = await open("/app", ben, true);
-      await b.page.getByTestId("tab-leave").click();
-      await b.page.getByTestId("leave-all").click();
-      await b.page.getByTestId("leaving").waitFor();
-      await b.close();
-    });
-    keeperProcess = keeper(); // ROUND_MIN_MEMBERS=4: it waits for Ana, although three would do for the pool
-    await p.getByTestId("tab-add").click();
-    await p.getByTestId("add-to-pool-amount").evaluate((el: Element) => el.scrollIntoView({ block: "center" }));
-    await p.getByTestId("add-to-pool-amount").pressSequentially("200", { delay: 120 });
-    await s.wait("Ana joins", async () => {
-      await p.getByTestId("add-to-pool").click();
-      await round.getByTestId("own-pending").filter({ hasText: "200.00" }).waitFor();
-    });
-    await s.show(round);
-    await s.hold(2);
-    const total = p.getByTestId("outsider-public").locator(".figure");
-    const before = await total.innerText();
-    await s.wait("the keeper closes, Zama's network decrypts the net, the pool settles", async () => {
-      await round.getByTestId("round-state").filter({ hasText: "settled" }).waitFor();
-      await total.filter({ hasNotText: before }).waitFor(); // the pool's total is a second read, some moments later
-    });
-    await s.show(round);
-    await s.hold(1.5);
-    await round.getByTestId("round-net").filter({ hasText: "220.00" }).waitFor();
-    await s.show(round.getByTestId("round-lines"));
-    // The line the video is built on. It is there only if Ana and Ben share this browser, so stop if it is missing.
-    const caption = round.getByTestId("moved-vs-seen").filter({ hasText: "300 in, 80 out, both sealed" }).filter({ hasText: "Only 220 was made public." });
-    await s.wait("the caption", () => caption.waitFor({ timeout: 60_000 }));
-    const receipt = round.getByRole("button", { name: /^Sent to Venus/ });
-    await s.wait("finding the settlement", () => receipt.waitFor());
-    // The caption at the top and the button that opens the card below it: the click must not scroll the caption away.
-    await caption.evaluate((el: Element) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 24, behavior: "smooth" }));
-    await s.hold(1.5); // the scroll is smooth
-    if (!(await allInFrame(caption, receipt))) throw new Error("the netted-round caption and the settlement's button are not both in the picture");
-    s.note(`caption on screen: ${(await caption.innerText()).replace(/\s+/g, " ").trim()}`);
-    await s.hold(3);
-    await receipt.click();
-    await readCard(p);
-    if (!(await allInFrame(caption, round.getByTestId("round-lines"), card(p)))) throw new Error("the caption and the Venus card are not in one picture");
-    await s.hold(5);
-  });
-  if (!only) await everyonePaid();
-
-  const settleTx = d && ROUND ? (await readRoundTxs(env.pc, d, ROUND)).settleTx : undefined;
-  await beat("A4", ana, "/app", async (s) => {
-    const p = s.page;
-    const round = p.locator(".round").filter({ hasText: `Round ${ROUND}` }).last();
-    const leave = round.getByTestId("member-row").filter({ hasText: "Ben" }).getByRole("button", { name: "Receipt" });
-    await s.wait("reading the round", () => leave.and(p.locator(":enabled")).waitFor());
-    await leave.click();
-    await readCard(p);
-    await s.hold(3);
-    await closeCard(p);
-    await round.locator("details.technical summary").click();
-    await s.wait("asking the access control contract", () => round.getByTestId("seal-proof").locator("li").first().waitFor());
-    await s.show(round.getByTestId("seal-proof"));
-    await s.hold(6);
-    if (settleTx) await bscscan(s, settleTx);
-  });
-
-  await beat("A5", dee, "/app", async (s) => {
-    const p = s.page;
-    await p.getByTestId("tab-leave").click();
-    await s.hold(0.5);
-    await s.wait("Dee leaves", async () => {
-      await p.getByTestId("leave-all").click();
-      await p.getByTestId("leaving").waitFor();
-    });
-    const close = p.getByTestId("close-round").first();
-    await close.waitFor();
-    await s.show(close);
-    await s.hold(1);
-    await close.click();
-    const held = p.getByTestId("round-held");
-    await held.waitFor();
-    await s.show(held);
-    await s.hold(6);
-    await s.wait("Dee takes it back", async () => {
-      await held.getByTestId("take-back").click();
-      await held.waitFor({ state: "detached" });
-    });
-    await s.hold(1.5);
-    await p.goto(`${base}?capture=1#/replay/publicexit-01`);
-    const runs = p.getByTestId("replay-run").or(p.getByTestId("replay-empty"));
-    await runs.first().waitFor();
-    if (await p.getByTestId("replay-empty").count()) s.note("Eli's public exit is not recorded on the testnet yet: no inset");
-    else {
-      await s.hold(1.5);
-      const money = p.locator('[data-kind="publicExitRedeem"]').filter({ hasText: "140.00" });
-      await money.waitFor();
-      await s.show(money);
-    }
-    await s.hold(3);
-  });
-
-  await beat("A6", ana, "/app", async (s) => {
-    await s.wait("decrypting Ana's balance", async () => {
-      await s.page.getByTestId("show-balance").click();
-      await s.page.getByTestId("bal-pool").filter({ hasText: /^2[34]\d\.\d\d/ }).waitFor();
-    });
-    facts["Ana's balance after the round"] = (await s.page.getByTestId("bal-pool").innerText()).trim();
-    await s.hold(4);
-    await s.show(s.page.getByTestId("outsider-worked-out"));
-    await s.hold(5);
-    await openFold(s.page, "who-reads");
-    await s.show(s.page.getByTestId("decrypt-table"));
-    await s.hold(4);
-  });
-
-  await beat("A7", "fay", "/app", async (s) => {
-    await s.wait("decrypting Fay's balance", async () => {
-      await s.page.getByTestId("show-balance").click();
-      await s.page.getByTestId("bal-pool").filter({ hasText: /\d/ }).waitFor();
-    });
-    facts["Fay's balance"] = (await s.page.getByTestId("bal-pool").innerText()).trim();
-    // "Put in", "Now" and the interest, or what is being waited for. The recorded join follows.
-    const value = s.page.locator('.balance [data-testid="position-value"], .balance [data-testid="position-card"]');
-    if (LOCAL && !(await value.count())) return s.note("Fay's join is not a recorded run on the mock chain, so there is no position to show"), s.hold(3);
-    await value.filter({ hasText: "Now:" }).waitFor();
-    facts["Fay's position"] = (await value.innerText()).replace(/\s+/g, " ").trim();
-    await s.show(value);
-    await s.hold(5);
-  });
-
-  await beat("A8", ana, "/app", async (s) => {
-    const mine = s.page.getByTestId("my-payments");
-    const phone = await s.pane(ben);
-    await phone.getByTestId("cash-out").click();
-    await phone.getByTestId("cash-out-amount").pressSequentially("80", { delay: 150 });
-    await s.wait("reading Ben's balance for the warning", () => phone.getByTestId("reveal-warning").waitFor());
-    await s.show(phone.getByTestId("reveal-warning"));
-    await s.hold(5);
-    await phone.getByTestId("cash-out-amount").fill("30");
-    await phone.getByTestId("reveal-warning").waitFor({ state: "detached" });
-    await phone.getByTestId("cash-out-warning").filter({ hasText: "30.00 U" }).waitFor();
-    await s.hold(2);
-    await s.wait("cashing out in two steps", async () => {
-      await phone.getByTestId("cash-out-confirm").click();
-      await phone.getByTestId("cashed-out").waitFor();
-    });
-    facts["Ben leaves to Ben has public dollars"] = `${((Date.now() - started) / 60_000).toFixed(1)} minutes, recording included`;
-    const rest = phone.getByTestId("bal-private-dollars").filter({ hasText: /^(49\.9\d|50\.00)/ });
-    await rest.waitFor();
-    facts["Ben's private dollars afterwards"] = (await rest.innerText()).trim();
-    await s.show(rest);
-    const worked = s.page.getByTestId("outsider-worked-out");
-    const address = env.who(ben).address; // by address, as the page shortens it: on chain 97 Bens of earlier casts are listed too
-    const about = worked.locator(".about li").filter({ hasText: `${address.slice(0, 6)}…${address.slice(-4)}` });
-    await s.wait("the outsider panel catches up", () => about.getByText("paid at least 30.00").waitFor());
-    await s.show(worked);
-    await s.hold(4);
-    await s.paneOff();
-    await openFold(s.page, "history");
-    await s.show(mine);
-    await s.hold(4);
-  });
-
-  await beat("A9", null, "/limits", async (s) => {
-    await s.show(s.page.getByTestId("if-fails").first());
-    await s.hold(8);
-    await s.show(s.page.getByTestId("limits-panel").locator(":scope > ul"));
-    await s.hold(3);
-    await s.page.goto(`${base}?capture=1#/`);
-    const watch = s.page.getByTestId("watch-replay");
-    if (await watch.isEnabled()) await watch.click();
-    else await s.page.goto(`${base}?capture=1#/replay`);
-    await s.page.getByTestId("replay-run").or(s.page.getByTestId("replay-empty")).first().waitFor();
-    if (await s.page.getByTestId("replay-empty").count()) s.note("no run is recorded on the testnet yet, so the replay is empty");
-    else {
-      await s.hold(2);
-      await s.show(s.page.getByTestId("story-result"));
-      await s.hold(3);
-      await openFold(s.page, "replay-evidence");
-      const ticks = s.page.getByTestId("replay-tick");
-      await s.wait("every transaction of the run is checked", () => s.page.getByTestId("replay-tally").filter({ hasNotText: "still being fetched" }).waitFor());
-      await ticks.first().waitFor();
-      for (let i = 0; i < (await ticks.count()); i += 2) await s.show(ticks.nth(i)), await s.hold(0.8);
-    }
-    await s.hold(3);
-  });
-}
-let keeperProcess: ChildProcess | undefined;
-
-/** Claims come after the settlement; the later beats need them. */
-async function everyonePaid(): Promise<void> {
-  const until = Date.now() + TIMEOUT;
-  for (const m of (await readRound(env.pc, d!, ROUND)).members)
-    while (((await env.pc.readContract({ address: d!.pool, abi: abis.pool, functionName: "memberInfo", args: [BigInt(ROUND), m] })) as readonly [number, bigint, bigint])[2] === 0n) {
-      if (Date.now() > until) throw new Error(`round ${ROUND}: ${m} was not paid out within 5 minutes`);
-      await env.sleep(1000);
-    }
-  keeperProcess?.kill();
-}
-
-// ---------------------------------------------------------------- the silent cut
-
-async function assemble(): Promise<number> {
-  const stamps = new Map<number, string>();
-  for (const s of new Set(beats.flatMap((b) => segments(b.seconds, b.waits).flatMap((x) => (x.stamp === undefined ? [] : [x.stamp]))))) {
-    await canvas.setContent(box(`<div id="s" style="display:inline-block;padding:14px 26px;border-radius:10px;background:#102a33;color:#fff">${s} s wait cut</div>`));
-    const file = join(OUT, `stamp-${s}.png`);
-    await canvas.locator("#s").screenshot({ path: file });
-    stamps.set(s, file);
+    await wait("the payment", () => ana.getByTestId("sent-amount").waitFor());
+    await until("the payment's transaction", async () => !!(payment = (await findTake(take)).pay?.tx ?? ""));
+    save();
+    await ana.context().close();
   }
-  const files: string[] = [];
-  for (const b of beats) {
-    const file = join(OUT, `cut-${b.id}.mp4`);
-    const got = cutBeat(OUT, b, stamps, file);
-    say(`${b.id}: ${b.seconds.toFixed(1)} s recorded, ${got.toFixed(1)} s kept (planned ${lengthOf(segments(b.seconds, b.waits)).toFixed(1)})`);
-    files.push(file);
-  }
-  const total = joinCuts(files, join(OUT, "demo-cut.mp4"));
-  for (const f of [...files, ...stamps.values()]) rmSync(f);
-  return total;
-}
 
-/** The new clips take the place of the old ones, and the other beats of the recording come back for the cut. */
-function replaceEarlier(): void {
-  for (const file of [`${only}.webm`, `${only}.png`]) renameSync(join(WORK, file), join(OUT, file));
-  rmSync(WORK, { recursive: true, force: true });
-  if (!earlier) return;
-  const [fresh] = beats.splice(0);
-  for (const { faceCamAreaFree, ...b } of earlier.beats) {
-    beats.push(b.id === only ? fresh! : b);
-    if (b.id !== only) corners[b.id] = faceCamAreaFree;
+  // Ben keeps one browser from here to shot 7, as the person himself would.
+  const ben = await visit(take.keys.ben, PAGE.received);
+  if (!only || only.includes(2)) {
+    doing = 2;
+    await openBalance(ben);
+    await ben.getByTestId("received-amount").filter({ hasText: `${AMOUNTS.pay}.00` }).waitFor();
+    await shot(2, ben);
+  }
+
+  if (!only || only.includes(3)) {
+    doing = 3;
+    const outsider = await visit(null, PAGE.tx(payment));
+    await outsider.getByTestId("who-can-open").waitFor();
+    await shot(3, outsider, async (t) => {
+      await t.at(8);
+      await press(outsider, outsider.getByTestId("who-can-open"));
+      await outsider.getByTestId("who-anyone").waitFor();
+    });
+    await outsider.context().close();
+  }
+
+  if (full) {
+    doing = 4;
+    await wait("Cy, Dee and Ana join", () => joins(ctx));
+    await wait("Ben asks to take everything out, in the round", async () => {
+      await to(ben, PAGE.takeOut);
+      await ben.getByTestId("leave-all").click();
+      await ben.getByTestId("leaving").waitFor();
+    });
+    await members({ say });
+    await to(ben, PAGE.openRound);
+    await ben.getByTestId("close-round").waitFor();
+    await until("the four rows", async () => (await ben.getByTestId("member-row").count()) === 4);
+    await shot(4, ben, async (t) => {
+      await t.at(16);
+      // Read again right before the press: the pool is public and anybody can join it.
+      await members({ say });
+      await t.at(20);
+      await press(ben, ben.getByTestId("close-round"));
+    });
+    await wait("closing, decrypting the net, settling and paying the four out", () =>
+      until(`round ${take.round} settled and paid out`, async () => {
+        if ((await readRound(env.pc, env.deployment(), take.round)).state !== "settled") return false;
+        const paid = await Promise.all(Object.values(cast).map(async (m) => !(await env.hasPending(take.round, m))));
+        return paid.every(Boolean);
+      }),
+    );
+  }
+
+  if (!only || only.includes(5)) {
+    doing = 5;
+    await to(ben, PAGE.round(take.round));
+    for (const figure of ["300", "80", "220"]) await ben.locator("main").getByText(new RegExp(`\\b${figure}(\\.00)?\\b`)).first().waitFor();
+    await shot(5, ben);
+  }
+
+  if (full) {
+    const late = await takeLateness(await findTake(take));
+    if (late) say(late);
+  }
+
+  if (full || only?.includes(6)) {
+    doing = 6;
+    await to(ben, PAGE.cashOut);
+    await ben.getByTestId("cash-out-amount").waitFor();
+    let part = "";
+    await shot(6, ben, async (t) => {
+      await t.at(2);
+      await glide(ben, ben.getByTestId("cash-out-amount"));
+      await ben.getByTestId("cash-out-amount").focus();
+      await ben.getByTestId("cash-out-amount").pressSequentially(String(AMOUNTS.leave), { delay: 400 });
+      await ben.getByTestId("reveal-warning").waitFor();
+      const use = ben.getByRole("button", { name: /^Use \d/ });
+      await t.at(8);
+      part = (await use.innerText()).replace(/^Use\s+/, "").trim();
+      // A cash-out cannot be undone, so another figure than the script's stops the shot before anything is pressed.
+      if (Number(part.replaceAll(",", "")) !== expected)
+        throw new Error(
+          `the warning offers "Use ${part}", the script says ${expected.toFixed(2)}. Nothing was cashed out. If ${part} is right, tell the script writer and run ` +
+            `\`pnpm capture --shot 6,7,8,9 --cash-out ${Number(part.replaceAll(",", ""))}${LOCAL ? " --local" : ""}\``,
+        );
+      await press(ben, use);
+      await ben.getByTestId("reveal-warning").waitFor({ state: "detached" });
+      await t.at(12);
+      await press(ben, ben.getByTestId("cash-out-confirm"));
+    });
+    await wait("cashing out in two steps", () => ben.getByTestId("cashed-out").waitFor());
+    const rest = formatDollars(AMOUNTS.leave * env.DOLLAR - BigInt(Math.round(Number(part.replaceAll(",", "")) * 100)) * 10_000n);
+    await wait("the new balance being opened", async () => {
+      await openBalance(ben);
+      const main = ben.locator("main");
+      await main.getByText("being opened").first().waitFor({ state: "hidden" });
+      // A hundredth either way (interest, the rounding of the leave). When the halves are equal, the figure is there twice.
+      const near = new RegExp(`\\b(${rest.replace(".", "\\.")}|${(Number(rest) - 0.01).toFixed(2).replace(".", "\\.")})\\b`);
+      await until(`${rest} left, opened`, async () => (await main.getByText(near).count()) >= (rest === part ? 2 : 1));
+    });
+    await shot(7, ben);
+  }
+  await ben.context().close();
+
+  if (!only || only.includes(8)) {
+    doing = 8;
+    // The private mode is chosen in the address before the page loads. The mock chain build does not offer it.
+    const hidden = await visit(take.keys.ben, PAGE.received, LOCAL ? "" : "?route=nym");
+    await wait("reading through the mixnet", () => openBalance(hidden));
+    await to(hidden, PAGE.network);
+    const again = hidden.getByRole("button", { name: "Ask again" });
+    if (LOCAL) await hidden.locator("main").waitFor();
+    else await again.waitFor();
+    await shot(8, hidden, async (t) => {
+      if (LOCAL) return t.note("the local mock build has no private mode: this is a picture of the page, not of the mixnet");
+      await t.at(9);
+      await press(hidden, again);
+      await t.at(20);
+      await press(hidden, again);
+    });
+    await hidden.context().close();
+  }
+
+  if (!only || only.includes(9)) {
+    doing = 9;
+    const outsider = await visit(null, PAGE.tx(payment));
+    await outsider.getByTestId("who-can-open").waitFor();
+    // A wallet nobody has ever seen: a key made now and thrown away.
+    const stranger = privateKeyToAccount(generatePrivateKey()).address;
+    await shot(9, outsider, async (t) => {
+      await t.at(15);
+      await press(outsider, outsider.getByTestId("who-can-open"));
+      await outsider.getByTestId("who-address").waitFor();
+      await outsider.getByTestId("who-address").fill(stranger);
+      await t.at(19);
+      await press(outsider, outsider.getByTestId("who-ask"));
+      await outsider.getByTestId("who-typed").getByTestId("who-answer").filter({ hasText: /^no$/ }).waitFor();
+    });
+    await outsider.context().close();
   }
 }
+
+// ---------------------------------------------------------------- run, then the cut
 
 let failure = "";
-let total = 0;
 try {
   await record();
-  if (only) replaceEarlier();
-  total = !only || earlier ? await assemble() : 0;
-  if (only) {
-    if (earlier) writeText(CUTS, JSON.stringify({
-      ...earlier, totalSeconds: Number(total.toFixed(1)), measured: { ...earlier.measured, ...facts },
-      beats: beats.map((b) => ({ ...b, ...(b.id === only && { recordedAt: new Date().toISOString() }), faceCamAreaFree: corners[b.id] })),
-    }, null, 2) + "\n");
-  } else writeText(CUTS, JSON.stringify({
-    chainId: env.CHAIN_ID, simulated: LOCAL, ...(LOCAL && { note: "LOCAL MOCK: a rehearsal of the recording, not the demo" }),
-    recordedAt: new Date().toISOString(), site: LOCAL ? "local" : base, round: ROUND, totalSeconds: Number(total.toFixed(1)), measured: facts,
-    beats: beats.map((b) => ({ ...b, faceCamAreaFree: corners[b.id] })),
-  }, null, 2) + "\n");
+  const all = [...kept.values()].sort((a, b) => a.shot - b.shot);
+  total = 0;
+  if (all.length === 9 && !all.some((s) => s.failed))
+    total = Number(joinShots(all.map((s) => ({ file: join(OUT, s.file), length: seconds(join(OUT, s.file)) })), join(OUT, "demo-cut.mp4")).toFixed(1));
+  save();
+  say(`written ${shown(SHOTS_FILE)}`);
 } catch (error) {
   failure = reason(error);
+  // Marked in the file, unless an earlier recording of this shot is there and good.
+  if (doing && (kept.get(doing)?.failed ?? !kept.has(doing)))
+    kept.set(doing, { shot: doing, title: SHOTS[doing]!.title, planned: SHOTS[doing]!.seconds, length: 0, file: "", recordedAt: new Date().toISOString(), cornerFree: true, failed: true, notes: [failure.split("\n")[0]!] });
+  total = 0;
+  if (existsSync(OUT)) save();
 }
 for (const close of closers.reverse()) await Promise.resolve(close()).catch(() => {});
-if (failure) fail(`${failure}\nWhat was recorded so far is in ${shown(WORK)}. ${only ? "The earlier clips are as they were." : "Stage a fresh cast before trying again."}`);
-const covered = beats.filter((b) => !corners[b.id] && !b.notes.length);
-for (const [k, v] of Object.entries(facts)) say(`measured: ${k}: ${v}`);
-if (only && !earlier) finish(`${only} recorded in ${shown(OUT)}. There is no cuts.json beside it, so no cut was made.`);
-say(`${only ? `${only} recorded again; ` : ""}${beats.length} clips and screenshots, demo-cut.mp4 ${total.toFixed(1)} s, in ${shown(OUT)}`);
-if (total > LIMIT) fail(`the cut is longer than ${LIMIT} s`);
-if (covered.length || !existsSync(join(OUT, "demo-cut.mp4"))) fail("the cut is not usable as it is");
-finish(only ? "Nothing was sent." : LOCAL ? "LOCAL MOCK rehearsal, not the demo." : "Next: `pnpm demo:stage --resume`");
+rmSync(WORK, { recursive: true, force: true });
+if (failure)
+  fail(`${failure}\nWhat was recorded is in ${shown(OUT)}, listed in shots.json. --shot records again any of 2, 3, 5, 8, 9, and 6,7 while Ben has not cashed out; anything else needs a new take (\`tsx scripts/film-stage.ts clear --send\`, then \`fund --send\`).`);
+for (const [k, v] of Object.entries(measured)) say(`measured: ${k}: ${v}`);
+const bad = ran.filter((s) => s.failed);
+if (bad.length) fail(`failed: ${bad.map((s) => `shot ${s.shot} (${s.notes.join("; ")})`).join(", ")}. The page has to change, not the video.`);
+finish(total ? `demo-cut.mp4 ${total.toFixed(1)} s and the nine shots in ${shown(OUT)}.${LOCAL ? " LOCAL MOCK rehearsal, not the demo." : ""}` : `${ran.length} shot(s) recorded in ${shown(OUT)}.`);

@@ -2808,3 +2808,14 @@ New: "nothing in the corner of the camera, also after scrolling, on any route: a
 Known gaps: `docs/PRIVACY.md` and `docs/STATES.md` still speak of the outsider's column; `scripts/capture.ts` (R9) expects it on `/app`; the reading line of private mode on `/app` still names "earlier rounds" and "the rest of what can be worked out", which are shown on `/outside` now (`app/missing.ts`, R6).
 
 Runs for R1: CI skips 111 tests on the mock chain. Of those, 107 ran on BSC testnet by hand (`private-network`, `who-can-open`, `replay`, `replay-runs`, and the testnet halves of `home`, `entry`, `shell`, `tx` and `reader`; none of them sends a transaction). One failed there, "1920 px: the pages of reading stand in the left column": the test waited for a menu that an outsider's page does not have. The test is corrected and passes. Not run: `member` and `private-send` (three tests; they send transactions), and one test of `independent` that waits for a run file nobody has recorded yet. `independent.spec` looks for "All wallets on this screen are ours" in the foot now, where that sentence stands; in the bar on top it could no longer fail.
+## R9: film tools of the redesign (30 December 2026, branch rd9)
+
+- Built: `scripts/film-stage.ts` (dry run unless `--send`; `check`, `fund`, `joins`, `members`, `close-47` behind `--close-47`, and `rehearsal` on the mock chain only), `scripts/record-film.ts`, `scripts/lib/film.ts`, and `scripts/capture.ts` rewritten to the nine shots of the video plan. The recording section of `docs/OPERATIONS.md`.
+- Removed with the old recording, as planned: the "wait cut" stamps, the phone pane and the BscScan shot, with their two unit tests in `scripts/test/film.test.ts` ("a long wait is cut and stamped", "overlapping waits are one wait"). Waits now fall between shots, so nothing is cut out of one. Replaced by tests of the take and of the shot files. In `stage.test.ts` capture's "cannot start" now asks for the take's cast instead of Fay.
+- `pnpm capture` no longer starts a keeper and no longer needs `demo:stage`: Ben's own browser closes, settles and pays out.
+- Checked: `tsc -p tsconfig.json`; `scripts/test/film.test.ts` 6 of 6; the new whole-take test and the 8 safety and staging tests of `stage.test.ts` and `safety.test.ts` named in the report. On the mock chain shots 3 and 9 were recorded once from today's pages (routes patched by hand, not committed). On BSC testnet: `check`, and dry runs of `close-47` and `fund`. No transaction on any public chain.
+- Waits for R10: the routes and the words "Use …" and "Ask again" in `PAGE` of `capture.ts`; shots 1, 2 and 4 to 8 have never run; the rehearsal video. Today's numbers give "Use 40.00", not the 30 of the video plan.
+
+## R9 QA fixes
+
+R9-1, R9-2, R9-3, R9-4 fixed on rd9; R9-5 left for the R10 rehearsal. Mock chain only, nothing sent on 97 or 56.
