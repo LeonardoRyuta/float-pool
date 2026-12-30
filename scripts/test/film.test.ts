@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { disclosedKey, type Address } from "@float/core";
-import { ffmpeg, judgeRound, joinShots, seconds, shortfalls, shotFile, stagingData, takesLeft, type Balances } from "../lib/film.js";
+import { ffmpeg, judgeRound, joinShots, lateness, seconds, shortfalls, shotFile, stagingData, takesLeft, type Balances } from "../lib/film.js";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const at = (n: number) => `0x${String(n).repeat(40)}` as Address;
@@ -31,6 +31,11 @@ test("a stranger in the round is told from a missing member, whatever the case o
   assert.deepEqual(judgeRound([at(3), at(9)], cast), { strangers: [at(9)], missing: ["ana", "ben", "dee"] });
   assert.deepEqual(judgeRound([at(1).toUpperCase().replace("0X", "0x") as Address], { ana: at(1) }).strangers, []);
   assert.deepEqual(judgeRound([at(2)], { ana: at(1) }).strangers, [at(2)], "before there is a Ben, he is a stranger");
+});
+
+test("more than three hours between the payment and the payout is warned about", () => {
+  assert.equal(lateness(1_000, 1_000 + 3 * 3600), null);
+  assert.match(lateness(1_000, 1_000 + 3 * 3600 + 600)!, /WARNING: 3\.2 hours/);
 });
 
 test("the staging data is what the page reads: plain names, 200, 60 and 40 in and 80 out for the round", () => {
@@ -96,7 +101,7 @@ test("without the keys of chain 97, film-stage, capture and record-film name the
 });
 
 test("film-stage and record-film refuse chain 56", { timeout: 120_000 }, async () => {
-  for (const args of [["scripts/film-stage.ts", "close-47", "--close-47", "--send"], ["scripts/record-film.ts"]]) {
+  for (const args of [["scripts/film-stage.ts", "close-47", "--close-47", "--send"], ["scripts/film-stage.ts", "clear", "--send"], ["scripts/record-film.ts"]]) {
     const { code, text, asked } = await onFakeChain(56, args);
     assert.equal(code, 1, text);
     assert.match(text, /REFUSED: .* is BNB mainnet \(chain 56\)/);

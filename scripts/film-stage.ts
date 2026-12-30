@@ -1,16 +1,17 @@
-// tsx scripts/film-stage.ts <check|fund|joins|members|close-47|rehearsal> [--send] [--close-47] [--local] [--round N]
+// tsx scripts/film-stage.ts <check|fund|joins|members|close-47|clear|rehearsal> [--send] [--close-47] [--local] [--round N]
 // The chain steps of one take of the video. A dry run unless --send: no transaction, no key made, no file written.
 //   check      reads: the cast's balances, the open round, the keeper. Says what stands in the way.
 //   fund       a new Ben if the last one was used, test BNB for the four, and the names and amounts the page shows.
 //   joins      Cy 60, Dee 40, Ana 200 into the open round. Stops if anybody else is in it.
 //   members    reads: exactly Ana, Cy, Dee and Ben are in the round, or it stops.
 //   close-47   closes, settles and pays out round 47. Needs --close-47 beside --send.
+//   clear      a take that stopped half way: takes back what its wallets have waiting, or finishes its closed round.
 //   rehearsal  mock chain only: a stand-in for the cast, so the steps above can be run on a new chain.
 // Ana's payment, Ben's leave, the close of the filmed round and the cash-out are presses on the page (`pnpm capture`).
 import { args, fail, finish, LOCAL, reason, start, zamaOf, say } from "./lib/common.js";
-import { check, closeStuck, fund, joins, members, missingKeys, rehearsalCast, Stop, STUCK_ROUND, type Ctx } from "./lib/film.js";
+import { check, clear, closeStuck, fund, joins, members, missingKeys, rehearsalCast, Stop, STUCK_ROUND, type Ctx } from "./lib/film.js";
 
-const STEPS = ["check", "fund", "joins", "members", "close-47", "rehearsal"] as const;
+const STEPS = ["check", "fund", "joins", "members", "close-47", "clear", "rehearsal"] as const;
 const USAGE = `usage: tsx scripts/film-stage.ts <${STEPS.join("|")}> [--send] [--close-47] [--local] [--round N (mock chain)]`;
 
 const flag = (name: string) => {
@@ -41,6 +42,7 @@ try {
   else if (step === "joins") await joins(ctx);
   else if (step === "members") await members(ctx);
   else if (step === "close-47") await closeStuck(ctx, closeFlag, round ?? STUCK_ROUND);
+  else if (step === "clear") await clear(ctx);
   else await rehearsalCast(ctx);
 } catch (error) {
   fail(error instanceof Stop ? error.message : reason(error));

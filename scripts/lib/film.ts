@@ -20,7 +20,7 @@ import { refusePersistent } from "./persistent.js";
 /** The staged cast whose Ana, Cy and Dee are used again (the cast behind netted-07). Ben is new for every take. */
 export const CAST_NUMBER = 8;
 /** Whole dollars. 200 + 60 + 40 in, 80 out: Venus sees 220. */
-export const AMOUNTS = { pay: 80n, joins: { cy: 60n, dee: 40n, ana: 200n }, leave: 80n } as const;
+export const AMOUNTS = { pay: 80n, joins: { cy: 60n, dee: 40n, ana: 200n }, leave: 80n, cashOut: 30n } as const;
 /** The round that was open with three wallets of ours when the plan was written (30 December 2026). */
 export const STUCK_ROUND = 47;
 export const MEMBERS = ["ana", "ben", "cy", "dee"] as const;
@@ -398,6 +398,49 @@ export async function rehearsalCast({ send, say }: Ctx): Promise<void> {
   say(`stand-in cast ready: round ${open.id} settled, the open round is ${await env.currentRound()}`);
 }
 
+/**
+ * Clears a take that stopped half way. What the take's wallets have waiting in the open round is taken back, each by its
+ * own wallet; a round of the take that was closed and not paid out is settled and paid out (or rescued, after its
+ * deadline). Anybody else in a round is left as they are.
+ */
+export async function clear({ send, say }: Ctx): Promise<void> {
+  const film = readFilm();
+  const mine = Object.entries(keysOf(film)).filter(([, key]) => env.hasKey(key!)) as [Member, string][];
+  const d = env.deployment();
+  const current = await env.currentRound();
+  const waiting = async (round: number) => {
+    const out: [Member, string][] = [];
+    for (const [n, key] of mine) if (await env.hasPending(round, env.who(key).address)) out.push([n, key]);
+    return out;
+  };
+  let found = false;
+  for (const id of [...new Set([film?.round ?? 0, current - 1])].filter((id) => id >= 1 && id < current)) {
+    const owed = await waiting(id);
+    if (!owed.length) continue;
+    found = true;
+    say(`round ${id} is ${(await readRound(env.pc, d, id)).state} and ${owed.map(([n]) => NAMES[n]).join(", ")} are not paid out: the deployer finishes it`);
+    if (!send) continue;
+    const deployer = await env.who("deployer").act();
+    if (!(await finishRound(id, deployer, (event, extra) => say(`  ${event} ${String(extra?.tx ?? "")}`))))
+      throw new Stop(`round ${id} is closed but not settled yet: run clear again, or wait for its rescue deadline`);
+  }
+  const open = await waiting(current);
+  const price = await env.pc.getGasPrice();
+  for (const [n, key] of open) {
+    found = true;
+    const who = env.who(key);
+    const gas = gasOf(["takeBack"]) * price;
+    const short = (await env.pc.getBalance({ address: who.address })) < gas;
+    say(`  ${NAMES[n]} takes back what waits in round ${current}${short ? `, after ${bnb(gas * 2n)} test BNB from the deployer` : ""}`);
+    if (!send) continue;
+    refusePersistent(who, "take back for");
+    if (short) await env.fund(who.address, gas * 2n);
+    await (await who.act()).withdrawPending();
+  }
+  if (!found) return say("nothing of the take waits in a round: nothing to clear");
+  say(send ? "cleared: nothing of the take waits in a round. The next `fund` makes a new Ben" : "dry run: nothing sent");
+}
+
 // ---------------------------------------------------------------- the take's transactions, found again on the chain
 
 export type Found = { tx: Hash; block: bigint; index: number };
@@ -449,6 +492,19 @@ export async function findTake(film: Film): Promise<Take> {
     }
   }
   return out;
+}
+
+/** A warning when the four were paid out more than three hours after Ana's payment, in words; else null. Unix seconds. */
+export function lateness(paidAt: number, paidOutAt: number): string | null {
+  const hours = (paidOutAt - paidAt) / 3600;
+  return hours > 3 ? `WARNING: ${hours.toFixed(1)} hours lie between Ana's payment and the payout, more than 3` : null;
+}
+
+/** `lateness` of a take, from the blocks of its payment and of Ben's payout (now, if he is not paid out yet). */
+export async function takeLateness(found: Take): Promise<string | null> {
+  if (!found.pay) return null;
+  const at = async (blockNumber: bigint) => Number((await env.pc.getBlock({ blockNumber })).timestamp);
+  return lateness(await at(found.pay.block), found.claims.ben ? await at(found.claims.ben.block) : Number((await env.pc.getBlock()).timestamp));
 }
 
 // ---------------------------------------------------------------- the recordings

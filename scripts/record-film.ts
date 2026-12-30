@@ -6,7 +6,7 @@
 import { abis, disclosedKey, formatDollars, movedVersusSeen, readRound, startRun, type Address, type EvidenceRun, type EvidenceStep, type StepKind } from "@float/core";
 import { decodeEventLog, getAddress } from "viem";
 import { args, env, fail, finish, LOCAL, outPath, problems, reason, runName, say, start, writeText } from "./lib/common.js";
-import { addressesOf, AMOUNTS, findTake, MEMBERS, missingKeys, NAMES, needFilm, type Found, type Member } from "./lib/film.js";
+import { addressesOf, AMOUNTS, findTake, MEMBERS, missingKeys, NAMES, needFilm, takeLateness, type Found, type Member } from "./lib/film.js";
 
 const extra = args.filter((a) => a !== "--write" && a !== "--again");
 if (extra.length) fail("usage: tsx scripts/record-film.ts [--write] [--again] [--local]");
@@ -33,6 +33,8 @@ async function build(): Promise<EvidenceRun> {
     view.members.length !== 4 && `exactly four members (there are ${view.members.length})`,
   ].filter(Boolean);
   if (lacking.length) throw new Error(`the take is not complete, not found: ${lacking.join("; ")}`);
+  const late = await takeLateness(take);
+  if (late) say(late);
 
   const rec = startRun(runName("film", args.includes("--again")), "The round in the video: 300 in, 80 out, Venus sees 220", d,
     MEMBERS.map((n) => ({ label: NAMES[n], address: cast[n], ours: true, role: n === "ben" ? "gets paid" : "member" })));
