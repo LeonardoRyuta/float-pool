@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, d, finish, giveBalance, HOUSE, onLocalChain, openRound, pc, seatHouse, shot, visitor } from "../local";
-import { cornerAfterScrolling, foot, menu, ROUTES, sidewaysScroll, viewer } from "../pages/frame";
+import { cornerAfterScrolling, foot, inCorner, menu, ROUTES, sidewaysScroll, viewer } from "../pages/frame";
 import { closeCard } from "../pages/tx";
 
 const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
@@ -96,6 +96,26 @@ test.describe("shell", () => {
       await expect(page.locator("main")).toBeVisible();
       expect(await cornerAfterScrolling(page), "capture").toEqual([]);
     });
+
+  test("the corner check sees what is drawn there without a word in it, and nothing else", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/#/limits");
+    await expect(page.getByTestId("limits-panel")).toBeVisible();
+    const plant = (style: string) => page.evaluate((css) => {
+      document.querySelector("#planted")?.remove();
+      const box = Object.assign(document.createElement("div"), { id: "planted", className: "planted" });
+      box.style.cssText = `position: fixed; left: 1500px; top: 100px; width: 200px; height: 100px; ${css}`;
+      document.body.append(box);
+    }, style);
+    for (const style of ["background: #eee", "background: linear-gradient(red, blue)", "border: 1px solid red", "border-left: 4px solid red", "background: #0001; height: 2000px"]) {
+      await plant(style);
+      expect(await inCorner(page), style).toEqual(["DIV planted"]);
+    }
+    for (const style of ["", "background: transparent", "border: 1px solid transparent", "background: red; visibility: hidden", "background: red; top: 300px", "background: red; left: 1240px", "border-bottom: 1px solid red; height: 400px"]) {
+      await plant(style);
+      expect(await inCorner(page), style || "nothing drawn").toEqual([]);
+    }
+  });
 
   test("no page error where service workers are blocked, as they are in this browser", async ({ page }) => {
     const errors: string[] = [];

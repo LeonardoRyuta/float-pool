@@ -7,7 +7,22 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const SRC = fileURLToPath(new URL("../../web/src/", import.meta.url));
-const NAMED = "black|white|red|green|blue|yellow|orange|purple|pink|brown|gr[ae]y|silver|gold|navy|teal|maroon|olive|lime|aqua|cyan|magenta|beige|ivory|crimson|tomato|coral|indigo|violet|khaki|salmon|[a-z]*(?:dark|light|medium|pale|deep)[a-z]+";
+/** All 148 names of CSS Color 4. */
+const NAMES = `
+  aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue
+  chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey
+  darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray
+  darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia
+  gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender
+  lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink
+  lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta
+  maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise
+  mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+  palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red
+  rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow
+  springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen
+`.trim().split(/\s+/);
+const named = new RegExp(`(?<![\\w-])(?:${NAMES.join("|")})(?![\\w-])`, "i");
 /** What a value may be instead of one of its own. */
 const FREE = /^(?:var\(--[\w-]+\)|inherit|initial|unset)$/;
 
@@ -32,7 +47,7 @@ export function ownLook(name: string, source: string): string[] {
     all(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g, ([, property, raw]) => {
       const value = raw!.trim().replace(/\s*!important$/, "");
       if (/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i.test(value)) return `colour in ${property}: ${value}`;
-      if (/color|background|border|outline|fill|stroke|shadow|^--/.test(property!) && new RegExp(`(?<![\\w-])(?:${NAMED})(?![\\w-])`, "i").test(value)) return `colour in ${property}: ${value}`;
+      if (/color|background|border|outline|fill|stroke|shadow|decoration|emphasis|rule|filter|mask|^--/.test(property!) && named.test(value)) return `colour in ${property}: ${value}`;
       if (property === "font-family" && !FREE.test(value)) return `font family: ${value}`;
       if (property === "font-size" && !FREE.test(value)) return `font size: ${value}`;
       if (property === "font" && !/^inherit$/.test(value) && !(/var\(--size-[\w-]+\)/.test(value) && /var\(--font-[\w-]+\)$/.test(value))) return `font: ${value}`;
@@ -43,6 +58,7 @@ export function ownLook(name: string, source: string): string[] {
   }
   all(/["'`]#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})["'`]|\b(?:rgba?|hsla?|oklch)\(\s*\d/gi, (m) => `colour: ${m[0]}`);
   all(/\b(?:color|background(?:Color)?|borderColor|fill|stroke)\s*[:=]\s*\{?\s*["'`]([^"'`]+)["'`]/g, (m) => !/^(?:var\(--[\w-]+\)|currentColor|none|inherit|transparent)$/.test(m[1]!) && `colour: ${m[0]}`);
+  all(/\b\w*(?:color|background|border|outline|shadow|decoration)\w*\s*[:=]\s*\{?\s*["'`]([^"'`]+)["'`]/gi, (m) => named.test(m[1]!) && `colour: ${m[0]}`);
   all(/\bfont(?:Size|Family)?\s*:\s*(?:["'`]([^"'`]+)["'`]|\d[\d.]*)/g, (m) => !FREE.test(m[1] ?? "") && `font: ${m[0]}`);
   all(/\bfont(?:Size|Family)=/g, (m) => `font: ${m[0]}`);
   return found.map(([line, what]) => `${line}: ${what}`);
@@ -67,6 +83,15 @@ test("a planted one is found, whichever way it is written", () => {
   ]) assert.equal(ownLook("planted.css", planted).length, 1, planted);
   for (const planted of ['<p style={{ color: "#fff" }} />', '<path fill="#2743c9" />', "<p style={{ fontSize: 18 }} />", '<p style={{ fontFamily: "Arial" }} />', '<path stroke="red" />'])
     assert.ok(ownLook("planted.tsx", planted).length, planted);
+});
+
+test("every named colour is found, in a style sheet and in a component", () => {
+  assert.equal(new Set(NAMES).size, 148);
+  for (const name of NAMES) {
+    assert.equal(ownLook("planted.css", `.a { border-color: ${name}; }`).length, 1, name);
+    assert.ok(ownLook("planted.tsx", `<p style={{ border: "1px solid ${name}" }} />`).length, name);
+  }
+  assert.equal(ownLook("planted.css", ".a { text-decoration: underline RebeccaPurple; }").length, 1);
 });
 
 test("what is no look of its own is left alone", () => {

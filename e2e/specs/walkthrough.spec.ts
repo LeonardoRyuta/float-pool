@@ -61,7 +61,6 @@ test.describe("walkthrough", () => {
     await expect(round.getByTestId("moved-vs-seen")).toBeVisible(SLOW);
     await shot(ana, "A3", "netted-round", "Ben leaves with 80, Ana joins with 200, the keeper closes and settles", [round.getByTestId("round-lines"), round.getByTestId("moved-vs-seen")]);
     await openCard(ana, round.getByRole("button", { name: /^Sent to Venus/ }));
-    await round.evaluate((e) => e.scrollIntoView()); // the page still scrolls beside the card
     await shot(ana, "A3", "settlement-card", "Ana opens the settlement's receipt", [card(ana)]);
     await closeCard(ana);
 
