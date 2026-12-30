@@ -1,7 +1,7 @@
 // Beat A3 of the demo script, through the real page. How to run it: ./beat.ts.
 import { readRound } from "@float/core";
 import { LOCAL } from "../../fixtures";
-import { openRoundPage, roundPage } from "../../pages/round";
+import { disclose, openRoundPage, roundPage } from "../../pages/round";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";
 import { chain, expect, nettedRound, pool, recordEncryption, recordSettlement, roundPanel, SLOW, test } from "../../stage";
@@ -32,9 +32,12 @@ test.describe("golden path", () => {
     await expect(lines.nth(1)).toHaveText("Exit total: sealed. The pool never publishes it.");
     await expect(lines.nth(2)).toHaveText(LOCAL ? "Net 220.00 U into Venus: opened by the mock that stands in for Zama's key network." : "Net 220.00 U into Venus: decrypted by Zama's key network, checked on chain.");
     const caption = round.getByTestId("moved-vs-seen");
+    // Ben opened his amount in this browser too, but Ana's page does not use it. Both are ours, so they are published for the film.
+    await expect(caption).toHaveCount(0);
+    await disclose(ana, pool().pool, id, { joins: { [g.address("ana")]: 200 }, exits: { [g.address("ben")]: 80 } });
     await expect(caption).toContainText("300 in, 80 out, both sealed", SLOW);
     await expect(caption).toContainText("Only 220 was made public.");
-    await expect(caption.getByTestId("disclosed-label")).toContainText(`${CHOSEN}; 2 of 4 read by this browser's own wallets`);
+    await expect(caption.getByTestId("disclosed-label")).toContainText(`${CHOSEN}; 1 of 4 read by this browser's own wallet. This page has checked only that they add up to the net the chain shows, to within 0.05 U.`);
     await expect(ana.locator("body")).not.toContainText("moved between");
 
     // The keeper sent it; the card is there all the same.
@@ -55,7 +58,7 @@ test.describe("golden path", () => {
     await openRoundPage(ana, id);
     const sum = roundPage(ana).locator(".ui-sum > li");
     await expect(sum).toHaveText([/300\.00$/, /80\.00$/, /^Venus saw .*220\.00$/], SLOW);
-    await expect(roundPage(ana).getByTestId("disclosed-label")).toHaveText("300 and 80 are amounts we chose, not readable on chain.");
+    await expect(roundPage(ana).getByTestId("disclosed-label")).toHaveText("300 and 80 are amounts we chose, not readable on chain. This page has checked only that they add up to the net the chain shows, to within 0.05 U.");
     await expect(roundPage(ana).getByTestId("tx-line")).toContainText("Settled", SLOW);
     await picture(ana, "A3", "round-page", "The page of the round: in, out, and what Venus saw", [roundPage(ana).locator(".ui-sum")]);
 

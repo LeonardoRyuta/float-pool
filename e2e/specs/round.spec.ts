@@ -1,14 +1,14 @@
 // A round on the page: its state, the one thing to do next, whose wallets are in it, and what became of it.
 import { abis, disclosedKey, dollarsToShares, exchangeRate, formatDollars, getDeployment, readRound, venusNet, WEB_RPCS_97, type Address } from "@float/core";
-import type { Locator, Page } from "@playwright/test";
-import { createPublicClient, http, toFunctionSelector, type PublicClient } from "viem";
+import type { Locator, Page, Route } from "@playwright/test";
+import { createPublicClient, encodeFunctionData, http, toFunctionSelector, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 import { inCorner } from "../pages/frame";
 import { lookOutside, openOutside } from "../pages/outside";
-import { belowTheFold, fontSize, memberRow, openRoundDetails, openRoundPage, roundPage } from "../pages/round";
+import { belowTheFold, disclose, fontSize, memberRow, openRoundDetails, openRoundPage, roundPage } from "../pages/round";
 import { closeCard } from "../pages/tx";
 
 /** Wholly inside the window without scrolling. */
@@ -264,7 +264,7 @@ test.describe("round", () => {
     await noFalseClaims(page);
   });
 
-  test("P1-2: the caption appears on a round made in the page, from this browser's own wallets", async ({ page, context, browser, baseURL }) => {
+  test("P1-2: the caption appears on a round made in the page, from what its wallet opened and we disclosed", async ({ page, context, browser, baseURL }) => {
     const [ana, ben] = [generatePrivateKey(), generatePrivateKey()];
     const who = { ana: privateKeyToAccount(ana).address, ben: privateKeyToAccount(ben).address, cy: dev(6).address };
     await giveBalance(privateKeyToAccount(ana), 120n);
@@ -291,10 +291,14 @@ test.describe("round", () => {
     await addToPool(page, "200.00");
     await finish(page);
 
+    // Ben opened his 80 in this browser as well. It is his: the page of Ana does not use it until we publish it.
     const caption = panelOf(page, id).getByTestId("moved-vs-seen");
+    await page.waitForTimeout(3_000);
+    await expect(caption).toHaveCount(0);
+    await disclose(page, d.pool, id, { exits: { [who.ben]: 80 } });
     await expect(caption).toContainText("300 in, 80 out, both sealed");
     await expect(caption).toContainText("Only 220 was made public.");
-    await expect(caption.getByTestId("disclosed-label")).toContainText("amounts we chose (not readable on chain); 2 of 3 read by this browser's own wallets");
+    await expect(caption.getByTestId("disclosed-label")).toContainText("amounts we chose (not readable on chain); 1 of 3 read by this browser's own wallet. This page has checked only that they add up to the net the chain shows, to within 0.05 U.");
     await shot(page, "p1-2", panelOf(page, id));
     // design-6: large enough for a 1080p recording shown at half size and the largest words of the round.
     const size = (sel: string) => panelOf(page, id).locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
@@ -418,6 +422,7 @@ test.describe("round", () => {
     await page.reload();
     await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
     await expect(page.getByTestId("moved-vs-seen")).toHaveCount(0);
+    await expect(panelOf(page, id).getByTestId("not-adding")).toHaveText(NOT_ADDING);
   });
 
   // Last: it moves the chain's clock an hour ahead.
@@ -449,6 +454,9 @@ test.describe("round", () => {
     await expect(round.getByTestId("rescue-round")).toHaveCount(0);
   });
 });
+
+const CHECKED = "This page has checked only that they add up to the net the chain shows, to within 0.05 U.";
+const NOT_ADDING = "The amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them.";
 
 /** One screen, at both sizes a viewer sees, with the camera's corner free and the page's one button in view. */
 async function oneScreen(page: Page, what: string) {
@@ -529,7 +537,7 @@ test.describe("the page of a round", () => {
     await expect(main.getByTestId("round-headline")).toContainText("paid out");
     const sum = main.locator(".ui-sum > li");
     await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw into Venus\s*220\.00$/]);
-    await expect(main.getByTestId("disclosed-label")).toHaveText("300 and 80 are amounts we chose, not readable on chain.");
+    await expect(main.getByTestId("disclosed-label")).toHaveText(`300 and 80 are amounts we chose, not readable on chain. ${CHECKED}`);
     const [came, went, saw] = await Promise.all([0, 1, 2].map((i) => fontSize(sum.nth(i).locator("[data-money]"))));
     expect(saw!, "the largest of the three").toBeGreaterThan(Math.max(came!, went!));
     // The line of the settlement is the chain's: its hash emitted the event, in the block that the pool recorded.
@@ -688,6 +696,135 @@ test.describe("the page of a round", () => {
       await page.waitForTimeout(1_500);
       await expect(line, "nothing is left to press").toHaveCount(0);
     });
+  });
+
+  test("where the sums come from: a guest in the round and every amount published, with no wallet, with one that read its own, and after Disconnect", async ({ page, browser, baseURL }) => {
+    const [ana, ben, guest] = [wallet(), wallet(), wallet()];
+    const isGuest = (route: Route) => route.fulfill({ json: [{ address: guest.address, privateKey: guest.key, label: "Guest 1" }] });
+    await page.context().route("**/guest-wallets.json", isGuest);
+    for (const who of [ana, guest]) await gas(who.address);
+    await giveBalance(ben.account, 100n);
+    await emptyRound();
+    await joinAs(guest.account, 30n);
+    await joinAs(ana.account, 137n);
+    await (await as(ben.account)).leave(await inShares(20n));
+    const { id } = await openRound();
+    const labels = { [ana.address]: { label: "Ana" }, [ben.address]: { label: "Ben" } };
+    const all = { joins: { [guest.address]: "30000000", [ana.address]: "137000000" }, exits: { [ben.address]: "20000000" } };
+    const publish = (sides: object) => ({ labels, disclosed: { [disclosedKey(d.pool, id)]: sides as typeof all } });
+
+    // Ben opens his own amount before the round is over, and closes it.
+    await visitor(page, useTestKey, ben.key, publish({ joins: all.joins, exits: {} }));
+    await openRoundPage(page);
+    await roundPage(page).getByTestId("show-mine").click();
+    await expect(page.locator("h1")).toContainText("20.00");
+    await roundPage(page).getByTestId("close-round").click();
+    const label = roundPage(page).getByTestId("disclosed-label");
+    await expect(label).toHaveText(`167 and 20 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. ${CHECKED}`);
+    await pictures(page, "result-mixed");
+    await oneScreen(page, "the result, partly read here");
+
+    // The same browser without a wallet, in a tab of its own: Ben's amount is still stored there, and is his alone.
+    const sealed = [/^in\s*sealed$/, /^out\s*sealed$/, /147\.00$/];
+    const other = await page.context().newPage();
+    await other.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), JSON.stringify(publish({ joins: all.joins, exits: {} })));
+    await openRoundPage(other, id);
+    await expect(other.getByTestId("signer-address")).toHaveCount(0);
+    expect(await other.evaluate(() => JSON.stringify({ ...localStorage })), "it is there").toContain(ben.address.toLowerCase());
+    await expect(roundPage(other).locator(".ui-sum > li")).toHaveText(sealed);
+    await other.waitForTimeout(3_000);
+    await expect(other.locator("[data-money]")).toHaveText(["147.00"]);
+    await other.close();
+    // And with "Disconnect" in the tab that showed it.
+    await page.getByRole("button", { name: "Disconnect" }).click();
+    await expect(roundPage(page).locator(".ui-sum > li")).toHaveText(sealed);
+    await expect(label).toHaveCount(0);
+
+    // QA's case: another browser, no wallet, nothing read, everything published. The details page says the same.
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1920, height: 1080 } });
+    await context.route("**/guest-wallets.json", isGuest);
+    const stranger = await context.newPage();
+    await stranger.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), JSON.stringify(publish(all)));
+    await openRoundPage(stranger, id);
+    await expect(roundPage(stranger).getByTestId("disclosed-label")).toHaveText(`167 and 20 are amounts disclosed by us, not readable on chain. ${CHECKED}`);
+    await pictures(stranger, "result-disclosed");
+    await openRoundDetails(stranger, id);
+    await expect(stranger.getByTestId("disclosed-label")).toContainText(`167 and 20 are amounts disclosed by us (not readable on chain). ${CHECKED}`);
+    await expect(stranger.locator("main")).not.toContainText("read by this browser");
+
+    // Published amounts that do not fit the net are not shown, and that is said.
+    await disclose(stranger, d.pool, id, { joins: { [ana.address]: 138 } });
+    await expect(stranger.getByTestId("not-adding")).toHaveText(NOT_ADDING);
+    await expect(stranger.locator("main")).not.toContainText(/\b(168|167)\b/);
+    await openRoundPage(stranger, id);
+    await expect(roundPage(stranger).getByTestId("not-adding")).toHaveText(NOT_ADDING);
+    await expect(roundPage(stranger).locator(".ui-sum > li")).toHaveText(sealed);
+    await expect(stranger.getByTestId("disclosed-label")).toHaveCount(0);
+    await pictures(stranger, "result-not-adding");
+    await context.close();
+  });
+
+  test("an even round: the little that went to Venus is shown in full, and a net of zero went nowhere", async ({ page }) => {
+    const ben = wallet();
+    await giveBalance(ben.account, 100n);
+    await emptyRound();
+    for (const dollars of [30n, 20n]) {
+      const { account } = wallet();
+      await gas(account.address);
+      await joinAs(account, dollars);
+    }
+    await (await as(ben.account)).leave(await inShares(50n));
+    const { id } = await openRound();
+    await (await as(PAYER)).finishRound();
+    const { netSupply, netRedeem } = await readRound(pc, d, id);
+    expect(netRedeem).toBe(0n);
+    expect(netSupply! > 0n && netSupply! < 5_000n, `${netSupply} went in, by rounding`).toBe(true);
+    const tiny = (Number(netSupply) / 1e6).toFixed(6).replace(/0+$/, "");
+    await openRoundPage(page, id);
+    const net = roundPage(page).getByTestId("round-net");
+    await expect(net).toHaveText(new RegExp(`^Venus saw into Venus\\s*${tiny.replace(".", "\\.")}$`));
+    await oneScreen(page, "an even round");
+    await pictures(page, "result-even");
+    await openRoundDetails(page, id);
+    await expect(panelOf(page, id).getByTestId("round-net")).toContainText(`Net ${tiny} U into Venus`);
+
+    // Simulated: the mock chain always rounds up a little, so the node's answer for this round is changed on its way.
+    await page.route(isRpc, async (route) => {
+      const answer = await route.fetch();
+      const call = encodeFunctionData({ abi: abis.pool, functionName: "rounds", args: [BigInt(id)] }).slice(2);
+      const text = await answer.text();
+      if (!(route.request().postData() ?? "").includes(call)) return route.fulfill({ response: answer, body: text });
+      const word = (n: bigint) => n.toString(16).padStart(64, "0");
+      return route.fulfill({ response: answer, body: text.replace(word(netSupply!), word(0n)) });
+    });
+    await page.reload();
+    await expect(panelOf(page, id).getByTestId("round-net")).toContainText("Net 0.00 U, nothing went to Venus");
+    await expect(panelOf(page, id).locator(".stepper")).toContainText("Nothing went to Venus");
+    await expect(page.locator("main")).not.toContainText(/Sent to Venus|into Venus/);
+    await openRoundPage(page, id);
+    await expect(net).toHaveText(/^Venus saw nothing went to Venus\s*0\.00$/);
+    await pictures(page, "result-zero");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("the node answers the sending with an error of its own: no raw words, and that it may have gone through", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "50.00");
+    const { id } = await openRound();
+    await openRoundPage(page);
+    // With too little gas the close fails in its block, and the mock node then answers the sending with an error although it took it.
+    await page.route(isRpc, (route) => {
+      const call = JSON.parse(route.request().postData() ?? "{}");
+      return call.method === "eth_estimateGas" ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ jsonrpc: "2.0", id: call.id, result: "0x11170" }) }) : route.continue();
+    });
+    await page.getByTestId("close-round").click();
+    const error = roundPage(page).getByTestId("action-error");
+    await expect(error).toHaveText(/^No confirmation of the last step came from .+\. The last step may have gone through all the same\. Check your balance and the list of transactions before you try again\.$/);
+    await expect(page.locator("main")).not.toContainText(/Missing or invalid|parameters/);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.getByTestId("close-round").click();
+    await expect(roundPage(page)).toContainText(`Round ${id} is settled and paid out.`);
   });
 
   test("a failed press is said beside the button, and the button can be pressed again", async ({ page }) => {

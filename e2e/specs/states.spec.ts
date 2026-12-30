@@ -200,7 +200,7 @@ test.describe("states", () => {
       await expect(says(page)).toContainText(refused);
       await expect(says(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue`);
       await expect(button(page)).toHaveText("Try to settle it again");
-      await expect(says(page).getByTestId("round-status")).toBeInViewport({ ratio: 1 });
+      await expect(says(page), "the sentence and its button").toBeInViewport({ ratio: 1 });
       await lookAtDetails(page, id, () => expect(panelOf(page, id).locator(".stepper")).toContainText("Settlement refused so far"));
       await expect(page.getByTestId("no-company")).toHaveCount(0);
       await shot(page, "states-refused");
@@ -261,7 +261,7 @@ test.describe("states", () => {
     await expect(says(other)).toContainText(`Round ${id} is closed and not finished yet.`);
     await expect(says(other)).toContainText(older);
     await expect(says(other)).toContainText("Choose a wallet to press the button.");
-    await expect(says(other).getByTestId("round-status")).toBeInViewport({ ratio: 1 });
+    await expect(says(other)).toBeInViewport({ ratio: 1 });
     await expect(panelOf(other, id).getByTestId("round-state")).toHaveText("closed");
     await namesNoCause(other);
     await shot(other, "states-older-visitor");
