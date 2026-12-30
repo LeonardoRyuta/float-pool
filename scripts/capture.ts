@@ -1,12 +1,14 @@
-// pnpm capture [--dry-run|--local] [--out <folder>] [--shot 2,3,5,8,9]
+// pnpm capture [--dry-run|--local] [--out <folder>] [--shot 2,3,5,6,7,8,9] [--cash-out 30]
 // The nine shots of the video, recorded from the real pages at 1920x1080: nothing cropped, zoomed or written over them,
 // a visible pointer that moves slowly, and 3 spare seconds before and after each. Every change on chain is a press by a
 // wallet of ours. Before it: `tsx scripts/film-stage.ts fund --send` (the take and its Ben). Between shots 3 and 4 it
 // runs the `joins` and `members` steps of film-stage itself. Waits fall between shots, so nothing is cut out of one.
 // Output (evidence/capture, or out/local-mock/capture): shot-1.mp4 to shot-9.mp4 with their spare seconds, a picture of
 // the end of each, shots.json and demo-cut.mp4 (the shots in order without the spare seconds). The site is
-// FLOAT_SITE_URL, or this tree built and served here. --shot records read-only shots again, into the same folder.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+// FLOAT_SITE_URL, or this tree built and served here. shots.json is written after every shot, so a run that stops can be
+// taken up: --shot records the shots that only read again (2, 3, 5, 8, 9), and 6 and 7 together as long as Ben has not
+// cashed out. Shot 6 stops before the press when the warning offers another amount than --cash-out (the script's 30).
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -14,9 +16,9 @@ import { pathToFileURL } from "node:url";
 import { formatDollars, readRound, type Address } from "@float/core";
 import { rpcUrls, setting } from "@float/core/node";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { args, DRY, env, fail, finish, LOCAL, outPath, reason, ROOT, say, shown, start, writeText, zamaOf } from "./lib/common.js";
+import { args, DRY, env, fail, finish, LOCAL, outPath, reason, ROOT, say, shown, start, zamaOf } from "./lib/common.js";
 import {
-  addressesOf, AMOUNTS, check, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE,
+  addressesOf, AMOUNTS, check, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE, takeLateness,
   type Ctx, type Film, type Member,
 } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
@@ -35,6 +37,8 @@ const SHOTS: Record<number, { title: string; seconds: number }> = {
 };
 /** These only read, so they can be recorded again after the take. */
 const READ_ONLY = [2, 3, 5, 8, 9];
+/** Ben's cash-out sends: these two can be recorded again only together, and only while he has not asked for it. */
+const CASH_OUT = [6, 7];
 
 /**
  * How the script finds things on the pages: the routes of plan/REDESIGN.md, section 2, and the test ids that the redesign
@@ -52,7 +56,7 @@ const PAGE = {
   network: "/network",
 };
 
-const USAGE = `usage: pnpm capture [--dry-run|--local] [--out <folder>] [--shot ${READ_ONLY.join(",")}]`;
+const USAGE = `usage: pnpm capture [--dry-run|--local] [--out <folder>] [--shot ${READ_ONLY.join(",")} and/or 6,7] [--cash-out ${AMOUNTS.cashOut}]`;
 const option = (name: string) => {
   const at = args.indexOf(name);
   if (at < 0) return undefined;
@@ -61,16 +65,18 @@ const option = (name: string) => {
 };
 const shotOption = option("--shot");
 const outOption = option("--out");
-if (args.length) fail(USAGE);
+const expected = Number(option("--cash-out") ?? AMOUNTS.cashOut);
+if (args.length || !(expected > 0)) fail(USAGE);
 const only = shotOption?.split(",").map(Number);
-const refused = only?.filter((n) => !READ_ONLY.includes(n));
+const refused = only?.filter((n) => !READ_ONLY.includes(n) && !CASH_OUT.includes(n));
 if (refused?.length) fail(`shot ${refused.join(", ")} cannot be recorded alone: it sends a transaction or shows what only the take itself has.\n${USAGE}`);
+if (only && only.includes(6) !== only.includes(7)) fail(`shots 6 and 7 are one cash-out: name both.\n${USAGE}`);
 const OUT = outOption ? resolve(outOption) : outPath("capture");
 if (!only && outOption && existsSync(OUT) && readdirSync(OUT).length) fail(`${OUT} is not empty: name a new folder`);
-type Shot = { shot: number; title: string; planned: number; length: number; file: string; recordedAt: string; cornerFree: boolean; notes: string[] };
+type Shot = { shot: number; title: string; planned: number; length: number; file: string; recordedAt: string; cornerFree: boolean; failed?: boolean; notes: string[] };
 type Recording = { chainId: number; simulated: boolean; take: number; round: number; payment: string; site: string; recordedAt: string; totalSeconds: number; measured: Record<string, string>; shots: Shot[] };
 const SHOTS_FILE = join(OUT, "shots.json");
-const earlier: Recording | null = only && existsSync(SHOTS_FILE) ? JSON.parse(readFileSync(SHOTS_FILE, "utf8")) : null;
+const earlier: Recording | null = existsSync(SHOTS_FILE) ? JSON.parse(readFileSync(SHOTS_FILE, "utf8")) : null;
 await start("capture");
 
 const missing = missingKeys();
@@ -92,7 +98,19 @@ async function lacking(): Promise<string[]> {
   if (spawnSync("ffmpeg", ["-version"]).status !== 0) out.push("ffmpeg is not on the PATH: install it");
   if (!existsSync(chromium.executablePath())) out.push("the browser is not installed: run `pnpm --filter ./e2e exec playwright install chromium`");
   if (!film || !env.hasKey(film.keys.ben)) return [...out, `there is no take yet: run \`tsx scripts/film-stage.ts fund --send${flag}\``];
-  if (only) return earlier?.take === film.take ? out : [...out, `there is no recording of take ${film.take} in ${shown(OUT)} to record a shot of again`];
+  if (only) {
+    if (earlier && earlier.take !== film.take) out.push(`${shown(OUT)} holds the recording of take ${earlier.take}, not ${film.take}: name another folder with --out`);
+    const found = await findTake(film);
+    if (!found.pay) out.push("Ana has not paid in this take: there is nothing to record again");
+    if (only.some((n) => [5, 6, 7].includes(n)) && (await readRound(env.pc, env.deployment(), film.round)).state !== "settled")
+      out.push(`round ${film.round} is not settled: shots 5, 6 and 7 show its result`);
+    if (only.includes(6)) {
+      if (found.cashOutRequest) out.push("Ben has already asked to cash out in this take: shots 6 and 7 need a new take");
+      const late = await takeLateness(found);
+      if (late) say(late);
+    }
+    return out;
+  }
   // The same reading as `film-stage check`: empty round, keeper off, enough in Ana's, Cy's and Dee's balances.
   out.push(...(await check({ ...ctx, say: () => {} })));
   const cast = addressesOf(film.keys) as Record<Member, Address>;
@@ -111,7 +129,14 @@ if (DRY) finish(`dry run: ${only ? `shot ${only.join(", ")}` : "the nine shots"}
 const take = film!;
 const cast = addressesOf(take.keys) as Record<Member, Address>;
 mkdirSync(OUT, { recursive: true });
-if (!only) rmSync(SHOTS_FILE, { force: true });
+// A new take does not mix its files with an earlier one's: those move into a folder of their own.
+if (!only && earlier) {
+  const aside = join(OUT, `take-${earlier.take}-${Date.now()}`);
+  mkdirSync(aside);
+  for (const f of readdirSync(OUT)) if (/^(shot-\d.*|shots\.json|demo-cut\.mp4)$/.test(f)) renameSync(join(OUT, f), join(aside, f));
+  say(`the earlier recording is in ${shown(aside)}`);
+}
+rmSync(join(OUT, "demo-cut.mp4"), { force: true });
 const WORK = join(OUT, "work");
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
@@ -230,8 +255,31 @@ const inCorner = (page: any): Promise<string[]> => page.evaluate(CORNER);
 
 // ---------------------------------------------------------------- one shot
 
-const shots: Shot[] = [];
+/** Every shot recorded for this take, this run's and earlier ones'. */
+const kept = new Map<number, Shot>((only ? (earlier?.shots ?? []) : []).map((s) => [s.shot, s]));
 const measured: Record<string, string> = {};
+/** The shots this run recorded or failed at. */
+const ran: Shot[] = [];
+/** The shot being made ready or recorded, for the note when something throws. */
+let doing = 0;
+let payment = (only && earlier?.payment) || "";
+const recordedAt = (only && earlier?.recordedAt) || new Date().toISOString();
+let total = only ? (earlier?.totalSeconds ?? 0) : 0;
+
+/** shots.json as it stands: written after every shot, so that a run that stops can be taken up. Never half a file. */
+function save(): void {
+  const temp = `${SHOTS_FILE}.tmp`;
+  writeFileSync(temp, JSON.stringify({
+    chainId: env.CHAIN_ID, simulated: LOCAL, ...(LOCAL && { note: "LOCAL MOCK: a rehearsal of the recording, not the demo" }),
+    take: take.take, round: take.round, payment, site: LOCAL ? "local" : base, recordedAt,
+    totalSeconds: total, measured: { ...(only && earlier?.measured), ...measured },
+    shots: [...kept.values()].sort((a, b) => a.shot - b.shot),
+  }, null, 2) + "\n");
+  renameSync(temp, SHOTS_FILE);
+}
+
+/** How often the webcam corner is looked at while a shot records. */
+const LOOK_MS = 250;
 
 type Cues = {
   /** Holds until `s` seconds into the shot proper (after the spare seconds). Returns at once when that has passed. */
@@ -241,6 +289,7 @@ type Cues = {
 
 async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = async () => {}): Promise<void> {
   if (only && !only.includes(n)) return;
+  doing = n;
   const { title, seconds: planned } = SHOTS[n]!;
   const recording = join(WORK, `shot-${n}.webm`);
   const notes: string[] = [];
@@ -248,26 +297,47 @@ async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = asy
   const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
   const until = (s: number) => page.waitForTimeout(Math.max(0, s - now()) * 1000);
+  // The corner is looked at all the way through: something drawn there for a moment is in the film all the same.
+  let covered = "";
+  const found = (what: string[]) => {
+    if (what.length && !covered) covered = `drawn where the face cam goes at ${now().toFixed(1)} s: ${what.join(" | ")}`;
+  };
+  let filming = true;
+  const watch = (async () => {
+    while (filming) {
+      await inCorner(page).then(found, () => {}); // a page between two renders is looked at again at once
+      await env.sleep(LOOK_MS);
+    }
+  })();
   try {
     await page.waitForTimeout(SPARE * 1000);
     await play({ at: (s) => until(SPARE + s), note: (text) => (notes.push(text), say(`  shot ${n}: ${text}`)) });
+    if (LOCAL && Number(process.env.FLOAT_FILM_FAIL_SHOT) === n) throw new Error("a failure staged by a test (FLOAT_FILM_FAIL_SHOT)");
     // Its planned length and the spare seconds; longer when an action was slow, so the spare after it stays.
     await until(Math.max(planned + 2 * SPARE, now() + SPARE));
+    filming = false;
+    await watch;
+    found(await inCorner(page));
   } catch (error) {
+    filming = false;
+    await watch;
     await page.screenshot({ path: join(OUT, `shot-${n}-failed.png`) }).catch(() => {});
     throw new Error(`shot ${n} (${title}): ${reason(error)}`);
   }
   const length = Number(now().toFixed(1));
   await page.screencast.stop();
-  const covered = await inCorner(page);
-  if (covered.length) notes.push(`drawn where the face cam goes: ${covered.join(" | ")}`);
+  if (covered) notes.push(covered);
   if (length > planned + 2 * SPARE + 1) notes.push(`ran ${(length - planned - 2 * SPARE).toFixed(1)} s over its ${planned} s`);
   await page.screenshot({ path: join(OUT, `shot-${n}.png`) });
   const file = `shot-${n}.mp4`;
   shotFile(recording, length, join(WORK, file));
   renameSync(join(WORK, file), join(OUT, file));
-  shots.push({ shot: n, title, planned, length, file, recordedAt: new Date().toISOString(), cornerFree: !covered.length, notes });
-  say(`shot ${n} recorded: ${length} s${covered.length ? ", NOT CLEAR under the face cam" : ""}`);
+  // A shot with something in the corner fails, but the run goes on: stopping between two presses would lose the take.
+  const done: Shot = { shot: n, title, planned, length, file, recordedAt: new Date().toISOString(), cornerFree: !covered, ...(covered && { failed: true }), notes };
+  kept.set(n, done);
+  ran.push(done);
+  save();
+  say(`shot ${n} recorded: ${length} s${covered ? `, FAILED: ${covered}` : ""}`);
 }
 
 /** Something slow that happens between shots, off camera. Its time is written down, not shown. */
@@ -286,16 +356,17 @@ async function until(what: string, done: () => Promise<boolean>): Promise<void> 
 
 // ---------------------------------------------------------------- the nine shots
 
-let payment = earlier?.payment ?? "";
-
 async function record(): Promise<void> {
   base = await site();
   browser = await chromium.launch();
   closers.push(() => browser.close());
   const full = !only;
+  if (only && !payment) payment = (await findTake(take)).pay!.tx;
+  save();
 
   // Shot 1: her balance is opened before the camera runs.
   if (full) {
+    doing = 1;
     const ana = await visit(take.keys.ana, PAGE.pay(cast.ben));
     await openBalance(ana);
     await ana.getByTestId("pay-to").waitFor();
@@ -309,18 +380,21 @@ async function record(): Promise<void> {
     });
     await wait("the payment", () => ana.getByTestId("sent-amount").waitFor());
     await until("the payment's transaction", async () => !!(payment = (await findTake(take)).pay?.tx ?? ""));
+    save();
     await ana.context().close();
   }
 
   // Ben keeps one browser from here to shot 7, as the person himself would.
   const ben = await visit(take.keys.ben, PAGE.received);
   if (!only || only.includes(2)) {
+    doing = 2;
     await openBalance(ben);
     await ben.getByTestId("received-amount").filter({ hasText: `${AMOUNTS.pay}.00` }).waitFor();
     await shot(2, ben);
   }
 
   if (!only || only.includes(3)) {
+    doing = 3;
     const outsider = await visit(null, PAGE.tx(payment));
     await outsider.getByTestId("who-can-open").waitFor();
     await shot(3, outsider, async (t) => {
@@ -332,6 +406,7 @@ async function record(): Promise<void> {
   }
 
   if (full) {
+    doing = 4;
     await wait("Cy, Dee and Ana join", () => joins(ctx));
     await wait("Ben asks to take everything out, in the round", async () => {
       await to(ben, PAGE.takeOut);
@@ -359,12 +434,19 @@ async function record(): Promise<void> {
   }
 
   if (!only || only.includes(5)) {
+    doing = 5;
     await to(ben, PAGE.round(take.round));
     for (const figure of ["300", "80", "220"]) await ben.locator("main").getByText(new RegExp(`\\b${figure}(\\.00)?\\b`)).first().waitFor();
     await shot(5, ben);
   }
 
   if (full) {
+    const late = await takeLateness(await findTake(take));
+    if (late) say(late);
+  }
+
+  if (full || only?.includes(6)) {
+    doing = 6;
     await to(ben, PAGE.cashOut);
     await ben.getByTestId("cash-out-amount").waitFor();
     let part = "";
@@ -377,9 +459,13 @@ async function record(): Promise<void> {
       const use = ben.getByRole("button", { name: /^Use \d/ });
       await t.at(8);
       part = (await use.innerText()).replace(/^Use\s+/, "").trim();
+      // A cash-out cannot be undone, so another figure than the script's stops the shot before anything is pressed.
+      if (Number(part.replaceAll(",", "")) !== expected)
+        throw new Error(
+          `the warning offers "Use ${part}", the script says ${expected.toFixed(2)}. Nothing was cashed out. If ${part} is right, tell the script writer and run ` +
+            `\`pnpm capture --shot 6,7,8,9 --cash-out ${Number(part.replaceAll(",", ""))}${LOCAL ? " --local" : ""}\``,
+        );
       await press(ben, use);
-      // The script of the video says thirty. The figure is the page's own, so another one is told, not typed over.
-      if (part !== "30.00") t.note(`the warning offers "Use ${part}", the video's script says 30: the script writer needs to know`);
       await ben.getByTestId("reveal-warning").waitFor({ state: "detached" });
       await t.at(12);
       await press(ben, ben.getByTestId("cash-out-confirm"));
@@ -399,6 +485,7 @@ async function record(): Promise<void> {
   await ben.context().close();
 
   if (!only || only.includes(8)) {
+    doing = 8;
     // The private mode is chosen in the address before the page loads. The mock chain build does not offer it.
     const hidden = await visit(take.keys.ben, PAGE.received, LOCAL ? "" : "?route=nym");
     await wait("reading through the mixnet", () => openBalance(hidden));
@@ -417,6 +504,7 @@ async function record(): Promise<void> {
   }
 
   if (!only || only.includes(9)) {
+    doing = 9;
     const outsider = await visit(null, PAGE.tx(payment));
     await outsider.getByTestId("who-can-open").waitFor();
     // A wallet nobody has ever seen: a key made now and thrown away.
@@ -437,24 +525,27 @@ async function record(): Promise<void> {
 // ---------------------------------------------------------------- run, then the cut
 
 let failure = "";
-let total = 0;
 try {
   await record();
-  // Shots recorded again take the place of the earlier ones; the others stay.
-  const all = [...(earlier?.shots ?? []).filter((s) => !shots.some((x) => x.shot === s.shot)), ...shots].sort((a, b) => a.shot - b.shot);
-  if (all.length === 9) total = joinShots(all.map((s) => ({ file: join(OUT, s.file), length: seconds(join(OUT, s.file)) })), join(OUT, "demo-cut.mp4"));
-  writeText(SHOTS_FILE, JSON.stringify({
-    chainId: env.CHAIN_ID, simulated: LOCAL, ...(LOCAL && { note: "LOCAL MOCK: a rehearsal of the recording, not the demo" }),
-    take: take.take, round: take.round, payment, site: LOCAL ? "local" : base, recordedAt: earlier?.recordedAt ?? new Date().toISOString(),
-    totalSeconds: Number(total.toFixed(1)), measured: { ...earlier?.measured, ...measured }, shots: all,
-  }, null, 2) + "\n");
+  const all = [...kept.values()].sort((a, b) => a.shot - b.shot);
+  total = 0;
+  if (all.length === 9 && !all.some((s) => s.failed))
+    total = Number(joinShots(all.map((s) => ({ file: join(OUT, s.file), length: seconds(join(OUT, s.file)) })), join(OUT, "demo-cut.mp4")).toFixed(1));
+  save();
+  say(`written ${shown(SHOTS_FILE)}`);
 } catch (error) {
   failure = reason(error);
+  // Marked in the file, unless an earlier recording of this shot is there and good.
+  if (doing && (kept.get(doing)?.failed ?? !kept.has(doing)))
+    kept.set(doing, { shot: doing, title: SHOTS[doing]!.title, planned: SHOTS[doing]!.seconds, length: 0, file: "", recordedAt: new Date().toISOString(), cornerFree: true, failed: true, notes: [failure.split("\n")[0]!] });
+  total = 0;
+  if (existsSync(OUT)) save();
 }
 for (const close of closers.reverse()) await Promise.resolve(close()).catch(() => {});
 rmSync(WORK, { recursive: true, force: true });
-if (failure) fail(`${failure}\nWhat was recorded so far is in ${shown(OUT)}. ${only ? "" : "A new take needs `tsx scripts/film-stage.ts fund --send`."}`);
+if (failure)
+  fail(`${failure}\nWhat was recorded is in ${shown(OUT)}, listed in shots.json. --shot records again any of 2, 3, 5, 8, 9, and 6,7 while Ben has not cashed out; anything else needs a new take (\`tsx scripts/film-stage.ts clear --send\`, then \`fund --send\`).`);
 for (const [k, v] of Object.entries(measured)) say(`measured: ${k}: ${v}`);
-const covered = shots.filter((s) => !s.cornerFree);
-if (covered.length) fail(`something is drawn where the face cam goes in shot ${covered.map((s) => s.shot).join(", ")}: the page has to change, not the video`);
-finish(total ? `demo-cut.mp4 ${total.toFixed(1)} s and the nine shots in ${shown(OUT)}.${LOCAL ? " LOCAL MOCK rehearsal, not the demo." : ""}` : `${shots.length} shot(s) recorded in ${shown(OUT)}.`);
+const bad = ran.filter((s) => s.failed);
+if (bad.length) fail(`failed: ${bad.map((s) => `shot ${s.shot} (${s.notes.join("; ")})`).join(", ")}. The page has to change, not the video.`);
+finish(total ? `demo-cut.mp4 ${total.toFixed(1)} s and the nine shots in ${shown(OUT)}.${LOCAL ? " LOCAL MOCK rehearsal, not the demo." : ""}` : `${ran.length} shot(s) recorded in ${shown(OUT)}.`);

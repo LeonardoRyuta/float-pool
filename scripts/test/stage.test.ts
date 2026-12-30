@@ -1,9 +1,11 @@
 // demo:stage and the house keeper against a local mock chain started here (lib.ts).
 //   KEEPER_ROUNDS=20 node --import tsx --test --test-name-pattern keeper scripts/test/stage.test.ts   the long run
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { abis, formatDollars, HOUSE_RANGES, readRound, type Address, type Hash } from "@float/core";
@@ -126,6 +128,134 @@ test("film: the whole take from a clean chain; a stranger stops it; a dry run se
   assert.match(await dry(0, "close-47", "--close-47", "--round", "3"), /dry run: nothing sent/);
   assert.match(await step(0, "close-47", "--close-47", "--send", "--round", "3"), /round 3 finished; the open round is 4/);
   assert.match(await step(0, "close-47", "--close-47", "--send", "--round", "3"), /it is finished: nothing to do/);
+
+  // A take that stops between the joins and the close: Ana has paid its Ben, the three are in, and `fund` will not go on.
+  await step(0, "fund", "--send");
+  const second = key(JSON.parse(readFileSync(join(keys, "film-31337.json"), "utf8")).keys.ben);
+  await asAna.pay(second.address, 80_000_000n);
+  await step(0, "joins", "--send");
+  await stranger.addToPool(5_000_000n);
+  assert.match(await step(1, "fund", "--send"), /STOP/);
+  const members = async (id: number) => (await readRound(pc, d, id)).members.map((m) => m.toLowerCase());
+  assert.match(await dry(0, "clear"), /Cy takes back[\s\S]*Dee takes back[\s\S]*dry run: nothing sent/);
+  assert.equal((await members(4)).length, 4, "the dry run left all four in");
+  assert.match(await step(0, "clear", "--send"), /cleared: nothing of the take waits/);
+  assert.deepEqual(await members(4), [dev(2).address.toLowerCase()], "only the stranger is left");
+  assert.match(await step(0, "clear", "--send"), /nothing to clear/);
+  await stranger.withdrawPending();
+  assert.match(await step(0, "fund", "--send"), /take 3: a new Ben/);
+
+  // Stopped a step later, the round closed and never settled: clear finishes it.
+  await step(0, "joins", "--send");
+  await (await act(dev(6))).close();
+  assert.match(await dry(0, "clear"), /round 4 is closed and Ana, Cy, Dee are not paid out/);
+  assert.match(await step(0, "clear", "--send"), /cleared/);
+  assert.equal((await readRound(pc, d, 4)).state, "settled");
+  assert.match(await step(0, "check"), /open round 5: 0 member[\s\S]*ready for a take/);
+});
+
+/**
+ * A stand-in for the redesigned pages (R10 builds the real ones): the routes and test ids the capture presses, nothing
+ * else. Its "Pay" is paid for real by the test. It offers "Use 40.00", which is what the app offers for 80 typed.
+ */
+async function standInSite(pay: () => Promise<unknown>) {
+  const seen = { pay: 0, confirm: 0, toast: false };
+  const page = `<!doctype html><meta charset="utf-8"><body style="margin:0;font:32px sans-serif"><main style="width:900px;padding:360px 40px"></main><script>
+  const main = document.querySelector("main");
+  const q = (id) => document.querySelector('[data-testid="' + id + '"]');
+  const id = (name, inner, tag = "div") => "<" + tag + ' data-testid="' + name + '">' + inner + "</" + tag + ">";
+  async function render() {
+    const route = location.hash.slice(1).split("?")[0];
+    if (route === "/pay") {
+      main.innerHTML = "<p data-money>240.00</p>" + '<input data-testid="pay-to"><input data-testid="pay-amount">' + id("pay", "Pay", "button") + "<p></p>";
+      q("pay").onclick = async () => { await fetch("/do/pay", { method: "POST" }); main.querySelector("p:last-child").innerHTML = id("sent-amount", "80.00"); };
+    } else if (route === "/received") main.innerHTML = id("received-amount", "80.00");
+    else if (route.startsWith("/tx/")) {
+      main.innerHTML = id("who-can-open", "Who can open this?", "button") + "<div></div>";
+      q("who-can-open").onclick = () => (main.querySelector("div").innerHTML = id("who-anyone", "Anyone: no"));
+      // Drawn under the webcam for one second in the middle of a shot, and gone before its end.
+      if ((await (await fetch("/do/toast")).json()).toast)
+        setTimeout(() => { const t = document.createElement("div"); t.textContent = "Saved"; t.style.cssText = "position:fixed;right:40px;top:40px"; document.body.append(t); setTimeout(() => t.remove(), 1000); }, 6000);
+    } else if (route === "/cash-out") {
+      main.innerHTML = '<input data-testid="cash-out-amount"><div></div>';
+      q("cash-out-amount").oninput = () => {
+        main.querySelector("div").innerHTML = id("reveal-warning", "<button>Use 40.00</button>") + id("cash-out-confirm", "Cash out", "button");
+        q("cash-out-confirm").onclick = () => fetch("/do/confirm", { method: "POST" });
+      };
+    }
+  }
+  addEventListener("hashchange", render);
+  render();
+  </script>`;
+  const server = createServer(async (req, res) => {
+    if (req.url === "/do/pay") (seen.pay++, await pay());
+    if (req.url === "/do/confirm") seen.confirm++;
+    res.setHeader("content-type", req.url === "/do/toast" ? "application/json" : "text/html");
+    res.end(req.url === "/do/toast" ? JSON.stringify({ toast: seen.toast }) : page);
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}/`, seen, close: () => (server.closeAllConnections(), server.close()) };
+}
+
+/** The recorder needs ffmpeg and Playwright's browser. CI's unit job has neither, so there this test says it was skipped. */
+async function cannotRecord(): Promise<string | false> {
+  if (spawnSync("ffmpeg", ["-version"]).status !== 0) return "no ffmpeg on the PATH";
+  const { chromium } = createRequire(join(ROOT, "e2e/package.json"))("@playwright/test");
+  return existsSync(chromium.executablePath()) ? false : "Playwright's browser is not installed";
+}
+
+test("film: a capture that stops half way keeps its shots and takes them up again; the corner; the cash-out figure", { skip: await cannotRecord(), timeout: 900_000 }, async (t) => {
+  const { d, pc, act, run, keys } = await mockChain(t);
+  const out = mkdtempSync(join(tmpdir(), "float-capture-"));
+  const key = (name: string) => privateKeyToAccount(readFileSync(join(keys, `${name}.key`), "utf8").trim() as Hex);
+  const step = async (...args: string[]) => {
+    const got = await run(["scripts/film-stage.ts", ...args]);
+    assert.equal(got.code, 0, `${args.join(" ")}:\n${got.text}`);
+  };
+  await step("rehearsal", "--send");
+  await step("fund", "--send");
+  const film = () => JSON.parse(readFileSync(join(keys, "film-31337.json"), "utf8"));
+  const [ana, ben] = [key("cast-8/ana"), key(film().keys.ben)];
+  const site = await standInSite(async () => (await act(ana)).pay(ben.address, 80_000_000n));
+  t.after(() => (site.close(), rmSync(out, { recursive: true, force: true })));
+  const capture = (args: string[], more: NodeJS.ProcessEnv = {}) => run(["scripts/capture.ts", "--out", out, ...args], { FLOAT_SITE_URL: site.url, ...more });
+  type Written = { payment: string; shots: { shot: number; failed?: boolean; notes: string[] }[] };
+  const written = () => JSON.parse(readFileSync(join(out, "shots.json"), "utf8")) as Written;
+  const state = () => written().shots.map((s) => `${s.shot}${s.failed ? " failed" : ""}`);
+
+  // The whole run stops in shot 3, after Ana's payment is on the chain.
+  const stopped = await capture([], { FLOAT_FILM_FAIL_SHOT: "3" });
+  assert.equal(stopped.code, 1, stopped.text);
+  assert.match(stopped.text, /shot 3 .*a failure staged by a test[\s\S]*listed in shots\.json/);
+  assert.equal(site.seen.pay, 1);
+  assert.deepEqual(state(), ["1", "2", "3 failed"]);
+  assert.match(written().payment, /^0x[0-9a-f]{64}$/);
+  assert.ok(existsSync(join(out, "shot-1.mp4")) && existsSync(join(out, "shot-2.mp4")));
+
+  const again = await capture(["--shot", "3"]);
+  assert.equal(again.code, 0, again.text);
+  assert.deepEqual(state(), ["1", "2", "3"]);
+  assert.equal(site.seen.pay, 1, "nothing was sent again");
+
+  site.seen.toast = true;
+  const toasted = await capture(["--shot", "3"]);
+  assert.equal(toasted.code, 1, toasted.text);
+  assert.match(toasted.text, /drawn where the face cam goes at \d+\.\d s: Saved/);
+  assert.deepEqual(state(), ["1", "2", "3 failed"]);
+  site.seen.toast = false;
+
+  // The round is played through by hand, so that shot 6 has something to cash out. The app would offer 40, not 30.
+  assert.match((await capture(["--shot", "6,7"])).text, /round 2 is not settled/);
+  await step("joins", "--send");
+  const asBen = await act(ben);
+  await asBen.leave("all");
+  await asBen.finishRound();
+  assert.equal((await readRound(pc, d, 2)).state, "settled");
+  const short = await capture(["--shot", "6,7"]);
+  assert.equal(short.code, 1, short.text);
+  assert.match(short.text, /the warning offers "Use 40\.00", the script says 30\.00\. Nothing was cashed out[\s\S]*--cash-out 40/);
+  assert.equal(site.seen.confirm, 0, "nothing was confirmed");
+  assert.deepEqual(state(), ["1", "2", "3 failed", "6 failed"]);
 });
 
 test("demo:stage --fresh stages right after a rescued round", { timeout: 600_000 }, async (t) => {
