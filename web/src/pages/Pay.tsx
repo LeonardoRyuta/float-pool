@@ -61,7 +61,7 @@ function Paying({ ask }: { ask: Asked }) {
   const again = task && /asking again$/.test(task.step) ? task.step : undefined;
   return (
     <>
-      <Said>You are paying {name} <Money units={ask.units} size="figure" mine unit /></Said>
+      <Said>You are paying <span className="task-who">{name}</span> <Money units={ask.units} size="figure" mine unit /></Said>
       <div className="ui-wide" data-testid="pay-steps">
         <Steps
           reported={stepsOf(trail)}
@@ -88,7 +88,7 @@ function Paid({ d, me, ask, paid, back }: { d: Deployment; me: Address; ask: Ask
   return (
     <>
       <div className="task-said" data-testid="sent-amount">
-        <Sentence>{paid.moved ? <>You paid {name} <Money units={BigInt(paid.moved)} size="figure" mine unit /></> : <>Payment sent to {name}</>}</Sentence>
+        <Sentence>{paid.moved ? <>You paid <span className="task-who">{name}</span> <Money units={BigInt(paid.moved)} size="figure" mine unit /></> : <>Payment sent to <span className="task-who">{name}</span></>}</Sentence>
       </div>
       {!paid.moved && <p className="ui-warn">Its amount could not be read back yet: check it in <Link to={paths.wallet}>your payments</Link>.</p>}
       <div className="ui-wide">
@@ -129,7 +129,7 @@ function NotPaid({ failed, ask, back }: { failed: boolean; ask: Asked; back(): v
   const { name } = useNameOf(ask.to);
   return (
     <>
-      <Said>{failed ? "The payment failed." : <>You are paying {name} <Money units={ask.units} size="figure" mine unit /></>}</Said>
+      <Said>{failed ? "The payment failed." : <>You are paying <span className="task-who">{name}</span> <Money units={ask.units} size="figure" mine unit /></>}</Said>
       <div className="ui-wide"><Progress of="pay" /></div>
       <p className="buttons"><Button main={failed} data-testid="back-to-form" onClick={back}>Back to the form</Button></p>
     </>

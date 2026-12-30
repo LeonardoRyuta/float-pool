@@ -91,7 +91,7 @@ export function Received({ inPool, children }: { inPool?: bigint; children: Reac
   const nothingLeft = inPool === 0n;
   return (
     <>
-      <div className="task-said" data-testid="received-amount"><Sentence>Received from {name}: <Money units={received.dollarValueUnits} size="figure" mine unit /></Sentence></div>
+      <div className="task-said" data-testid="received-amount"><Sentence>Received from <span className="task-who">{name}:</span> <Money units={received.dollarValueUnits} size="figure" mine unit /></Sentence></div>
       {!!inPool && <p className="task-lead" data-testid="received-earning">{LOCAL ? "In the pool, on Venus." : "In the pool, earning on Venus."}</p>}
       {houseOf(cast).some((h) => h.toLowerCase() === received.from.toLowerCase()) && <p data-testid="demo-payment">A demo payment from our wallet, so you can see what being paid looks like.</p>}
       <TxLine hash={received.hash ?? undefined} block={block} />

@@ -379,7 +379,7 @@ test.describe("the page that pays", () => {
     await expect(viewer(page)).toHaveText("Ana");
     await expect(page.getByTestId("pay-to"), "the name, not the number of the cast").toHaveValue("Ben");
     await expect(page.locator(".field code")).toHaveAttribute("title", BEN);
-    await expect(said(page)).toHaveText("You have sealed on Venus.");
+    await expect(said(page)).toHaveText("You have sealed in the pool.");
     expect(await openOnPay(page, { timeout: 60_000 })).toBe("100.00");
     await expect(said(page)).toHaveText("You have 100.00U on Venus.");
     await expect(page.locator("main")).toContainText("One transaction. It moves cvU, the pool's sealed share token. The fee is paid in test BNB.");
@@ -480,7 +480,7 @@ test.describe("the page that pays", () => {
     wallet.declines = true;
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("not-opened")).toHaveText("You declined the signature that opens your own amounts. Nothing has moved.");
-    await expect(said(page)).toHaveText("You have sealed on Venus.");
+    await expect(said(page)).toHaveText("You have sealed in the pool.");
     wallet.declines = false;
     expect(await openOnPay(page), "the button is there again").toBe("100.00");
     wallet.refuses = true;

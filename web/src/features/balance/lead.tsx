@@ -35,7 +35,8 @@ export function YouHave() {
     <div className="task-said">
       <Sentence>
         You have {units === undefined ? <Sealed size="figure" state={opening ? "decrypting" : "sealed"} /> : <span data-testid="bal-pool"><Money units={units} size="figure" mine unit /></span>}{" "}
-        {units === 0n ? "in the pool." : LOCAL ? "on Venus." : "earning on Venus."}
+        {/* While it is sealed nobody here knows that it is not zero. */}
+        {!units ? "in the pool." : LOCAL ? "on Venus." : "earning on Venus."}
       </Sentence>
     </div>
   );
