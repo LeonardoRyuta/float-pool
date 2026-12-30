@@ -54,7 +54,7 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("get-test-dollars")).toHaveCount(0);
     expect(await nonce(address)).toBe(0);
     await page.evaluate(() => ((window as any).floatSwitch = "accept"));
-    await page.getByTestId("wallet-connect").click();
+    await page.getByTestId("switch-network").click();
     await expect(page.getByTestId("signer-address")).toHaveText(address);
     await expect(page.getByTestId("get-test-dollars")).toBeVisible();
   });

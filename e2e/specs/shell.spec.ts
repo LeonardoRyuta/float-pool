@@ -262,7 +262,7 @@ test.describe("shell on the local chain", () => {
       if (outsiders.includes(route)) {
         await expect(menu(page), route).toHaveCount(0);
         await expect(viewer(page)).toHaveText("Outsider");
-        await expect(page.locator(".topbar").getByRole("link", { name: "Try it" })).toHaveAttribute("href", "#/app");
+        await expect(page.locator(".topbar").getByRole("link", { name: "Connect wallet" })).toHaveAttribute("href", "#/app");
         continue;
       }
       await expect(viewer(page), route).toHaveText("You");

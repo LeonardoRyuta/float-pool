@@ -58,7 +58,9 @@ async function lastTxOf(address: Address): Promise<Hash> {
   }
   throw new Error("no transaction of this wallet");
 }
-/** What a payment asked the node before it had a list of steps (ecf33c7), counted by the test below. */
+/** Polls for the receipt that get no answer. */
+const HELD = 12;
+/** What a payment asked the node before it had a list of steps (ecf33c7), counted in the way of the test below. */
 const BEFORE = { receipts: 2, transactions: 1, estimates: 1, sent: 1 };
 const nonce = (address: Address) => pc.getTransactionCount({ address });
 
@@ -139,6 +141,7 @@ test.describe("on-chain parts on the local chain", () => {
         expect(await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().right)).toBeLessThan(right);
         await page.goto("/#/pay");
       }
+      if (width < 900) expect(await page.getByTestId("last-block").innerText()).toMatch(/^block [\d,]+$/);
       await noMoney(page);
       expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
       await shot(page, `cover-guest-${width}`);
@@ -180,7 +183,17 @@ test.describe("on-chain parts on the local chain", () => {
     await page.evaluate(() => void (location.hash = "#/pay"));
     const go = page.getByTestId("switch-network");
     await go.click(); // refused
-    await expect(page.getByTestId("elsewhere")).toBeVisible();
+    await expect(page.getByTestId("switch-refused")).toHaveText("You declined in your wallet. Press Switch to the local mock chain to be asked again.");
+    // Every page that needs a wallet: the sentence once, one button for it, and no second way to the same thing.
+    for (const path of ["/app", "/pay", "/received", "/round", "/add", "/take-out", "/cash-out", "/wallet", "/reader"]) {
+      await page.goto(`/#${path}`);
+      await expect(page.getByText("Your wallet is on another network"), path).toHaveCount(1);
+      await expect(page.getByTestId("switch-network"), path).toHaveCount(1);
+      await expect(page.getByTestId("wallet-connect"), path).toHaveCount(0);
+    }
+    await go.click();
+    await expect(page.getByTestId("switch-refused"), "/reader").toBeVisible();
+    await page.goto("/#/pay");
     await page.evaluate(() => ((window as any).floatSwitch = "accept"));
     await go.click();
     await expect(viewer(page)).toHaveText("You");
@@ -191,12 +204,13 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(viewer(page)).toHaveText("Outsider");
   });
 
-  test("a payment: the wallet's hash before the receipt, the receipt's block after it, and no question to the node more than before", async ({ page }) => {
+  test("a payment: the wallet's hash before the receipt, the receipt's block after it, and no question about the payment more than before, polls without an answer included (the page's own reads, the cover's block among them, are not counted)", async ({ page }) => {
     await page.addInitScript(() => sessionStorage.setItem("float.mockKeys", "slow:6")); // reading back takes as long as on the testnet
     const { me } = await payer(page);
     await page.waitForTimeout(3_000);
-    let mined = false;
-    await receipts(page, (receipt) => (mined ? receipt : null));
+    // Not a clock but a number of polls holds the receipt back, so that both builds are asked the same.
+    let nulls = 0;
+    await receipts(page, (receipt) => (nulls < HELD ? (nulls++, null) : receipt));
     const asked = questions(page);
     await page.getByTestId("pay").click();
     const list = steps(page);
@@ -209,7 +223,6 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(page.locator(".progress .handle"), "the browser's own handle is not the chain's").toHaveCount(0);
     await noMoney(page);
     await shot(page, "steps-waiting");
-    mined = true;
     const block = Number((await pc.getTransactionReceipt({ hash: hash })).blockNumber);
     await expect(list.nth(3)).toHaveText(new RegExp(`^In a block\\s*block ${block.toLocaleString("en-US")}\\s*$`));
     await expect(page.getByTestId("pending-state")).toContainText(/Reading/);
@@ -218,7 +231,7 @@ test.describe("on-chain parts on the local chain", () => {
     await page.unrouteAll({ behavior: "wait" });
     expect(await nonce(me.address)).toBeGreaterThan(0);
     // Measured in the same way on the build before the step list (ecf33c7): see BEFORE.
-    const about = asked.filter((c) => JSON.stringify(c.params ?? []).includes(hash) && c.answer);
+    const about = asked.filter((c) => JSON.stringify(c.params ?? []).includes(hash));
     const count = (method: string) => asked.filter((c) => c.method === method).length;
     const now = { receipts: about.filter((c) => c.method === "eth_getTransactionReceipt").length, transactions: about.filter((c) => c.method === "eth_getTransactionByHash").length, estimates: count("eth_estimateGas"), sent: count("eth_sendRawTransaction") };
     console.log(`      asked about the payment: ${JSON.stringify(now)}`);
@@ -286,6 +299,7 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(page.getByTestId("action-error")).toHaveText(`This transaction is in block ${n}, marked as failed. Nothing moved in it; its fee was paid.`);
     await expect(steps(page).last()).toHaveAttribute("data-state", "failed");
     await expect(steps(page).last()).toContainText(`block ${n}`);
+    await expect(page.locator(`.progress a[title="${hash}"]`), "once at the step, once in the line").toHaveCount(2);
     await expect(steps(page).last().getByRole("link")).toHaveAttribute("href", `#/tx/${hash}`);
     await expect(page.getByTestId("tx-line")).toContainText(`block ${n}`);
     await expect(page.getByTestId("tx-line").getByText("View on BscScan"), "not there").toHaveCount(0);
@@ -312,6 +326,28 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(page.getByTestId("tx-line")).toContainText(`block ${n}`, { timeout: 60_000 });
     await expect(page.getByTestId("pending-state")).toHaveCount(0);
     await expect(steps(page).last()).toHaveText(new RegExp(`^In a block\\s*block ${n}\\s*$`));
+  });
+
+  test("a receipt that comes late and says failed: the step is called failed, and nothing goes on saying that it may have gone through", async ({ page }) => {
+    await page.clock.install();
+    const { me } = await payer(page);
+    let late = false;
+    await receipts(page, (receipt) => (late ? receipt && { ...receipt, status: "0x0", logs: [] } : null));
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("pending-state")).toHaveText("Waiting for a block", { timeout: 60_000 });
+    await page.clock.fastForward(181_000);
+    await expect(page.getByTestId("action-error")).toContainText("No confirmation of the last step came", { timeout: 60_000 });
+    late = true;
+    const hash = await lastTxOf(me.address);
+    const n = Number((await pc.getTransactionReceipt({ hash })).blockNumber).toLocaleString("en-US");
+    await expect(page.getByTestId("action-error")).toHaveText(`This transaction is in block ${n}, marked as failed. Nothing moved in it; its fee was paid.`, { timeout: 60_000 });
+    await expect(steps(page).last()).toHaveAttribute("data-state", "failed");
+    await expect(steps(page).last()).toContainText(`block ${n}`);
+    await expect(steps(page).last().getByRole("link")).toHaveAttribute("href", `#/tx/${hash}`);
+    await expect(page.locator(".progress")).not.toContainText(/may have gone through|No confirmation/);
+    await expect(page.getByTestId("pending-state")).toHaveCount(0);
+    await expect(page.locator(`.progress a[title="${hash}"]`)).toHaveCount(2);
+    await shot(page, "steps-late-failed");
   });
 
   test("the handles that wait in a round are the pool's own, and none is left after the payout; asking again gives the node's block", async ({ page }) => {
@@ -341,6 +377,10 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(rows.locator(".handle")).toHaveCount(0);
     await expect(rows).toHaveCount(members.length);
     expect(Object.values(await onChain()).flat()).toEqual([]);
+    await expect(page.locator(".selftest li").first()).toContainText("none");
+    await page.goto(`/#/selftest?round=${id + 1000}`);
+    await expect(page.getByRole("heading", { name: `Round ${id + 1000} does not exist` })).toBeVisible();
+    await expect(rows).toHaveCount(0);
     expect(members).toContain(HOUSE[0].address);
   });
 });
