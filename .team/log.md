@@ -2819,3 +2819,11 @@ Built: the cover on the left of every page (name, address, Disconnect, menu, ros
 - Files of other packages, small edits: `cover` on ten pages; `signer-line.tsx` lost its "Disconnect" (the cover has it, twice was ambiguous); on Home the testnet line moved up under the two cards, because the page got narrower and it had left the first screen, and the second card got a little wider, because the seal reached into the corner of the camera.
 - Tests: the menu no longer has the name of the product in it (it is on the cover); the entry page says "No wallet" and has no note; Home has no name on it for a visitor. The corner test is unchanged.
 - On BSC testnet, by name, read only: `private-network`, `chain-parts`, `home` and `shell`. One test of `shell` failed first: it wanted the reading pages to begin left of x = 300, where the slim cover stands now. It measures against the cover's edge instead (300 px, page at most 80 px beside it) and has "beside the slim cover" in its name.
+
+### R1b after QA
+
+- A receipt that comes after the page stopped waiting carries its status: a failed one is called failed, in the words of one that came in time. `useTxBlock` returns `{ block, failed }` now, not a number.
+- Wallet on another network: one sentence and one button in the frame, on `/round` and `/reader` too. The wallet chooser does not stand below it; "Disconnect" leads back to it. A refused switch is said. The sentence names the button that is there ("press Switch to BSC testnet").
+- The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
+- The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
+- Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.
