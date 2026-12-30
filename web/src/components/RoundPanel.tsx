@@ -12,6 +12,7 @@ import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
 import { useRoundStatus } from "../features/round/facts";
+import { oneSided } from "../features/round/status";
 import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
@@ -22,8 +23,8 @@ import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
 
-/** Private mode: a receipt's transaction is looked up when it is asked for. It takes several requests, and few are ever opened. */
-function LookUp({ label, find }: { label: string; find(): Promise<Hash | undefined> }) {
+/** Private mode: a receipt's transaction is looked up when it is asked for. It takes several requests, and few are ever opened. `onFound`: instead of opening its page. */
+export function LookUp({ label, find, onFound }: { label: string; find(): Promise<Hash | undefined>; onFound?(hash: Hash): void }) {
   const openCard = useOpenCard();
   const [state, setState] = useState<"" | "looking" | "none" | "failed">("");
   const here = useRef(true);
@@ -33,7 +34,7 @@ function LookUp({ label, find }: { label: string; find(): Promise<Hash | undefin
     const next = await find().then((hash) => hash ?? ("none" as const), () => "failed" as const);
     if (!here.current) return; // the visitor has gone to another page
     setState(next === "none" || next === "failed" ? next : "");
-    if (next !== "none" && next !== "failed") openCard(next);
+    if (next !== "none" && next !== "failed") (onFound ?? openCard)(next);
   };
   return (
     <>
@@ -153,10 +154,7 @@ function Totals({ d, round }: { d: Deployment; round: RoundView }) {
   const open = round.state === "open";
   if (empty)
     return (
-      <li data-testid="one-sided">
-        {empty === "exit" ? (open ? "Nobody is leaving in this round so far" : "Nobody left in this round") : open ? "Nobody is joining in this round so far" : "Nobody joined in this round"}
-        , so the net {open ? "would be" : "is"} the {empty === "exit" ? "join" : "exit"} total: public{open && " once it closes"}. Each person's own amount stays sealed.
-      </li>
+      <li data-testid="one-sided">{oneSided(empty, open)}</li>
     );
   if (open) return null;
   return (
@@ -167,8 +165,8 @@ function Totals({ d, round }: { d: Deployment; round: RoundView }) {
   );
 }
 
-/** `aside`: a finished round under a busier one. Its result stays in view and the rest folds away. */
-export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: RoundView; pool: PoolView; aside?: boolean }) {
+/** `aside`: a finished round under a busier one. Its result stays in view and the rest folds away. `reading`: on the details page, without the buttons, which are on the round's own page. */
+export function RoundPanel({ d, round, pool, aside, reading }: { d: Deployment; round: RoundView; pool: PoolView; aside?: boolean; reading?: boolean }) {
   const count = round.members.length;
   const head = (
     <div className="panel-head">
@@ -207,7 +205,7 @@ export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: Ro
       {round.state === "closed" && !round.rescueOpen && (
         <ReplayHint after="in the meantime." />
       )}
-      <RoundControls deployment={d} round={round} />
+      <RoundControls deployment={d} round={round} reading={reading} />
       <TechnicalDetails d={d} round={round} />
       <RecentRounds />
     </section>

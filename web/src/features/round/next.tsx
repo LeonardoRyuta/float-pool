@@ -1,5 +1,5 @@
-// The one thing to do next about your own round, always in view at the top of the page: joining puts you into a round that
-// somebody has to finish, and the round itself may be a screen further down.
+// Which round comes first, and on /app the box with the one thing to do next about it, always in view there. The page of a
+// round (page.tsx) has its own button, and every other page a line that leads to it (reminder.tsx).
 import type { Address, Deployment, RoundView } from "@float/core";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -57,7 +57,7 @@ export function useNext(d: Deployment | null): Next | null {
   return newGuest && !next?.status.busy ? null : next; // their first step is to pay
 }
 
-const Detail = ({ status: s, also }: { status: Status; also?: string }) => (
+export const Detail = ({ status: s, also }: { status: Status; also?: string }) => (
   <>
     {s.detail}
     {s.slow && <>{" "}<span data-testid="slow-state">{s.slow}</span></>}
@@ -65,14 +65,14 @@ const Detail = ({ status: s, also }: { status: Status; also?: string }) => (
   </>
 );
 
-const Stuck = ({ status: { stuck } }: { status: Status }) => (stuck ? <Fold title={STUCK} id="if-stuck"><p>{stuck}</p></Fold> : null);
+const Stuck = ({ status: { stuck }, open }: { status: Status; open?: boolean }) => (stuck ? <Fold title={STUCK} id="if-stuck" open={open}><p>{stuck}</p></Fold> : null);
 
-/** The sentence of status.ts about one round. */
-export function StatusText({ status, also }: { status: Status; also?: string }) {
+/** The sentence of status.ts about one round. `open`: with what is folded away elsewhere. */
+export function StatusText({ status, also, open }: { status: Status; also?: string; open?: boolean }) {
   return (
     <div className="round-says">
       <p data-testid="round-status" data-phase={status.phase}><b>{status.headline}</b> <Detail status={status} also={also} /></p>
-      <Stuck status={status} />
+      <Stuck status={status} open={open} />
     </div>
   );
 }
@@ -117,7 +117,7 @@ function Strip({ stays, children }: { stays: boolean; children: ReactNode }) {
   );
 }
 
-const LABEL = { finish: "Finish this round", retry: "Try to settle it again", payout: "Pay out this round" } as const;
+export const LABEL = { finish: "Finish this round", retry: "Try to settle it again", payout: "Pay out this round" } as const;
 
 export function NextStep({ d }: { d: Deployment }) {
   const next = useNext(d);

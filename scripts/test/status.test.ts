@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { comesFirst, joinNote, listRounds, pickRound, span, statusOf, unfinished } from "../../web/src/features/round/status.js";
+import { comesFirst, FINAL, joinNote, listRounds, moving, notOnChain, oneSided, pickRound, span, statusOf, unfinished, whose } from "../../web/src/features/round/status.js";
 import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
 const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.stuck, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
@@ -224,4 +224,21 @@ test("the note about a new round never stands above a round that can be finished
     if (/keeper/.test(says)) assert.match(says, /If our keeper is running|only while our keeper runs/);
     if (f.other) assert.doesNotMatch(says, /You could not/);
   }
+});
+
+test("the page of a round: what stands beside its button is the whole sentence of a round that can close, and nothing else has that part", () => {
+  for (const c of CELLS) {
+    const { can, detail, phase, busy } = c.status;
+    assert.equal(!!can, phase === "ready" && !busy, name(c));
+    if (can) assert.equal(detail, [can, FINAL, c.viewer === "visitor" && "Choose a wallet to press the button."].filter(Boolean).join(" "), name(c));
+  }
+});
+
+test("whose wallets, which way and which side: none, one and more", () => {
+  assert.deepEqual([[0, 3], [1, 3], [2, 3], [3, 3], [1, 1], [0, 0]].map(([a, b]) => whose(a!, b!)), ["", "1 of these 3 is ours", "2 of these 3 are ours", "All of these are ours", "This one is ours", ""]);
+  assert.deepEqual([undefined, {}, { joined: true }, { left: true }, { joined: true, left: true }].map(moving), ["", "", "putting in", "taking out", "putting in and taking out"]);
+  assert.match(oneSided("exit", false), /^Nobody left in this round, so the net is the join total: public\. Each/);
+  assert.match(oneSided("join", true), /^Nobody is joining in this round so far, so the net would be the exit total: public once it closes\. Each/);
+  assert.equal(notOnChain("300", "80", true, true), "300 and 80 are amounts we chose, not readable on chain.");
+  assert.equal(notOnChain("300", "80", false, true), "300 and 80 are amounts read by this browser's own wallets, the rest disclosed by us, not readable on chain.");
 });

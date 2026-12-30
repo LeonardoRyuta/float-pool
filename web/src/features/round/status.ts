@@ -54,6 +54,8 @@ export type Status = {
   headline: string;
   /** What is in view. */
   detail: string;
+  /** The first part of `detail` of a round that can close. The page of the round has it beside the button, after FINAL. */
+  can?: string;
   /** Folded away under STUCK. Empty where there is none. */
   stuck: string;
   /** Said besides, once this page has waited long. */
@@ -97,6 +99,30 @@ export function phaseOf(f: Facts): Phase {
 /** The fold with `stuck` in it. */
 export const STUCK = "What if it gets stuck?";
 
+/** In view before a round closes, because it cannot be undone. */
+export const FINAL = "Once it closes, nobody can take their part back.";
+/** Beside the button on the page of the round: what the same press goes on to do (finish.ts). */
+export const THEN = "This page then asks for the settlement and the payouts too.";
+export const PRESS = "Choose a wallet to press the button.";
+/** The button that closes, on the page of the round. */
+export const CLOSE = "Close the round";
+
+/** Which way somebody's money goes, while the round still holds it. Empty while it is not read. */
+export const moving = (part: { joined?: boolean; left?: boolean } | undefined) =>
+  [part?.joined && "putting in", part?.left && "taking out"].filter(Boolean).join(" and ");
+
+/** Whose wallets sit in a round. `ours`: how many have a name on this site; guest wallets are ours as well. */
+export const whose = (ours: number, members: number) =>
+  ours === 0 ? "" : ours < members ? `${ours} of these ${members} ${ours === 1 ? "is" : "are"} ours` : members === 1 ? "This one is ours" : "All of these are ours";
+
+/** A round that only one side uses: `empty` is the other. Then the net is that side's total, and calling the total sealed would be false. */
+export const oneSided = (empty: "join" | "exit", open: boolean) =>
+  `${empty === "exit" ? (open ? "Nobody is leaving in this round so far" : "Nobody left in this round") : open ? "Nobody is joining in this round so far" : "Nobody joined in this round"}, so the net ${open ? "would be" : "is"} the ${empty === "exit" ? "join" : "exit"} total: public${open ? " once it closes" : ""}. Each person's own amount stays sealed.`;
+
+/** Under 300 in and 80 out. `ours`: every member is a wallet of ours, and none of them one that visitors use. `rest`: some amounts were published by us. */
+export const notOnChain = (came: string, went: string, ours: boolean, rest: boolean) =>
+  `${came} and ${went} are amounts ${ours ? "we chose" : `read by this browser's own wallets${rest ? ", the rest disclosed by us" : ""}`}, not readable on chain.`;
+
 /** Can somebody press a button that moves this round on? */
 export const unfinished = (s: Status) => ["ready", "closed", "asking", "answered", "refused", "late", "unpaid"].includes(s.phase);
 /**
@@ -118,7 +144,7 @@ export function statusOf(f: Facts): Status {
   const recent = f.since !== undefined && f.since < RECENT_S;
   const missing = f.minMembers - n;
   const rescueLater = f.rescueAt ? `If it is not settled by ${f.rescueAt}, anyone can press Rescue and every member gets their exact amount back.` : "";
-  const press = viewer === "visitor" ? "Choose a wallet to press the button." : "";
+  const press = viewer === "visitor" ? PRESS : "";
   const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
   const chain = (fact: string) => `chain: ${fact}`;
   const page = (fact: string) => `this page: ${fact}`;
@@ -130,6 +156,7 @@ export function statusOf(f: Facts): Status {
   // yet it says nothing about the keeper, so that no sentence about it is replaced by another a moment later.
   const readyLong = (f.ready ?? 0) > KEEPER_LATE_S;
   const readyKeeper = f.ready !== undefined && !!f.others && !f.noKeeper;
+  const can = readyLong ? `It has ${memberCount(n)}, and nobody has closed it for ${span(f.ready!)}. Anyone can.` : `It has ${memberCount(n)}, so it can close, and anyone can do it.`;
   const closedLong = !f.noKeeper && (f.since ?? 0) > KEEPER_LATE_S;
 
   switch (phase) {
@@ -140,7 +167,7 @@ export function statusOf(f: Facts): Status {
         detail: mine
           ? `It needs ${plural(missing, "member", "members")} to close, and nothing happens until then. You can take your part back until it closes.`
           : missing <= 1
-            ? "One more member and it can close. Once it closes, nobody can take their part back." // their own join may be that one
+            ? `One more member and it can close. ${FINAL}` // their own join may be that one
             : `It cannot close with fewer, so what you add waits until ${plural(missing - 1, "member joins", "members join")} besides you.`,
         action: mine ? "take-back" : null,
         net: "Nothing is decrypted until the round closes.",
@@ -154,10 +181,11 @@ export function statusOf(f: Facts): Status {
         detail: working
           ? "It is closing it now."
           : join(
-              readyLong ? `It has ${memberCount(n)}, and nobody has closed it for ${span(f.ready!)}. Anyone can.` : `It has ${memberCount(n)}, so it can close, and anyone can do it.`,
-              "Once it closes, nobody can take their part back.", // in view, because a close cannot be undone
+              can,
+              FINAL, // in view, because a close cannot be undone
               press,
             ),
+        ...(!working && { can }),
         stuck: working
           ? ""
           : join(

@@ -36,21 +36,30 @@ function useAmounts(d: Deployment, round: RoundView) {
 }
 
 /** "300", or "79.50" when there are cents. */
-const plain = (units: bigint) => formatDollars(units).replace(/\.00$/, "");
+export const plain = (units: bigint) => formatDollars(units).replace(/\.00$/, "");
 
-/** Only when every member's amount is known here, they add up to the net on chain, and neither total was published. */
-export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView }) {
+/** How the two totals of a settled round stand in Zama's access list. Undefined until it is read. */
+export function useTotalsSealed(d: Deployment, round: RoundView, ask: boolean): boolean | undefined {
+  const seals = useQuery({ queryKey: ["totals-sealed", d.pool, round.id], enabled: ask, queryFn: () => readSealProof(pc, d, round.id, round.members) }).data;
+  const opened = (t: TotalSeal) => t.publiclyDecryptable || t.allowedToOthers.length > 0;
+  return seals && !opened(seals.joinTotal) && !opened(seals.exitTotal);
+}
+
+/** What went in and out: only when every member's amount is known here and they add up to the net on chain. */
+export function useMoved(d: Deployment, round: RoundView) {
   const { joins, exits, read, ours, cast } = useAmounts(d, round);
   const seen = movedVersusSeen(cast, d, round);
-  const seals = useQuery({
-    queryKey: ["totals-sealed", d.pool, round.id],
-    enabled: !!seen?.matchesChain,
-    queryFn: () => readSealProof(pc, d, round.id, round.members),
-  }).data;
-  const opened = (t: TotalSeal) => t.publiclyDecryptable || t.allowedToOthers.length > 0;
-  if (!seen?.matchesChain || !seals || opened(seals.joinTotal) || opened(seals.exitTotal)) return null;
+  if (!seen?.matchesChain) return null;
   const sum = (side: Record<string, string>) => Object.values(side).reduce((t, v) => t + BigInt(v), 0n);
-  const [came, went] = [sum(joins), sum(exits)];
+  return { came: sum(joins), went: sum(exits), seen: seen.seenDollarUnits, read, ours };
+}
+
+/** Only when neither total was published. */
+export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView }) {
+  const moved = useMoved(d, round);
+  const totalsSealed = useTotalsSealed(d, round, !!moved);
+  if (!moved || !totalsSealed) return null;
+  const { came, went, seen, read, ours } = moved;
   const sealed = "(not readable on chain)";
   const label = ours
     ? `amounts we chose ${sealed}${read ? `; ${read} of ${round.members.length} read by this browser's own wallets` : ""}`
@@ -63,7 +72,7 @@ export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView 
         <b>{plain(came)}</b> in, <b>{plain(went)}</b> out, {netted ? "both sealed." : "each person's amount sealed."}
       </span>{" "}
       <span className="moved-line">
-        Only <b className="moved-net">{plain(seen.seenDollarUnits)}</b>
+        Only <b className="moved-net">{plain(seen)}</b>
         {netted ? " was made public." : came > 0n ? ", the sum, was made public." : ", what Venus paid out for all of them, was made public."}
       </span>{" "}
       <span className="disclosed" data-testid="disclosed-label">
