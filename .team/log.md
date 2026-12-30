@@ -2840,3 +2840,10 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - The page keeps the last 2,000 requests (`route.ts`, not touched), so the count stops rising there.
 - Runs on `7c62f94`: `private-network` on BSC testnet through the real mixnet, read only, 17 passed, 1 skipped (mock only). An earlier run of it had one failure: Nym's network reported a mixing layer without nodes, and the page said "failed" as it should; the same test passed minutes later. The real run also showed that a count of two digits dropped below its line, which the stand-in had not shown; fixed, with a test. Mock chain: whole suite 148 passed, 115 skipped; `pnpm walkthrough` 8 passed; unit tests all green. `who-can-open`, `shell` and `chain-parts` on BSC testnet, read only: 24 passed, 18 skipped (mock only).
 - Not run: `member` and `private-send` (they send transactions).
+
+### R6 after QA
+
+- Turning it on: the page that is left asks no other host any more and waits for what is under way, at most 5 s (`app/leaving.ts`). A test with the site's service worker allowed holds this. Without the wait it finds requests that end about 0.5 s after the private page was asked for, and without the module also new ones to the second node.
+- A node that refuses (HTTP 429, JSON-RPC -32005): one press was some sixty requests, because viem's repeats, two addresses and the page's own repeats multiply. In private mode a read is given to each address once and viem tries it there twice; after a refusal the reads rest for 10 s (`app/calm.ts`, used in `env.ts`; `useLastBlock` does not repeat, `queries.ts`). A press is 4 requests now. Actions and transactions keep their patience, and so does the direct mode.
+- "Ask again" says "The node is at block N.", the number on the cover, or "BNB Chain's node gave no block." until a later block came. From 10 s on it says for how long there has been no answer.
+- The count is kept apart from the list of the last 2,000 requests. The Off page says what the servers see with it on. "failed" names no gateway. Failed and stopped fit one screen at 1920x1080 and 1440x900.
