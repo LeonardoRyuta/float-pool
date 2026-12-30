@@ -9,7 +9,7 @@ import { account, cover, foot, lastBlock, menu, sidewaysScroll, steps, viewer } 
 import { fillPay } from "../pages/pay";
 
 type Call = { method: string; params: any[]; answer?: any };
-/** Every question the page asks the node from now on, with its answer. */
+/** Every question the page asks the node from now on. The answer is filled in later than the page has it: poll for it. */
 function questions(page: Page) {
   const asked: Call[] = [];
   page.on("response", async (r) => {
@@ -200,8 +200,22 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(page.getByTestId("elsewhere")).toHaveCount(0);
     expect(await nonce(address)).toBe(0);
     // Out again, from the cover.
-    await page.locator(".topbar").getByRole("button", { name: "Disconnect" }).click();
+    const out = page.locator(".topbar").getByRole("button", { name: "Disconnect" });
+    await out.click();
     await expect(viewer(page)).toHaveText("Outsider");
+    // A refusal ends with the connection it was about: not said again to a wallet that has not been asked yet.
+    await page.goto("/#/app");
+    await page.reload(); // the wallet is on its other network again
+    const connect = page.getByTestId("wallet-connect");
+    await expect(go.or(connect).first()).toBeVisible();
+    if (await connect.isVisible()) await connect.click();
+    await go.click();
+    await expect(page.getByTestId("switch-refused")).toBeVisible();
+    await out.click();
+    await connect.click();
+    await expect(go).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId("switch-refused")).toHaveCount(0);
   });
 
   test("a payment: the wallet's hash before the receipt, the receipt's block after it, and no question about the payment more than before, polls without an answer included (the page's own reads, the cover's block among them, are not counted)", async ({ page }) => {
@@ -326,6 +340,7 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(page.getByTestId("tx-line")).toContainText(`block ${n}`, { timeout: 60_000 });
     await expect(page.getByTestId("pending-state")).toHaveCount(0);
     await expect(steps(page).last()).toHaveText(new RegExp(`^In a block\\s*block ${n}\\s*$`));
+    await expect(page.locator(".progress"), "it did go through").not.toContainText(/may have gone through|No confirmation/);
   });
 
   test("a receipt that comes late and says failed: the step is called failed, and nothing goes on saying that it may have gone through", async ({ page }) => {
@@ -369,8 +384,9 @@ test.describe("on-chain parts on the local chain", () => {
     const asked = questions(page);
     await page.getByTestId("ask-again").click();
     await expect(page.getByTestId("block-answered")).toBeVisible();
-    const given = asked.filter((c) => c.method === "eth_blockNumber").map((c) => Number(c.answer));
-    expect(given.map((n) => `Block ${n.toLocaleString("en-US")} answered`)).toContain(await page.getByTestId("block-answered").innerText());
+    const shownBlock = await page.getByTestId("block-answered").innerText();
+    const given = () => asked.filter((c) => c.method === "eth_blockNumber" && c.answer).map((c) => `Block ${Number(c.answer).toLocaleString("en-US")} answered`);
+    await expect.poll(given).toContain(shownBlock);
     // Both house wallets and the leaver are paid out.
     await (await as(PAYER)).finishRound();
     expect((await readRound(pc, d, id)).state).toBe("settled");

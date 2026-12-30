@@ -115,7 +115,7 @@ test.describe("private send", () => {
           process.execPath,
           [join(ROOT, "e2e/node_modules/@playwright/test/cli.js"), "test", "private-send", "-g", title, "--reporter=list", "--output", mkdtempSync(join(tmpdir(), "float-again-"))],
           // FLOAT_SITE_URL: the page that is already served, so that the second run builds and starts none.
-          { cwd: join(ROOT, "e2e"), timeout: 90_000, env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
+          { cwd: join(ROOT, "e2e"), env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
           (_error, stdout, stderr) => done(stdout + stderr),
         ));
     // Only a real run has this test: with both flags set it has to be skipped, not run.

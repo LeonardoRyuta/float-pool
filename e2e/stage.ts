@@ -79,14 +79,25 @@ export async function script(args: string[]): Promise<string> {
 export async function withKeeper<T>(options: string[], work: () => Promise<T>, env: Record<string, string> = {}): Promise<T> {
   let child: ChildProcess | undefined;
   let said = "";
+  let up = Promise.resolve();
   if (LOCAL) {
     await localKeys();
     child = spawn(process.execPath, ["--import", "tsx", "keeper/index.ts", "--loop", ...options, "--max-seconds", "600"], {
       cwd: ROOT, env: scriptEnv(env), windowsHide: true,
     });
-    for (const out of [child.stdout, child.stderr]) out?.on("data", (c) => (said = (said + c).slice(-8_000)));
+    // Starting it means reading a few thousand files, over a minute on a busy disk. What `work` waits for is what the keeper
+    // does, so its waits begin once the keeper is at work.
+    up = new Promise((done, fail) => {
+      for (const out of [child!.stdout, child!.stderr])
+        out?.on("data", (c) => {
+          said = (said + c).slice(-8_000);
+          if (said.includes('"event":"pass start"')) done();
+        });
+      child!.on("exit", (code) => fail(new Error(`the keeper of this test ended with ${code} before its first pass`)));
+    });
   }
   try {
+    await up;
     return await work();
   } catch (error) {
     if (child) console.log(`      the keeper of this test (${child.exitCode === null ? "still running" : `ended with ${child.exitCode}`}) said last:\n${said.trim() || "nothing"}`);
@@ -170,6 +181,12 @@ async function restage(): Promise<void> {
       if (tries === 8 || !/a local house keeper logged a pass/.test(String(error))) throw error;
       await new Promise((done) => setTimeout(done, 10_000));
     }
+}
+
+/** Before the first beat, on a clock of its own. A beat that finds the cast further on than it wants stages again by itself. */
+export async function prepareStage(): Promise<void> {
+  test.setTimeout(300_000);
+  if (!(await phaseOf(readStage()))) await restage();
 }
 
 // ---------------------------------------------------------------- the browser
