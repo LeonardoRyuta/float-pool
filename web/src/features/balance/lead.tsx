@@ -7,6 +7,7 @@ import { useChainDown, usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { Pending } from "../../components/Pending";
 import { SealedAmount } from "../../components/SealedAmount";
+import { Money, More, Sealed, Sentence } from "../../ui";
 import { AsksToShow } from "../actions/asks";
 import { askForFigures, isZero, useFigures } from "../actions/figures";
 import { whyNotOpened } from "../actions/session";
@@ -18,6 +19,58 @@ import "./balance.css";
 
 /** As the parts are shown, to the cent, so that the total is always their sum on screen. */
 const cents = (units: bigint) => ((units + 5_000n) / 10_000n) * 10_000n;
+
+/** What the pool balance is worth: undefined while it is sealed, and while a newer one is being opened. */
+export function usePoolBalance(): { units?: bigint; opening: boolean } {
+  const { figures, updating, wanted, failed } = useFigures();
+  const rate = usePool(shownDeployment()).data?.exchangeRate;
+  const units = figures && !updating && rate !== undefined ? sharesToDollars(figures.shareUnits, rate) : undefined;
+  return { units, opening: wanted && !failed && units === undefined };
+}
+
+/** The sentence /pay begins with. */
+export function YouHave() {
+  const { units, opening } = usePoolBalance();
+  return (
+    <div className="task-said">
+      <Sentence>
+        You have {units === undefined ? <Sealed size="figure" state={opening ? "decrypting" : "sealed"} /> : <span data-testid="bal-pool"><Money units={units} size="figure" mine unit /></span>}{" "}
+        {units === 0n ? "in the pool." : LOCAL ? "on Venus." : "earning on Venus."}
+      </Sentence>
+    </div>
+  );
+}
+
+/** The button that opens the balance, while nobody has pressed it or after it did not open, and then why not. */
+export function ShowBalance({ main }: { main?: boolean }) {
+  const { signer } = useSigner();
+  const down = useChainDown(shownDeployment());
+  const { wanted, failed, error, retry } = useFigures();
+  if (!signer || (wanted && !failed)) return null;
+  return (
+    <>
+      {failed && <p className="ui-wrong" role="alert" data-testid="not-opened">{down ? `Your balance cannot be opened while this page cannot reach ${CHAIN_NAME}.` : whyNotOpened(error, "your balance")} Nothing has moved.</p>}
+      <p className="buttons"><button type="button" className={`button ${main ? "" : "secondary"}`} data-testid="show-balance" onClick={() => (failed ? retry() : askForFigures(signer.address))}>Show my balance</button></p>
+    </>
+  );
+}
+
+/** What else belongs to the balance: how the pool's part grows, what is outside it, and what waits in a round. */
+export function MoreBalance() {
+  const d = shownDeployment();
+  const { signer } = useSigner();
+  const { figures } = useFigures();
+  const { units } = usePoolBalance();
+  const waiting = useWaitingRounds(d, signer?.address);
+  if (!d || !figures || units === undefined) return null;
+  return (
+    <More title="Private dollars and interest">
+      {units > 0n && <Earning d={d} poolUnits={units} />}
+      <p>Private dollars, not on Venus and not earning: <b data-testid="bal-private-dollars">{formatDollars(figures.privateDollarUnits)}</b></p>
+      {waiting.length > 0 && <p data-testid="bal-waiting">Not counted here: what you have waiting in {listRounds(waiting)}.</p>}
+    </More>
+  );
+}
 
 /** `second`: the form above it holds the first step, so its button is not the main one. */
 export function BalanceCard({ second }: { second?: boolean }) {
