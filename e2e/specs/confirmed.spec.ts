@@ -36,7 +36,7 @@ test.describe("confirmed amounts", () => {
     await page.getByTestId("pay-amount").fill("80");
     await justBefore(page, async () => (await as(account)).pay(dev(6).address, 90n * DOLLAR));
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("action-error")).toContainText("Nothing moved. The transaction went through, but this wallet no longer held that much");
+    await expect(page.getByTestId("action-error")).toContainText("Nothing moved. The transaction went through, but it moved zero. This happens when the wallet holds less than the amount.");
     await expect(page.getByTestId("sent-amount")).toHaveCount(0);
     await expect(page.getByTestId("tx-line")).toContainText(/Transaction 0x\w{4}…\w{4} block [\d,]+/);
     await expect(page.locator("main")).not.toContainText(/Sent 80|Paid 80|80\.00 U to/);
