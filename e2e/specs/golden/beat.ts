@@ -6,7 +6,8 @@
 import type { Locator, Page } from "@playwright/test";
 import * as tx from "../../pages/tx";
 import { sidewaysScroll } from "../../pages/frame";
-import { expect, LOCAL, onEitherChain, prepareStage, SLOW, test } from "../../stage";
+import { LOCAL } from "../../fixtures";
+import { expect, onEitherChain, prepareStage, SLOW, test } from "../../stage";
 import { record } from "../../timings";
 
 /** As the page shortens an address. */

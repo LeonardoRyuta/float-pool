@@ -207,8 +207,7 @@ test.describe("on-chain parts on the local chain", () => {
     await page.goto("/#/app");
     await page.reload(); // the wallet is on its other network again
     const connect = page.getByTestId("wallet-connect");
-    await expect(go.or(connect).first()).toBeVisible();
-    if (await connect.isVisible()) await connect.click();
+    await connect.click(); // a disconnect is remembered over a reload
     await go.click();
     await expect(page.getByTestId("switch-refused")).toBeVisible();
     await out.click();
