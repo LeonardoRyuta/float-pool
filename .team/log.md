@@ -2838,3 +2838,13 @@ Built: the cover on the left of every page (name, address, Disconnect, menu, ros
 - The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
 - The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
 - Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.
+
+## R1c: a suite that holds under load
+
+- Cause of most of the flakes: this machine's disk. A program that is started for a test (keeper, staging script, a second Playwright run) reads a few thousand files first, up to two minutes while other builds run, and the tests counted that as part of what they waited for.
+- `e2e/clock.ts`, `offTheClock`: the start of a keeper, a staging script and the two nested runs of `private-send.spec.ts` have a limit of their own (15 minutes, then they count as hanging) and take nothing from the clock of the test.
+- `withKeeper` waits for the keeper's first "pass start" before the test's own waits begin, and says how long that took. A keeper that ends before its first pass fails the test at once, with the exit code.
+- `scripts/test/stage.test.ts`, the keeper with three visitors: one clock over the whole became a limit for each wait and each script that it runs; a script that hangs is named.
+- `chain-parts.spec.ts`, the block of "Ask again": the helper notes a question before its answer has arrived, so the test polls for the answer. "Block NaN" came from the test, not from the page.
+- `home.spec.ts`, two cards side by side: both measured in one look. Between two looks the page above them may move by 2 px.
+- In the page: a declined switch is forgotten on Disconnect, also when the refusal arrives after it. Once a late receipt says that a transaction went through, "may have gone through" is not said any more. The sentence about another network uses one name for ours, that of the button.
