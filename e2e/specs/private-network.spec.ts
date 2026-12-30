@@ -137,6 +137,9 @@ test.describe("private network", () => {
     await page.goto("/#/app");
     await page.getByTestId("wallet-throwaway").click();
     const me = (await page.getByTestId("signer-address").innerText()).toLowerCase();
+    // BscScan would see this wallet together with the internet address of this computer.
+    await expect(page.getByTestId("account")).toHaveAttribute("href", "#/wallet");
+    await expect(page.getByTestId("foot")).toContainText("BscScan links open outside the mixnet.");
     // Turning it off asks first, names the wallet, and signs it out: the nodes do not get it with the address of this computer.
     const bodies: string[] = [];
     page.on("request", (r) => bodies.push((r.postData() ?? "").toLowerCase()));

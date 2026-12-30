@@ -5,6 +5,13 @@ export const viewer = (page: Page) => page.getByTestId("viewer");
 export const foot = (page: Page) => page.getByTestId("foot");
 export const menu = (page: Page) => page.getByTestId("menu");
 
+/** The whole frame; its left side is drawn behind it, so its look is in `::before`. */
+export const cover = (page: Page) => page.locator(".frame");
+export const account = (page: Page) => page.getByTestId("account");
+export const lastBlock = async (page: Page) => Number((await page.getByTestId("last-block").innerText()).replace(/\D/g, ""));
+/** The steps that are over; the running one is `pending-state`. */
+export const steps = (page: Page) => page.getByTestId("step");
+
 /** Every route of the app, `/tx` and `/round` apart, which need something that exists. */
 export const ROUTES = [
   "/", "/app", "/pay", "/received", "/round", "/add", "/take-out", "/cash-out", "/wallet", "/network", "/network/details",

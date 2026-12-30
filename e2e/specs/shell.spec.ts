@@ -154,9 +154,15 @@ test.describe("shell", () => {
         await expect(page.locator("main"), path).toHaveCount(1);
         await expect(page.locator("main"), path).toContainText(/\w/);
         const outside = path === "/outside" || path.startsWith("/tx/");
-        await expect(viewer(page), path).toHaveText(outside ? "Outsider" : name);
-        if (!outside || who === "a visitor") await expect(page.getByTestId("viewer-note"), path).toHaveText(note);
+        // The front of the book has no name on it until there is a wallet; the entry page is not yet anybody's.
+        const front = path === "/" && who === "a visitor";
+        const entry = path === "/app" && who === "a visitor";
+        if (front) await expect(viewer(page), path).toHaveCount(0);
+        else await expect(viewer(page), path).toHaveText(outside ? "Outsider" : entry ? "No wallet" : name);
+        if (!front && !entry && (!outside || who === "a visitor")) await expect(page.getByTestId("viewer-note"), path).toHaveText(note);
         else await expect(page.getByTestId("viewer-note"), path).toHaveCount(0);
+        await expect(page.locator(".topbar").getByRole("link", { name: "Float" }), path).toHaveAttribute("href", "#/");
+        await expect(page.getByTestId("network-line"), path).toContainText(LOCAL ? "Local mock chain, chain 31337" : "BSC testnet, chain 97");
         await expect(menu(page), path).toHaveCount(!outside && who === "a guest" ? 1 : 0);
         await expect(foot(page), path).toContainText(LOCAL ? "Local mock chain: nothing here is encrypted for real." : "BSC testnet, test dollars, unaudited.");
         await expect(foot(page).getByRole("link", { name: "How this works" }), path).toHaveAttribute("href", "#/how");
@@ -236,11 +242,11 @@ test.describe("shell on the local chain", () => {
       if (outsiders.includes(route)) {
         await expect(menu(page), route).toHaveCount(0);
         await expect(viewer(page)).toHaveText("Outsider");
-        await expect(page.getByRole("link", { name: "Try it" }).first()).toBeVisible();
+        await expect(page.locator(".topbar").getByRole("link", { name: "Try it" })).toHaveAttribute("href", "#/app");
         continue;
       }
       await expect(viewer(page), route).toHaveText("You");
-      await expect(menu(page).getByRole("link")).toHaveText(["Float", "Pay", "Round", "Cash out", "Private network"]);
+      await expect(menu(page).getByRole("link")).toHaveText(["Pay", "Round", "Cash out", "Private network"]);
       const { x, width } = (await menu(page).boundingBox())!;
       expect(x + width, route).toBeLessThan(480);
     }
