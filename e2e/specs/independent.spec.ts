@@ -55,7 +55,7 @@ test.describe("outside round: with an invented run file", () => {
     await expect(line).toContainText("Fixture, not a real run");
     await expect(line).not.toContainText(/\bours\b|\d\.\d\d/);
     // The recorded payments on the cards are ours; the top bar may not call everything on the page ours.
-    await expect(page.locator(".topbar")).not.toContainText("All wallets on this screen are ours");
+    await expect(page.getByTestId("foot")).not.toContainText("All wallets on this screen are ours");
     await line.getByRole("link", { name: "Check the round against the chain" }).click();
     await expect(page.getByTestId("outsiders-label")).toHaveText(SAID);
   });
