@@ -12,8 +12,8 @@ import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
 import { useRoundStatus } from "../features/round/facts";
-import { oneSided } from "../features/round/status";
-import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
+import { oneSided, withVenus } from "../features/round/status";
+import { inFull, MovedVersusSeen, TechnicalDetails } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety/recent-rounds";
@@ -113,11 +113,12 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const status = useRoundStatus(d, round);
   const at = status?.steps.done ?? 0;
   const redeem = (round.netRedeem ?? 0n) > 0n;
+  const none = round.netSupply === 0n && round.netRedeem === 0n;
   const steps = [
     { label: "Open" },
     { label: "Closed", tx: txs?.closeTx, find: round.closedBlock ? ("closeTx" as const) : undefined },
     { label: round.rescueOpen ? "Not settled in time" : at === 2 && status ? status.steps.now : "Working out the difference" },
-    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx, find: round.settledBlock ? ("settleTx" as const) : undefined },
+    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : none ? "Nothing went to Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx, find: round.settledBlock ? ("settleTx" as const) : undefined },
   ];
   return (
     <ol className="stepper">
@@ -142,8 +143,9 @@ const OPENED_BY = LOCAL ? "opened by the mock that stands in for Zama's key netw
 function Net({ d, round }: { d: Deployment; round: RoundView }) {
   const status = useRoundStatus(d, round);
   if (round.state !== "settled") return <>{status?.net}</>;
-  const { dollarUnits, out, exact } = venusNet(round);
-  return <><strong>Net {!exact && "about "}{formatDollars(dollarUnits)} U {out ? "out of" : "into"} Venus</strong>: {OPENED_BY}.</>;
+  const net = venusNet(round);
+  const { dollarUnits, out, exact } = net;
+  return <><strong>Net {!exact && "about "}{inFull(dollarUnits)} U{dollarUnits === 0n && !out ? `, ${withVenus(net)}` : ` ${out ? "out of" : "into"} Venus`}</strong>: {OPENED_BY}.</>;
 }
 
 /** What becomes of the two totals. With one side empty the net is the other side's total, and saying "sealed" would be false. */

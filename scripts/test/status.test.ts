@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { comesFirst, FINAL, joinNote, listRounds, moving, notOnChain, oneSided, pickRound, span, statusOf, unfinished, whose } from "../../web/src/features/round/status.js";
+import { MATCH_TOLERANCE } from "@float/core";
+import { amountsOf, CHECKED, comesFirst, FINAL, joinNote, listRounds, moving, notAdding, notOnChain, oneSided, pickRound, readHere, span, statusOf, unfinished, whose, withVenus } from "../../web/src/features/round/status.js";
 import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
 const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.stuck, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
@@ -240,6 +241,26 @@ test("whose wallets, which way and which side: none, one and more", () => {
   assert.deepEqual([undefined, {}, { joined: true }, { left: true }, { joined: true, left: true }].map(moving), ["", "", "putting in", "taking out", "putting in and taking out"]);
   assert.match(oneSided("exit", false), /^Nobody left in this round, so the net is the join total: public\. Each/);
   assert.match(oneSided("join", true), /^Nobody is joining in this round so far, so the net would be the exit total: public once it closes\. Each/);
-  assert.equal(notOnChain("300", "80", true, true), "300 and 80 are amounts we chose, not readable on chain.");
-  assert.equal(notOnChain("300", "80", false, true), "300 and 80 are amounts read by this browser's own wallets, the rest disclosed by us, not readable on chain.");
+});
+
+test("where the two sums come from: read here only what the wallet in use has opened, and never more checked than was", () => {
+  const says = (ours: boolean, read: number, members = 3) => notOnChain("300", "80", { ours, read, members });
+  assert.equal(says(true, 0), `300 and 80 are amounts we chose, not readable on chain. ${CHECKED}`);
+  assert.equal(says(true, 1), says(true, 0));
+  assert.equal(says(false, 0), `300 and 80 are amounts disclosed by us, not readable on chain. ${CHECKED}`);
+  assert.equal(says(false, 1), `300 and 80 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. ${CHECKED}`);
+  assert.equal(says(false, 3), `300 and 80 are amounts read by this browser's own wallet, not readable on chain. ${CHECKED}`);
+  for (const ours of [true, false]) for (const members of [3, 4]) for (let read = 0; read <= members; read++) {
+    const s = { ours, read, members };
+    assert.equal(/read by this browser/.test(amountsOf(s) + readHere(s)), read > 0, `${ours}, ${read} of ${members}`);
+    if (!ours) assert.equal(/disclosed by us/.test(amountsOf(s)), read < members, `${read} of ${members}`);
+  }
+  assert.ok(CHECKED.includes(`within ${Number(MATCH_TOLERANCE) / 1e6} U`), "the tolerance is that of movedVersusSeen");
+  assert.match(notAdding(0), /^The amounts disclosed by us .* do not add up .* does not show them\.$/);
+  assert.match(notAdding(1), /^With what this browser's own wallet read, the amounts disclosed by us/);
+});
+
+test("what the settlement did with the net: a zero one went nowhere", () => {
+  const says = (dollarUnits: bigint, out = false, exact = true) => withVenus({ dollarUnits, out, exact });
+  assert.deepEqual([says(0n), says(1_001n), says(5n, true), says(0n, true, false)], ["nothing went to Venus", "into Venus", "out of Venus", "about, out of Venus"]);
 });

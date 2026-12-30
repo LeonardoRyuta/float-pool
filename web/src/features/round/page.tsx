@@ -1,6 +1,6 @@
 // The page of one round, as the person whose wallet it is sees it: who is in it, one button, and once it is settled what went in,
 // what went out and what Venus saw of it. The sentences are in status.ts; receipts and the rest are on the details page.
-import { readRoundTxs, sharesToDollars, venusNet, type Address, type Deployment, type Hash, type PoolView, type RoundView } from "@float/core";
+import { formatDollars, readRoundTxs, sharesToDollars, venusNet, type Address, type Deployment, type Hash, type PoolView, type RoundView } from "@float/core";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GUEST_ROLE, useCast, useLabel } from "../../app/cast";
@@ -22,14 +22,14 @@ import { askForFigures, emptySide, useFigures, useRoundKinds } from "../actions/
 import { Progress } from "../actions/parts";
 import { useRun, useTask, whyNotOpened } from "../actions/session";
 import { NoCompany } from "./company";
-import { plain, useMoved, useTotalsSealed } from "./details";
+import { inFull, plain, useMoved, useTotalsSealed } from "./details";
 import { sits, useOlder, useRoundStatus } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
 import { OutOfGas } from "./gas";
 import { Held, RescuedNote, TakeBack } from "./index";
 import { canFinish, Detail, LABEL, useNext } from "./next";
 import { useLastRounds } from "./panels";
-import { CLOSE, FINAL, moving, notOnChain, oneSided, PRESS, STUCK, THEN, whose, type Status } from "./status";
+import { CLOSE, FINAL, moving, notAdding, notOnChain, oneSided, PRESS, STUCK, THEN, whose, withVenus, type Status } from "./status";
 import "./round.css";
 
 /** Our label without the number of the cast, as on the cover. */
@@ -121,23 +121,27 @@ function Result({ d, round }: { d: Deployment; round: RoundView }) {
   const moved = useMoved(d, round);
   const sealed = useTotalsSealed(d, round, useRest());
   const [looked, setLooked] = useState<Hash>();
-  const { dollarUnits, out, exact } = venusNet(round);
-  const hash = useRoundTxs(d, round).data?.settleTx ?? looked;
   const both = !!known && !empty && !!sealed;
+  const net = venusNet(round);
+  const shown = both && moved?.fits ? moved : undefined;
+  const hash = useRoundTxs(d, round).data?.settleTx ?? looked;
   const side = (name: string, units: bigint | undefined) => (
     <li><span className="ui-label"><span>{name}</span></span>{units === undefined ? <Sealed size="row" /> : <Money units={units} size="row" />}</li>
   );
   return (
     <>
-      <ul className="ui-rows ui-sum" data-testid={both && moved ? "moved-vs-seen" : undefined}>
-        {both && side("in", moved?.came)}
-        {both && side("out", moved?.went)}
+      <ul className="ui-rows ui-sum" data-testid={shown && "moved-vs-seen"}>
+        {both && side("in", shown?.came)}
+        {both && side("out", shown?.went)}
         <li data-testid="round-net">
-          <span className="ui-label"><span>Venus saw</span> <span className="ui-note">{!exact && "about, "}{out ? "out of" : "into"} Venus</span></span>
-          <Money units={dollarUnits} size="total" public />
+          <span className="ui-label"><span>Venus saw</span> <span className="ui-note">{withVenus(net)}</span></span>
+          {inFull(net.dollarUnits) === formatDollars(net.dollarUnits)
+            ? <Money units={net.dollarUnits} size="total" public />
+            : <b className="ui-money ui-figure ui-public" data-money="public">{inFull(net.dollarUnits)}</b>}
         </li>
       </ul>
-      {both && moved && <p data-testid="disclosed-label">{notOnChain(plain(moved.came), plain(moved.went), moved.ours, moved.read < round.members.length)}</p>}
+      {shown && <p data-testid="disclosed-label">{notOnChain(plain(shown.came), plain(shown.went), shown.source)}</p>}
+      {moved && !moved.fits && <p data-testid="not-adding">{notAdding(moved.source.read)}</p>}
       {empty && <p data-testid="one-sided">{oneSided(empty, false)}</p>}
       {hash ? <TxLine hash={hash} label="Settled" block={round.settledBlock} />
         : round.settledBlock && (

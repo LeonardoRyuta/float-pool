@@ -35,7 +35,7 @@ Net line: "Nothing is decrypted until the round closes.". Outsider's column: "op
 | Who looks | Lately | Sentence | Button | Why it is true |
 |---|---|---|---|---|
 | no wallet; wallet, not in the round; came to see a payment | either | **Round 46 has 1 of 3 members.** It cannot close with fewer, so what you add waits until 1 more member joins besides you. | none | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld |
-| in the round | either | **You are in round 46.** It needs 2 more members to close, and nothing happens until then. You can take your part back until it closes. | Take it back | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld; chain: membersOf(id) lists this wallet; withdrawPending() is open to it |
+| in the round | either | **You are in round 46.** It needs 2 more members to close, and nothing happens until then. You can take your part back until it closes. | Close the round, which says how many are missing and closes nothing while they are; Take it back | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld; chain: membersOf(id) lists this wallet; withdrawPending() is open to it |
 
 ## Open, below the minimum
 
@@ -44,7 +44,7 @@ Net line: "Nothing is decrypted until the round closes.". Outsider's column: "op
 | Who looks | Lately | Sentence | Button | Why it is true |
 |---|---|---|---|---|
 | no wallet; wallet, not in the round; came to see a payment | either | **Round 46 has 2 of 3 members.** One more member and it can close. Once it closes, nobody can take their part back. | none | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld |
-| in the round | either | **You are in round 46.** It needs 1 more member to close, and nothing happens until then. You can take your part back until it closes. | Take it back | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld; chain: membersOf(id) lists this wallet; withdrawPending() is open to it |
+| in the round | either | **You are in round 46.** It needs 1 more member to close, and nothing happens until then. You can take your part back until it closes. | Close the round, which says how many are missing and closes nothing while they are; Take it back | chain: rounds(id).state is 0 and it has fewer members than minMembers; close() reverts with RoundHeld; chain: membersOf(id) lists this wallet; withdrawPending() is open to it |
 
 ## Open, minimum reached
 
@@ -401,7 +401,11 @@ Net line: the net and where it went. Outsider's column: the net. Steps done: 4 o
 | The first line for a member who goes one way | "You are putting in" or "You are taking out", with the amount, or "sealed" until this wallet has opened it | the same, and the wallet's own decryption |
 | Above the names | "All of these are ours", "2 of these 3 are ours", "1 of these 3 is ours", "This one is ours" | names in `evidence/`, the published guest wallets and the staged cast. The page cannot tell whether a wallet without a name is ours; it only does not count it |
 | Settled, and only one side was used | "Nobody left in this round, so the net is the join total: public. Each person's own amount stays sealed." or "Nobody joined in this round, so the net is the exit total: public. Each person's own amount stays sealed." | `memberInfo` of every member |
-| Settled, and this browser knows every amount, they add up to the net, and Zama's access list shows neither total as opened | "300 and 80 are amounts we chose, not readable on chain." If a wallet is not ours, or is one that visitors use: "300 and 80 are amounts read by this browser's own wallets, not readable on chain." or "300 and 80 are amounts read by this browser's own wallets, the rest disclosed by us, not readable on chain." | amounts opened by wallets in this browser, or published by us; the net is `rounds(id)` |
+| Settled, every amount is known here, they add up to the net, and Zama's access list shows neither total as opened; every wallet is ours | "300 and 80 are amounts we chose, not readable on chain. This page has checked only that they add up to the net the chain shows, to within 0.05 U." | published by us; the wallet in use may have opened its own as well. The net is `rounds(id)` |
+| The same, but a wallet is not ours, or is one that visitors use; the wallet in use has opened nothing | "300 and 80 are amounts disclosed by us, not readable on chain. This page has checked only that they add up to the net the chain shows, to within 0.05 U." | every amount shown is one that we published |
+| The same, and the wallet in use has opened its own amount | "300 and 80 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. This page has checked only that they add up to the net the chain shows, to within 0.05 U." | its own decryption in this browser, and what we published of the others. What another wallet has opened in the same browser is not used, and without a wallet only what we published is |
+| Settled, every amount is known here, and they do not add up to the net | in and out stay "sealed", and "The amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them." or "With what this browser's own wallet read, the amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them." | the sums against `rounds(id)`. Two sums that are both wrong by as much cannot be told from right ones |
+| Beside "Venus saw" | "into Venus", "out of Venus"; if both nets are zero "nothing went to Venus" | `netSupply` and `netRedeem` of `rounds(id)`. An amount below half a cent is shown in full |
 
 ## Several rounds at once: which one comes first?
 

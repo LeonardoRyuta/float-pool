@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CLOSE, FINAL, KEEPER_LATE_S, joinNote, moving, nothingToFinish, notOnChain, oneSided, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, THEN, whose, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { CLOSE, FINAL, KEEPER_LATE_S, joinNote, moving, notAdding, nothingToFinish, notOnChain, oneSided, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, THEN, whose, withVenus, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -112,7 +112,7 @@ export const PICKS: { who: Viewer; when: string; rounds: Seen[]; own?: boolean; 
 ];
 
 const ACTION: Record<string, string> = {
-  finish: "Finish this round", close: CLOSE, retry: "Try to settle it again", payout: "Pay out this round", rescue: "Rescue round 46", "take-back": "Take it back", balance: "Open my balance", wallet: "Choose a wallet", null: "none",
+  finish: "Finish this round", close: CLOSE, retry: "Try to settle it again", payout: "Pay out this round", rescue: "Rescue round 46", "take-back": `${CLOSE}, which says how many are missing and closes nothing while they are; Take it back`, balance: "Open my balance", wallet: "Choose a wallet", null: "none",
 };
 
 /** Rows that say the same are one row, with everybody they are for. */
@@ -172,7 +172,11 @@ export function markdown(): string {
     `| The first line for a member who goes one way | "You are ${moving({ joined: true })}" or "You are ${moving({ left: true })}", with the amount, or "sealed" until this wallet has opened it | the same, and the wallet's own decryption |`,
     `| Above the names | ${[[3, 3], [2, 3], [1, 3], [1, 1]].map(([a, b]) => `"${whose(a!, b!)}"`).join(", ")} | names in \`evidence/\`, the published guest wallets and the staged cast. The page cannot tell whether a wallet without a name is ours; it only does not count it |`,
     `| Settled, and only one side was used | "${oneSided("exit", false)}" or "${oneSided("join", false)}" | \`memberInfo\` of every member |`,
-    `| Settled, and this browser knows every amount, they add up to the net, and Zama's access list shows neither total as opened | "${notOnChain("300", "80", true, false)}" If a wallet is not ours, or is one that visitors use: "${notOnChain("300", "80", false, false)}" or "${notOnChain("300", "80", false, true)}" | amounts opened by wallets in this browser, or published by us; the net is \`rounds(id)\` |`,
+    `| Settled, every amount is known here, they add up to the net, and Zama's access list shows neither total as opened; every wallet is ours | "${notOnChain("300", "80", { ours: true, read: 0, members: 4 })}" | published by us; the wallet in use may have opened its own as well. The net is \`rounds(id)\` |`,
+    `| The same, but a wallet is not ours, or is one that visitors use; the wallet in use has opened nothing | "${notOnChain("300", "80", { ours: false, read: 0, members: 3 })}" | every amount shown is one that we published |`,
+    `| The same, and the wallet in use has opened its own amount | "${notOnChain("300", "80", { ours: false, read: 1, members: 3 })}" | its own decryption in this browser, and what we published of the others. What another wallet has opened in the same browser is not used, and without a wallet only what we published is |`,
+    `| Settled, every amount is known here, and they do not add up to the net | in and out stay "sealed", and "${notAdding(0)}" or "${notAdding(1)}" | the sums against \`rounds(id)\`. Two sums that are both wrong by as much cannot be told from right ones |`,
+    `| Beside "Venus saw" | "${withVenus({ dollarUnits: 1n, out: false, exact: true })}", "${withVenus({ dollarUnits: 1n, out: true, exact: true })}"; if both nets are zero "${withVenus({ dollarUnits: 0n, out: false, exact: true })}" | \`netSupply\` and \`netRedeem\` of \`rounds(id)\`. An amount below half a cent is shown in full |`,
     "",
     "## Several rounds at once: which one comes first?", "",
     "Round 47 is open, 46 closed last, 44 and 45 before that. \"Waits\" means closed and not settled, past its deadline, or settled and not paid out. Own rounds that wait come first: those with this wallet's money still in them before one that owes only others, one that can go on before one whose settlement was refused this page, the oldest before the newer. Then the open round this wallet is in, then its result, then anybody's round, unless its last step was lately. Every other round that waits has its own page, and is named and linked.", "",

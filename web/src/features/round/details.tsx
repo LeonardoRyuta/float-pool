@@ -1,6 +1,6 @@
 // What the round shows for our own recorded amounts, and the technical details: the live check that the two totals stay
 // sealed, and what other projects do.
-import { abis, disclosedKey, formatDollars, movedVersusSeen, readSealProof, type Address, type Deployment, type RoundView, type TotalSeal } from "@float/core";
+import { abis, disclosedKey, formatDollars, movedVersusSeen, readSealProof, venusNet, type Address, type Deployment, type RoundView, type TotalSeal } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { GUEST_ROLE, useCast } from "../../app/cast";
@@ -11,11 +11,13 @@ import { NoAnswer } from "../../components/Reading";
 import { WhatIsNew } from "../../components/WhatIsNew";
 import { short } from "../../components/Who";
 import { useRoundKinds } from "../actions/figures";
+import { amountsOf, CHECKED, notAdding, readHere } from "./status";
 
-/** Everyone's amount in a round, as far as this browser knows it: decrypted by a wallet used here, or disclosed by us. */
+/** Everyone's amount in a round, as far as this page may know it: decrypted here by the wallet in use, or disclosed by us. What other wallets opened in this browser is theirs. */
 function useAmounts(d: Deployment, round: RoundView) {
   const cast = useCast();
-  const own = useOwnAmounts(d.pool, round.id);
+  const kept = useOwnAmounts(d.pool, round.id);
+  const me = useSigner().signer?.address.toLowerCase();
   const key = disclosedKey(d.pool, round.id);
   const chosen = Object.entries(cast.disclosed).find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1];
   const of = (side: Record<string, string> | undefined, who: Address) => Object.entries(side ?? {}).find(([a]) => a.toLowerCase() === who.toLowerCase())?.[1];
@@ -23,7 +25,7 @@ function useAmounts(d: Deployment, round: RoundView) {
   const exits: Record<Address, string> = {};
   let read = 0;
   for (const who of round.members) {
-    const mine = own[who.toLowerCase()];
+    const mine = who.toLowerCase() === me ? kept[me] : undefined;
     // An exit is a number of shares; the round's pinned rate, which is public, turns it into the dollars paid out.
     const out = mine && (BigInt(mine.exitShares) * (round.dollarsPerShare ?? 0n)) / 1_000_000_000n;
     const [join, exit] = mine ? [mine.join, String(out)] : [of(chosen?.joins, who), of(chosen?.exits, who)];
@@ -35,8 +37,10 @@ function useAmounts(d: Deployment, round: RoundView) {
   return { joins, exits, read, ours, cast: { labels: cast.labels, disclosed: { [key]: { joins, exits } } } };
 }
 
+/** Less than half a cent in full, because "0.00" would say that there is none. */
+export const inFull = (units: bigint) => (units > 0n && units < 5_000n ? `0.${String(units).padStart(6, "0").replace(/0+$/, "")}` : formatDollars(units));
 /** "300", or "79.50" when there are cents. */
-export const plain = (units: bigint) => formatDollars(units).replace(/\.00$/, "");
+export const plain = (units: bigint) => inFull(units).replace(/\.00$/, "");
 
 /** How the two totals of a settled round stand in Zama's access list. Undefined until it is read. */
 export function useTotalsSealed(d: Deployment, round: RoundView, ask: boolean): boolean | undefined {
@@ -45,25 +49,24 @@ export function useTotalsSealed(d: Deployment, round: RoundView, ask: boolean): 
   return seals && !opened(seals.joinTotal) && !opened(seals.exitTotal);
 }
 
-/** What went in and out: only when every member's amount is known here and they add up to the net on chain. */
+/** What went in and out, when every member's amount is known here. `fits`: the two sums add up to the net on chain; nobody is shown them otherwise. */
 export function useMoved(d: Deployment, round: RoundView) {
   const { joins, exits, read, ours, cast } = useAmounts(d, round);
   const seen = movedVersusSeen(cast, d, round);
-  if (!seen?.matchesChain) return null;
+  const known = round.members.every((m) => joins[m] || exits[m]) && round.dollarsPerShare !== undefined && venusNet(round).exact;
+  if (!seen || !(seen.matchesChain || known)) return null;
   const sum = (side: Record<string, string>) => Object.values(side).reduce((t, v) => t + BigInt(v), 0n);
-  return { came: sum(joins), went: sum(exits), seen: seen.seenDollarUnits, read, ours };
+  return { came: sum(joins), went: sum(exits), seen: seen.seenDollarUnits, fits: seen.matchesChain, source: { ours, read, members: round.members.length } };
 }
 
 /** Only when neither total was published. */
 export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView }) {
   const moved = useMoved(d, round);
-  const totalsSealed = useTotalsSealed(d, round, !!moved);
+  const totalsSealed = useTotalsSealed(d, round, !!moved?.fits);
+  if (moved && !moved.fits) return <p data-testid="not-adding">{notAdding(moved.source.read)}</p>;
   if (!moved || !totalsSealed) return null;
-  const { came, went, seen, read, ours } = moved;
-  const sealed = "(not readable on chain)";
-  const label = ours
-    ? `amounts we chose ${sealed}${read ? `; ${read} of ${round.members.length} read by this browser's own wallets` : ""}`
-    : `amounts read by this browser's own wallets${read < round.members.length ? ", the rest disclosed by us" : ""} ${sealed}`;
+  const { came, went, seen, source } = moved;
+  const label = `${amountsOf(source)} (not readable on chain)${readHere(source)}. ${CHECKED}`;
   // With one side empty the public net is the other side's total, so that total is not hidden: only the single amounts are.
   const netted = came > 0n && went > 0n;
   return (
@@ -77,8 +80,8 @@ export function MovedVersusSeen({ d, round }: { d: Deployment; round: RoundView 
       </span>{" "}
       <span className="disclosed" data-testid="disclosed-label">
         {netted
-          ? `${plain(came)} and ${plain(went)} are ${label}. Neither total was opened; each member can open their own amount.`
-          : `In a round with only ${came > 0n ? "joins" : "exits"} the net is that side's total, so it is public. Behind it are ${label}. Each member can open their own amount.`}
+          ? `${plain(came)} and ${plain(went)} are ${label} Neither total was opened; each member can open their own amount.`
+          : `In a round with only ${came > 0n ? "joins" : "exits"} the net is that side's total, so it is public. Behind it are ${label} Each member can open their own amount.`}
       </span>
     </p>
   );

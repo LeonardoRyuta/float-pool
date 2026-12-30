@@ -119,9 +119,25 @@ export const whose = (ours: number, members: number) =>
 export const oneSided = (empty: "join" | "exit", open: boolean) =>
   `${empty === "exit" ? (open ? "Nobody is leaving in this round so far" : "Nobody left in this round") : open ? "Nobody is joining in this round so far" : "Nobody joined in this round"}, so the net ${open ? "would be" : "is"} the ${empty === "exit" ? "join" : "exit"} total: public${open ? " once it closes" : ""}. Each person's own amount stays sealed.`;
 
-/** Under 300 in and 80 out. `ours`: every member is a wallet of ours, and none of them one that visitors use. `rest`: some amounts were published by us. */
-export const notOnChain = (came: string, went: string, ours: boolean, rest: boolean) =>
-  `${came} and ${went} are amounts ${ours ? "we chose" : `read by this browser's own wallets${rest ? ", the rest disclosed by us" : ""}`}, not readable on chain.`;
+/** Where the amounts behind a round's two sums come from. `ours`: every member is a wallet of ours, and none of them one that visitors use. `read`: how many members' amounts the wallet in use has opened in this browser; the others we published. */
+export type Source = { ours: boolean; read: number; members: number };
+const OWN = "read by this browser's own wallet";
+const mixed = (s: Source) => !s.ours && s.read > 0 && s.read < s.members;
+export const amountsOf = (s: Source) =>
+  s.ours ? "amounts we chose" : s.read === 0 ? "amounts disclosed by us" : mixed(s) ? `${s.members} members' amounts, ${s.read} ${OWN} and ${s.members - s.read} disclosed by us` : `amounts ${OWN}`;
+/** On the details page, after "amounts we chose". */
+export const readHere = (s: Source) => (s.ours && s.read ? `; ${s.read} of ${s.members} ${OWN}` : "");
+/** All that the page can check of the sums (movedVersusSeen, MATCH_TOLERANCE). Both could be wrong by as much. */
+export const CHECKED = "This page has checked only that they add up to the net the chain shows, to within 0.05 U.";
+/** Under 300 in and 80 out. */
+export const notOnChain = (came: string, went: string, s: Source) => `${came} and ${went} ${mixed(s) ? "add up" : "are"} ${amountsOf(s)}, not readable on chain. ${CHECKED}`;
+/** Instead of them, when they do not fit. The chain has no word on which of them is off; an amount that the wallet opened is the chain's own. */
+export const notAdding = (read: number) =>
+  `${read ? "With what this browser's own wallet read, the" : "The"} amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them.`;
+
+/** What the settlement did with the net. */
+export const withVenus = (net: { dollarUnits: bigint; out: boolean; exact: boolean }) =>
+  net.dollarUnits === 0n && !net.out ? "nothing went to Venus" : `${net.exact ? "" : "about, "}${net.out ? "out of" : "into"} Venus`;
 
 /** Can somebody press a button that moves this round on? */
 export const unfinished = (s: Status) => ["ready", "closed", "asking", "answered", "refused", "late", "unpaid"].includes(s.phase);
