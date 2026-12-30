@@ -287,7 +287,7 @@ test.describe("shell on the local chain", () => {
     const before = await sent();
     const go = (hash: string) => page.evaluate((to) => void (location.hash = to), hash);
     await go(`#/pay?to=${HOUSE[0].address}`);
-    await expect(page.getByTestId("pay-to")).toHaveValue(HOUSE[0].address);
+    await expect(page.getByTestId("pay-to")).toHaveValue("House 1");
     await page.getByTestId("pay-amount").fill("10");
     await page.waitForTimeout(1_000);
     expect(await sent(), "before the press").toBe(before);
@@ -299,7 +299,7 @@ test.describe("shell on the local chain", () => {
     await expect(page.getByTestId("task-line")).toHaveCount(0, { timeout: 90_000 });
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await go("#/pay");
-    await expect(page.getByTestId("sent-amount")).toHaveText("Sent 10.00 U to House 1");
+    await expect(page.getByTestId("sent-amount")).toHaveText("You paid House 1 10.00U");
     await page.reload();
     await expect(page.getByTestId("pay-amount")).toBeVisible();
     await expect(page.getByTestId("sent-amount")).toHaveCount(0);
