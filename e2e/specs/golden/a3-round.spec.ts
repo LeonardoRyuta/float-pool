@@ -1,0 +1,59 @@
+// Beat A3 of the demo script, through the real page. How to run it: ./beat.ts.
+import { readRound } from "@float/core";
+import { LOCAL } from "../../fixtures";
+import { card, closeCard } from "../../pages/tx";
+import { picture } from "../../pictures";
+import { chain, expect, nettedRound, pool, recordEncryption, recordSettlement, roundPanel, SLOW, test } from "../../stage";
+import { record } from "../../timings";
+
+const CHOSEN = "amounts we chose (not readable on chain)";
+import { goldenBeat, readCard } from "./beat";
+
+test.describe("golden path", () => {
+  goldenBeat();
+
+  test("A3 300 in, 80 out, and Venus sees 220", async ({ golden }) => {
+    const g = await golden.at("paid");
+    const id = g.rounds.netted;
+    const [ana, ben] = [await g.open("ana"), await g.open("ben", true)];
+    await expect(roundPanel(ana, id).getByTestId("round-members")).toContainText("2 of 3 members");
+    const pressed = Date.now();
+    await nettedRound(g, ana, ben);
+    record("Ben leaves to everyone in the netted round is paid out", (Date.now() - pressed) / 1000);
+
+    const round = roundPanel(ana, id);
+    await expect(round.getByTestId("member-row")).toHaveCount(4);
+    await expect(round.getByTestId("member-row").getByTestId("sealed-amount")).toHaveCount(4);
+    await expect(round.locator(".stepper li.done")).toHaveCount(4);
+    for (const step of ["Closed", "Working out the difference", "Sent to Venus"]) await expect(round.locator(".stepper")).toContainText(step);
+    const lines = round.getByTestId("round-lines").locator("li");
+    await expect(lines.nth(0)).toHaveText("Join total: sealed. The pool never publishes it.");
+    await expect(lines.nth(1)).toHaveText("Exit total: sealed. The pool never publishes it.");
+    await expect(lines.nth(2)).toHaveText(LOCAL ? "Net 220.00 U into Venus: opened by the mock that stands in for Zama's key network." : "Net 220.00 U into Venus: decrypted by Zama's key network, checked on chain.");
+    const caption = round.getByTestId("moved-vs-seen");
+    await expect(caption).toContainText("300 in, 80 out, both sealed", SLOW);
+    await expect(caption).toContainText("Only 220 was made public.");
+    await expect(caption.getByTestId("disclosed-label")).toContainText(`${CHOSEN}; 2 of 4 read by this browser's own wallets`);
+    await expect(ana.locator("body")).not.toContainText("moved between");
+
+    // The keeper sent it; the card is there all the same.
+    await readCard(ana, round.getByRole("button", { name: /^Sent to Venus/ }));
+    await expect(ana.getByTestId("explorer-venus-row")).toHaveCount(1);
+    await expect(ana.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
+    await picture(ana, "A3", "settlement-card", "Ana opens the settlement's receipt", [card(ana)]);
+
+    await closeCard(ana);
+    const { netSupply } = await readRound(chain, pool(), id);
+    expect(Math.abs(Number(netSupply! - 220_000_000n))).toBeLessThanOrEqual(50_000);
+    await recordSettlement(id);
+    await recordEncryption(ana);
+    await recordEncryption(ben);
+    await picture(ana, "A3", "netted-round", "Ben leaves with 80, Ana joins with 200, the keeper closes and settles", [round.getByTestId("round-lines"), caption]);
+
+    const stranger = await g.stranger();
+    await expect(roundPanel(stranger, id).getByTestId("round-net")).toContainText("Net 220.00 U into Venus", SLOW);
+    await stranger.waitForTimeout(LOCAL ? 3_000 : 15_000);
+    await expect(stranger.getByTestId("moved-vs-seen")).toHaveCount(0);
+    await stranger.context().close();
+  });
+});

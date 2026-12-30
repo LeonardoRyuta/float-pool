@@ -7,6 +7,7 @@ import { createPublicClient, createWalletClient, http, toHex, type PublicClient 
 import { mnemonicToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { lookOutside } from "../pages/outside";
 
 test.skip(!LOCAL, "needs `pnpm local` and VITE_FLOAT_CHAIN=local");
 
@@ -40,7 +41,7 @@ test("shell local: a real round shows in the panels and the settlement card", as
 
   await useTestKey(page, toHex(account(2).getHdKey().privateKey!));
   await page.goto("/?capture=1#/app");
-  await expect(page.getByTestId("outsider-public")).toContainText("into Venus");
+  await lookOutside(page, () => expect(page.getByTestId("outsider-public")).toContainText("into Venus"));
   const open = page.locator(".round").first();
   await open.getByRole("button", { name: "Show mine" }).click();
   await expect(open.getByTestId("own-pending")).toContainText(`Your ${formatDollars(25_000_000n)} in`);

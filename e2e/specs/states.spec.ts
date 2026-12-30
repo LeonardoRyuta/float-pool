@@ -6,6 +6,7 @@ import { createWalletClient, http, parseAbi, toHex } from "viem";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, RPC, test } from "../fixtures";
 import { addToPool, advance, as, d, dev, emptyRound, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, shot, visitor } from "../local";
+import { lookOutside } from "../pages/outside";
 
 /** Venus answers every transfer with this error code; 0 is well again. */
 async function venusRefuses(code: bigint) {
@@ -55,7 +56,7 @@ test.describe("states", () => {
     await expect(page.getByTestId("next-finish")).toHaveClass("button");
     await expect(page.getByTestId("next-finish")).toBeInViewport();
     await expect(panelOf(page, id).locator(".stepper")).toContainText("Next: work out the difference");
-    await expect(page.getByTestId("outsider-public")).toContainText("closed, not settled yet");
+    await lookOutside(page, () => expect(page.getByTestId("outsider-public")).toContainText("closed, not settled yet"));
     await namesNoCause(page);
     await shot(page, "states-closed-member");
 

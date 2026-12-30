@@ -1,14 +1,15 @@
-// WP-20: the shell. Home, the two columns, the explorer card, phone width, the capture layout and the signers.
+// The shell: every address of the app, what every page has around it, and what holds on every page.
 import { readFileSync } from "node:fs";
+import { readRound, WEB_RPCS_97 } from "@float/core";
 import type { Page } from "@playwright/test";
-import { encodeFunctionResult, toFunctionSelector, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { abis } from "@float/core";
-import { expect, installInjectedWallet, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
+import { addToPool, d, finish, giveBalance, HOUSE, onLocalChain, openRound, pc, seatHouse, shot, visitor } from "../local";
+import { cornerAfterScrolling, foot, menu, ROUTES, sidewaysScroll, viewer } from "../pages/frame";
+import { closeCard } from "../pages/tx";
 
 const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
 const TX = `0x${"5e".repeat(32)}`;
-
 /** Serves the recorded (simulated) settlement receipt for TX; every other call goes to the real RPC. */
 async function stubSettlement(page: Page) {
   await page.addInitScript((d) => sessionStorage.setItem("float.fixtureDeployment", d), JSON.stringify(settle.deployment));
@@ -30,112 +31,23 @@ async function stubSettlement(page: Page) {
   });
 }
 
-const noSidewaysScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-/** Text, controls and surfaces that reach into the face-cam rectangle (x 1440 to 1920, y 0 to 300 of the frame). */
-const underFaceCam = (page: Page) =>
-  page.evaluate(() => {
-    const hits: string[] = [];
-    const inBox = (r: DOMRect) => r.width > 0 && r.height > 0 && r.right > 1440 && r.left < 1920 && r.top < 300 && r.bottom > 0;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent?.trim() || !node.parentElement?.checkVisibility()) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      if ([...range.getClientRects()].some(inBox)) hits.push(node.textContent.trim().slice(0, 60));
-    }
-    const boxes = "button, a.button, img, svg, input, table, .panel, .pay-card, .outsider, .card-dialog, .topbar .badge, .seal";
-    for (const el of document.querySelectorAll(boxes))
-      if (el.checkVisibility() && inBox(el.getBoundingClientRect())) hits.push(el.className.toString() || el.tagName);
-    return hits;
+/** Hands the page two guest wallets that nobody else has. */
+const withGuests = async (page: Page) => {
+  const guests = [1, 2].map((n) => {
+    const privateKey = generatePrivateKey();
+    return { address: privateKeyToAccount(privateKey).address, privateKey, label: `Guest ${n}` };
   });
+  await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+  return guests[0]!.address;
+};
 
 test.describe("shell", () => {
-  test("home: headline and both cards with numbers", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("headline")).toHaveText("Pay from money still earning on Venus. BscScan can't read the payment amount.");
-    await expect(page.getByTestId("subhead")).toHaveText("Inside the pool, what each person holds or pays is sealed. Addresses, each round's net and cash-outs are public.");
-    await expect(page.getByTestId("trust-line")).toHaveText("Testnet only. Not real money. Unaudited. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.");
-    await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
-    // No netted run is bundled yet, or it is: the line and its label always come together.
-    expect(await page.getByTestId("net-line-label").count()).toBe(await page.getByTestId("net-line").count());
-    await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2} U/);
-    await expect(page.getByTestId("float-card").getByTestId("sealed-amount")).toBeVisible();
-    // The live numbers come from the chain, not from the page.
-    if (!LOCAL) await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year/);
-    else await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2} U/);
-    await expect(page.getByTestId("watch-replay")).toBeVisible();
-    // The first button never leads to an empty page: while no round is recorded it says so and does nothing.
-    const watch = page.getByTestId("watch-replay");
-    if (await watch.isEnabled()) await expect(watch).toHaveText("Watch a real round (no wallet)");
-    else await expect(watch).toHaveText(LOCAL ? "No real rounds on the mock chain" : "No real round recorded yet");
-    await expect(page.getByTestId("try-it")).toBeVisible();
-    await expect(page.getByTestId("user-quote").first()).toContainText("they'd know my salary");
-    if (LOCAL) await expect(page.getByTestId("local-mock-badge")).toBeVisible();
-    else await expect(page.getByTestId("local-mock-badge")).toHaveCount(0);
-  });
-
-  test("home: the proof line is built from a netted run and its round on chain", async ({ page }) => {
-    const address = (n: number) => `0x${String(n).repeat(40)}` as Address;
-    const pool = address(9);
-    const people = [address(1), address(2), address(3)];
-    const step = (actor: string, kind: string, amount: Record<string, string>) => ({ kind, actor, round: 2, expectStatus: "success", disclosedByUs: amount });
-    const run = {
-      name: "netted-fixture", deployment: { ...settle.deployment, pool },
-      wallets: people.map((a, i) => ({ label: `p${i}`, address: a })),
-      steps: [step("p0", "join", { joinDollarUnits: "200000000" }), step("p1", "join", { joinDollarUnits: "100000000" }), step("p2", "leave", { exitDollarUnits: "80000000" })],
-      rounds: [{ id: 2, members: people, settleTx: TX }],
-    };
-    const round = {
-      state: 2, members: 3, closedAt: 1n, deadline: 2n, rateAtClose: 1n, sharesPerDollar: 1n, dollarsPerShare: 1n,
-      netSupplyHandle: TX, netRedeemHandle: TX, netSupply: 220000000n, netRedeem: 0n, closedBlock: 1n, settledBlock: 2n,
-    };
-    await page.addInitScript((runs) => sessionStorage.setItem("float.fixtureRuns", runs), JSON.stringify([run]));
-    await page.route(isRpc, async (route) => {
-      const body = route.request().postDataJSON();
-      const call = body?.method === "eth_call" ? body.params[0] : null;
-      if (call?.to?.toLowerCase() !== pool) return route.continue();
-      const name = call.data.startsWith(toFunctionSelector("function rounds(uint256)")) ? "rounds" : "membersOf";
-      const result = encodeFunctionResult({ abi: abis.pool, functionName: name, result: name === "rounds" ? round : people } as never);
-      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result } });
-    });
-    await page.goto("/");
-    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours in one round. Two put in 300.00 U, one took out 80.00");
-    await expect(page.getByTestId("net-line")).toContainText("one deposit of 220.00");
-    await expect(page.getByTestId("net-line-label")).toBeVisible();
-  });
-
-  test("app: two columns, outsider panel, who can read what, limits", async ({ page }) => {
-    await page.goto("/#/app");
-    await expect(page.getByTestId("outsider-panel")).toBeVisible();
-    await expect(page.getByTestId("outsider-public")).toContainText("Public");
-    await expect(page.getByTestId("outsider-hidden")).toContainText("Every payment amount");
-    await expect(page.getByTestId("outsider-panel")).toContainText("What can be worked out");
-    await expect(page.getByTestId("decrypt-table").locator("tr")).toHaveCount(5);
-    await page.getByTestId("limits-link").click();
-    await expect(page.getByTestId("decrypt-table")).toBeVisible();
-    for (const sentence of ["Testnet only", "three addresses, not three independent people", "shows what you were paid", "it can be stuck", "including the person being paid", "Venus's own risks apply"])
-      await expect(page.getByTestId("limits-panel")).toContainText(sentence);
-    await expect(page.getByTestId("decrypt-table")).toContainText("A member alone on a side can publish that side's total");
-    await expect(page.getByTestId("decrypt-table")).not.toContainText(/nobody/i);
-    // For a payment the other side can let somebody read as well (packages/core/test/chain.test.ts, "what a permission covers").
-    await expect(page.getByTestId("decrypt-table")).toContainText("A wallet you give a permission to and, for a payment, one that the other side gave a permission to.");
-    await expect(page.getByTestId("proof-links")).toContainText("README");
-    await page.goto("/#/app");
-    await expect(page.getByTestId("live-rate")).toBeVisible();
-    // The steps are for an empty wallet of the visitor's own. Without one, and with a guest wallet, there is no bar.
-    await expect(page.locator(".rail")).toHaveCount(0);
-    await page.getByTestId("wallet-throwaway").click();
-    for (const n of [1, 2, 3]) await expect(page.getByTestId(`rail-step-${n}`)).toBeVisible();
-  });
-
   test("QA2 N9: the local build does not say BSC testnet, and nothing links to an empty replay", async ({ page }) => {
     for (const path of ["/#/", "/#/app"]) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       if (LOCAL) await expect(page.locator("body")).not.toContainText("BSC testnet");
-      else await expect(page.locator(".topbar")).toContainText("BSC testnet. Test dollars (U). Not real money.");
+      else await expect(foot(page)).toContainText("BSC testnet, test dollars, unaudited.");
       const links = await page.locator('a[href="#/replay"]').count();
       await page.goto("/#/replay");
       const empty = page.getByTestId("replay-empty");
@@ -145,51 +57,45 @@ test.describe("shell", () => {
     if (LOCAL) await expect(page.getByTestId("replay-empty")).toContainText("This is the local mock build");
   });
 
-  test("explorer card: a settlement is one Venus row and 3 internal moves", async ({ page }) => {
-    await stubSettlement(page);
-    await page.goto(`/#/app?tx=${TX}`);
-    const card = page.getByTestId("explorer-card");
-    await expect(card.getByTestId("explorer-venus-row")).toHaveCount(1);
-    await expect(card.getByTestId("explorer-venus-row")).toContainText(/Venus: \d+\.\d{2} U supplied/);
-    await expect(card.getByTestId("explorer-internal")).toHaveText("3 internal moves");
-    await card.getByTestId("explorer-internal").click();
-    await expect(card.locator(".rows-internal li")).toHaveCount(3);
-    await expect(card).toContainText("not a real transaction");
-    await page.screenshot({ path: test.info().outputPath("card.png") });
-  });
-
-  test("390 px: no horizontal scroll, the outsider view is a drawer", async ({ page }) => {
+  test("390 px: no horizontal scroll, the outsider view is a page of its own", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubSettlement(page);
-    for (const path of ["/#/", "/#/app", "/#/limits", "/#/replay"]) {
+    for (const path of ROUTES.map((route) => `/#${route}`)) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
-      expect(await noSidewaysScroll(page), path).toBeLessThanOrEqual(0);
+      expect(await sidewaysScroll(page), path).toBeLessThanOrEqual(0);
     }
     await page.goto("/#/app");
-    await expect(page.getByTestId("outsider-panel")).toBeHidden();
-    await page.getByRole("button", { name: "What an outsider sees" }).click();
+    await expect(page.getByTestId("outsider-panel")).toHaveCount(0);
+    await page.getByRole("link", { name: "What an outsider sees" }).click();
     await expect(page.getByTestId("outsider-hidden")).toBeVisible();
-    expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     await page.goto(`/#/app?tx=${TX}`);
     await expect(page.getByTestId("explorer-venus-row")).toBeVisible();
-    expect(await noSidewaysScroll(page), "card").toBeLessThanOrEqual(0);
+    expect(await sidewaysScroll(page), "card").toBeLessThanOrEqual(0);
   });
 
-  test("capture: nothing under the face cam, also after scrolling", async ({ page }) => {
-    await stubSettlement(page);
-    for (const path of ["/?capture=1#/", "/?capture=1#/app", `/?capture=1#/app?tx=${TX}`, "/?capture=1#/replay"]) {
-      await page.goto(path);
+  for (const who of ["a visitor", "a guest"])
+    test(`nothing in the corner of the camera, also after scrolling, on any route: ${who}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await stubSettlement(page);
+      const guest = await withGuests(page);
+      if (who === "a guest") {
+        await page.goto(`/?guest=${guest}#/app`);
+        await expect(viewer(page)).toHaveText("Guest 1");
+      }
+      for (const path of [...ROUTES, `/tx/${TX}`, `/tx/${TX}?who=1`, "/round/1", "/round/1/details"]) {
+        await page.goto(`/#${path}`);
+        await expect(page.locator("main")).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        expect(await cornerAfterScrolling(page), path).toEqual([]);
+      }
+      // The old recording address is harmless.
+      await page.goto("/?capture=1#/app");
       await expect(page.locator("main")).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      expect(await underFaceCam(page), path).toEqual([]);
-      await page.mouse.wheel(0, 600);
-      await page.waitForTimeout(300);
-      // The top bar and the home column scroll, but stay left of the rectangle.
-      expect(await underFaceCam(page), `${path} scrolled`).toEqual([]);
-    }
-  });
+      expect(await cornerAfterScrolling(page), "capture").toEqual([]);
+    });
 
   test("no page error where service workers are blocked, as they are in this browser", async ({ page }) => {
     const errors: string[] = [];
@@ -198,31 +104,6 @@ test.describe("shell", () => {
     await expect(page.getByTestId("headline")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);
-  });
-
-  test("signers: no wallet in this browser is said in plain words", async ({ page }) => {
-    await page.goto("/#/app");
-    await page.getByTestId("wallet-connect").click();
-    await expect(page.getByRole("alert").filter({ hasText: "No wallet found in this browser" })).toBeVisible();
-  });
-
-  test("signers: a wallet on another network gets a way on", async ({ page }) => {
-    const key = generatePrivateKey();
-    await installInjectedWallet(page, key, "0x1");
-    await page.goto("/#/app");
-    const notice = page.getByRole("alert").filter({ hasText: "Your wallet is on another network (chain 1)" });
-    await expect(notice).toBeVisible(); // it refused the switch asked for on load
-    await page.getByTestId("wallet-connect").click();
-    await expect(page.locator("main")).not.toContainText("already connected");
-    await expect(notice).toBeVisible();
-    // Accepted without moving, as some wallets do: still not silent.
-    await page.evaluate(() => ((window as any).floatSwitch = "ignore"));
-    await page.getByTestId("wallet-connect").click();
-    await expect(notice).toBeVisible();
-    await page.evaluate(() => ((window as any).floatSwitch = "accept"));
-    await page.getByTestId("wallet-connect").click();
-    await expect(page.getByTestId("signer-address")).toHaveText(privateKeyToAccount(key).address);
-    await expect(notice).toHaveCount(0);
   });
 
   test("a link opens the next page at its top", async ({ page }) => {
@@ -255,19 +136,195 @@ test.describe("shell", () => {
     if (LOCAL) await expect(page.locator(".you").getByTestId("chain-silent")).toBeVisible({ timeout: 15_000 });
   });
 
-  test("signers: the test key and an injected wallet", async ({ page, browser, baseURL }) => {
-    const key = generatePrivateKey();
-    await useTestKey(page, key);
-    await page.goto("/#/app");
-    await expect(page.getByTestId("signer-address")).toHaveText(privateKeyToAccount(key).address);
-    await expect(page.getByTestId("no-gas-note").or(page.getByText("The pool is not on the testnet yet"))).toBeVisible();
+  for (const who of ["a visitor", "a guest"])
+    test(`every route opens for ${who}, with the frame around it`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await stubSettlement(page);
+      const guest = await withGuests(page);
+      const [name, note] = who === "a guest" ? ["Guest 1", "its key is published"] : ["Outsider", "no wallet"];
+      if (who === "a guest") {
+        await page.goto(`/?guest=${guest}#/app`);
+        await expect(viewer(page)).toHaveText(name);
+      }
+      for (const path of [...ROUTES, "/replay/nothing-of-that-name", `/tx/${TX}`, `/tx/${TX}?who=1`, "/round/1", "/round/1/details"]) {
+        await page.evaluate((hash) => void (location.hash = hash), `#${path}`).catch(() => {});
+        if (!page.url().startsWith("http")) await page.goto(`/#${path}`);
+        await expect(page).toHaveURL(new RegExp(`#${path.replace(/[?/]/g, "\\$&")}$`));
+        await expect(page.locator("main"), path).toHaveCount(1);
+        await expect(page.locator("main"), path).toContainText(/\w/);
+        const outside = path === "/outside" || path.startsWith("/tx/");
+        await expect(viewer(page), path).toHaveText(outside ? "Outsider" : name);
+        if (!outside || who === "a visitor") await expect(page.getByTestId("viewer-note"), path).toHaveText(note);
+        else await expect(page.getByTestId("viewer-note"), path).toHaveCount(0);
+        await expect(menu(page), path).toHaveCount(!outside && who === "a guest" ? 1 : 0);
+        await expect(foot(page), path).toContainText(LOCAL ? "Local mock chain: nothing here is encrypted for real." : "BSC testnet, test dollars, unaudited.");
+        await expect(foot(page).getByRole("link", { name: "How this works" }), path).toHaveAttribute("href", "#/how");
+      }
+      expect(errors).toEqual([]);
+    });
 
-    const other = generatePrivateKey();
+  test("every old address leads to its page, and what stands before and after the hash is kept", async ({ page }) => {
+    await stubSettlement(page);
+    const guest = await withGuests(page);
+    const old: [string, string][] = [
+      ["#/app", "#/app"], ["#/limits", "#/limits"], ["#/reader", "#/reader"], ["#/replay", "#/replay"], ["#/replay/netted-07", "#/replay/netted-07"],
+      [`#/?tx=${TX}`, `#/tx/${TX}`], [`#/app?tx=${TX}`, `#/tx/${TX}`],
+      [`#/?tx=${TX}&who=1`, `#/tx/${TX}?who=1`], [`#/app?tx=${TX}&who=1`, `#/tx/${TX}?who=1`],
+      [`?capture=1#/app?tx=${TX}`, `?capture=1#/tx/${TX}`],
+      // Read once and then taken out of the address, as before: a reload must not bring the guest back.
+      [`?guest=${guest}&paid=1#/app?tx=${TX}`, `#/tx/${TX}`],
+      [`?guest=${guest}&paid=1#/app`, "#/app"],
+      ["?pool=rescue-demo#/app", "?pool=rescue-demo#/app"],
+    ];
+    for (const [from, to] of old) {
+      await page.goto("about:blank"); // or only the hash would change
+      await page.goto(`/${from}`);
+      await expect(page.locator("main")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => location.search + location.hash), from).toBe(to);
+      if (from.includes("tx=")) await expect(page.getByTestId("explorer-venus-row"), from).toBeVisible();
+      if (from.includes("guest=") && to === "#/app") {
+        await expect(viewer(page), from).toHaveText("Guest 1");
+        await page.getByRole("button", { name: "Disconnect" }).click();
+      }
+    }
+    // That `who=1` opens "Who can open this?" is tested on a payment, in who-can-open.spec.ts.
+    // The link to the private network keeps its place in front of the hash; what it does is tested in private-network.spec.ts.
+    await page.goto("about:blank");
+    await page.goto("/?route=nym#/app");
+    await expect.poll(() => page.evaluate(() => location.search + location.hash)).toBe("?route=nym#/app");
+    // Closing such a receipt leads to the page it was behind, not out of the site.
+    await page.goto("about:blank");
+    await page.goto(`/#/app?tx=${TX}`);
+    await closeCard(page);
+    await expect(page).toHaveURL(/#\/app$/);
+  });
+});
+
+test.describe("shell on the local chain", () => {
+  onLocalChain();
+
+  test("P0-2: 'all wallets are ours' only while no other wallet is on screen", async ({ page, browser, baseURL }) => {
+    await seatHouse();
+    const me = await visitor(page);
+    await expect(page.locator(".round").first().getByTestId("member-row")).toHaveCount(2);
+    await expect(page.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets).");
+
+    // The same screen once every wallet on it has a name of ours.
+    const { id } = await openRound();
+    const members = (await Promise.all(Array.from({ length: Math.min(6, id) }, (_, i) => readRound(pc, d, id - i)))).flatMap((r) => r.members);
+    const labels = Object.fromEntries([...new Set([me.address, ...members])].map((a, i) => [a, { label: `Ours ${i + 1}` }]));
     const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
     const second = await context.newPage();
-    await installInjectedWallet(second, other);
-    await second.goto("/#/app");
-    await expect(second.getByTestId("signer-address")).toHaveText(privateKeyToAccount(other).address);
+    await visitor(second, useTestKey, generatePrivateKey(), { labels });
+    await expect(second.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets)."); // the signer is not
+    await second.getByRole("button", { name: "Disconnect" }).click();
+    await second.evaluate(() => sessionStorage.removeItem("float.testKey"));
+    await expect(second.getByTestId("signer-address")).toHaveCount(0);
+    await expect(second.getByTestId("ours-label")).toHaveText("All wallets on this screen are ours (test wallets).");
     await context.close();
+  });
+
+  test("the menu is on every page of a member, on the left, and none on an outsider's", async ({ page }) => {
+    const key = generatePrivateKey();
+    await giveBalance(privateKeyToAccount(key), 100n);
+    await useTestKey(page, key);
+    const outsiders = ["/outside", "/tx"];
+    for (const route of [...ROUTES, "/round/1", "/round/1/details"]) {
+      await page.goto(`/#${route}`);
+      await expect(page.locator("main")).toBeVisible();
+      if (outsiders.includes(route)) {
+        await expect(menu(page), route).toHaveCount(0);
+        await expect(viewer(page)).toHaveText("Outsider");
+        await expect(page.getByRole("link", { name: "Try it" }).first()).toBeVisible();
+        continue;
+      }
+      await expect(viewer(page), route).toHaveText("You");
+      await expect(menu(page).getByRole("link")).toHaveText(["Float", "Pay", "Round", "Cash out", "Private network"]);
+      const { x, width } = (await menu(page).boundingBox())!;
+      expect(x + width, route).toBeLessThan(480);
+    }
+    await page.goto("/#/pay");
+    await expect(menu(page).locator('[aria-current="page"]')).toHaveText("Pay");
+    await expect(page.getByTestId("tab-leave"), "one form on this page").toHaveCount(0);
+    await viewer(page).click();
+    await expect(page).toHaveURL(/#\/wallet$/);
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("a payment from an address: nothing is sent for it, its step is said on other pages, and its result is there again until a reload", async ({ page }) => {
+    const key = generatePrivateKey();
+    const me = privateKeyToAccount(key);
+    await giveBalance(me, 100n);
+    await visitor(page, useTestKey, key);
+    const sent = () => pc.getTransactionCount({ address: me.address });
+    const before = await sent();
+    const go = (hash: string) => page.evaluate((to) => void (location.hash = to), hash);
+    await go(`#/pay?to=${HOUSE[0].address}`);
+    await expect(page.getByTestId("pay-to")).toHaveValue(HOUSE[0].address);
+    await page.getByTestId("pay-amount").fill("10");
+    await page.waitForTimeout(1_000);
+    expect(await sent(), "before the press").toBe(before);
+    // The answers come slowly, so that there is time to leave the page.
+    await page.route(isRpc, async (route) => (await new Promise((r) => setTimeout(r, 300)), route.continue().catch(() => {})));
+    await page.getByTestId("pay").click();
+    await go("#/limits");
+    await expect(page.getByTestId("task-line")).toHaveText(/\w/);
+    await expect(page.getByTestId("task-line")).toHaveCount(0, { timeout: 90_000 });
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await go("#/pay");
+    await expect(page.getByTestId("sent-amount")).toHaveText("Sent 10.00 U to House 1");
+    await page.reload();
+    await expect(page.getByTestId("pay-amount")).toBeVisible();
+    await expect(page.getByTestId("sent-amount")).toHaveCount(0);
+  });
+
+  test("a round of your own that waits for a press is said on every other page, and the line leads to it", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const line = page.getByTestId("round-reminder");
+    await expect(page.getByTestId("next-step")).toBeVisible();
+    await expect(line, "this page has the round itself").toHaveCount(0);
+    await page.evaluate(() => void (location.hash = "#/limits"));
+    await expect(line).toContainText(`You are in round ${id}.`);
+    await line.getByRole("link", { name: "See the round" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
+    await expect(line).toHaveCount(0);
+    await finish(page);
+    await page.evaluate(() => void (location.hash = "#/limits"));
+    await expect(page.getByTestId("limits-panel")).toBeVisible();
+    await page.waitForTimeout(3_000);
+    await expect(line, "nothing is left to press").toHaveCount(0);
+  });
+});
+
+test.describe("shell on the testnet", () => {
+  test.skip(LOCAL, "run files are chain 97");
+
+  test("1920 px: the pages of reading stand in the left column, and the corner is free", async ({ page }) => {
+    for (const [path, selector] of [["/replay", ".replay"], ["/limits", ".limits-page"], ["/reader", ".reader-page"]] as const) {
+      await page.goto(`/#${path}`);
+      await expect(page.locator(selector)).toBeVisible();
+      const { left, right } = await page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; });
+      const menuEnds = await menu(page).evaluate((e) => e.getBoundingClientRect().right).catch(() => 0);
+      expect(left).toBeGreaterThanOrEqual(menuEnds);
+      expect(left).toBeLessThan(300);
+      expect(right).toBeLessThanOrEqual(1440);
+      await shot(page, `left-${selector.slice(1)}`);
+    }
+  });
+
+  test("the site goes on when the first node does not answer", async ({ page }) => {
+    const first = new URL(WEB_RPCS_97[0]!).origin;
+    let refused = 0;
+    await page.route((url) => url.origin === first, (route) => (refused++, route.abort()));
+    await page.goto("/");
+    await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year.*\d+\.\d{2} U/, { timeout: 60_000 });
+    await page.goto("/#/app");
+    await expect(page.getByTestId("round-id").first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("chain-down")).toHaveCount(0);
+    expect(refused).toBeGreaterThan(0);
   });
 });

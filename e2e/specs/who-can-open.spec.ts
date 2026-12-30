@@ -6,10 +6,11 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test } from "../fixtures";
 import { as, DOLLAR, gas, giveBalance, HOUSE, onLocalChain, PAYER, pc } from "../local";
+import { inCorner } from "../pages/frame";
+import { card, closeCard } from "../pages/tx";
 import { pool } from "../stage";
 
 const SHORT = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-const card = (page: Page) => page.getByTestId("explorer-card");
 const row = (page: Page, name: string | RegExp) => page.getByTestId("who-row").filter({ has: page.locator("strong", { hasText: name }) });
 const said = (page: Page, name: string | RegExp) => row(page, name).getByTestId("who-answer");
 const everyAnswer = (page: Page) => page.getByTestId("who-panel").locator("table").getByTestId("who-answer").allTextContents();
@@ -52,7 +53,7 @@ test.describe("who can open this, on BSC testnet", () => {
     for (const [address, answer] of rows) expect(await askDirectly(encodeFunctionData({ abi, functionName: "persistAllowed", args: [handle, address as Address] })), address!).toBe(answer === "on the list" ? "yes" : answer);
     expect(await askDirectly(encodeFunctionData({ abi, functionName: "isAllowedForDecryption", args: [handle] }))).toBe("no");
     // The handle is the one in the payment's own receipt.
-    const tx = new URL(page.url()).hash.match(/tx=(0x[0-9a-f]{64})/)![1] as Hash;
+    const tx = new URL(page.url()).hash.match(/\/tx\/(0x[0-9a-f]{64})/)![1] as Hash;
     const pc = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
     expect((await explainTx(pc as never, pool(), tx))!.payment!.handle).toBe(handle);
   });
@@ -198,11 +199,10 @@ test.describe("who can open this, on BSC testnet", () => {
       await openPanel(page, path);
       await expect(said(page, "Ana")).toHaveText("yes");
       await page.screenshot({ path: test.info().outputPath(path.includes("capture") ? "who-capture.png" : "who-1920.png") });
+      expect(await inCorner(page)).toEqual([]);
       if (!path.includes("capture")) continue;
-      const box = (await card(page).boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(300);
       await page.getByTestId("who-ask").scrollIntoViewIfNeeded();
-      expect((await card(page).boundingBox())!.y).toBeGreaterThanOrEqual(300);
+      expect(await inCorner(page)).toEqual([]);
       await page.screenshot({ path: test.info().outputPath("who-capture-end.png") });
     }
   });
@@ -233,7 +233,7 @@ test.describe("who can open this, on the mock chain", () => {
     await page.goto(`/#/app?tx=${hash}&who=1`);
     await expect(answer(payee)).toHaveText("yes");
     await expect(card(page).getByTestId("who-can-open")).toHaveAttribute("aria-expanded", "true");
-    await card(page).getByRole("button", { name: "Close", exact: true }).click();
+    await closeCard(page);
     await expect(page).toHaveURL(/#\/app$/);
   });
 

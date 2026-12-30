@@ -1,0 +1,200 @@
+// The first page: the claim, both cards, who needs it, and what is on the first screen.
+import { readdirSync, readFileSync } from "node:fs";
+import { abis, type EvidenceRun } from "@float/core";
+import type { Locator } from "@playwright/test";
+import { type Address, encodeFunctionResult, toFunctionSelector } from "viem";
+import { expect, isRpc, LOCAL, test } from "../fixtures";
+import { shot } from "../local";
+import { closeCard } from "../pages/tx";
+
+const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
+const TX = `0x${"5e".repeat(32)}`;
+/** Wholly inside the window without scrolling. */
+const inView = (l: Locator) => l.evaluate((e) => {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+});
+const RUNS = new URL("../../evidence/runs/", import.meta.url);
+const runs = readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(new URL(f, RUNS), "utf8")) as EvidenceRun);
+const eliAlone = runs.find((r) => r.name === "publicexit-01")!.steps.find((s) => s.kind === "publicExitRedeem")!;
+const benInRound = runs.find((r) => r.name === "netted-07")!.steps.find((s) => s.kind === "leave")!;
+
+test.describe("home", () => {
+  test("home: headline and both cards with numbers", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("headline")).toHaveText("Pay from money still earning on Venus. BscScan can't read the payment amount.");
+    await page.goto("/#/how");
+    await expect(page.getByTestId("subhead")).toHaveText("Inside the pool, what each person holds or pays is sealed. Addresses, each round's net and cash-outs are public.");
+    await expect(page.getByTestId("trust-line")).toHaveText("Testnet only. Not real money. Unaudited. You can leave without the other members or us; alone, your amount is public. Leaving still needs Zama's network and Venus.");
+    await page.goto("/");
+    await expect(page.getByTestId("plain-card")).not.toContainText("stopped earning");
+    // No netted run is bundled yet, or it is: the line and its label always come together.
+    expect(await page.getByTestId("net-line-label").count()).toBe(await page.getByTestId("net-line").count());
+    await expect(page.getByTestId("plain-card")).toContainText(/\d+\.\d{2} U/);
+    await expect(page.getByTestId("float-card").getByTestId("sealed-amount")).toBeVisible();
+    // The live numbers come from the chain, not from the page.
+    if (!LOCAL) await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year/);
+    else await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2} U/);
+    await expect(page.getByTestId("watch-replay")).toBeVisible();
+    // The first button never leads to an empty page: while no round is recorded it says so and does nothing.
+    const watch = page.getByTestId("watch-replay");
+    if (await watch.isEnabled()) await expect(watch).toHaveText("Watch a real round (no wallet)");
+    else await expect(watch).toHaveText(LOCAL ? "No real rounds on the mock chain" : "No real round recorded yet");
+    await expect(page.getByTestId("try-it")).toBeVisible();
+    await expect(page.getByTestId("user-quote").first()).toContainText("they'd know my salary");
+    if (LOCAL) await expect(page.getByTestId("local-mock-badge")).toBeVisible();
+    else await expect(page.getByTestId("local-mock-badge")).toHaveCount(0);
+  });
+
+  test("home: the proof line is built from a netted run and its round on chain", async ({ page }) => {
+    const address = (n: number) => `0x${String(n).repeat(40)}` as Address;
+    const pool = address(9);
+    const people = [address(1), address(2), address(3)];
+    const step = (actor: string, kind: string, amount: Record<string, string>) => ({ kind, actor, round: 2, expectStatus: "success", disclosedByUs: amount });
+    const run = {
+      name: "netted-fixture", deployment: { ...settle.deployment, pool },
+      wallets: people.map((a, i) => ({ label: `p${i}`, address: a })),
+      steps: [step("p0", "join", { joinDollarUnits: "200000000" }), step("p1", "join", { joinDollarUnits: "100000000" }), step("p2", "leave", { exitDollarUnits: "80000000" })],
+      rounds: [{ id: 2, members: people, settleTx: TX }],
+    };
+    const round = {
+      state: 2, members: 3, closedAt: 1n, deadline: 2n, rateAtClose: 1n, sharesPerDollar: 1n, dollarsPerShare: 1n,
+      netSupplyHandle: TX, netRedeemHandle: TX, netSupply: 220000000n, netRedeem: 0n, closedBlock: 1n, settledBlock: 2n,
+    };
+    await page.addInitScript((runs) => sessionStorage.setItem("float.fixtureRuns", runs), JSON.stringify([run]));
+    await page.route(isRpc, async (route) => {
+      const body = route.request().postDataJSON();
+      const call = body?.method === "eth_call" ? body.params[0] : null;
+      if (call?.to?.toLowerCase() !== pool) return route.continue();
+      const name = call.data.startsWith(toFunctionSelector("function rounds(uint256)")) ? "rounds" : "membersOf";
+      const result = encodeFunctionResult({ abi: abis.pool, functionName: name, result: name === "rounds" ? round : people } as never);
+      return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result } });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("net-line")).toContainText("three test wallets of ours in one round. Two put in 300.00 U, one took out 80.00");
+    await expect(page.getByTestId("net-line")).toContainText("one deposit of 220.00");
+    await expect(page.getByTestId("net-line-label")).toBeVisible();
+  });
+
+  for (const [width, height] of [[1366, 768], [390, 844]] as const)
+    test(`ux: headline, line under it, both cards and the buttons share the first screen at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      for (const id of ["headline", "subhead", "plain-card", "float-card", "try-it", "watch-replay"]) expect(await inView(page.getByTestId(id)), id).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+  test("ux: home says who needs this, with sources; the app does not repeat it, and every limit is one click away", async ({ page }) => {
+    await page.goto("/");
+    const quotes = page.getByTestId("user-quote");
+    await expect(quotes).toHaveCount(3);
+    for (const [i, source] of [/ycombinator\.com\/item\?id=32816517/, /ycombinator\.com\/item\?id=34926521/, /cointelegraph\.com\/news\/cz-privacy/].entries())
+      await expect(quotes.nth(i).getByRole("link")).toHaveAttribute("href", source);
+    await expect(page.getByTestId("demand")).toContainText("we found no BNB user asking for private yield, and know of no outside Float user");
+    await page.goto("/#/app");
+    await expect(page.getByTestId("limits-line")).toBeVisible();
+    await expect(page.getByTestId("demand")).toHaveCount(0);
+    await expect(page.getByTestId("limits-panel")).toHaveCount(0);
+    await expect(page.getByTestId("limits-line")).toContainText("Testnet only, not audited.");
+    await page.getByTestId("limits-link").click();
+    await expect(page.getByTestId("limits-panel").locator(":scope > ul > li")).toHaveCount(LOCAL ? 17 : 18); // one more where guest wallets are set up, as on the testnet site
+    await expect(page.getByTestId("if-fails").locator("li")).toHaveCount(4);
+  });
+});
+
+test.describe("home on recorded runs", () => {
+  test.skip(LOCAL, "run files are chain 97");
+
+  test("home says whose wallets are on it before anything is opened", async ({ page }) => {
+    await page.goto("/");
+    // With the outside testers' round recorded, home speaks of people who are not us, so it claims only the named wallets.
+    const outside = runs.some((r) => r.name === "independent-01");
+    await expect(page.getByTestId("ours-label")).toHaveText(outside ? "Wallets with a name are ours (test wallets)." : "All wallets on this screen are ours (test wallets).");
+    await expect(page.getByTestId("net-line")).toContainText("four test wallets of ours in one round. Three put in 300.00 U, one took out 80.00");
+  });
+
+  test("no node answers: the recorded figures stay and are called recorded, and no sentence ends twice", async ({ page }) => {
+    await page.route(isRpc, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByTestId("net-line-recorded")).toContainText("Our record of 2026-12-27: the chain is not answering now.", { timeout: 30_000 });
+    await expect(page.getByTestId("net-line")).toContainText("one deposit of 220.00");
+    await expect(page.getByTestId("plain-card")).toContainText("80.00 U");
+    await expect(page.getByTestId("plain-card")).toContainText("the chain is not answering now");
+    await expect(page.getByTestId("live-numbers")).toContainText("not known, because the chain is not answering");
+    await expect(page.getByTestId("live-numbers")).not.toContainText("just now");
+    expect(await page.locator("main").innerText()).not.toMatch(/[^.]\.\.(?!\.)/);
+    await shot(page, "chain-silent-home");
+  });
+
+  test("the home page: what moved and what Venus saw on the first screen, why there are rounds, and that it earns", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+    const delta = page.getByTestId("net-delta");
+    await expect(delta).toHaveText("300.00 in, 80.00 out, Venus saw 220.00.");
+    const box = (await delta.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(768);
+    await expect(page.getByTestId("why-rounds")).toContainText("Paying inside the pool needs no round.");
+    await expect(page.getByTestId("why-rounds")).toContainText("Zama's FHE (fully homomorphic encryption). Only the difference is decrypted.");
+    // From the round's public share price and Venus's rate now. It can only grow: 500.0099 on 27 December.
+    const earned = page.getByTestId("earned-line");
+    await expect(earned).toContainText("500.00 U that we put into round 1 on 26 December");
+    const now = Number(/is worth (\d+\.\d{4}) U now/.exec(await earned.innerText())![1]);
+    expect(now).toBeGreaterThanOrEqual(500.0099);
+    expect(now).toBeLessThan(502);
+    await page.goto("/#/replay");
+    await expect(page.getByTestId("story-why")).toContainText("Leaving alone, Ben would have shown his 80.00.");
+    await expect(page.getByTestId("story-why")).toContainText("Zama's FHE");
+  });
+
+  for (const [width, height] of [[1366, 768], [390, 844]] as const)
+    test(`alone beside round at ${width} px: both cards on home and in the replay, and each opens its own transaction`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const [path, id] of [["/", "why-rounds"], ["/#/replay", "story-why"]] as const) {
+        await page.goto("about:blank");
+        await page.goto(path);
+        const why = page.getByTestId(id);
+        const [alone, round] = [why.getByTestId("left-alone"), why.getByTestId("left-in-round")];
+        await expect(alone).toContainText("Eli left alone140.00 UAnyone can read it.");
+        await expect(round).toContainText("Ben left in a round");
+        await expect(round.getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
+        await expect(round).toContainText("Venus saw the net, 220.00 U.");
+        await expect(round).not.toContainText("80.00");
+        await expect(why.getByTestId("ways-label")).toHaveText("Recorded on BSC testnet: Eli on 26 December 2026, Ben on 27 December 2026. Both are test wallets of ours.");
+        const [a, b] = [(await alone.boundingBox())!, (await round.boundingBox())!];
+        expect(Math.abs(a.y - b.y), "side by side").toBeLessThanOrEqual(1);
+        // The paragraph is behind "How".
+        await expect(why.getByText("Paying inside the pool needs no round.")).toBeHidden();
+        await why.getByText("How", { exact: true }).click();
+        await expect(why.getByText("Paying inside the pool needs no round.")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        for (const card of [alone, round]) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+        await shot(page, `alone-or-round-${id}-${width}`, why);
+
+        const opened = page.getByTestId("explorer-card");
+        await alone.getByRole("button", { name: "See Eli's transaction" }).click();
+        await expect(opened.getByTestId("explorer-venus-row")).toContainText("Venus: 140.00 U withdrawn");
+        expect(page.url()).toContain(eliAlone.tx);
+        await closeCard(page);
+        await round.getByRole("button", { name: "See Ben's transaction" }).click();
+        await expect(opened.getByRole("heading")).toHaveText(`Left round ${benInRound.round}`);
+        await expect(opened.getByTestId("sealed-amount").first()).toHaveAttribute("data-state", "sealed");
+        await expect(opened).not.toContainText(/\d\.\d{2}/); // no amount at all
+        expect(page.url()).toContain(benInRound.tx);
+        await closeCard(page);
+      }
+    });
+
+  test("no node answers: the two cards stand, as recorded figures", async ({ page }) => {
+    await page.route(isRpc, (route) => route.abort());
+    for (const [path, id] of [["/", "why-rounds"], ["/#/replay", "story-why"]] as const) {
+      await page.goto("about:blank");
+      await page.goto(path);
+      const why = page.getByTestId(id);
+      await expect(why.getByTestId("left-alone")).toContainText("140.00 U");
+      await expect(why.getByTestId("left-in-round")).toContainText("220.00 U");
+      await expect(why).toContainText("Recorded on BSC testnet");
+      await expect(why).not.toContainText(/just now|read from the chain|live/i);
+    }
+  });
+});

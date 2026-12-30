@@ -9,6 +9,7 @@ import { createPublicClient, createWalletClient, http, parseEther, toHex, type A
 import { generatePrivateKey, mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, LOCAL, RPC, test, useTestKey } from "./fixtures";
+import { roundPanel as panelOf } from "./pages/round";
 
 export const pc = createPublicClient({ chain: hardhat, transport: http(RPC), pollingInterval: 100 }) as PublicClient;
 export const dev = (i: number) => mnemonicToAccount("test test test test test test test test test test test junk", { addressIndex: i });
@@ -130,9 +131,6 @@ export async function addToPool(page: Page, amount: string) {
 
 /** Your amount in the round that is open or waiting; an earlier settled round may be on screen below it. */
 export const ownRow = (page: Page) => page.locator(".round").first().getByTestId("own-pending");
-export const panelOf = (page: Page, id: number) =>
-  page.locator(".round", { has: page.locator('[data-testid="round-id"]', { hasText: new RegExp(`^Round ${id}$`) }) });
-
 /** Presses "Finish this round" and waits until the round is settled and everyone in it is paid. */
 export async function finish(page: Page) {
   const { id } = await openRound();
@@ -147,3 +145,4 @@ export async function noFalseClaims(page: Page) {
   const text = (await page.locator("body").innerText()).toLowerCase();
   for (const claim of ["only you can", "never decrypted", "nobody. the pool", "outsiders cannot"]) expect(text).not.toContain(claim);
 }
+export { panelOf };

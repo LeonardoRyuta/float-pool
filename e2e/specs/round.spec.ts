@@ -1,0 +1,447 @@
+// A round on the page: its state, the one thing to do next, whose wallets are in it, and what became of it.
+import { disclosedKey, readRound } from "@float/core";
+import type { Locator, Page } from "@playwright/test";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { expect, isRpc, test, useTestKey } from "../fixtures";
+import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { lookOutside, openOutside } from "../pages/outside";
+import { closeCard } from "../pages/tx";
+
+/** Wholly inside the window without scrolling. */
+const inView = (l: Locator) => l.evaluate((e) => {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+});
+const show = (page: Page) => page.getByTestId("show-balance").click();
+
+test.describe("round", () => {
+  onLocalChain();
+
+  test("a settled round is not called closed, and paying out is offered at once, as the second thing", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const keeper = await as(PAYER);
+    await keeper.close();
+    const next = page.getByTestId("next-step");
+    await expect(next).toContainText(`Round ${id} is closed.`);
+    await keeper.settle(id, await keeper.decryptNet(id));
+    await expect(next).toContainText(`Round ${id} is settled. 0 of 3 members paid out; yours is still to come. Whoever settled it may go on and pay out the rest; anyone else can do it as well: one press pays everyone.`);
+    await expect(next).not.toContainText(/closed|finish it/);
+    // It scrolls away with the page instead of covering the result.
+    expect(await next.evaluate((e) => getComputedStyle(e).position)).toBe("static");
+    await shot(page, "settled-unpaid");
+    await expect(page.getByTestId("next-finish")).toHaveText("Pay out this round");
+    await expect(page.getByTestId("next-finish")).toHaveClass(/secondary/);
+    await keeper.claim(id, HOUSE[0].address);
+    await expect(next).toContainText("1 of 3 members paid out");
+    await page.getByTestId("next-finish").click();
+    await expect(next).toContainText(`Round ${id} is settled and paid out.`);
+  });
+
+  test("with nobody to finish a round with, the page says so before anything is added, and stops when the house is there", async ({ page }) => {
+    await seatHouse();
+    await emptyRound();
+    await page.goto("/#/app");
+    const note = page.getByTestId("no-company");
+    // Said at once. Whether the house comes back depends on the keeper, and the page says that it does not know.
+    await expect(note).toContainText("You could not finish a round here right now", { timeout: 45_000 });
+    await expect(note).toContainText(/If our keeper is running, they take seats in round \d+ about a minute later and this note goes away\. If it is not, they do not come\./);
+    await shot(page, "house-unsure");
+    await advance(200); // and nobody came
+    await expect(note).toContainText("take seats only while our keeper runs, and they are not there now", { timeout: 45_000 });
+    await expect(note).toContainText("nobody is in the open one");
+    await expect(note).toContainText("until 2 more members join besides you");
+    await page.goto("about:blank"); // or the next address would only change the hash
+    await visitor(page);
+    await expect(note).toBeVisible({ timeout: 45_000 });
+    await shot(page, "no-company");
+    await seatHouse();
+    await expect(note).toHaveCount(0);
+  });
+
+  test("keeper off: a guest joins beside the seated house, is told at once to finish, and does; the next one is told that he cannot", async ({ page, browser, baseURL }) => {
+    const guests = ["Guest 1", "Guest 2"].map((label) => {
+      const privateKey = generatePrivateKey();
+      return { address: privateKeyToAccount(privateKey).address, privateKey, label };
+    });
+    const publish = (p: Page) => p.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+    for (const g of guests) await giveBalance(privateKeyToAccount(g.privateKey), 50n); // what our keeper leaves in them
+    await seatHouse();
+    await advance(5 * 3600); // the house has sat there since the keeper went off
+    await publish(page);
+    await page.goto("/#/app");
+    await expect(page.getByTestId("house-note").first()).toContainText("2 house members (ours)");
+    await expect(page.getByTestId("no-company")).toHaveCount(0);
+    await expect(page.locator(".wallets")).toContainText("our keeper refills it only while it runs");
+    await page.getByTestId("wallet-guest").click();
+    await tab(page, "add"); // it opens on paying
+    await expect(page.getByTestId("first-step")).toHaveText("Join the open round with 100. Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back.");
+    await expect(page.getByTestId("add-to-pool")).not.toHaveClass(/secondary/);
+    const me = await page.getByTestId("signer-address").innerText();
+    const { id } = await openRound();
+    await addToPool(page, "100.00");
+    const next = page.getByTestId("next-step");
+    await expect(next).toContainText(`You are in round ${id}. Next: finish it.`, { timeout: 5_000 }); // no waiting for anybody
+    const KEEPER = "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it.";
+    await expect(next.getByTestId("if-stuck")).toContainText(KEEPER);
+    await expect(next.getByText(KEEPER), "folded away").toBeHidden();
+    await expect(next).not.toContainText("probably");
+    await advance(40 * 60); // a keeper that runs would have closed it long ago
+    await expect(next).toContainText(/It has 3 members, and nobody has closed it for 4\d min\. Anyone can\. Once it closes, nobody can take their part back\./);
+    await expect(next).not.toContainText(/probably|only while it runs/);
+    await next.getByText("What if it gets stuck?").click();
+    await expect(next.getByText(`${KEEPER} If the round is not settled within one hour after it closes, anyone can press Rescue and every member gets their exact amount back.`), "one press away").toBeVisible();
+    await expect(next).not.toContainText(/nothing to do/i);
+    await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
+    await expect(page.getByTestId("next-finish")).toHaveClass("button");
+    await shot(page, "keeper-off-joined");
+    await page.getByTestId("next-finish").click();
+    await expect(next).toContainText(`Round ${id} is settled and paid out.`);
+    await expect(page.getByTestId("house-returning")).toContainText(`Round ${id + 1} cannot be finished right now: it has 0 of 3 members.`);
+    await page.getByTestId("next-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("150.00 U");
+    await shot(page, "keeper-off-paid");
+
+    // The next visitor, at once and with the same guest wallet: the house is gone, and nobody will seat it again.
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
+    const second = await context.newPage();
+    await publish(second);
+    await second.goto(`/?guest=${me}#/app`);
+    // A guest wallet that can pay gets one line instead of the panel.
+    await expect(second.getByTestId("house-returning")).toContainText(`Round ${id + 1} cannot be finished right now: it has 0 of 3 members.`);
+    await expect(second.getByTestId("house-returning")).toContainText("Paying someone needs no round.");
+    await expect(second.getByTestId("no-company")).toHaveCount(0);
+    await expect(second.getByTestId("next-step"), "what became of an earlier visitor's round").toHaveCount(0);
+    await expect(second.getByTestId("first-step")).toContainText('A join would only wait right now: the open round has too few members to finish. Paying needs no round: press "Pay someone".');
+    // One house wallet alone finishes nothing either.
+    await joinAs(HOUSE[0], 60n);
+    await expect(second.getByTestId("house-returning")).toContainText("it has 1 of 3 members.");
+    // Who joins all the same is told that nothing happens by itself, and can take it back.
+    await addToPool(second, "20.00");
+    await expect(second.getByTestId("next-step")).toContainText(`You are in round ${id + 1}. It needs 1 more member to close, and nothing happens until then. You can take your part back until it closes.`);
+    await expect(second.getByTestId("next-finish")).toHaveCount(0);
+    await shot(second, "keeper-off-alone");
+    await second.getByTestId("take-back").click();
+    await expect(second.getByTestId("next-step").filter({ hasText: `You are in round ${id + 1}` })).toHaveCount(0);
+    await context.close();
+    await emptyRound();
+  });
+
+  test("a round with one house wallet on each side says so, and that both are ours", async ({ page }) => {
+    await giveBalance(PAYER, 100n); // pays the house out too, so that one of them can leave
+    await emptyRound();
+    await joinAs(HOUSE[0], 60n);
+    await (await as(HOUSE[1])).leave(40n * DOLLAR);
+    await visitor(page);
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const house = panelOf(page, id).locator(".house > p").first();
+    await expect(house).toContainText("One house wallet joined and one is leaving, both sealed; Venus will see only the net. We can work out your amount, because both are ours.");
+    await finish(page);
+    await expect(house).toContainText("One house wallet joined and one left, both sealed; Venus saw only the net. We can work out your amount, because both are ours.");
+    await expect(panelOf(page, id).getByTestId("one-sided")).toHaveCount(0);
+    // Net 119.91 in (40 shares are 40.09); the house put in 40 to 120 and took out 40 to 120, so 80 either way.
+    await expect(panelOf(page, id).getByTestId("outsider-bound")).toHaveText(/between 39\.9\d and 199\.9\d\.$/);
+  });
+
+  test("a round with only joins, or only exits, does not call its public total sealed", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const joins = await openRound();
+    await finish(page);
+    const lines = panelOf(page, joins.id).getByTestId("round-lines");
+    await expect(lines).toContainText("Nobody left in this round, so the net is the join total: public. Each person's own amount stays sealed.");
+    await expect(lines).toContainText("Net 200.00 U into Venus");
+    await expect(lines).not.toContainText("total: sealed");
+    await lookOutside(page, () => expect(page.getByTestId("outsider-hidden")).toContainText("With only one, the net is that total"));
+    await shot(page, "ux-one-sided", panelOf(page, joins.id));
+
+    await emptyRound();
+    for (const who of HOUSE) await (await as(who)).leave(20n * DOLLAR);
+    await tab(page, "leave");
+    await page.getByTestId("leave-all").click();
+    await expect(page.getByTestId("leaving")).toHaveText("You are in the round, sealed. Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.");
+    const exits = await openRound();
+    await finish(page);
+    await expect(panelOf(page, exits.id).getByTestId("one-sided")).toContainText("Nobody joined in this round, so the net is the exit total: public.");
+
+    // Both sides taken: now, and only now, both totals are sealed.
+    await emptyRound();
+    await joinAs(HOUSE[0], 60n);
+    await (await as(HOUSE[1])).leave(5n * DOLLAR);
+    await addToPool(page, "50.00");
+    const both = await openRound();
+    await finish(page);
+    await expect(panelOf(page, both.id).getByTestId("round-lines")).toContainText("Join total: sealed. The pool never publishes it.");
+    await expect(panelOf(page, both.id).getByTestId("one-sided")).toHaveCount(0);
+  });
+
+  test("after joining, the next step is in view and does it", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    const next = page.getByTestId("next-step");
+    await expect(next).toContainText(`You are in round ${id}. Next: finish it. It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back.`);
+    await expect(page.getByTestId("next-finish")).toHaveText("Finish this round");
+    await expect(page.getByTestId("next-finish")).toHaveClass("button");
+    expect(await inView(page.getByTestId("next-finish")), "without scrolling").toBe(true);
+    // Past the amount field: while a field is at the top of the window the strip is not there, so as not to cover it.
+    await page.getByTestId("add-to-pool-amount").evaluate((e) => scrollTo(0, e.getBoundingClientRect().bottom + scrollY + 20));
+    // The strip moves in answer to the scroll event, which comes with the next frame.
+    await expect.poll(() => inView(page.getByTestId("next-finish")), { message: "also further down", timeout: 1_000 }).toBe(true);
+    await shot(page, "ux-next");
+    await page.getByTestId("next-finish").click();
+    await expect(next).toContainText(`Round ${id} is settled and paid out.`);
+    await page.getByTestId("next-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    await expect(next).toHaveCount(0);
+  });
+
+  test("the button that stays at the top finishes the round, and a failure is said where it can be read", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator(".next-stays")).toBeVisible();
+    await shot(page, "w7-strip-1366");
+    let refuse = true;
+    await page.route(isRpc, (route) => (refuse && /eth_(sendRawTransaction|estimateGas)/.test(route.request().postData() ?? "") ? route.abort() : route.continue()));
+    await page.getByTestId("next-finish").click();
+    const error = page.getByTestId("next-step").getByTestId("action-error");
+    await expect(error).toBeInViewport({ ratio: 1 });
+    refuse = false;
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.getByTestId("next-finish").click();
+    await expect(page.getByTestId("next-step")).toContainText(`Round ${id} is settled and paid out.`);
+  });
+
+  test("the keeper's stand-in house wallets are labelled as ours without any staging file", async ({ page }) => {
+    await seatHouse(); // HOUSE is what tools/local-keys.mjs gives the keeper
+    const key = generatePrivateKey();
+    await gas(privateKeyToAccount(key).address);
+    await useTestKey(page, key); // no float.cast: only what the local build itself knows
+    await page.goto("/#/app");
+    const rows = page.locator(".round").first().getByTestId("member-row");
+    await expect(rows).toHaveCount(2);
+    for (const [i, name] of ["House 1", "House 2"].entries()) {
+      await expect(rows.nth(i)).toContainText(name);
+      await expect(rows.nth(i).locator(".tag")).toContainText(["ours"]);
+      await expect(rows.nth(i)).toContainText(HOUSE[i]!.address.slice(0, 6));
+    }
+    await expect(page.getByTestId("house-note")).toHaveText("2 house members (ours) are in this round.");
+    await expect(page.getByTestId("house-truth")).toHaveText("When the round closes, its net becomes public: what went in less what went out, as one figure. We know what our wallets moved, and can subtract it.");
+  });
+
+  test("P0-3, P0-4, P2-5: no 'only you', no 'never decrypted', and the join note goes when the money does", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    await expect(ownRow(page)).toContainText("opened for you; sealed on the explorer");
+    await expect(page.locator(".round").first().getByTestId("one-sided")).toContainText("Nobody is leaving in this round so far, so the net would be the join total");
+    await lookOutside(page, () => expect(page.getByTestId("decrypt-table")).toContainText("A member alone on a side can publish that side's total"));
+    await expect(page.getByTestId("added")).toContainText("so we can work it out");
+    await noFalseClaims(page);
+    await shot(page, "p0-3", page.locator(".round").first());
+    await page.getByTestId("take-back").click();
+    await expect.poll(async () => (await openRound()).members.length).toBe(2);
+    await expect(page.getByTestId("added")).toHaveCount(0);
+
+    await addToPool(page, "70.00");
+    await expect(page.getByTestId("added")).toContainText("Your 70.00 is hidden from outsiders");
+    await finish(page);
+    await expect(page.getByTestId("added")).toHaveCount(0);
+    await noFalseClaims(page);
+  });
+
+  test("P1-2: the caption appears on a round made in the page, from this browser's own wallets", async ({ page, context, browser, baseURL }) => {
+    const [ana, ben] = [generatePrivateKey(), generatePrivateKey()];
+    const who = { ana: privateKeyToAccount(ana).address, ben: privateKeyToAccount(ben).address, cy: dev(6).address };
+    await giveBalance(privateKeyToAccount(ana), 120n);
+    await emptyRound();
+    await joinAs(dev(6), 100n); // Cy is an actor; the stage file discloses his amount
+    const { id } = await openRound();
+    const more = {
+      labels: { [who.ana]: { label: "Ana" }, [who.ben]: { label: "Ben" }, [who.cy]: { label: "Cy" } },
+      disclosed: { [disclosedKey(d.pool, id)]: { joins: { [who.cy]: "100000000" }, exits: {} } },
+    };
+    await visitor(page, useTestKey, ana, more);
+    await tab(page, "pay");
+    await page.getByTestId("pay-to").fill(who.ben);
+    await page.getByTestId("pay-amount").fill("80");
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("sent-amount")).toContainText("Sent 80.00");
+
+    const phone = await context.newPage(); // Ben, in another tab of the same browser
+    await visitor(phone, useTestKey, ben, more);
+    await tab(phone, "leave");
+    await phone.getByTestId("leave-all").click();
+    await expect(ownRow(phone)).toContainText("Your 80.00 out");
+    await page.bringToFront();
+    await addToPool(page, "200.00");
+    await finish(page);
+
+    const caption = panelOf(page, id).getByTestId("moved-vs-seen");
+    await expect(caption).toContainText("300 in, 80 out, both sealed");
+    await expect(caption).toContainText("Only 220 was made public.");
+    await expect(caption.getByTestId("disclosed-label")).toContainText("amounts we chose (not readable on chain); 2 of 3 read by this browser's own wallets");
+    await shot(page, "p1-2", panelOf(page, id));
+    // design-6: large enough for a 1080p recording shown at half size and the largest words of the round.
+    const size = (sel: string) => panelOf(page, id).locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    expect(await size(".moved-line")).toBeGreaterThanOrEqual(48);
+    expect(await size(".moved-line")).toBeGreaterThan(await size(".net strong"));
+    await panelOf(page, id).getByRole("button", { name: /^Sent to Venus/ }).click();
+    const receipt = page.getByTestId("explorer-card");
+    await expect(receipt.getByTestId("explorer-venus-row")).toContainText("Venus: 220.00 U supplied");
+    // The receipt has a page of its own: closing it leads back to the line.
+    await closeCard(page);
+    await expect(caption).toBeVisible();
+
+    // Another browser does not know Ana's and Ben's amounts, and does not guess them.
+    const other = await browser.newContext({ baseURL, serviceWorkers: "block" });
+    const stranger = await other.newPage();
+    await visitor(stranger, useTestKey, generatePrivateKey(), more);
+    await expect(panelOf(stranger, id).getByTestId("round-state")).toHaveText("settled");
+    await stranger.waitForTimeout(3_000);
+    await expect(stranger.getByTestId("moved-vs-seen")).toHaveCount(0);
+    await other.close();
+  });
+
+  test("P1-5: with a slow connection a round that closes is never shown twice", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await joinAs(PAYER, 30n);
+    const { id } = await openRound();
+    await expect(panelOf(page, id).getByTestId("round-members")).toContainText("3 members; it can close");
+    await page.route(isRpc, async (route) => {
+      await new Promise((done) => setTimeout(done, 700));
+      await route.continue().catch(() => {});
+    });
+    await page.evaluate(() => {
+      const seen = ((window as any).headings = new Set<string>());
+      const look = () => seen.add([...document.querySelectorAll('[data-testid="round-id"]')].map((h) => h.textContent).join(", "));
+      look();
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await (await as(PAYER)).finishRound();
+    await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
+    await expect(panelOf(page, id + 1)).toHaveCount(1);
+    const seen = await page.evaluate(() => [...(window as any).headings] as string[]);
+    expect(seen.length).toBeGreaterThan(1);
+    for (const headings of seen) {
+      const list = headings.split(", ");
+      expect(new Set(list).size, headings).toBe(list.length);
+    }
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("QA2 N4: once the round is closed the house statement says so, in words a first visitor can follow", async ({ page }) => {
+    const me = await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    const round = panelOf(page, id);
+    await expect(round.getByTestId("round-state")).toHaveText("closed");
+    await expect(round.getByTestId("house-truth")).toHaveText(
+      "The round is closed and its net is public: what went in less what went out, as one figure. We know what our wallets moved, and can subtract it.",
+    );
+    await expect(round.locator(".house > p").first()).toHaveText("2 house members (ours) are in this round. We can work out your amount. Members not known to be ours: 1 of 3."); // in view, and not said again in the fold
+    await expect(round.getByTestId("outsider-bound")).toHaveText("Anyone else gets a range, not the exact figure: your amount is 80.00 to 240.00 U less than the round's net.");
+    const text = await round.locator(".house").innerText();
+    for (const wrong of ["Once round", "counts as negative", me.address.slice(0, 6)]) expect(text).not.toContain(wrong);
+    await openOutside(page);
+    await expect(page.getByTestId("worked-out")).toContainText(`round ${id}: an amount 80.00 to 240.00 U less than the round's net.`);
+    await expect(page.getByTestId("house-rule")).toHaveText("Such a range holds if each house wallet moved 40.00 to 120.00 U, as our published rule says.");
+    await page.goBack();
+    await shot(page, "qa2-n4", round);
+    await (await as(PAYER)).finishRound(); // it is closed already, so not through finish(), which takes the open one
+    await expect(round.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 0.00 and 120.00.");
+  });
+
+  test("slow state: the message and the rescue time after two minutes, and a refresh resumes", async ({ page }) => {
+    test.setTimeout(420_000);
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "100.00");
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    const closed = await readRound(pc, d, id);
+    // Hold the decryption back: every request the page makes about the two net handles goes unanswered.
+    let hold = true;
+    const nets = [closed.netSupplyHandle!, closed.netRedeemHandle!].map((h) => h.slice(2).toLowerCase());
+    await page.route(isRpc, (route) => {
+      const body = (route.request().postData() ?? "").toLowerCase();
+      return hold && nets.some((h) => body.includes(h)) ? route.abort() : route.continue();
+    });
+    await page.getByTestId("finish-round").first().click();
+    await expect(page.getByTestId("pending-state").filter({ hasText: "Working out the difference" })).toBeVisible();
+    await expect(page.getByTestId("slow-state")).toHaveCount(0);
+    await expect(page.getByTestId("slow-state")).toBeVisible({ timeout: 200_000 });
+    const rescueAt = new Date(closed.deadline! * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    await expect(page.getByTestId("slow-state")).toContainText(`not settled by ${rescueAt}, anyone can press Rescue`);
+    expect(Number((await pc.getBlock()).timestamp) - closed.closedAt!).toBeGreaterThanOrEqual(120);
+    await shot(page, "slow-state", page.locator(".round").first());
+
+    hold = false;
+    await page.reload();
+    await page.getByTestId("finish-round").first().click();
+    await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
+    await page.getByTestId("show-balance").click();
+    await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+  });
+
+  test("moved versus seen: only for amounts we disclosed that match the chain", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const id = (await openRound()).id - 1;
+    const disclose = (first: string) =>
+      page.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), JSON.stringify({
+        labels: {},
+        disclosed: { [`${d.pool}:${id}`]: { joins: { [HOUSE[0].address]: first, [HOUSE[1].address]: "40000000", [PAYER.address]: "100000000" }, exits: {} } },
+      }));
+    await disclose("60000000");
+    await page.goto("/#/app");
+    await expect(page.getByTestId("moved-vs-seen")).toContainText("200 in, 0 out, each person's amount sealed");
+    await expect(page.getByTestId("moved-vs-seen").getByTestId("disclosed-label")).toBeVisible();
+    await disclose("61000000");
+    await page.reload();
+    await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
+    await expect(page.getByTestId("moved-vs-seen")).toHaveCount(0);
+  });
+
+  // Last: it moves the chain's clock an hour ahead.
+  test("P1-1: a rescued round says so and offers no button", async ({ page }) => {
+    await visitor(page);
+    await seatHouse();
+    await addToPool(page, "12.00");
+    const { id } = await openRound();
+    await (await as(PAYER)).close();
+    const round = panelOf(page, id);
+    await expect(round.getByTestId("round-state")).toHaveText("closed");
+    await expect(page.getByTestId("added")).toBeVisible();
+    await advance(3_700);
+    await round.getByTestId("rescue-round").click();
+    await expect(round.getByTestId("round-state")).toHaveText("rescued");
+    await expect(round.getByTestId("round-net")).toContainText("nothing went to Venus, and every member got their exact amount back");
+    await expect(round.getByTestId("rescued-note")).toContainText("choose a different amount");
+    await expect(page.getByTestId("pending-state")).toHaveCount(0);
+    for (const button of ["rescue-round", "finish-round"]) await expect(round.getByTestId(button)).toHaveCount(0);
+    await expect(round).not.toContainText("waiting for Zama's key network");
+    await expect(round).not.toContainText("Your 12.00 in");
+    await expect(page.getByTestId("added")).toHaveCount(0);
+    await lookOutside(page, () => expect(page.getByTestId("outsider-public")).toContainText("rescued, nothing went to Venus"));
+    await show(page);
+    await expect(page.getByTestId("bal-private-dollars")).toHaveText("1000.00");
+    await shot(page, "p1-1", round);
+    await page.reload();
+    await expect(round.getByTestId("round-state")).toHaveText("rescued");
+    await expect(round.getByTestId("rescue-round")).toHaveCount(0);
+  });
+});
