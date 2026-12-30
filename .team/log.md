@@ -2671,3 +2671,7 @@ Claim of two reviewers: in private mode a WebSocket taken from an iframe reaches
 - `pnpm capture` no longer starts a keeper and no longer needs `demo:stage`: Ben's own browser closes, settles and pays out.
 - Checked: `tsc -p tsconfig.json`; `scripts/test/film.test.ts` 6 of 6; the new whole-take test and the 8 safety and staging tests of `stage.test.ts` and `safety.test.ts` named in the report. On the mock chain shots 3 and 9 were recorded once from today's pages (routes patched by hand, not committed). On BSC testnet: `check`, and dry runs of `close-47` and `fund`. No transaction on any public chain.
 - Waits for R10: the routes and the words "Use …" and "Ask again" in `PAGE` of `capture.ts`; shots 1, 2 and 4 to 8 have never run; the rehearsal video. Today's numbers give "Use 40.00", not the 30 of the video plan.
+
+## R9 QA fixes
+
+R9-1, R9-2, R9-3, R9-4 fixed on rd9; R9-5 left for the R10 rehearsal. Mock chain only, nothing sent on 97 or 56.
