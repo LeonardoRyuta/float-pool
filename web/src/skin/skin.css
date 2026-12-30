@@ -93,7 +93,7 @@ button:disabled { opacity: .5; cursor: default; }
   .account { grid-column: 1 / -1; margin: 0; }
   .cover-foot { grid-row: 2; position: static; padding: 0 var(--space-4); }
   .cover-foot .rosette, .network-said { display: none; }
-  .network-line code { display: inline; }
+  .network-line code { display: inline; white-space: nowrap; }
   .menu { grid-row: 3; padding: 0 var(--space-4) var(--space-1); }
   .menu ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
   :is(.frame-outsider, [data-viewer="elsewhere"]) .cover-foot { padding-bottom: var(--space-2); }
