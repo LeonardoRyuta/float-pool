@@ -50,7 +50,7 @@
 }
 
 /* The page of one round (page.tsx). The kit's class names are used as they are: .round-line, .ui-rows, .ui-sum, .beside. */
-.round-page { display: grid; gap: var(--space-5); justify-items: start; padding-bottom: var(--space-5); }
+.round-page { display: grid; gap: var(--space-5); justify-items: start; }
 .round-page > * { width: 100%; max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
 .round-page > .ui-wide { max-width: none; }
 .round-top { display: grid; gap: var(--space-3); align-content: start; }

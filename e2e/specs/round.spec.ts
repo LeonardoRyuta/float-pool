@@ -1,9 +1,10 @@
 // A round on the page: its state, the one thing to do next, whose wallets are in it, and what became of it.
-import { abis, disclosedKey, dollarsToShares, exchangeRate, readRound, type Address } from "@float/core";
+import { abis, disclosedKey, dollarsToShares, exchangeRate, formatDollars, getDeployment, readRound, venusNet, WEB_RPCS_97, type Address } from "@float/core";
 import type { Locator, Page } from "@playwright/test";
-import { toFunctionSelector } from "viem";
+import { createPublicClient, http, toFunctionSelector, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, isRpc, test, useTestKey } from "../fixtures";
+import { bscTestnet } from "viem/chains";
+import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 import { inCorner } from "../pages/frame";
 import { lookOutside, openOutside } from "../pages/outside";
@@ -726,5 +727,80 @@ test.describe("the page of a round", () => {
     for (const press of ["rescue-round", "finish-round", "close-round"]) await expect(main.getByTestId(press)).toHaveCount(0);
     await expect(page.locator(".ui-sum"), "nothing went to Venus").toHaveCount(0);
     await pictures(page, "rescued");
+  });
+});
+
+// Reads only: no wallet is used, and nothing is pressed but links and the look-up.
+test.describe("the page of a round on the testnet", () => {
+  test.skip(LOCAL, "about chain 97");
+  test.use({ viewport: { width: 1920, height: 1080 } });
+  const SLOW = { timeout: 90_000 };
+  const chain = createPublicClient({ chain: bscTestnet, transport: http(WEB_RPCS_97[0]) }) as PublicClient;
+  const d97 = getDeployment("main", 97);
+  /** The open round, and the last one that was settled. */
+  const rounds = async () => {
+    const open = await readRound(chain, d97, Number(await chain.readContract({ address: d97.pool, abi: abis.pool, functionName: "currentRound" })));
+    for (let id = open.id - 1; id > 0; id--) {
+      const round = await readRound(chain, d97, id);
+      if (round.state === "settled") return { open, settled: round };
+    }
+    throw new Error("no settled round");
+  };
+
+  test("the open round with its handles, and a settled one with what Venus saw and its transaction", async ({ page }) => {
+    const { open, settled } = await rounds();
+    await openRoundPage(page, open.id);
+    await expect(roundPage(page).getByTestId("round-state")).toHaveText("open", SLOW);
+    await expect(page.getByTestId("member-row")).toHaveCount(open.members.length, SLOW);
+    await expect(page.getByTestId("close-round"), "not without a wallet").toHaveCount(0);
+    for (const who of open.members) {
+      const pair = (await chain.readContract({ address: d97.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(open.id), who] })) as readonly string[];
+      const there = pair.filter((h) => !/^0x0*$/.test(h));
+      await expect(memberRow(page, who).getByTestId("handle")).toHaveCount(there.length, SLOW);
+      for (const [i, handle] of there.entries()) await expect(memberRow(page, who).getByTestId("handle").nth(i)).toHaveAttribute("title", handle);
+    }
+    await pictures(page, "97-open");
+    await openRoundPage(page, settled.id);
+    await expect(page.getByTestId("round-net")).toContainText(formatDollars(venusNet(settled).dollarUnits), SLOW);
+    const line = page.getByTestId("tx-line");
+    await expect(line).toContainText(`block ${settled.settledBlock!.toLocaleString("en-US")}`, SLOW);
+    const hash = (await line.locator("a").first().getAttribute("title")) as Address;
+    expect(Number((await chain.getTransactionReceipt({ hash })).blockNumber)).toBe(settled.settledBlock);
+    await expect(line.getByRole("link", { name: "View on BscScan" })).toHaveAttribute("href", new RegExp(hash));
+    await pictures(page, "97-result");
+    await openRoundDetails(page, settled.id);
+    await expect(page.getByTestId("seal-proof")).toContainText("Net: publicly decryptable, on purpose.", SLOW);
+    await page.waitForTimeout(3_000);
+    const screens = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+    console.log(`      details of round ${settled.id}: ${screens.toFixed(2)} screens`);
+    expect(screens).toBeLessThanOrEqual(2.2);
+    await pictures(page, "97-details");
+  });
+
+  test("private mode: the block of the settlement is there at once, its transaction only when it is asked for", async ({ page }) => {
+    // The stand-in for the mixnet of private-network.spec.ts: it passes reads on, and notes the ones for a whole block.
+    const { settled } = await rounds();
+    const blocks: string[] = [];
+    await page.exposeFunction("askNode", async (url: string, body: string) => {
+      if (/"eth_getTransactionReceipt"|"eth_getBlockByNumber","params":\["0x[\da-f]+",true\]/.test(body)) blocks.push(body);
+      return (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
+    });
+    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export const setupMixTunnel = async () => {};
+          export const getTunnelState = async () => ({ state: "ready" });
+          export const mixFetch = async (url, init) => new Response(await window.askNode(String(url), String(init?.body ?? "")), { headers: { "content-type": "application/json" } });`,
+      }));
+    await page.goto(`/?route=nym#/round/${settled.id}`);
+    const line = page.getByTestId("settled-block");
+    await expect(line).toContainText(`block ${settled.settledBlock!.toLocaleString("en-US")}`, SLOW);
+    await expect(page.getByTestId("tx-line")).toHaveCount(0);
+    expect(blocks, "nothing was looked up for a receipt").toEqual([]);
+    await line.getByRole("button", { name: "See the receipt" }).click();
+    await expect(page.getByTestId("tx-line")).toContainText(`block ${settled.settledBlock!.toLocaleString("en-US")}`, SLOW);
+    expect(blocks.length).toBeGreaterThan(0);
+    const hash = (await page.getByTestId("tx-line").locator("a").first().getAttribute("title")) as Address;
+    expect(Number((await chain.getTransactionReceipt({ hash })).blockNumber)).toBe(settled.settledBlock);
   });
 });

@@ -160,7 +160,8 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
   const { wanted } = useFigures();
   const [held, setHeld] = useState(false);
   const key = `round-${round.id}`;
-  const { phase, action, can } = status;
+  const { phase, action, waited } = status;
+  const ready = phase === "ready" && !status.busy;
   // The address names the round from the press on, so that it stays this one when the next has opened.
   const stay = () => navigate(roundPath(round.id), { replace: true });
   const finish = () => {
@@ -179,7 +180,7 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
     return (
       <div className={`buttons ${wide ? "ui-wide" : ""}`}>
         {!elsewhere && <Link className="button" data-testid="round-wallet" to={paths.app}>Choose a wallet</Link>}
-        {can && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{can} {PRESS}</p>}
+        {ready && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{waited} {PRESS}</p>}
       </div>
     );
   }
@@ -205,7 +206,7 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
       {finishable && (
         <div className={`buttons ${wide ? "ui-wide" : ""}`}>
           <Button main={!payout} data-testid={id} disabled={!!task} onClick={finish}>{label}</Button>
-          {can && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{THEN} {can}</p>}
+          {ready && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{THEN} {waited}</p>}
         </div>
       )}
       {finishable && !task && <AsksToFinish round={round} unpaid={unpaid} />}
@@ -226,7 +227,7 @@ function Others({ d, shown }: { d: Deployment; shown: number }) {
 }
 
 function Links({ d, shown, children }: { d: Deployment; shown: number; children?: ReactNode }) {
-  return <div className="round-links">{children}<Others d={d} shown={shown} /></div>;
+  return <div className="round-links ui-wide">{children}<Others d={d} shown={shown} /></div>;
 }
 
 function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView; pool: PoolView; status: Status; also?: string }) {
@@ -234,7 +235,8 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
   const pending = usePendingHandles(d, round);
   const own = useOwn(d, round, signer?.address);
   const mine = round.members.find((m) => sits(signer?.address, { members: [m] }));
-  const { phase, can } = status;
+  const { phase } = status;
+  const ready = phase === "ready" && !status.busy;
   const settled = round.state === "settled";
   const over = settled || !!round.rescued;
   // With more rows, or a notice below them, the page scrolls at 1080 px, and they would pass through the corner of the camera.
@@ -248,7 +250,7 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
           </span>
         </Sentence>{" "}
         {/* Of a round that can close it stands beside the button. */}
-        {can ? also && <p data-testid="round-also">{also}</p> : (status.detail || also) && <p data-testid="round-status"><Detail status={status} also={also} /></p>}
+        {ready ? also && <p data-testid="round-also">{also}</p> : (status.detail || also) && <p data-testid="round-status"><Detail status={status} also={also} /></p>}
         {own.why && <p className="warn" role="alert" data-testid="show-mine-failed">{own.why}</p>}
       </div>
       {settled && <Result d={d} round={round} />}
@@ -262,9 +264,8 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
       {mine && !over && !own.amounts && <Asks opens={["pool"]} />}
       <Press d={d} round={round} pool={pool} status={status} mine={!!mine} wide={wide} />
       <Links d={d} shown={round.id}>
-        {can && mine && <TakeBack round={round} quiet />}
-        {round.members.length > 0 && <Link data-testid="round-details" to={roundPath(round.id, true)}>Receipts, sealed totals, and who can work out what</Link>}
-        {status.stuck && <Link data-testid="round-stuck" to={roundPath(round.id, true)}>{STUCK}</Link>}
+        {ready && mine && <TakeBack round={round} quiet />}
+        {round.members.length > 0 && <Link data-testid="round-details" to={roundPath(round.id, true)}>{status.stuck ? `Receipts, and ${STUCK[0]!.toLowerCase()}${STUCK.slice(1)}` : "Receipts and sealed totals"}</Link>}
         {signer && round.state === "open" && <><Link to={paths.add}>Put money in</Link><Link to={paths.takeOut}>Take out</Link></>}
       </Links>
       {phase === "filling" && <NoCompany d={d} />}

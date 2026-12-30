@@ -63,7 +63,7 @@ test.describe("states", () => {
     await advance(200);
     await expect(says(page)).toContainText(/It closed \d+ (s|min) ago and is not settled\. Anyone can try to finish it\. Once it is settled, everyone in it can be paid out\./);
     await expect(says(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue and every member gets their exact amount back.`);
-    await expect(button(page)).toHaveClass("button");
+    await expect(button(page)).toHaveClass(/^button\s*$/); // the main one, not a secondary one
     await expect(button(page)).toBeInViewport();
     await lookAtDetails(page, id, () => expect(panelOf(page, id).locator(".stepper")).toContainText("Next: work out the difference"));
     await lookOutside(page, () => expect(page.getByTestId("outsider-public")).toContainText("closed, not settled yet"));
@@ -145,7 +145,7 @@ test.describe("states", () => {
     await openRoundPage(page);
     await expect(says(page).getByTestId("round-status")).toContainText(new RegExp(`^${FINAL}This page then asks for the settlement and the payouts too\\. It has 3 members, and nobody has closed it for 4\\d min\\. Anyone can\\.$`));
     await expect(says(page)).not.toContainText(/keeper/i);
-    await says(page).getByRole("link", { name: "What if it gets stuck?" }).click();
+    await says(page).getByRole("link", { name: "Receipts, and what if it gets stuck?" }).click();
     await expect(fold.locator("p")).toBeVisible();
     await (await as(PAYER)).finishRound();
   });
@@ -251,7 +251,7 @@ test.describe("states", () => {
     await expect(says(page)).toContainText(`Round ${id} is closed. Next: try to finish it.`);
     await expect(says(page)).toContainText(older);
     await expect(says(page)).toContainText(`If it is not settled by ${await rescueAt(id)}, anyone can press Rescue`);
-    await expect(button(page)).toHaveClass("button");
+    await expect(button(page)).toHaveClass(/^button\s*$/); // the main one, not a secondary one
     await expect(button(page)).toBeInViewport();
     await expect(page.getByTestId("no-company")).toHaveCount(0);
     await namesNoCause(page);

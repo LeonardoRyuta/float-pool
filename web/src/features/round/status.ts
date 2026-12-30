@@ -54,8 +54,8 @@ export type Status = {
   headline: string;
   /** What is in view. */
   detail: string;
-  /** The first part of `detail` of a round that can close. The page of the round has it beside the button, after FINAL. */
-  can?: string;
+  /** The first part of `detail` once a round that can close has waited long. The page of the round has it beside the button, after FINAL. */
+  waited?: string;
   /** Folded away under STUCK. Empty where there is none. */
   stuck: string;
   /** Said besides, once this page has waited long. */
@@ -185,7 +185,7 @@ export function statusOf(f: Facts): Status {
               FINAL, // in view, because a close cannot be undone
               press,
             ),
-        ...(!working && { can }),
+        ...(!working && readyLong && { waited: can }),
         stuck: working
           ? ""
           : join(

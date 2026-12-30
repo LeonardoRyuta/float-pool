@@ -226,11 +226,12 @@ test("the note about a new round never stands above a round that can be finished
   }
 });
 
-test("the page of a round: what stands beside its button is the whole sentence of a round that can close, and nothing else has that part", () => {
+test("the page of a round: what stands beside its button is in the sentence of a round that can close, its waiting time once that is long, and nothing else has one", () => {
   for (const c of CELLS) {
-    const { can, detail, phase, busy } = c.status;
-    assert.equal(!!can, phase === "ready" && !busy, name(c));
-    if (can) assert.equal(detail, [can, FINAL, c.viewer === "visitor" && "Choose a wallet to press the button."].filter(Boolean).join(" "), name(c));
+    const { waited, detail, phase, busy } = c.status;
+    if (phase === "ready" && !busy) assert.ok(detail.includes(FINAL), name(c));
+    assert.equal(!!waited, phase === "ready" && !busy && (c.facts.ready ?? 0) > 1800, name(c));
+    if (waited) assert.equal(detail, [waited, FINAL, c.viewer === "visitor" && "Choose a wallet to press the button."].filter(Boolean).join(" "), name(c));
   }
 });
 
