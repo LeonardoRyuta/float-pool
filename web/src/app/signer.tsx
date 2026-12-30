@@ -28,6 +28,10 @@ type SignerApi = {
   /** This page in another tab, signed in as one of the shared guest wallets. */
   guestTab(address: Address): string | undefined;
   disconnect(): void;
+  /** A browser wallet that is connected, on another network: it is not the signer, and nothing can be sent with it. */
+  elsewhere?: { address: Address; chainId: number };
+  /** Asks that wallet to come to our network. It may refuse, or say yes and stay. */
+  switchNetwork(): void;
   error: string | null;
 };
 
@@ -69,6 +73,10 @@ export function useGuestWallets() {
   }).data;
 }
 
+/** What to do about a wallet on another network. */
+export const onAnotherNetwork = (chainId: number) =>
+  `Your wallet is on another network (chain ${chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press Connect my wallet to be asked again.`;
+
 /** Why connecting did not work, in words a visitor can act on. */
 function sayWhy(e: unknown): string {
   const { name, code, message } = e as { name?: string; code?: number; message?: string };
@@ -90,15 +98,11 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const { switchChainAsync } = useSwitchChain();
 
   const elsewhere = account.isConnected && account.chainId !== CHAIN_ID;
-  // Refused, or accepted without effect: `wrongChain` below stays on screen until the wallet is really here.
+  // Refused, or accepted without effect: the frame goes on saying where the wallet is until it is really here.
   const askToSwitch = useCallback(() => void switchChainAsync({ chainId: CHAIN_ID }).catch(() => {}), [switchChainAsync]);
   useEffect(() => {
     if (elsewhere) askToSwitch();
   }, [elsewhere, account.chainId, askToSwitch]);
-  const wrongChain =
-    elsewhere && !own
-      ? `Your wallet is on another network (chain ${account.chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press Connect my wallet to be asked again.`
-      : null;
 
   // `?guest=0x...` before the hash: the other side of a payment between two guests. Only a published guest key is taken.
   useEffect(() => {
@@ -132,7 +136,9 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     signer,
     guests: guests ?? [],
     fuel,
-    error: wrongChain ?? error,
+    error,
+    elsewhere: elsewhere && !own && account.address && account.chainId !== undefined ? { address: getAddress(account.address), chainId: account.chainId } : undefined,
+    switchNetwork: askToSwitch,
     async connectInjected() {
       clear();
       if (account.isConnected) return elsewhere ? askToSwitch() : undefined;

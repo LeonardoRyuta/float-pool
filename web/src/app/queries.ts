@@ -4,6 +4,7 @@ import {
 } from "@float/core";
 import { notifyManager, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { TransactionReceiptNotFoundError } from "viem";
 import { EVERY, LOCAL, pc, VENUS_VU } from "./env";
 import { PRIVATE, useRouteState } from "./route";
 
@@ -15,6 +16,36 @@ export function useChainDown(d: Deployment | null): boolean {
   const pool = usePool(d);
   return !!d && (pool.isError || pool.failureCount > 1 || pool.fetchStatus === "paused");
 }
+
+const LAST_BLOCK = ["last-block"];
+/**
+ * The number of the last block that the node gave to this page, and a way to ask it again now. Never from viem's memory, and
+ * on the timer of the other reads, so in private mode it rests with them during an action. Undefined before the first answer; while the node
+ * is silent the last one stays.
+ */
+export function useLastBlock(): { block?: number; askAgain(): Promise<number> } {
+  const { data, refetch } = useQuery({ queryKey: LAST_BLOCK, refetchInterval: EVERY, queryFn: async () => Number(await pc.getBlockNumber({ cacheTime: 0 })) });
+  const askAgain = useCallback(async () => (await refetch({ throwOnError: true })).data!, [refetch]);
+  return { block: data, askAgain };
+}
+
+/** The block a transaction is in. Asked until there is a receipt, then kept for good. */
+export const useTxBlock = (hash?: Hash): number | undefined =>
+  useQuery({
+    queryKey: ["tx-block", hash],
+    enabled: !!hash,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchInterval: (q) => (q.state.data ? false : EVERY),
+    queryFn: async () => {
+      try {
+        return Number((await pc.getTransactionReceipt({ hash: hash! })).blockNumber);
+      } catch (error) {
+        if (error instanceof TransactionReceiptNotFoundError) return null; // not in a block that this node knows
+        throw error;
+      }
+    },
+  }).data ?? undefined;
 
 /** What the app page reads to show who joined or left, how long a round has waited and, with a wallet, what it can do. */
 const FIRST_READS = ["pool", "round", "older", "member", "facts", "handles", "ready-since", "chain-time"];
@@ -77,6 +108,25 @@ const paidUp = new Set<string>(); // nobody's money waits there, and nothing can
 /** One question to the node on the testnet; the local chain has no Multicall3 contract to put them together. */
 const readAll = <T,>(contracts: { address: Address; abi: typeof abis.pool; functionName: string; args: readonly unknown[] }[]) =>
   (LOCAL ? Promise.all(contracts.map((c) => pc.readContract(c as never))) : pc.multicall({ contracts: contracts as never, allowFailure: false, batchSize: 16_384 })) as Promise<T[]>;
+
+export type PendingHandles = Record<Address, { join?: Hash; exit?: Hash }>;
+/**
+ * The sealed amounts that wait in a round, for each member: what BscScan shows in their place. One question for the whole
+ * round. A side without an amount is left out, and after the payout everybody is. Undefined until it is read.
+ */
+export const usePendingHandles = (d: Deployment | null, round: RoundView | undefined): PendingHandles | undefined =>
+  useQuery({
+    queryKey: ["pending-handles", d?.pool, round?.id, round?.state, round?.members],
+    enabled: !!d && !!round,
+    // Nothing comes back into a round that has paid out.
+    refetchInterval: (q) => (round?.state !== "open" && q.state.data && !Object.keys(q.state.data).length ? false : EVERY),
+    queryFn: async () => {
+      const pairs = await readAll<readonly [Hash, Hash]>(round!.members.map((who) => ({ address: d!.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(round!.id), who] })));
+      const some = (h: Hash) => (/^0x0*$/.test(h) ? undefined : h);
+      const found = round!.members.map((who, i) => [who, { join: some(pairs[i]![0]), exit: some(pairs[i]![1]) }] as const);
+      return Object.fromEntries(found.filter(([, { join, exit }]) => join || exit)) as PendingHandles;
+    },
+  }).data;
 
 /** `unpaid`: whose money is still in it. `settledAt`: when it was settled, by the chain's clock. */
 export type OlderRound = { round: RoundView; unpaid: Address[]; settledAt?: number };
