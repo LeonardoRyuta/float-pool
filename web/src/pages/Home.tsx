@@ -16,6 +16,8 @@ import { NetLine } from "../components/NetLine";
 import { hasReplay, ReplayButton } from "../components/ReplayLink";
 import { Reading, useWaiting } from "../components/Reading";
 import { SealedAmount } from "../components/SealedAmount";
+import { Page } from "../ui";
+import "./home.css";
 
 /** The recorded public payment, and the recorded sealed payment of the same amount: the two cards are one comparison. */
 function recordedPayments() {
@@ -67,7 +69,8 @@ export function Home() {
     : [["Venus vU market", VENUS_VU], ["Test dollar contract", TEST_U]];
 
   return (
-    <main className="home">
+    <Page>
+    <div className="home">
       <div className="lead">
         <h1 data-testid="headline">{HEADLINE}</h1>
         <p className="subhead" data-testid="subhead">{SUBHEAD}</p>
@@ -131,6 +134,7 @@ export function Home() {
           </span>
         ))}
       </footer>
-    </main>
+    </div>
+    </Page>
   );
 }
