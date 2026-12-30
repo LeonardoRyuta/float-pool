@@ -47,7 +47,8 @@ function Stopped({ listed, trail, error }: { listed: boolean; trail?: Trail; err
   return (
     <div className="progress">
       {steps.length > 0 && (sent || last?.state === "declined") && <Steps reported={steps} now={late ? undefined : waits?.text} />}
-      <p className="warn" role="alert" data-testid="action-error">{late?.failed ? failedInBlock(late.block) : error}</p>
+      {/* Once the receipt is read, "may have gone through" is not the state of things any more: the steps say in which block it is. */}
+      {(!late || late.failed) && <p className="warn" role="alert" data-testid="action-error">{late ? failedInBlock(late.block) : error}</p>}
       {line && <TxLine hash={sent.hash} block={waits && !late ? undefined : block} />}
     </div>
   );
