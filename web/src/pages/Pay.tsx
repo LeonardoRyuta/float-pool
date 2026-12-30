@@ -14,7 +14,7 @@ import { useForms } from "../features/actions/forms";
 import type { Payment } from "../features/actions/member";
 import { Progress, stepsOf } from "../features/actions/parts";
 import { PayForm, useNameOf, usePayment, type Asked } from "../features/actions/pay";
-import { shows, useTask, useTaskError, useTrail } from "../features/actions/session";
+import { failedInBlock, shows, useTask, useTaskError, useTrail } from "../features/actions/session";
 import { MoreBalance, ShowBalance, usePoolBalance, YouHave } from "../features/balance/lead";
 import { Button, Handle, Money, Page, Quiet, Row, Rows, Sealed, Sentence, Steps, TxLine } from "../ui";
 import { WithWallet } from "./WithWallet";
@@ -23,7 +23,7 @@ import "./pay.css";
 const Said = ({ children }: { children: ReactNode }) => <div className="task-said"><Sentence>{children}</Sentence></div>;
 
 /** The receipt, read once and kept: the block, and the payment's sealed amount as the event names it. */
-const useReceipt = (d: Deployment, { hash }: Payment) =>
+const useReceipt = (d: Deployment, { hash }: Pick<Payment, "hash">) =>
   useQuery({
     queryKey: ["payment", d.pool, hash],
     staleTime: Infinity,
@@ -76,7 +76,8 @@ function Paying({ ask }: { ask: Asked }) {
   );
 }
 
-function Paid({ d, me, ask, paid, back }: { d: Deployment; me: Address; ask: Asked; paid: Payment; back(): void }) {
+/** In a block. "You paid" and the way to the person paid only with an amount that was read back: without one it may have moved nothing. */
+function Paid({ d, me, ask, paid, listed, back }: { d: Deployment; me: Address; ask: Asked; paid: Pick<Payment, "hash" | "to" | "moved">; listed: boolean; back(): void }) {
   const { name } = useNameOf(paid.to);
   const { guestTab } = useSigner();
   const openCard = useOpenCard();
@@ -84,13 +85,14 @@ function Paid({ d, me, ask, paid, back }: { d: Deployment; me: Address; ask: Ask
   const { units, opening } = usePoolBalance();
   // The balance from before the payment may still be the newest that was read.
   const left = useHandles(d, me)?.share !== ask.handle ? units : undefined;
-  const asPayee = guestTab(paid.to)?.replace("#/app", `#${paths.received}`);
+  const asPayee = paid.moved && guestTab(paid.to)?.replace("#/app", `#${paths.received}`);
   return (
     <>
       <div className="task-said" data-testid="sent-amount">
-        <Sentence>{paid.moved ? <>You paid <span className="task-who">{name}</span> <Money units={BigInt(paid.moved)} size="figure" mine unit /></> : <>Payment sent to <span className="task-who">{name}</span></>}</Sentence>
+        <Sentence>{paid.moved ? <>You paid <span className="task-who">{name}</span> <Money units={BigInt(paid.moved)} size="figure" mine unit /></> : <>Your transaction to <span className="task-who">{name}</span> is in a block</>}</Sentence>
       </div>
-      {!paid.moved && <p className="ui-warn">Its amount could not be read back yet: check it in <Link to={paths.wallet}>your payments</Link>.</p>}
+      {!paid.moved && !listed && receipt?.block !== undefined && <p className="ui-warn">It is in block {receipt.block.toLocaleString("en-US")}. Its amount was not read.</p>}
+      {!paid.moved && listed && <p className="ui-warn">Its amount could not be read back yet: check it in <Link to={paths.wallet}>your payments</Link>.</p>}
       <div className="ui-wide">
         <Rows>
           <Row label="What BscScan shows" aside={<Handle value={receipt?.payment?.handle} />} value={<Sealed size="row" />} />
@@ -125,12 +127,18 @@ function MovedNothing({ d, paid, back }: { d: Deployment; paid: Payment; back():
 }
 
 /** Sent, but no payment that this page could read: failed in its block, or without a receipt so far. */
-function NotPaid({ failed, ask, back }: { failed: boolean; ask: Asked; back(): void }) {
+function NotPaid({ failed, block, ask, back }: { failed: boolean; block?: number; ask: Asked; back(): void }) {
   const { name } = useNameOf(ask.to);
   return (
     <>
-      <Said>{failed ? "The payment failed." : <>You are paying <span className="task-who">{name}</span> <Money units={ask.units} size="figure" mine unit /></>}</Said>
-      <div className="ui-wide"><Progress of="pay" /></div>
+      <Said>{failed ? "The payment failed." : ask.reloaded ? "A payment is waiting for a block." : <>You are paying <span className="task-who">{name}</span> <Money units={ask.units} size="figure" mine unit /></>}</Said>
+      {/* After a reload the steps are gone, but not the transaction. */}
+      {ask.reloaded ? (
+        <>
+          <p>{failed && block !== undefined ? failedInBlock(block) : <>It was sent to <span className="task-who">{name}</span> before this page was loaded again.</>}</p>
+          <TxLine hash={ask.hash} block={block} />
+        </>
+      ) : <div className="ui-wide"><Progress of="pay" /></div>}
       <p className="buttons"><Button main={failed} data-testid="back-to-form" onClick={back}>Back to the form</Button></p>
     </>
   );
@@ -147,9 +155,9 @@ function Task({ me, to }: { me: Address; to?: Address }) {
     first.current = view.at;
   }, [view.at]);
   if (d && view.at === "paying") return <Paying ask={view.ask} />;
-  if (d && view.at === "paid") return <Paid d={d} me={me} ask={view.ask} paid={view.paid} back={view.back} />;
+  if (d && view.at === "paid") return <Paid d={d} me={me} ask={view.ask} paid={view.paid} listed={view.listed} back={view.back} />;
   if (d && view.at === "nothing") return <MovedNothing d={d} paid={view.paid} back={view.back} />;
-  if (view.at === "failed" || view.at === "unknown") return <NotPaid failed={view.at === "failed"} ask={view.ask} back={view.back} />;
+  if (view.at === "failed" || view.at === "unknown") return <NotPaid failed={view.at === "failed"} block={view.at === "failed" ? view.block : undefined} ask={view.ask} back={view.back} />;
   if (!forms) return <><Said>Pay</Said><p><Reading /></p></>;
   if (!forms.hasPool) return <><Said>Pay</Said><p className="buttons"><Link className="button" to={paths.add}>Add to the pool</Link></p></>;
   return (
