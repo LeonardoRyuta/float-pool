@@ -1,8 +1,12 @@
 // What somebody sees who was paid.
 import { readFileSync } from "node:fs";
+import { abis } from "@float/core";
+import { createLocalZama } from "@float/core/local";
+import { createWalletClient, http, type Abi } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
-import { as, DOLLAR, giveBalance, HOUSE, onLocalChain, PAYER, shot, visitor } from "../local";
+import { hardhat } from "viem/chains";
+import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { as, d, DOLLAR, giveBalance, HOUSE, onLocalChain, PAYER, pc, shot, visitor } from "../local";
 import { inCorner, menu, sidewaysScroll, viewer } from "../pages/frame";
 import { said } from "../pages/pay";
 import { openReceived, received } from "../pages/received";
@@ -15,9 +19,11 @@ test.describe("received", () => {
     const key = generatePrivateKey();
     await (await as(HOUSE[0])).pay(privateKeyToAccount(key).address, 4n * DOLLAR);
     await visitor(page, useTestKey, key);
-    await openReceived(page);
+    // On /app, for as long as that page is there.
     await page.getByTestId("show-balance").click();
-    await expect(received(page)).toHaveText("Received from House 1: 4.00U");
+    await expect(page.locator(".received")).toContainText("Received from House 1. Worth now: 4.00 U: a demo payment from our wallet, so you can see what being paid looks like");
+    await openReceived(page);
+    await expect(received(page)).toHaveText("Received from House 1. Worth now: 4.00U");
     await expect(page.getByTestId("demo-payment")).toHaveText("A demo payment from our wallet, so you can see what being paid looks like.");
   });
 
@@ -33,7 +39,7 @@ test.describe("received", () => {
     await expect(said(page), "before he asks").toHaveText("Received: sealed");
     await expect(page.locator("main")).not.toContainText(/80|in the pool/i);
     await page.getByTestId("show-balance").click();
-    await expect(received(page)).toHaveText("Received from Ana: 80.00U");
+    await expect(received(page)).toHaveText("Received from Ana. Worth now: 80.00U");
     await expect(page.getByTestId("received-earning")).toHaveText("In the pool, on Venus.");
     await expect(page.getByTestId("tx-line")).toContainText(`block ${Number(blockNumber).toLocaleString("en-US")}`);
     await expect(page.getByTestId("tx-line").getByRole("link").first()).toHaveAttribute("href", `#/tx/${hash}`);
@@ -49,11 +55,43 @@ test.describe("received", () => {
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     await shot(page, "received-390");
 
-    // Paid on: he still received it, and it is not in the pool any more.
+    // Most of it paid on: what is left is not what he received, so the page does not say that it is there.
+    await (await as(ben)).pay(PAYER.address, 75n * DOLLAR);
+    await expect(page.getByTestId("received-earning")).toHaveCount(0);
+    await expect(page.getByTestId("paid-can-do")).toHaveCount(0);
+    await expect(received(page)).toHaveText("Received from Ana. Worth now: 80.00U");
+    await expect(page.getByTestId("take-it-out")).toBeVisible();
+    await page.waitForTimeout(6_000); // the new balance has been read by now
+    await expect(page.getByTestId("received-earning")).toHaveCount(0);
+    await shot(page, "received-partly-left");
+    // The rest taken out.
     await (await as(ben)).leave("all");
     await expect(page.getByTestId("received-earning")).toHaveCount(0);
-    await expect(received(page)).toHaveText("Received from Ana: 80.00U");
+    await expect(received(page)).toHaveText("Received from Ana. Worth now: 80.00U");
     await expect(page.getByTestId("take-it-out")).toHaveCount(0);
+  });
+
+  test("a payment that moved nothing: said in the singular and the plural, with a way on", async ({ page }) => {
+    const [payer, key] = [privateKeyToAccount(generatePrivateKey()), generatePrivateKey()];
+    await giveBalance(payer, 50n);
+    const wc = createWalletClient({ account: payer, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
+    const zama = await createLocalZama(wc, { rpcUrl: RPC });
+    // More than the balance, past the check of our own library: the token moves an encrypted zero.
+    const empty = async () => {
+      const { handle, proof } = await zama.encrypt64(10n ** 12n, d.shares, payer.address);
+      const hash = await wc.writeContract({ address: d.shares, abi: abis.wrapper as Abi, functionName: "confidentialTransfer", args: [privateKeyToAccount(key).address, handle, proof] });
+      expect((await pc.waitForTransactionReceipt({ hash })).status).toBe("success");
+    };
+    await empty();
+    await visitor(page, useTestKey, key);
+    await openReceived(page);
+    await page.getByTestId("show-balance").click();
+    await expect(said(page)).toHaveText("The payment to this wallet moved nothing.");
+    await expect(page.locator("main").getByRole("link", { name: "Pay someone" })).toHaveAttribute("href", "#/pay");
+    await empty();
+    await expect(said(page)).toHaveText("The last payments to this wallet moved nothing.");
+    await expect(page.locator("main").getByRole("link", { name: "Pay someone" })).toBeVisible();
+    expect(await page.locator("[data-money]:visible").count()).toBe(0);
   });
 
   test("a wallet that was never paid is told so", async ({ page }) => {
@@ -84,7 +122,7 @@ test.describe("received on the testnet", () => {
       break;
     }
     expect(paid, "one of the guests was paid").toBe(true);
-    await expect(received(page)).toHaveText(/^Received from .+: \d+\.\d\dU$/, { timeout: 200_000 });
+    await expect(received(page)).toHaveText(/^Received from .+\. Worth now: \d+\.\d\dU$/, { timeout: 200_000 });
     const hash = (await page.getByTestId("tx-line").getByRole("link").first().getAttribute("title"))!;
     await expect(page.getByTestId("tx-line").getByRole("link", { name: "View on BscScan" })).toHaveAttribute("href", `https://testnet.bscscan.com/tx/${hash}`);
     await expect(page.getByTestId("tx-line")).toContainText(/block \d/);

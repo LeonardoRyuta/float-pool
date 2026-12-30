@@ -10,6 +10,12 @@ import { openOutside } from "../pages/outside";
 import { fillPay, openOnPay, openPay, said } from "../pages/pay";
 import { closeCard } from "../pages/tx";
 
+/** Both forms, for as long as /app has one. */
+const FORMS = [
+  { on: "/app", form: ".actions", open: async (page: Page) => void (await page.evaluate(() => void (location.hash = "#/app")), await tab(page, "pay")) },
+  { on: "/pay", form: ".pay-form", open: (page: Page) => openPay(page) },
+];
+
 test.describe("pay", () => {
   onLocalChain();
 
@@ -24,14 +30,20 @@ test.describe("pay", () => {
     const sent = () => pc.getTransactionCount({ address: me.address });
     const before = await sent();
     // First without having opened the balance: the check decrypts it.
-    await openPay(page);
-    await fillPay(page, dev(5).address, "150");
-    await page.getByTestId("pay").click();
-    await expect(page.getByTestId("action-error")).toContainText("Cannot pay 150.00: the pool balance is 100.00. Nothing was sent.");
+    for (const { open } of FORMS) {
+      await open(page);
+      await fillPay(page, dev(5).address, "150");
+      await page.getByTestId("pay").click();
+      await expect(page.getByTestId("action-error")).toContainText("Cannot pay 150.00: the pool balance is 100.00. Nothing was sent.");
+    }
     // Then with it open: the form refuses at once.
     await page.getByTestId("show-balance").click();
-    await expect(page.getByTestId("pay-refused")).toContainText("Your pool balance is 100.00");
-    await expect(page.getByTestId("pay")).toBeDisabled();
+    for (const { open } of [...FORMS].reverse()) {
+      await open(page);
+      await fillPay(page, dev(5).address, "150");
+      await expect(page.getByTestId("pay-refused")).toContainText("Your pool balance is 100.00");
+      await expect(page.getByTestId("pay")).toBeDisabled();
+    }
     await page.evaluate(() => void (location.hash = "#/app"));
     await tab(page, "add");
     await page.getByTestId("add-to-pool-amount").fill("900");
@@ -40,41 +52,51 @@ test.describe("pay", () => {
     await expect(page.getByTestId("add-refused")).toContainText("You have 900.00 private dollars");
     expect(await sent()).toBe(before);
 
-    await openPay(page);
-    await page.getByTestId("pay-amount").fill("10");
-    for (const notAWallet of [d.pool, d.dollars, d.shares, d.vToken, d.underlying, zeroAddress]) {
-      await page.getByTestId("pay-to").fill(dev(5).address);
-      await expect(page.getByTestId("pay")).toBeEnabled();
-      await page.getByTestId("pay-to").fill(notAWallet);
-      await expect(page.locator(".pay-form")).toContainText("That is not a person's wallet");
-      await expect(page.getByTestId("pay")).toBeDisabled();
+    for (const { open, form } of FORMS) {
+      await open(page);
+      await page.getByTestId("pay-amount").fill("10");
+      for (const notAWallet of [d.pool, d.dollars, d.shares, d.vToken, d.underlying, zeroAddress]) {
+        await page.getByTestId("pay-to").fill(dev(5).address);
+        await expect(page.getByTestId("pay")).toBeEnabled();
+        await page.getByTestId("pay-to").fill(notAWallet);
+        await expect(page.locator(form)).toContainText("That is not a person's wallet");
+        await expect(page.getByTestId("pay")).toBeDisabled();
+      }
     }
-    await page.getByTestId("pay-to").fill(dev(5).address);
+    await FORMS[0]!.open(page);
+    await fillPay(page, dev(5).address, "10");
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("sent-amount")).toContainText("10.00");
+    await expect(page.getByTestId("sent-amount")).toContainText("Sent 10.00");
   });
 
-  test("P2-4: an amount or address the form refuses is explained", async ({ page }) => {
+  for (const { on, form, open } of FORMS)
+  test(`P2-4, ${on}: an amount or address the form refuses is explained`, async ({ page }) => {
     const key = generatePrivateKey();
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
-    await openPay(page);
+    await open(page);
     for (const wrong of ["0", "-5", "abc", "1e3", "100.001", "1,000", ".5"]) {
       await page.getByTestId("pay-amount").fill(wrong);
       await expect(page.getByTestId("amount-hint"), wrong).toContainText("Type an amount above zero");
+    }
+    for (const long of ["1000000000", "99999999999999999999", "1000000000.50"]) {
+      await page.getByTestId("pay-amount").fill(long);
+      await expect(page.getByTestId("amount-hint"), long).toHaveText("This field takes at most nine digits before the point.");
+      await expect(page.getByTestId("pay")).toBeDisabled();
     }
     await page.getByTestId("pay-amount").fill("5.5");
     await expect(page.getByTestId("amount-hint")).toHaveCount(0);
     const good = HOUSE[0].address;
     await page.getByTestId("pay-to").fill(good.replace(/[a-f]/, (c) => c.toUpperCase()));
-    await expect(page.locator(".pay-form")).toContainText("This address has a typo");
+    await expect(page.locator(form)).toContainText("This address has a typo");
     await page.getByTestId("pay-to").fill(good.slice(0, -1));
-    await expect(page.locator(".pay-form")).toContainText("That is not a complete address");
+    await expect(page.locator(form)).toContainText("That is not a complete address");
     await page.getByTestId("pay-to").fill(good);
     await expect(page.getByTestId("pay")).toBeEnabled();
   });
 
-  test("a guest whose pool balance is empty: the form says why, and nothing is sent", async ({ page }) => {
+  for (const { on, form } of FORMS)
+  test(`${on}: a guest whose pool balance is empty: the form says why, and nothing is sent`, async ({ page }) => {
     const guests = [1, 2].map((n) => {
       const privateKey = generatePrivateKey();
       return { address: privateKeyToAccount(privateKey).address, privateKey, label: `Guest ${n}` };
@@ -85,11 +107,11 @@ test.describe("pay", () => {
     for (const who of HOUSE) await joinAs(who, 40n);
     await (await as(PAYER)).finishRound();
     await page.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
-    await page.goto(`/?guest=${account.address}#/pay`);
+    await page.goto(`/?guest=${account.address}#${on}`);
     await expect(page.getByTestId("pay-first")).toHaveText("Paying needs no round. Your pool balance is opened first; if it holds too little, nothing is sent.");
     const sent = await pc.getTransactionCount({ address: account.address });
     await page.getByTestId("pay").click();
-    await expect(page.locator(".pay-form").getByTestId("action-error")).toHaveText("Cannot pay 10.00: the pool balance is 0.00. Nothing was sent.");
+    await expect(page.locator(form).getByTestId("action-error")).toHaveText("Cannot pay 10.00: the pool balance is 0.00. Nothing was sent.");
     expect(await pc.getTransactionCount({ address: account.address })).toBe(sent);
     await expect(page.getByTestId("paid-who")).toHaveCount(0);
   });
@@ -108,6 +130,8 @@ test.describe("pay", () => {
     await expect(page.getByTestId("viewer-note")).toHaveText("its key is published");
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     await expect(page.getByTestId("pay"), "without scrolling").toBeInViewport({ ratio: 1 });
+    const other = (await viewer(page).innerText()) === "Guest 1" ? guests[1]! : guests[0]!;
+    await expect(page.getByTestId("pay-address"), "the whole address, without a pointer").toHaveText(other.address);
     await shot(page, "pay-guest-390");
     await page.getByTestId("pay").click(); // 3
     await expect(page.getByTestId("sent-amount")).toHaveText(/^You paid Guest [12] 10\.00U$/);
@@ -117,7 +141,7 @@ test.describe("pay", () => {
     await shot(page, "paid-guest-390");
     const [payee] = await Promise.all([context.waitForEvent("page"), page.getByTestId("see-as-payee").click()]);
     await payee.setViewportSize({ width: 390, height: 844 });
-    await expect(payee.getByTestId("received-amount")).toHaveText(/^Received from Guest [12]: 10\.00U$/);
+    await expect(payee.getByTestId("received-amount")).toHaveText(/^Received from Guest [12]\. Worth now: 10\.00U$/);
     expect(await sidewaysScroll(payee)).toBeLessThanOrEqual(0);
     await shot(payee, "received-guest-390");
   });
@@ -163,7 +187,7 @@ test.describe("pay", () => {
     const [payee] = await Promise.all([context.waitForEvent("page"), page.getByTestId("see-as-payee").click()]);
     await expect(viewer(payee)).toHaveText("Guest 2");
     await expect(payee).toHaveURL(/#\/received$/);
-    await expect(payee.getByTestId("received-amount")).toHaveText("Received from Guest 1: 10.00U");
+    await expect(payee.getByTestId("received-amount")).toHaveText("Received from Guest 1. Worth now: 10.00U");
     await expect(payee.getByTestId("show-balance")).toHaveCount(0);
     await payee.getByText("What you can do with it").click();
     await expect(payee.getByTestId("paid-can-do")).toContainText("What you cash out, anyone can read.");
@@ -175,6 +199,63 @@ test.describe("pay", () => {
     await page.getByTestId("pay-another-guest").click();
     await expect(page.getByTestId("pay-to")).toHaveValue("Guest 2");
     await expect(page.getByTestId("pay-another-guest")).toHaveCount(0);
+  });
+
+  test("on /app: a guest pays another guest and sees it as the person paid", async ({ page, context }) => {
+    const guests = [1, 2].map((n) => {
+      const privateKey = generatePrivateKey();
+      return { address: privateKeyToAccount(privateKey).address, privateKey, label: `Guest ${n}` };
+    });
+    await giveBalance(privateKeyToAccount(guests[0]!.privateKey), 50n);
+    await gas(guests[1]!.address);
+    await seatHouse();
+    await context.route("**/guest-wallets.json", (route) => route.fulfill({ json: guests }));
+    await page.goto(`/?guest=${guests[0]!.address}#/app`);
+    await expect(page.getByTestId("signer-address")).toHaveText(guests[0]!.address);
+    // This wallet already holds money, and paying needs no round: the form for it is filled in. Nothing to close in a round it is not in.
+    await expect(page.getByTestId("tab-pay")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pay-first")).toBeVisible();
+    await expect(page.getByTestId("pay-to")).toHaveValue(guests[1]!.address);
+    await expect(page.locator(".field", { has: page.getByTestId("pay-to") })).toContainText("To: Guest 2");
+    await expect(page.getByTestId("pay-amount")).toHaveValue("10");
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("100"); // one tab away
+    await expect(page.locator(".rail")).toHaveCount(0);
+    await expect(page.getByTestId("close-round")).toHaveCount(0);
+    // design-15: at the size of a small laptop the first step is in view, and it is the only main button.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const pay = (await page.getByTestId("pay").boundingBox())!;
+    expect(pay.y + pay.height).toBeLessThanOrEqual(768);
+    const main = page.locator(".you .button:not(.secondary):visible");
+    await expect(main).toHaveText(["Pay"]);
+    await shot(page, "app-guest-first-step");
+    // One press sends it, with no round involved.
+    const { id, members } = await openRound();
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("sent-amount")).toHaveText("Sent 10.00 U to Guest 2");
+    expect(await openRound()).toMatchObject({ id, members });
+    // One more shows who can open it.
+    await expect(main).toHaveText(["Who can open this?"]);
+    await expect(page.getByTestId("paid-who")).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("paid-who").click();
+    for (const g of guests) await expect(page.locator(`[data-testid=who-row][data-address="${g.address}" i]`).getByTestId("who-answer")).toHaveText("yes");
+    await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
+    await closeCard(page);
+    // Another address can be typed, and one press brings the guest wallet back.
+    await page.getByTestId("pay-to").fill("");
+    await page.getByTestId("pay-another-guest").click();
+    await expect(page.getByTestId("pay-to")).toHaveValue(guests[1]!.address);
+    await expect(page.getByTestId("pay-another-guest")).toHaveCount(0);
+    const [payee] = await Promise.all([context.waitForEvent("page"), page.getByTestId("see-as-payee").click()]);
+    await expect(payee.getByTestId("signer-address")).toHaveText(guests[1]!.address);
+    // No button to find, no first steps: what arrived comes first, then what to do with it.
+    await expect(payee.getByTestId("received-reading").or(payee.getByTestId("received-amount")).first()).toBeVisible();
+    await expect(payee.getByTestId("received-amount")).toHaveText("Received from Guest 1. Worth now: 10.00 U");
+    await expect(payee.getByTestId("paid-can-do")).toContainText("What you cash out, anyone can read.");
+    await expect(payee.getByTestId("tab-pay")).toHaveAttribute("aria-selected", "true");
+    for (const id of ["rail-step-1", "first-step", "show-balance"]) await expect(payee.getByTestId(id), id).toHaveCount(0);
+    expect((await payee.getByTestId("received-amount").boundingBox())!.y).toBeLessThan((await payee.getByTestId("bal-lead").boundingBox())!.y);
+    await shot(payee, "app-payee-arrival");
+    await expect(page.getByTestId("signer-address"), "the first tab stays who it was").toHaveText(guests[0]!.address);
   });
 
   for (const [width, height] of [[1366, 768], [390, 844]] as const)
@@ -358,6 +439,22 @@ async function ana(page: Page, own = false) {
   await openPay(page, BEN);
   return { account, wallet: wallet! };
 }
+/** Somebody else uses the same wallet after the page has looked at its balance, so the page's payment moves zero. */
+async function emptied(page: Page, account: ReturnType<typeof privateKeyToAccount>) {
+  let rival: Promise<unknown> | undefined;
+  await page.route(isRpc, async (route) => {
+    if (route.request().postDataJSON()?.method === "eth_getTransactionCount") await (rival ??= as(account).then((a) => a.pay(dev(6).address, 90n * DOLLAR)));
+    await route.continue();
+  });
+}
+/** What was sent once is not one press away from being sent again. */
+async function emptyAmount(page: Page) {
+  await expect(page.getByTestId("pay-amount")).toHaveValue("");
+  await expect(page.getByTestId("pay")).toBeDisabled();
+  await page.getByTestId("pay-amount").fill("1");
+  await expect(page.getByTestId("pay")).toBeEnabled();
+  await page.getByTestId("pay-amount").fill("");
+}
 /** Nothing in the camera's corner, everything on one screen, no more than three amounts, one main button. */
 async function filmed(page: Page, buttons: string[]) {
   for (const size of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
@@ -385,9 +482,15 @@ test.describe("the page that pays", () => {
     await expect(page.locator("main")).toContainText("One transaction. It moves cvU, the pool's sealed share token. The fee is paid in test BNB.");
     await filmed(page, ["Pay"]);
     await shot(page, "pay-1920");
-    // Whoever goes into the field sees where the money goes, whole.
-    await page.getByTestId("pay-to").focus();
+    // Whoever goes into the field sees where the money goes, whole and selected: what is pasted replaces it.
+    await page.getByTestId("pay-amount").focus();
+    await page.keyboard.press("Shift+Tab");
     await expect(page.getByTestId("pay-to")).toHaveValue(BEN);
+    await page.keyboard.insertText(HOUSE[0].address);
+    await expect(page.getByTestId("pay-to")).toHaveValue(HOUSE[0].address);
+    await page.getByTestId("pay-amount").focus();
+    await expect(page.getByTestId("pay-to")).toHaveValue("House 1");
+    await page.getByTestId("pay-to").fill(BEN);
     await page.getByTestId("pay-amount").pressSequentially("80");
     await expect(page.getByTestId("pay-to")).toHaveValue("Ben");
     await page.waitForTimeout(1_000);
@@ -496,7 +599,7 @@ test.describe("the page that pays", () => {
     await shot(page, "pay-declined");
   });
 
-  test("failed on chain: called failed, with hash and block, and the form comes back as it was", async ({ page }) => {
+  test("failed on chain: called failed, with hash and block, and the form comes back without an amount", async ({ page }) => {
     await ana(page);
     // The mock node never hands out the hash of a transaction that fails, so its receipt is changed on the way to the page.
     await receipts(page, (receipt) => receipt && { ...receipt, status: "0x0", logs: [] });
@@ -511,7 +614,7 @@ test.describe("the page that pays", () => {
     await shot(page, "pay-failed");
     await page.getByTestId("back-to-form").click();
     await expect(page.getByTestId("pay-to")).toHaveValue("Ben");
-    await expect(page.getByTestId("pay-amount")).toHaveValue("10");
+    await emptyAmount(page);
     await expect(page.getByTestId("action-error")).toHaveCount(0);
   });
 
@@ -537,15 +640,10 @@ test.describe("the page that pays", () => {
   test("a payment that moved nothing: said so, with its transaction, and never as paid", async ({ page }) => {
     const { account } = await ana(page);
     await page.getByTestId("pay-amount").fill("80");
-    // Somebody else uses the same wallet after the page has looked at its balance.
-    let rival: Promise<unknown> | undefined;
-    await page.route(isRpc, async (route) => {
-      if (route.request().postDataJSON()?.method === "eth_getTransactionCount") await (rival ??= as(account).then((a) => a.pay(dev(6).address, 90n * DOLLAR)));
-      await route.continue();
-    });
+    await emptied(page, account);
     await page.getByTestId("pay").click();
     await expect(said(page)).toHaveText("Nothing moved.");
-    await expect(page.getByTestId("action-error")).toHaveText("The transaction went through, but this wallet no longer held that much by then: it was used somewhere else a moment before.");
+    await expect(page.getByTestId("action-error")).toHaveText("The transaction went through, but it moved zero. This happens when the wallet holds less than the amount.");
     const hash = (await page.getByTestId("tx-line").getByRole("link").first().getAttribute("title")) as Hash;
     await expect(page.getByTestId("tx-line")).toContainText(`block ${(await onChain(hash)).block}`);
     expect(await (await as(account)).transferAmount(hash)).toBe(0n);
@@ -554,6 +652,144 @@ test.describe("the page that pays", () => {
     await shot(page, "pay-moved-nothing");
     await page.unrouteAll({ behavior: "wait" });
     await page.getByTestId("back-to-form").click();
-    await expect(page.getByTestId("pay-amount")).toHaveValue("80");
+    await expect(page.getByTestId("pay-to")).toHaveValue("Ben");
+    await emptyAmount(page);
+  });
+
+  test("a late receipt of a payment that went through: in its block, its amount not read, and not one press from a second one", async ({ page }) => {
+    await page.clock.install();
+    const { account } = await ana(page);
+    const before = await nonce(account.address);
+    let late = false;
+    await receipts(page, (receipt) => (late ? receipt : null));
+    await page.getByTestId("pay-amount").fill("10");
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("pending-state")).toHaveText("Waiting for a block", { timeout: 60_000 });
+    await page.clock.fastForward(181_000);
+    await expect(page.getByTestId("action-error")).toContainText("No confirmation of the last step came from", { timeout: 60_000 });
+    const hash = (await page.getByTestId("tx-line").getByRole("link").first().getAttribute("title")) as Hash;
+    late = true;
+    await expect(said(page)).toHaveText("Your transaction to Ben is in a block", { timeout: 60_000 });
+    const { block, handle } = await onChain(hash);
+    await expect(page.locator("main .ui-warn")).toHaveText(`It is in block ${block}. Its amount was not read.`);
+    await expect(page.getByTestId("tx-line")).toContainText(`block ${block}`);
+    await expect(page.getByTestId("handle")).toHaveAttribute("title", handle);
+    await expect(page.locator("main")).not.toContainText(/You are paying|You paid|10\.00|No confirmation|may have gone through/);
+    await shot(page, "pay-late-success");
+    await page.getByTestId("pay-more").click();
+    await expect(page.getByTestId("pay-to")).toHaveValue("Ben");
+    await emptyAmount(page);
+    expect(await nonce(account.address)).toBe(before + 1);
+    await page.reload();
+    await expect(page.getByTestId("pay"), "its receipt was read, so nothing waits").toBeVisible();
+  });
+
+  test("a transaction whose amount was not read back is not called a payment", async ({ page }) => {
+    await ana(page);
+    await page.getByTestId("pay-amount").fill("10");
+    await page.getByTestId("pay").click();
+    await expect(said(page)).toHaveText("You paid Ben 10.00U", { timeout: 60_000 });
+    // As it is when the keys do not answer: the payment is in the record without what it moved.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith("float.member."))!;
+      const record = JSON.parse(localStorage.getItem(key)!);
+      record.payments = record.payments.map(({ moved: _, ...p }: { moved?: string }) => p);
+      localStorage.setItem(key, JSON.stringify(record));
+    });
+    await page.evaluate(() => void (location.hash = "#/round"));
+    await expect(page.getByTestId("sent-amount")).toHaveCount(0);
+    await page.goBack();
+    await expect(said(page)).toHaveText("Your transaction to Ben is in a block");
+    await expect(page.locator("main .ui-warn")).toHaveText("Its amount could not be read back yet: check it in your payments.");
+    await expect(page.getByTestId("see-as-payee")).toHaveCount(0);
+    await shot(page, "pay-not-read");
+  });
+
+  test("a reload while it waits: the sent payment is still said, without an amount, until its receipt is read", async ({ page }) => {
+    const { account } = await ana(page);
+    const before = await nonce(account.address);
+    for (const failed of [false, true]) {
+      let late = false;
+      await receipts(page, (receipt) => (late ? receipt && (failed ? { ...receipt, status: "0x0", logs: [] } : receipt) : null));
+      await page.getByTestId("pay-amount").fill("10");
+      await page.getByTestId("pay").click();
+      await expect(page.getByTestId("pending-state")).toHaveText("Waiting for a block", { timeout: 60_000 });
+      const hash = (await steps(page).filter({ hasText: "Sent" }).getByRole("link").getAttribute("title")) as Hash;
+      const kept = await page.evaluate(() => Object.entries(sessionStorage).filter(([k]) => k.startsWith("float.paying.")).map(([, v]) => JSON.parse(v as string)));
+      expect(kept, "hash and receiver, and no amount").toEqual([{ hash, to: BEN }]);
+      await page.reload();
+      await expect(said(page)).toHaveText("A payment is waiting for a block.");
+      await expect(page.getByTestId("tx-line").getByRole("link").first()).toHaveAttribute("title", hash);
+      await expect(page.locator("main")).toContainText("It was sent to Ben before this page was loaded again.");
+      await expect(page.locator("main")).not.toContainText(/10\.00|block \d/);
+      await expect(page.getByTestId("pay")).toHaveCount(0);
+      if (!failed) await shot(page, "pay-reloaded");
+      late = true;
+      const { block } = await onChain(hash);
+      if (failed) {
+        await expect(said(page)).toHaveText("The payment failed.", { timeout: 60_000 });
+        await expect(page.locator("main")).toContainText(`This transaction is in block ${block}, marked as failed.`);
+        await page.getByTestId("back-to-form").click();
+      } else {
+        await expect(said(page)).toHaveText("Your transaction to Ben is in a block", { timeout: 60_000 });
+        await expect(page.locator("main .ui-warn")).toHaveText(`It is in block ${block}. Its amount was not read.`);
+        await page.getByTestId("pay-more").click();
+      }
+      await emptyAmount(page);
+      await page.unrouteAll({ behavior: "wait" });
+    }
+    expect(await nonce(account.address)).toBe(before + 2);
+  });
+
+  /** Opened for Ben, and House 1 is paid: what becomes of it is shown all the same. */
+  const toAnother = async (page: Page, amount: string) => {
+    await fillPay(page, HOUSE[0].address, amount);
+    await expect(page.getByTestId("pay-to")).toHaveValue("House 1");
+    await page.getByTestId("pay").click();
+  };
+  test("a link for Ben, and somebody else paid: paid and failed are shown", async ({ page }) => {
+    await ana(page);
+    await toAnother(page, "10");
+    await expect(said(page)).toHaveText("You paid House 1 10.00U");
+    await expect(page.getByTestId("tx-line")).toBeVisible();
+    await page.getByTestId("pay-more").click();
+    await expect(page.getByTestId("pay-to"), "the link again").toHaveValue("Ben");
+    await emptyAmount(page);
+    await receipts(page, (receipt) => receipt && { ...receipt, status: "0x0", logs: [] });
+    await toAnother(page, "10");
+    await expect(said(page)).toHaveText("The payment failed.");
+    await expect(page.getByTestId("tx-line")).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+    await page.getByTestId("back-to-form").click();
+    await expect(page.getByTestId("pay-to")).toHaveValue("House 1");
+  });
+  test("a link for Ben, and somebody else paid: moved nothing is shown", async ({ page }) => {
+    const { account } = await ana(page);
+    await emptied(page, account);
+    await toAnother(page, "80");
+    await expect(said(page)).toHaveText("Nothing moved.");
+    await expect(page.getByTestId("tx-line")).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+  });
+  test("a link for Ben, and somebody else paid: declined is shown, with what was typed", async ({ page }) => {
+    const { wallet } = await ana(page, true);
+    wallet.refuses = true;
+    await toAnother(page, "10");
+    await expect(page.getByTestId("action-error")).toHaveText("You declined it in your wallet. This step was not sent.");
+    await expect(page.getByTestId("pay-to")).toHaveValue("House 1");
+    await expect(page.getByTestId("pay-amount"), "nothing was sent").toHaveValue("10");
+  });
+  test("a link for Ben, and somebody else paid: no confirmation is shown", async ({ page }) => {
+    await page.clock.install();
+    await ana(page);
+    await receipts(page, () => null);
+    await toAnother(page, "10");
+    await expect(page.getByTestId("pending-state")).toHaveText("Waiting for a block", { timeout: 60_000 });
+    await page.clock.fastForward(181_000);
+    await expect(page.getByTestId("action-error")).toContainText("No confirmation of the last step came from", { timeout: 60_000 });
+    await expect(said(page)).toHaveText("You are paying House 1 10.00U");
+    await page.getByTestId("back-to-form").click();
+    await expect(page.getByTestId("pay-to")).toHaveValue("House 1");
+    await emptyAmount(page);
   });
 });
