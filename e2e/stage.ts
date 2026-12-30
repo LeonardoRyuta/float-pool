@@ -97,7 +97,13 @@ export async function withKeeper<T>(options: string[], work: () => Promise<T>, e
     });
   }
   try {
+    const from = Date.now();
     await up;
+    if (child) {
+      const start = Date.now() - from;
+      test.setTimeout(test.info().timeout + start); // the start of a program is not part of what the test measures
+      console.log(`      the keeper of this test was at work after ${(start / 1000).toFixed(1)} s`);
+    }
     return await work();
   } catch (error) {
     if (child) console.log(`      the keeper of this test (${child.exitCode === null ? "still running" : `ended with ${child.exitCode}`}) said last:\n${said.trim() || "nothing"}`);
