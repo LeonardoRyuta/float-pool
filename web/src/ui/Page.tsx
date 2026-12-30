@@ -6,11 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useOursOnScreen, useSeen } from "../app/cast";
-import { chain, CHAIN_ID, LOCAL, onRescueDemo, shownDeployment } from "../app/env";
+import { CHAIN_ID, LOCAL, onRescueDemo, shownDeployment } from "../app/env";
 import { paths } from "../app/paths";
 import { useChainDown, useLastBlock } from "../app/queries";
 import { PRIVATE } from "../app/route";
-import { onAnotherNetwork, useSigner } from "../app/signer";
+import { onAnotherNetwork, SWITCH, useSigner } from "../app/signer";
 import { useViewer, type Viewer } from "../app/viewer";
 import { ChainDown } from "../components/ChainDown";
 import { NetworkStrip } from "../components/PrivateNetwork";
@@ -100,20 +100,22 @@ function CoverFoot({ address }: { address?: Address }) {
       {address && <Rosette address={address} />}
       <p className="network-line" data-testid="network-line">
         <b>{LOCAL ? "Local mock chain" : "BSC testnet"}</b>, chain {CHAIN_ID}{" "}
-        {block !== undefined && <code data-testid="last-block"><span className="network-said">last block read </span>{block.toLocaleString("en-US")}</code>}
+        {block !== undefined && <code data-testid="last-block"><span className="network-said">last </span>block <span className="network-said">read </span>{block.toLocaleString("en-US")}</code>}
       </p>
     </div>
   );
 }
 
 /** Where a wallet is needed and the connected one is on another network. These pages have the button the sentence names. */
-const NEEDS_WALLET: string[] = [paths.app, paths.pay, paths.received, paths.add, paths.takeOut, paths.cashOut, paths.wallet];
+const NEEDS_WALLET: string[] = [paths.app, paths.pay, paths.received, paths.round, paths.add, paths.takeOut, paths.cashOut, paths.wallet, paths.reader];
+const needsWallet = (pathname: string) => NEEDS_WALLET.includes(pathname) || /^\/round\/\d+$/.test(pathname);
 function Elsewhere({ chainId }: { chainId: number }) {
-  const { switchNetwork } = useSigner();
+  const { elsewhere, switchNetwork } = useSigner();
   return (
     <section className="elsewhere" role="alert" data-testid="elsewhere">
       <p>{onAnotherNetwork(chainId)}</p>
-      <p className="buttons"><button type="button" className="button" data-testid="switch-network" onClick={switchNetwork}>Switch to {chain.name}</button></p>
+      <p className="buttons"><button type="button" className="button" data-testid="switch-network" onClick={switchNetwork}>{SWITCH}</button></p>
+      {elsewhere?.refused && <p className="warn" data-testid="switch-refused">{elsewhere.refused}</p>}
     </section>
   );
 }
@@ -147,8 +149,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
           </span>
         )}
         {who.address && <Account address={who.address} />}
-        {/* Somebody who is signed in and looks at an outsider's page has a wallet already. */}
-        {outsider && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">{noWallet ? "Connect wallet" : "Try it"}</Link></p>}
+        {outsider && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">Connect wallet</Link></p>}
       </header>
       {member && <Menu />}
       <CoverFoot address={member ? who.address : undefined} />
@@ -156,7 +157,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
         {onRescueDemo() && <p className="frame-line" data-testid="rescue-demo-badge">Rescue demo pool, not the main pool</p>}
         <NetworkStrip />
         {down && <ChainDown retry={() => void queries.refetchQueries({ type: "active", predicate: (q) => !["figures", "received"].includes(q.queryKey[0] as string) })} />}
-        {elsewhere && NEEDS_WALLET.includes(pathname) && <Elsewhere chainId={who.chainId!} />}
+        {elsewhere && needsWallet(pathname) && <Elsewhere chainId={who.chainId!} />}
         <TaskLine />
         {member && !hasRound && <RoundReminder />}
         {member && !hasCashOut && <UnfinishedReminder />}

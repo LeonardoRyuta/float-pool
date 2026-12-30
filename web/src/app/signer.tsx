@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { createWalletClient, getAddress, type Address, type Hex, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWalletClient } from "wagmi";
-import { CHAIN_ID, chain, transport } from "./env";
+import { CHAIN_ID, CHAIN_NAME, chain, transport } from "./env";
 import { useFuel, type Fuel } from "./fuel";
 import { PRIVATE } from "./route";
 
@@ -28,8 +28,8 @@ type SignerApi = {
   /** This page in another tab, signed in as one of the shared guest wallets. */
   guestTab(address: Address): string | undefined;
   disconnect(): void;
-  /** A browser wallet that is connected, on another network: it is not the signer, and nothing can be sent with it. */
-  elsewhere?: { address: Address; chainId: number };
+  /** A browser wallet that is connected, on another network: it is not the signer, and nothing can be sent with it. `refused`: why the last press on the button to switch did not help. */
+  elsewhere?: { address: Address; chainId: number; refused?: string };
   /** Asks that wallet to come to our network. It may refuse, or say yes and stay. */
   switchNetwork(): void;
   error: string | null;
@@ -73,15 +73,17 @@ export function useGuestWallets() {
   }).data;
 }
 
+/** The button that asks for our network. */
+export const SWITCH = `Switch to ${CHAIN_NAME}`;
 /** What to do about a wallet on another network. */
 export const onAnotherNetwork = (chainId: number) =>
-  `Your wallet is on another network (chain ${chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press Connect my wallet to be asked again.`;
+  `Your wallet is on another network (chain ${chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press ${SWITCH} to be asked again.`;
 
 /** Why connecting did not work, in words a visitor can act on. */
-function sayWhy(e: unknown): string {
+function sayWhy(e: unknown, button = "Connect my wallet"): string {
   const { name, code, message } = e as { name?: string; code?: number; message?: string };
   if (name === "ProviderNotFoundError") return "No wallet found in this browser. Install one, such as MetaMask, or choose one of the other two ways in.";
-  if (name === "UserRejectedRequestError" || code === 4001) return "You declined in your wallet. Press Connect my wallet to be asked again.";
+  if (name === "UserRejectedRequestError" || code === 4001) return `You declined in your wallet. Press ${button} to be asked again.`;
   if (code === -32002) return "Your wallet already has a request open. Answer it there.";
   return (message ?? String(e)).split("\n")[0]!;
 }
@@ -98,11 +100,16 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   const { switchChainAsync } = useSwitchChain();
 
   const elsewhere = account.isConnected && account.chainId !== CHAIN_ID;
+  const [refused, setRefused] = useState<string>();
   // Refused, or accepted without effect: the frame goes on saying where the wallet is until it is really here.
-  const askToSwitch = useCallback(() => void switchChainAsync({ chainId: CHAIN_ID }).catch(() => {}), [switchChainAsync]);
+  const askToSwitch = useCallback(async () => {
+    setRefused(undefined);
+    await switchChainAsync({ chainId: CHAIN_ID }).catch((e) => setRefused(sayWhy(e, SWITCH)));
+  }, [switchChainAsync]);
   useEffect(() => {
-    if (elsewhere) askToSwitch();
-  }, [elsewhere, account.chainId, askToSwitch]);
+    // Asked without a press: the sentence says what to do, and a refusal is no news.
+    if (elsewhere) void switchChainAsync({ chainId: CHAIN_ID }).catch(() => {});
+  }, [elsewhere, account.chainId, switchChainAsync]);
 
   // `?guest=0x...` before the hash: the other side of a payment between two guests. Only a published guest key is taken.
   useEffect(() => {
@@ -137,8 +144,8 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     guests: guests ?? [],
     fuel,
     error,
-    elsewhere: elsewhere && !own && account.address && account.chainId !== undefined ? { address: getAddress(account.address), chainId: account.chainId } : undefined,
-    switchNetwork: askToSwitch,
+    elsewhere: elsewhere && !own && account.address && account.chainId !== undefined ? { address: getAddress(account.address), chainId: account.chainId, refused } : undefined,
+    switchNetwork: () => void askToSwitch(),
     async connectInjected() {
       clear();
       if (account.isConnected) return elsewhere ? askToSwitch() : undefined;

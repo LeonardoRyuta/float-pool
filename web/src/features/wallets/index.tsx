@@ -8,10 +8,12 @@ import { useReplayFirst } from "../round/company";
 import "./wallets.css";
 
 export function WalletChooser() {
-  const { guests, fuel, useGuest: pickGuest, connectInjected, createThrowaway, hasThrowaway } = useSigner();
+  const { guests, fuel, useGuest: pickGuest, connectInjected, createThrowaway, hasThrowaway, elsewhere } = useSigner();
   const used = !!fuel && guests.length > 0 && guests.every((g) => fuel.guests[g.address] === false);
   // With nobody to finish a round with, the replay above is the thing to do first.
   const lonely = useReplayFirst(shownDeployment());
+  // A wallet is connected already, on another network: the frame says so and has the one button. "Disconnect" leads back here.
+  if (elsewhere) return null;
   return (
     <section className="panel" aria-labelledby="choose-wallet">
       <h2 id="choose-wallet">Choose a wallet</h2>

@@ -12,7 +12,7 @@ const plain = (label: string) => label.replace(/ \(test cast \d+\)$/, "");
 export function useViewer(): Viewer {
   const { signer, elsewhere } = useSigner();
   const { labels } = useCast();
-  if (!signer && elsewhere) return { kind: "elsewhere", name: "Your wallet", note: `on another network (chain ${elsewhere.chainId})`, ...elsewhere };
+  if (!signer && elsewhere) return { kind: "elsewhere", name: "Your wallet", note: `on another network (chain ${elsewhere.chainId})`, address: elsewhere.address, chainId: elsewhere.chainId };
   if (!signer) return { kind: "outsider", name: "Outsider", note: "no wallet" };
   const { address } = signer;
   const info = labels[address];
