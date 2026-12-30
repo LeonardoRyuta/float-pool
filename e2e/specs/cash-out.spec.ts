@@ -33,7 +33,7 @@ test.describe("cash out", () => {
     await (await as(PAYER)).pay(privateKeyToAccount(key).address, 80n * DOLLAR);
     const ben = await visitor(page, useTestKey, key);
     await page.getByTestId("show-balance").click();
-    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer: 80.00 U");
+    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer. Worth now: 80.00 U");
     await lookOutside(page, () => expect(page.locator(".worked-out .about li").first()).toContainText("nothing yet"));
     await seatHouse();
     await tab(page, "leave");

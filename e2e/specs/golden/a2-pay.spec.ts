@@ -37,7 +37,7 @@ test.describe("golden path", () => {
     const phone = await g.open("ben", true);
     await openReceived(phone);
     await phone.getByTestId("show-balance").click();
-    await expect(received(phone)).toHaveText("Received from Ana: 80.00U", SLOW);
+    await expect(received(phone)).toHaveText("Received from Ana. Worth now: 80.00U", SLOW);
     const readable = Date.now();
     await expect(phone.getByTestId("received-earning")).toHaveText(LOCAL ? "In the pool, on Venus." : "In the pool, earning on Venus.", SLOW);
     await noSidewaysScroll(phone);

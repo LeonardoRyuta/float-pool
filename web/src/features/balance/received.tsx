@@ -1,5 +1,5 @@
 // The last payment that arrived, once it is opened, and what its owner can do with it.
-import { formatDollars } from "@float/core";
+import { formatDollars, sharesToDollars } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -7,7 +7,7 @@ import { useOpenCard } from "../../app/card";
 import { useCast, useSeen } from "../../app/cast";
 import { LOCAL, shownDeployment } from "../../app/env";
 import { paths, txPath } from "../../app/paths";
-import { usePublicFacts, useTxBlock } from "../../app/queries";
+import { usePool, usePublicFacts, useTxBlock } from "../../app/queries";
 import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
 import { Pending } from "../../components/Pending";
@@ -47,7 +47,7 @@ export function ReceivedLine({ figures: { received, readingReceived } }: { figur
     <>
       {received && (
         <p className="received">
-          <span data-testid="received-amount">Received from {from}: <b>{formatDollars(received.dollarValueUnits)} U</b></span>
+          <span data-testid="received-amount">Received from {from}. Worth now: <b>{formatDollars(received.dollarValueUnits)} U</b></span>
           {houseOf(cast).some((h) => h.toLowerCase() === received.from.toLowerCase()) && <span data-testid="demo-payment">: a demo payment from our wallet, so you can see what being paid looks like</span>}{" "}
           {received.hash && <button className="quiet" onClick={() => openCard(received.hash!)}>What the explorer shows</button>}
         </p>
@@ -63,7 +63,8 @@ export function Received({ inPool, children }: { inPool?: bigint; children: Reac
   const { signer } = useSigner();
   const cast = useCast();
   const queries = useQueryClient();
-  const { received, readingReceived, handles, wanted, failed } = useFigures();
+  const { received, readingReceived, handles, wanted, failed, figures } = useFigures();
+  const rate = usePool(shownDeployment()).data?.exchangeRate;
   const facts = usePublicFacts(shownDeployment(), signer?.address).data;
   const { name } = useNameOf(received?.from);
   const block = useTxBlock(received?.hash ?? undefined)?.block;
@@ -75,7 +76,13 @@ export function Received({ inPool, children }: { inPool?: bigint; children: Reac
         <p className="buttons"><Link to={paths.pay}>Pay someone</Link></p>
       </>
     );
-  if (received === null) return <div className="task-said"><Sentence>The last payments to this wallet moved nothing.</Sentence></div>;
+  if (received === null)
+    return (
+      <>
+        <div className="task-said"><Sentence>{handles.received === 1 ? "The payment to this wallet moved nothing." : "The last payments to this wallet moved nothing."}</Sentence></div>
+        <p className="buttons"><Link to={paths.pay}>Pay someone</Link></p>
+      </>
+    );
   if (!received) {
     // Neither opened nor being opened, although it was asked for.
     const unread = wanted && !failed && !readingReceived;
@@ -89,10 +96,15 @@ export function Received({ inPool, children }: { inPool?: bigint; children: Reac
     );
   }
   const nothingLeft = inPool === 0n;
+  // Compared in shares, which do not move with Venus's rate. Undefined while the balance is sealed or a newer one is being opened.
+  const allThere = inPool === undefined || !figures ? undefined : figures.shareUnits >= received.shareUnits;
   return (
     <>
-      <div className="task-said" data-testid="received-amount"><Sentence>Received from <span className="task-who">{name}:</span> <Money units={received.dollarValueUnits} size="figure" mine unit /></Sentence></div>
-      {!!inPool && <p className="task-lead" data-testid="received-earning">{LOCAL ? "In the pool, on Venus." : "In the pool, earning on Venus."}</p>}
+      <div className="task-said" data-testid="received-amount">
+        {/* The chain holds shares. What they were worth when they were sent, a node that keeps no old states cannot say. */}
+        <Sentence>Received from <span className="task-who">{name}.</span> <span className="task-worth">Worth now: <Money units={rate ? sharesToDollars(received.shareUnits, rate) : received.dollarValueUnits} size="figure" mine unit /></span></Sentence>
+      </div>
+      {allThere && <p className="task-lead" data-testid="received-earning">{LOCAL ? "In the pool, on Venus." : "In the pool, earning on Venus."}</p>}
       {houseOf(cast).some((h) => h.toLowerCase() === received.from.toLowerCase()) && <p data-testid="demo-payment">A demo payment from our wallet, so you can see what being paid looks like.</p>}
       <TxLine hash={received.hash ?? undefined} block={block} />
       <p className="buttons">
@@ -101,7 +113,7 @@ export function Received({ inPool, children }: { inPool?: bigint; children: Reac
         {received.hash && <Link to={txPath(received.hash)}>What the explorer shows</Link>}
       </p>
       {children}
-      {!nothingLeft && (
+      {allThere !== false && (
         <More title="What you can do with it">
           <ul className="task-list" data-testid="paid-can-do">
             <li><b>Leave it:</b> it stays in the pool{LOCAL ? "" : ", on Venus, and earns"}.</li>

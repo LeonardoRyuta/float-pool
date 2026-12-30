@@ -53,7 +53,7 @@ test.describe("tx of a payment", () => {
     await (await as(PAYER)).pay(privateKeyToAccount(key).address, 25n * DOLLAR);
     await visitor(page, useTestKey, key);
     await page.getByTestId("show-balance").click();
-    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer: 25.00 U");
+    await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer. Worth now: 25.00 U");
     await page.locator(".received").getByRole("button").click();
     await expect(card(page)).toContainText("Payment");
     await expect(card(page)).toContainText("Payer");
