@@ -61,7 +61,7 @@ async function lastTxOf(address: Address): Promise<Hash> {
 /** Polls for the receipt that get no answer. */
 const HELD = 12;
 /** What a payment asked the node before it had a list of steps (ecf33c7), counted in the way of the test below. */
-const BEFORE = { receipts: 2, transactions: 1, estimates: 1, sent: 1 };
+const BEFORE = { receipts: HELD + 2, transactions: 1, estimates: 1, sent: 1 };
 const nonce = (address: Address) => pc.getTransactionCount({ address });
 
 test.describe("on-chain parts", () => {
