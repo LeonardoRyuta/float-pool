@@ -33,6 +33,23 @@ async function askDirectly(data: Hash) {
   return BigInt(((await answer.json()) as { result: Hash }).result) === 1n ? "yes" : "no";
 }
 
+/** A stand-in for Nym's client that hands the page's reads to the node by way of this test, as in private-network.spec. */
+async function standInMixnet(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await page.exposeFunction("askNode", async (url: string, body: string) => {
+    asked.push(body.toLowerCase());
+    return (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
+  });
+  await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `export const setupMixTunnel = async () => {};
+        export const getTunnelState = async () => ({ state: "ready" });
+        export const mixFetch = async (url, init) => new Response(await window.askNode(String(url), String(init?.body ?? "")), { headers: { "content-type": "application/json" } });`,
+    }));
+  return asked;
+}
+
 test.describe("who can open this, on BSC testnet", () => {
   test.skip(LOCAL, "about the recorded payment");
 
@@ -155,19 +172,7 @@ test.describe("who can open this, on BSC testnet", () => {
   });
 
   test("private mode: this read goes through the mixnet client as well, and none goes to a node directly", async ({ page }) => {
-    // A stand-in for Nym's client that hands the page's reads to the node by way of this test, as in private-network.spec.
-    const asked: string[] = [];
-    await page.exposeFunction("askNode", async (url: string, body: string) => {
-      asked.push(body.toLowerCase());
-      return (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
-    });
-    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
-      route.fulfill({
-        contentType: "text/javascript",
-        body: `export const setupMixTunnel = async () => {};
-          export const getTunnelState = async () => ({ state: "ready" });
-          export const mixFetch = async (url, init) => new Response(await window.askNode(String(url), String(init?.body ?? "")), { headers: { "content-type": "application/json" } });`,
-      }));
+    const asked = await standInMixnet(page);
     const direct: string[] = [];
     page.context().on("request", (r) => {
       const url = new URL(r.url());
@@ -189,13 +194,7 @@ test.describe("who can open this, on BSC testnet", () => {
   });
 
   test("private mode: the visitor's own line on the outsider's page does not lead to BscScan", async ({ page }) => {
-    await page.route(/\/assets\/dist-[^/]+\.js$/, (route) =>
-      route.fulfill({
-        contentType: "text/javascript",
-        body: `export const setupMixTunnel = async () => {};
-          export const getTunnelState = async () => ({ state: "ready" });
-          export const mixFetch = async (url, init) => fetch(url, init);`,
-      }));
+    await standInMixnet(page);
     const key = generatePrivateKey();
     const own = privateKeyToAccount(key).address;
     await useTestKey(page, key);

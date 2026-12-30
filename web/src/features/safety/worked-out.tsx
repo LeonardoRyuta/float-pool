@@ -4,7 +4,7 @@ import {
 } from "@float/core";
 import { useQueries } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { castOnCamera, useCast, useLabel } from "../../app/cast";
+import { castOnCamera, GUEST_ROLE, useCast, useLabel } from "../../app/cast";
 import { LOCAL, pc, shownDeployment } from "../../app/env";
 import { usePool, useRecentRounds } from "../../app/queries";
 import { PRIVATE } from "../../app/route";
@@ -22,13 +22,19 @@ import "./safety.css";
  */
 export function OutsideWho({ address, you, member = true }: { address: Address; you?: boolean; member?: boolean }) {
   const info = useLabel(address);
-  if (!PRIVATE || !you) return <Who address={address} you={you} member={member} />;
   return (
     <span className="who">
-      {info && <strong>{info.label}</strong>}
-      <code>{short(address)}</code>
-      <span className="tag tag-you">you</span>
-      {(info || member) && <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>}
+      {PRIVATE && you ? (
+        <>
+          {info && <strong>{info.label}</strong>}
+          <code>{short(address)}</code>
+          <span className="tag tag-you">you</span>
+          {(info || member) && <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>}
+        </>
+      ) : (
+        <Who address={address} you={you} member={member} />
+      )}
+      {info?.role === GUEST_ROLE && <span className="tag">its key is published</span>}
     </span>
   );
 }
