@@ -78,12 +78,6 @@ test.describe("visitor", () => {
   onEitherChain();
   // A button that stays disabled fails within a minute instead of using up the whole test.
   test.use({ actionTimeout: 60_000 });
-  test.beforeAll(async () => {
-    if (!LOCAL) return;
-    // The file the site would publish and the keeper tops up: made by the same script, not published here.
-    await script(["tools/local-keys.mjs"]);
-    await script(["scripts/guests.ts"]);
-  });
 
   test("judge path: a new wallet gets dollars, joins, reads its balance, pays and leaves", async ({ page }) => {
     const deployer = LOCAL ? null : keyOf("deployer");
@@ -131,6 +125,11 @@ test.describe("visitor", () => {
   test("lone visitor: a guest wallet, nobody else acting, from the home page to money out", async ({ page }) => {
     let toBalance: number | null = null;
     try {
+      if (LOCAL) {
+        // The file the site would publish and the keeper tops up: made by the same script, not published here.
+        await script(["tools/local-keys.mjs"]);
+        await script(["scripts/guests.ts"]);
+      }
       await withKeeper(["--house", "--guests"], async () => {
         toBalance = await loneVisitor(page);
       });

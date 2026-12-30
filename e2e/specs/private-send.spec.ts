@@ -18,6 +18,7 @@ import { createPublicClient, custom, formatEther, formatGwei, type Hex, type Pub
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { GAS } from "../../scripts/lib/gas";
+import { offTheClock } from "../clock";
 import { expect, LOCAL, RPC, test } from "../fixtures";
 import * as mock from "../local";
 import { directRow, maskAddress } from "../mask";
@@ -118,11 +119,10 @@ test.describe("private send", () => {
           { cwd: join(ROOT, "e2e"), env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
           (_error, stdout, stderr) => done(stdout + stderr),
         ));
-    // Side by side, since most of the time goes into starting them, and with no clock of their own: this test has one.
-    const [both, unconfirmed] = await Promise.all([
+    const [both, unconfirmed] = await offTheClock(() => Promise.all([
       again("with an empty wallet", { FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "1" }),
       again("pay, join", { VITE_FLOAT_CHAIN: "", FLOAT_NYM_DRY: "1", FLOAT_SITE_COMMIT: "abcdef0" }),
-    ]);
+    ]));
     // Only a real run has this test: with both flags set it has to be skipped, not run.
     expect(both).toMatch(/1 skipped/);
     // As a chain-97 run against a page that is not the public site: it must end at the commit check, before any browser.

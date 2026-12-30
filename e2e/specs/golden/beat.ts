@@ -6,8 +6,7 @@
 import type { Locator, Page } from "@playwright/test";
 import * as tx from "../../pages/tx";
 import { sidewaysScroll } from "../../pages/frame";
-import { LOCAL } from "../../fixtures";
-import { expect, onEitherChain, prepareStage, SLOW, test } from "../../stage";
+import { expect, onEitherChain, SLOW, test } from "../../stage";
 import { record } from "../../timings";
 
 /** As the page shortens an address. */
@@ -28,8 +27,6 @@ export const readCard = (page: Page, open: Locator) => tx.readCard(page, open, S
 export function goldenBeat() {
   onEitherChain();
   test.use({ actionTimeout: 60_000 });
-  // The first beat that runs finds no cast. Staging it is a dozen transactions and three scripts, and not part of any beat.
-  if (LOCAL) test.beforeAll(prepareStage);
   test.afterEach(({}, info) => {
     const beat = /^A\d/.exec(info.title)?.[0];
     if (beat && info.status !== "skipped" && info.expectedStatus !== "failed") record(`beat ${beat}, whole test`, info.duration / 1000, info.status === "passed");
