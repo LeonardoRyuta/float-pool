@@ -2827,3 +2827,11 @@ Built: the cover on the left of every page (name, address, Disconnect, menu, ros
 - The hash of a failed transaction stands once in the steps and once in the line below. On a phone the cover says "block N". Every outsider's page says "Connect wallet". The self-test of a round says "none", and "does not exist".
 - The count of requests about a payment includes the polls for the receipt without an answer: 14 receipts (12 held back by the test), 1 transaction, 1 estimate, 1 sent, on ecf33c7 and here. The page's own regular reads are not counted.
 - Run: `pnpm walkthrough` on a fresh mock chain, 8 passed; `chain-parts`, `shell`, `entry`, `hardening`, `reader`, `confirmed` and `outside` on the mock chain, 65 passed; `chain-parts`, `shell`, `who-can-open`, `private-network` and `home` on BSC testnet, read only, 49 passed.
+
+## R4: seen from outside
+
+Built: the page of a payment says "Ana paid Ben", sealed, with the ciphertext handle and the transaction line; "Who can open this?" is its main button and opens on the same page three rows (payer, payee, anyone) and a field for any other address, in one screen at 1920x1080 and 1440x900. The contract, keeper, deployer and the other member are behind "The contract that holds it, and the others we asked about". `/outside` shows the pool total, the last rounds and what is hidden; what can be worked out is a click away. In private mode no address in these places leads to BscScan (the visitor's own could be among them).
+
+- Outside the owned files: `ui/parts.tsx`, one optional prop `linkTestId` on `TxLine`, so that the specs of other packages still find the BscScan link of a receipt.
+- Renamed or removed: the button "Open on BscScan" on the card is the "View on BscScan" of the transaction line now (same test id `explorer-open-bscscan`). "Block N." left the card's last sentence; the block stands in the transaction line. The who-can-open table is a list (`who-list-name` is its caption).
+- `node_modules` of this worktree are junctions into `wt-rd1b` (same commit and lockfile): four installs at once did not finish.
