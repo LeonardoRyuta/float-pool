@@ -1,6 +1,10 @@
 .network { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--size-foot); }
 .network-stopped { padding-inline: 14px; background: var(--badge); color: var(--badge-ink); }
 .network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
+.network-now { display: grid; gap: var(--space-6); padding: var(--space-5) 0; }
+.network-now .ui-note { font-size: var(--size-body); }
+.network-count { display: flex; align-items: center; gap: var(--space-7); font-size: var(--size-lead); font-weight: 600; }
+.network-count > span { max-width: 17em; }
 .network .fold { border: 0; padding: 0; }
 .network-page { display: grid; gap: 14px; padding-bottom: 28px; }
 .network-ask { display: grid; gap: 8px; padding: 12px 16px; border: 2px solid var(--line); background: var(--badge); color: var(--badge-ink); }

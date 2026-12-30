@@ -10,13 +10,16 @@ import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { directRow } from "../mask";
 import { deployedCommit } from "../send-checks";
+import { cornerAfterScrolling, lastBlock, ROUTES, sidewaysScroll } from "../pages/frame";
+import { counts, openNetwork, standInForNym, strip, turnOff } from "../pages/network";
 import { lookOutside } from "../pages/outside";
 
 const RELAYER = "https://relayer.testnet.zama.org/v2/keyurl";
 const DIRECTORY = "validator.nymtech.net";
 const SLOW = { timeout: 180_000 };
 const PENDING_OF = toFunctionSelector("function pendingOf(uint256,address)").slice(2);
-const strip = (page: Page) => page.getByTestId("network-strip");
+const SHOTS = process.env.FLOAT_SHOTS_DIR;
+const shot = async (page: Page, name: string) => void (SHOTS && (await page.screenshot({ path: `${SHOTS}/${name}.png` })));
 
 /** Every host the browser asks from now on, workers included, and every WebSocket. `only`: this tab, not the whole browser. */
 function contacts(page: Page, only = false) {
@@ -104,6 +107,18 @@ async function zamaWorkerFile(page: Page) {
   throw new Error("Zama's worker is not among the site's files");
 }
 
+type Seen = { host: string; what: string; done: boolean };
+/** The page's own list of what went through the mixnet. `done`: an answer came. */
+const flowsOf = (page: Page): Promise<Seen[]> =>
+  page.evaluate(() => (window as any).floatRouteState().flows.filter((f: any) => f.via === "mixnet").map((f: any) => ({ host: f.host, what: f.what, done: f.ms !== undefined && !f.error })));
+/** The figures on the page are the answers in that list, for each server and in all. */
+const sameAsFlows = (page: Page) =>
+  expect.poll(async () => {
+    const [done, shown] = [(await flowsOf(page)).filter((f) => f.done), await counts(page)];
+    const real = { total: done.length, node: done.filter((f) => /bnbchain\.org(:|$)/.test(f.host)).length, zama: done.filter((f) => f.host.endsWith(".zama.org")).length };
+    return JSON.stringify(real) === JSON.stringify(shown) || { real, shown };
+  }).toBe(true);
+
 test.describe("private network", () => {
   test.afterEach(async ({ page }, info) => {
     if (info.status === info.expectedStatus) return;
@@ -117,6 +132,9 @@ test.describe("private network", () => {
     await expect(page.getByTestId("wallet-guest")).toBeVisible();
     await expect(strip(page)).toHaveCount(0);
     await expect(page.getByTestId("network-choice")).toHaveCount(0);
+    await openNetwork(page);
+    await expect(page.getByTestId("network-not-offered")).toHaveText("It is not offered here: the mock chain runs on this computer, where the mixnet cannot reach it.");
+    for (const id of ["network-on", "network-off", "network-total", "network-ask-again"]) await expect(page.getByTestId(id), id).toHaveCount(0);
   });
 
   test("without the mixnet nothing is sent, and the page asks before it goes back to a direct connection", async ({ page, baseURL }) => {
@@ -150,11 +168,10 @@ test.describe("private network", () => {
     await expect(page.getByTestId("network-ask")).toHaveCount(0);
     await expect(strip(page)).toBeVisible();
     expect(rpcs(hosts)).toEqual([]);
-    await page.getByTestId("network-off").click();
-    await page.getByTestId("network-direct").click();
+    await turnOff(page);
     await expect(strip(page)).toHaveCount(0);
     await expect.poll(() => rpcs(hosts).length).toBeGreaterThan(0);
-    await expect(page.getByTestId("live-rate")).toContainText(/\d+\.\d{2}% a year/);
+    await expect(page.getByTestId("last-block"), "the chain is read again").toBeVisible();
     await expect(page.getByTestId("signer-address")).toHaveCount(0);
     expect(bodies.length).toBeGreaterThan(3);
     expect(bodies.filter((b) => b.includes(me.slice(2))), "nothing is asked for the wallet").toEqual([]);
@@ -321,7 +338,7 @@ test.describe("private network", () => {
     const note = page.getByTestId("still-reading");
     await page.goto("/?route=nym#/app");
     await expect(strip(page)).toHaveAttribute("data-phase", "ready");
-    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. Not here yet: the rounds, who joined or left, where each round stands, earlier rounds, the rest of what can be worked out and how long rounds take\.$/);
+    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. Not here yet: the rounds, who joined or left, where each round stands, earlier rounds and how long rounds take\.$/);
     await expect(page.locator(".outside-wallets")).toHaveCount(0);
     await answers(true);
     await expect(note).toHaveCount(0, SLOW);
@@ -417,6 +434,141 @@ test.describe("private network", () => {
     for (const line of lines) expect(line, "where a round stands is on its card").not.toContain("where each round stands");
   });
 
+  test("the count is of answers that came: held and refused requests do not raise it, and one press asks the node once", async ({ page, baseURL }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    const { hosts, sockets } = contacts(page);
+    const nym = await standInForNym(page, "hold");
+    await page.goto("/?route=nym#/network");
+    await expect(strip(page)).toHaveAttribute("data-phase", "ready");
+    await expect(strip(page)).toBeHidden();
+    await expect(page.locator("main h1")).toHaveText("Private network is On");
+    await expect.poll(() => nym.given.length).toBeGreaterThan(0);
+    await page.waitForTimeout(2_000);
+    await expect(page.getByTestId("network-node")).toHaveText("waiting for an answer");
+    await expect(page.getByTestId("network-zama")).toHaveText("nothing asked yet");
+    expect(await counts(page)).toEqual({ total: 0, node: 0, zama: 0 });
+    await expect(page.locator(".ui-aside"), "no way is named before an answer came by it").toHaveCount(0);
+
+    nym.mood = "answer";
+    const answered = (server: RegExp) => nym.given.filter((g) => g.answered && server.test(g.host)).length;
+    const equal = () => expect.poll(async () => {
+      const [shown, node, zama] = [await counts(page), answered(/bnbchain\.org/), answered(/zama\.org/)];
+      return JSON.stringify(shown) === JSON.stringify({ total: node + zama, node, zama }) || { shown, node, zama };
+    }).toBe(true);
+    await expect.poll(async () => (await counts(page)).node).toBeGreaterThan(0);
+    await equal();
+    await expect(page.locator(".ui-aside")).toHaveText(["through the Nym mixnet"]);
+    await expect(page.getByTestId("network-direct-hosts")).toHaveText("Reached directly: this site, Nym's directory, one Nym gateway.");
+
+    // One press, one question for the block, and the cover has the same answer. Zama's server is not asked by it.
+    await expect.poll(() => nym.given.every((g) => g.answered)).toBe(true);
+    const before = await counts(page);
+    const blocks = () => nym.given.filter((g) => g.what === "eth_blockNumber").length;
+    const asked = blocks();
+    await page.getByTestId("network-ask-again").click();
+    await expect(page.getByTestId("network-asked")).toHaveText(/^Block [\d,]+ answered\.$/);
+    expect(await page.getByTestId("network-asked").innerText()).toBe(`Block ${(await lastBlock(page)).toLocaleString("en-US")} answered.`);
+    expect(blocks()).toBe(asked + 1);
+    await expect.poll(async () => (await counts(page)).node).toBeGreaterThanOrEqual(before.node + 1);
+    expect((await counts(page)).zama).toBe(0);
+    await equal();
+
+    // A question to Zama's server is counted there.
+    await page.evaluate(async (url) => void (await fetch(url)), RELAYER);
+    await expect(page.getByTestId("network-zama")).toHaveText("1");
+    await equal();
+
+    // Refused: nothing rises, however often it is tried, and the page says that no answer came.
+    nym.mood = "fail";
+    await page.waitForTimeout(1_000);
+    const last = await counts(page);
+    const tries = nym.given.length;
+    await page.getByTestId("network-ask-again").click();
+    await expect(page.getByTestId("network-asked")).toHaveText(/^BNB Chain's node did not answer\.$|^The private connection has stopped/, SLOW);
+    expect(nym.given.length).toBeGreaterThan(tries);
+    expect(await counts(page)).toEqual(last);
+    await expect(page.locator("main")).not.toContainText(/payment|round|everyone/i);
+
+    expect([...hosts.keys()], "the browser asked nobody but this site").toEqual([new URL(baseURL!).host]);
+    expect(sockets).toEqual([]);
+  });
+
+  test("connecting, failed and stopped are said on every page, and nothing is counted meanwhile", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    test.setTimeout(400_000);
+    const everywhere = async (phase: string, words: RegExp) => {
+      for (const route of ROUTES) {
+        await page.evaluate((r) => void (location.hash = `#${r}`), route);
+        await expect(strip(page), `${phase} on ${route}`).toBeVisible();
+        await expect(strip(page)).toHaveAttribute("data-phase", phase);
+        await expect(strip(page).getByRole("status")).toContainText(words);
+        await expect(page.getByTestId("network-off"), "one way to turn it off").toHaveCount(1);
+      }
+      await openNetwork(page);
+      await expect(page.getByTestId("network-ask-again")).toHaveCount(0);
+    };
+    let cut = () => {};
+    const held = new Promise<void>((done) => (cut = done));
+    await page.route(`https://${DIRECTORY}/**`, (route) => held.then(() => route.abort()).catch(() => {}));
+    await page.goto("/?route=nym#/network");
+    await expect(strip(page)).toHaveAttribute("data-phase", "connecting", SLOW);
+    await everywhere("connecting", /Connecting to the Nym mixnet: \d+ s/);
+    const nothing = async () => {
+      expect(await counts(page)).toEqual({ total: 0, node: 0, zama: 0 });
+      for (const id of ["network-node", "network-zama"]) await expect(page.getByTestId(id)).toHaveText("nothing asked yet");
+    };
+    await nothing();
+    cut();
+    await expect(strip(page)).toHaveAttribute("data-phase", "failed", SLOW);
+    await everywhere("failed", /There is no connection to the Nym mixnet/);
+    await nothing();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await standInForNym(page);
+    await page.goto("about:blank");
+    await page.goto("/?route=nym#/network");
+    await expect.poll(async () => (await counts(page)).node).toBeGreaterThan(0);
+    await page.evaluate(() => ((window as any).stoodIn = "failed"));
+    await expect(strip(page)).toHaveAttribute("data-phase", "silent");
+    await everywhere("silent", /has stopped passing this page's requests on/);
+    // Once it stands, the way to turn it off is on the details page, and it asks first.
+    await page.reload();
+    await expect(strip(page)).toHaveAttribute("data-phase", "ready");
+    await page.getByTestId("network-more").click();
+    await page.getByTestId("network-off").click();
+    await expect(page.getByTestId("network-ask")).toContainText("Turn it off in this tab?");
+    await page.getByTestId("network-stay").click();
+    await turnOff(page);
+    await expect(strip(page)).toHaveCount(0);
+    await openNetwork(page);
+    await expect(page.locator("main h1")).toHaveText("Private network is Off");
+  });
+
+  test("the page fits one screen, with the corner free, on and off", async ({ page }) => {
+    test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
+    await standInForNym(page);
+    await useTestKey(page, generatePrivateKey()); // with the whole cover
+    for (const [mode, path] of [["off", "/#/network"], ["on", "/?route=nym#/network"]] as const) {
+      await page.goto("about:blank");
+      await page.goto(path);
+      if (mode === "on") await expect.poll(async () => (await counts(page)).node).toBeGreaterThan(0);
+      else await expect(page.getByTestId("network-node")).toHaveText("directly");
+      for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        const long = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+        expect(long, `${mode}, ${width}: screens`).toBeLessThanOrEqual(width === 390 ? 2.2 : 1);
+        expect(await sidewaysScroll(page), `${mode}, ${width}`).toBe(0);
+        await shot(page, `network-${mode}-${width}`);
+        if (width !== 1920) continue;
+        expect(await cornerAfterScrolling(page)).toEqual([]);
+        const sizes = await page.locator(".network-now").evaluate((e) => [...e.querySelectorAll("*")].filter((x) => [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())).map((x) => parseFloat(getComputedStyle(x).fontSize)));
+        expect(Math.min(...sizes), "smallest text, in px").toBeGreaterThanOrEqual(24);
+        if (mode === "on") expect(Math.max(...sizes), "the count").toBeGreaterThanOrEqual(72);
+      }
+      await expect(page.locator("[data-money]")).toHaveCount(0);
+      expect(await page.locator("main .button:not(.secondary)").count()).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("an address with ?route=nym is remembered for new tabs, and a reload does not undo another tab's choice", async ({ page: a, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     await context.route(`https://${DIRECTORY}/**`, () => {}); // nobody answers: the tabs stay "connecting"
@@ -436,9 +588,7 @@ test.describe("private network", () => {
     await expect(strip(c.p)).toBeVisible();
     expect(new URL(c.p.url()).search).toBe("?route=nym");
     // C turns it off. B reloads with ?route=nym in its address, stays private, and does not bring the memory back.
-    await c.p.getByTestId("network-details").locator("summary").click();
-    await c.p.getByTestId("network-off").click();
-    await c.p.getByTestId("network-direct").click();
+    await turnOff(c.p);
     await expect(strip(c.p)).toHaveCount(0);
     await b.p.reload();
     await expect(strip(b.p)).toBeVisible();
@@ -467,9 +617,7 @@ test.describe("private network", () => {
     await a.goto("/?route=nym#/");
     await expect(strip(a)).toBeVisible();
     await a.evaluate(() => void (location.hash = "#/app"));
-    await a.getByTestId("network-details").locator("summary").click();
-    await a.getByTestId("network-off").click();
-    await a.getByTestId("network-direct").click();
+    await turnOff(a);
     await direct(a);
     await a.goBack(); // this entry was private
     await direct(a);
@@ -506,9 +654,7 @@ test.describe("private network", () => {
       await a.evaluate((h) => void (location.hash = h), hash);
       await expect(a).toHaveURL(new RegExp(`route=nym${hash}$`));
     }
-    await a.getByTestId("network-details").locator("summary").click();
-    await a.getByTestId("network-off").click();
-    await a.getByTestId("network-direct").click();
+    await turnOff(a);
     await direct(a, "#/replay");
     await a.goBack(); // loads the page again
     await direct(a, "#/limits");
@@ -537,7 +683,7 @@ test.describe("private network", () => {
     await context.route(`https://${DIRECTORY}/**`, (route) => held.then(() => route.abort()).catch(() => {}));
     await a.goto("/#/app");
     await expect(strip(a)).toHaveCount(0);
-    await a.getByTestId("network-choice").locator("summary").click();
+    await a.getByTestId("network-choice").click();
     await a.getByTestId("network-on").click();
     await expect(strip(a)).toBeVisible();
 
@@ -546,9 +692,7 @@ test.describe("private network", () => {
     const { hosts } = contacts(b, true);
     await b.goto("/#/app");
     await expect(strip(b)).toBeVisible();
-    await a.getByTestId("network-details").locator("summary").click();
-    await a.getByTestId("network-off").click();
-    await a.getByTestId("network-direct").click();
+    await turnOff(a);
     await expect(strip(a)).toHaveCount(0);
     await a.evaluate(() => { localStorage.setItem("float.route", "direct"); localStorage.clear(); });
 
@@ -625,10 +769,12 @@ test.describe("private network", () => {
     await keepNativeFetch(page);
     await useTestKey(page, generatePrivateKey());
     await page.goto("/#/app");
-    // Off by default: the chain is read directly, and the wallet chooser says what this would change.
+    // Off by default: the chain is read directly, and the page about it says so.
     await expect(strip(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Disconnect" }).click();
-    await page.getByTestId("network-choice").locator("summary").click();
+    await page.getByTestId("network-choice").click();
+    await expect(page.locator("main h1")).toHaveText("Private network is Off");
+    for (const id of ["network-node", "network-zama"]) await expect(page.getByTestId(id)).toHaveText("directly");
     await expect(page.getByTestId("network-wallets")).toContainText("MetaMask sends through servers of its own");
 
     const { hosts, sockets } = contacts(page);
@@ -636,6 +782,10 @@ test.describe("private network", () => {
     await Promise.all([page.waitForEvent("load"), page.getByTestId("network-on").click()]);
     hosts.clear(); // what the page before the reload still asked for
     await expect(strip(page)).toHaveAttribute("data-phase", "ready", SLOW);
+    await expect(strip(page)).toBeHidden();
+    await expect(page.getByTestId("network-zama")).toHaveText("nothing asked yet");
+    await expect.poll(async () => (await counts(page)).node, SLOW).toBeGreaterThan(0);
+    await page.evaluate(() => void (location.hash = "#/app"));
     await expect(page.getByTestId("live-rate")).toContainText(/\d+\.\d{2}% a year/, SLOW);
     await expect(page.getByTestId("wallet-connect")).toBeDisabled();
     await expect(page.getByTestId("wallet-throwaway")).toBeEnabled();
@@ -646,6 +796,25 @@ test.describe("private network", () => {
     await expect(page.getByTestId("bal-total")).toBeVisible(SLOW);
     await expect(page.getByTestId("received-reading")).toHaveCount(0, SLOW);
     await expect(page.getByTestId("bal-updating")).toHaveCount(0, SLOW);
+
+    // The page about it, as the film shows it: the counts are the page's flows, and one press asks the node once more.
+    await openNetwork(page);
+    await sameAsFlows(page);
+    const before = await counts(page);
+    expect(before.zama, "opening the balance asked Zama's server").toBeGreaterThan(0);
+    await shot(page, "network-real-1");
+    const blocks = () => flowsOf(page).then((all) => all.filter((f) => f.done && /eth_blockNumber/.test(f.what)).length);
+    const blocksBefore = await blocks();
+    await page.getByTestId("network-ask-again").click();
+    await expect(page.getByTestId("network-asked")).toHaveText(/^Block [\d,]+ answered\.$/, SLOW);
+    expect(await page.getByTestId("network-asked").innerText()).toBe(`Block ${(await lastBlock(page)).toLocaleString("en-US")} answered.`);
+    expect(await blocks()).toBeGreaterThan(blocksBefore);
+    // Without a press the page's own reads go on.
+    await expect.poll(async () => (await counts(page)).node, SLOW).toBeGreaterThan(before.node + 1);
+    await sameAsFlows(page);
+    await shot(page, "network-real-2");
+    console.log(`      counts: ${JSON.stringify(before)}, later ${JSON.stringify(await counts(page))}; ${await page.locator(".network-now").innerText()}`);
+    expect([...hosts.keys()].filter((h) => h !== new URL(baseURL!).host), "nothing went anywhere else").toEqual([DIRECTORY]);
 
     // "Who can open this?" on the home page's recorded payment: its read is counted with the others below.
     await page.evaluate(() => void (location.hash = "#/?tx=0x8eb8f0a4c40e3553d3b37db0f138d0b88e1ebbce32fd06e6d694100e4f0c58cf"));
