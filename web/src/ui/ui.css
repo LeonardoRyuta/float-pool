@@ -1,44 +1,106 @@
 /* The parts pages are drawn with. Only the variables of skin/tokens.css: no colour, font or size of its own. */
-.page-title { padding: var(--space-5) 0 var(--space-3); }
-.ui-money { font-family: var(--font-display); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.page-title { padding: 0 0 var(--space-6); }
+/* On a wide screen a page ends at x = 1,440, so that the corner stays empty. A row, a form or a list of steps that begins
+   below y = 300 may go on, with .ui-wide. So may the foot, which never comes that high. */
+.frame-main > *, .frame-main > main > * { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
+.frame-main > main, .frame-main > main > .ui-wide { max-width: none; }
+.progress { display: grid; gap: var(--space-3); width: 100%; }
+.elsewhere > p:first-child { font-size: var(--size-lead); font-weight: 600; max-width: 34em; }
+.elsewhere { display: grid; justify-items: start; gap: var(--space-5); padding: 0 0 var(--space-6); margin-bottom: var(--space-6); border-bottom: calc(2.5 * var(--rule)) solid var(--ink); }
+.ui-money { font-family: var(--font-display); font-weight: 750; line-height: 1.08; letter-spacing: -.03em; white-space: nowrap; }
 .ui-mine { color: var(--mine); }
 .ui-public { color: var(--public); }
-.ui-figure { font-size: var(--size-figure); }
-.ui-total { font-size: var(--size-total); }
+.ui-figure { font-size: var(--size-figure); font-weight: 850; letter-spacing: -.05em; }
+.ui-total { font-size: var(--size-total); font-weight: 900; line-height: 1; letter-spacing: -.055em; }
 .ui-row { font-size: var(--size-row); }
-.ui-rows > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
-.ui-rows .ui-label { display: grid; }
-.ui-rows .ui-note, .ui-field small { font-size: var(--size-foot); color: var(--ink-soft); font-weight: 400; }
-.ui-field-big input { font-size: var(--size-row); }
-.ui-field .ui-error { color: var(--wrong); font-weight: 600; }
-.ui-steps > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
-.ui-steps > li[aria-current="step"] { font-weight: 700; }
-.ui-steps small { font-weight: 400; }
-.ui-steps > :is(.ui-reported, .ui-next) { color: var(--ink-soft); }
-.ui-steps > :is(.ui-declined, .ui-failed) { color: var(--wrong); font-weight: 700; }
-.ui-steps code, .tx-line code, .handle { white-space: nowrap; }
-.ui-unit { font-size: var(--size-body); font-weight: 600; margin-left: .35em; }
-.ui-rows .ui-aside { margin-left: auto; }
-.handle { color: var(--ink-soft); }
-.tx-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-5); }
-.progress { display: grid; gap: var(--space-2); width: 100%; }
-.elsewhere { display: grid; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--line); }
-/* On a wide screen a page ends at x = 1,440, so that the corner stays empty. A row, a form or a list of steps that begins
-   below y = 300 may go on, with .ui-wide. */
-.frame-main > *, .frame-main > main > *, .frame-foot { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
-.frame-main > main, .frame-main > main > .ui-wide { max-width: none; }
-.ui-answer-large { font: 800 var(--size-figure)/1.1 var(--font-display); }
-.ui-answer-soft { color: var(--ink-soft); }
-.ui-warn { color: var(--warn); font-weight: 600; }
-.ui-wrong { color: var(--wrong); font-weight: 600; }
+.ui-unit { font-size: var(--size-body); font-weight: 650; letter-spacing: 0; margin-left: .35em; }
+.ui-figure .ui-unit { font-size: var(--size-lead); }
+/* A figure or a seal in the sentence stands on a line of its own. */
+.ui-sentence .ui-figure, .ui-sentence .seal-large { display: block; width: fit-content; }
+.ui-sentence .seal-large { margin: var(--space-2) 0; }
 
-/* A sealed amount: a solid block, so that it is not taken for a figure. */
-.seal { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius); padding: .1em .6em; white-space: nowrap; line-height: 1.4; }
-.seal-sealed, .seal-decrypting { background: var(--accent); color: var(--on-accent); }
-.seal-face { display: inline-flex; align-items: center; gap: .4em; font-weight: 650; }
-.seal-open { border: 1px solid var(--ink); white-space: normal; }
-.seal-decrypting { animation: seal-opens 1s ease-in-out infinite alternate; }
-.seal-large { font-size: var(--size-figure); }
+/* A ledger: a heavy rule on top, a thin one under every entry. */
+.ui-rows, .ui-steps { border-top: calc(2.5 * var(--rule)) solid var(--ink); }
+.ui-rows > li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-6); padding: var(--space-2) 0; border-bottom: var(--rule) solid var(--line); }
+.ui-rows .ui-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); min-width: 0; font-weight: 650; }
+.ui-rows .ui-label > span:first-child { font-size: var(--size-lead); }
+.ui-rows .ui-label strong { font-weight: 750; }
+.ui-rows .ui-note { font-size: var(--size-body); font-weight: 450; }
+.ui-rows .ui-aside { margin-left: auto; white-space: nowrap; }
+.ui-rows .ui-label .handle { flex-basis: 100%; }
+.ui-rows .ui-label .ui-note .handle { flex-basis: auto; }
+.ui-rows b { white-space: nowrap; }
+/* The line above the rows of a round: number and state, members, how many are needed. */
+.round-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-7); padding: var(--space-3) 0; border-top: calc(2.5 * var(--rule)) solid var(--ink); }
+.round-line b { font-size: var(--size-lead); font-weight: 750; letter-spacing: -.02em; }
+.round-line + .ui-rows { border-top-width: var(--rule); }
+/* 300 in, 80 out, and what Venus saw: added up like a column, with a double rule. */
+.ui-sum > li:last-child { flex-wrap: wrap; border-bottom: 0; }
+.ui-sum > li:last-child:not(:first-child) { border-top: calc(4 * var(--rule)) double var(--ink); margin-top: var(--space-1); padding-top: var(--space-3); }
+.ui-sum > li:last-child .ui-label > span:first-child { font-size: var(--size-sentence); }
+.ui-sum .ui-label { flex: 1 0 min-content; overflow-wrap: normal; }
+.ui-sum .ui-label > span { white-space: nowrap; }
+
+/* The form: fields and the button in one line, under a heavy rule. */
+.ui-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-5) var(--space-6); padding-top: var(--space-7); border-top: calc(2.5 * var(--rule)) solid var(--ink); }
+.ui-form > .button { min-height: 100%; padding-inline: var(--space-10); }
+.ui-form > .ui-wide { grid-column: 1 / -1; }
+.ui-field small { font-size: var(--size-body); color: var(--ink-soft); font-weight: 450; }
+.ui-field-big input { font-size: var(--size-row); }
+.ui-field small.ui-error { color: var(--wrong); font-weight: 650; }
+
+/* Steps with what each one left behind: a hash, a block. */
+.ui-steps { margin: 0; }
+.ui-steps > li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--space-10); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--line); font-size: var(--size-lead); }
+/* Stopped: a message and a button follow. */
+.progress > .ui-steps:has(~ .warn) > li { min-height: 0; padding: var(--space-2) 0; }
+/* Two transactions in one list, and still one screen. */
+.ui-steps:has(> li:nth-child(6)) > li:nth-child(n) { min-height: 0; padding: var(--space-1) 0; }
+.ui-steps > li[aria-current="step"] { font-weight: 800; }
+.ui-steps > li[aria-current="step"]::after { content: ""; flex: none; width: 6em; height: 1.1em; background: var(--accent); transform-origin: left; animation: ui-ink 2.4s infinite; }
+.ui-steps > li { overflow-wrap: normal; }
+.ui-steps code { white-space: nowrap; }
+.ui-steps > .ui-next { color: var(--ink-soft); }
+.ui-steps > :is(.ui-failed, .ui-declined) { color: var(--wrong); font-weight: 750; }
+@keyframes ui-ink { from { transform: scaleX(.04); } 80%, to { transform: none; } }
+
+/* What comes from the chain is set in typewriter: hash, handle, block, address. */
+.handle, .tx-line code, .account code, .contracts code { font: 400 var(--size-body)/1.3 var(--font-mono); letter-spacing: -.01em; white-space: nowrap; }
+.contracts code { font-size: inherit; }
+.handle { color: var(--ink-soft); }
+.tx-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-6); }
+
+.ui-answer { font-family: var(--font-display); font-size: var(--size-row); font-weight: 850; letter-spacing: -.04em; line-height: 1.1; }
+.ui-answer::first-letter { text-transform: uppercase; }
+.ui-answer-large { display: block; font: 850 var(--size-figure)/1.05 var(--font-display); letter-spacing: -.05em; }
+/* Not an answer about the list: smaller, lighter, never like "no". */
+.ui-answer-soft { font-family: var(--font-display); font-size: var(--size-lead); font-weight: 550; letter-spacing: -.01em; color: var(--ink-soft); }
+.ui-answer-large.ui-answer-soft { font-size: var(--size-sentence); font-weight: 600; }
+.ui-warn { color: var(--warn); background: var(--warn-paper); padding: var(--space-3) var(--space-4); font-weight: 600; }
+.ui-wrong, .progress > .ui-steps:has(.ui-failed, .ui-declined) ~ .warn { color: var(--wrong); font-weight: 650; }
+
+/* A sealed amount: the entry is inked over. The word is real text on top of the ink. */
+.seal { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; padding: .16em .72em .08em; white-space: nowrap; line-height: 1.12; }
+.seal-sealed, .seal-decrypting { color: var(--on-accent); font-family: var(--font-display); font-weight: 700; letter-spacing: -.03em; }
+.seal-face svg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; color: var(--accent); }
+.seal-open { border: var(--rule) solid var(--ink); white-space: normal; padding: .1em .6em; }
+.seal-decrypting svg { animation: seal-opens .8s ease-in-out infinite alternate; }
+.seal-large { font-size: var(--size-figure); padding-inline: 1.05em; }
+.seal-large.seal-decrypting { padding-inline: .5em; }
+.seal-decrypting { padding-bottom: .2em; }
 .seal-row { font-size: var(--size-row); }
-@keyframes seal-opens { to { opacity: .6; } }
-@media (max-width: 900px) { .page-title { padding: var(--space-3) 0 var(--space-2); } }
+@keyframes seal-opens { to { transform: skewX(-1.5deg) scaleY(.93); } }
+@media (max-width: 900px) {
+  .page-title { padding: 0 0 var(--space-4); }
+  .ui-form { grid-template-columns: 1fr 1fr; }
+  .ui-form > :is(.button, :only-of-type, .ui-wide) { grid-column: 1 / -1; }
+  .ui-field-big input { font-size: var(--size-lead); }
+  .ui-rows .ui-label { display: grid; }
+  .ui-rows .handle { white-space: normal; overflow-wrap: anywhere; }
+  .ui-rows > li { padding: var(--space-2) 0; }
+  .ui-rows > li:has(.ui-aside) { display: grid; grid-template-columns: 1fr auto; }
+  .ui-rows > li:has(.ui-aside) .ui-aside { grid-row: 2; grid-column: 1; margin: 0; }
+  .ui-rows > li:has(.ui-aside) > :last-child { grid-row: 1 / 3; grid-column: 2; }
+  .ui-sum > li:last-child { display: grid; }
+  .ui-steps > li { min-height: 0; padding: var(--space-3) 0; font-size: var(--size-body); }
+}

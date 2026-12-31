@@ -103,7 +103,7 @@ export function TxLine({ hash, label = "Transaction", block, linkTestId }: { has
 
 /** What the chain said to a question. A read without an answer is never "no". */
 export function Answer({ said, large }: { said: "yes" | "no" | "on the list" | "no answer" | "not read yet" | "…"; large?: boolean }) {
-  return <b className={`${large ? "ui-answer-large" : ""} ${said === "yes" || said === "no" ? "" : "ui-answer-soft"}`} data-testid="who-answer">{said}</b>;
+  return <b className={`ui-answer ${large ? "ui-answer-large" : ""} ${said === "yes" || said === "no" ? "" : "ui-answer-soft"}`} data-testid="who-answer">{said}</b>;
 }
 
 export const Note = ({ tone, children }: { tone: "plain" | "warn" | "wrong"; children: ReactNode }) => <p className={`ui-${tone}`} role={tone === "wrong" ? "alert" : undefined}>{children}</p>;

@@ -102,7 +102,7 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
     <>
       <Said>
         {balance !== undefined
-          ? <>You have <Money units={balance} size="figure" mine unit />{sealed ? ", sealed to others." : " in private dollars."}</>
+          ? <>You have {sealed ? <><span className="said-figure"><Money units={balance} size="figure" mine unit />,</span> sealed to others.</> : <><Money units={balance} size="figure" mine unit /> in private dollars.</>}</>
           : <>You have <Sealed size="figure" state={opening ? "decrypting" : "sealed"} /> in private dollars.</>}
       </Said>
       {balance === undefined && (

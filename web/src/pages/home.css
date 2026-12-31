@@ -3,7 +3,10 @@
 .home h2 { text-wrap: balance; }
 .home-name { white-space: nowrap; }
 .home-payment { display: grid; gap: var(--space-2); }
-.home-payment h1 { min-height: calc(1.7 * var(--size-figure)); }
+/* The figure takes the place of the seal, and is as high: nothing under it moves. */
+.home-payment h1 .seal-large { margin: var(--space-1) 0; line-height: 1.12; }
+.home-payment h1 .ui-figure { margin: var(--space-1) 0; line-height: 1.36; }
+@media (min-width: 1441px) { .home-payment h1 { --size-figure: 6.25vw; } }
 .home-switch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-5); font-size: var(--size-foot); }
 .home-switch button[aria-pressed="true"] { font-weight: 800; text-decoration-thickness: calc(2 * var(--rule)); }
 .home-said { font-size: var(--size-foot); line-height: 1.4; min-height: 2.8em; }
@@ -25,6 +28,7 @@
 }
 .how > .demand { justify-items: stretch; margin: 0; }
 .how > .demand .fold-body { display: grid; gap: var(--space-4); }
+.how .net-line { font-size: var(--size-body); }
 .how .ways, .how .net-line, .how .fold { justify-self: stretch; }
 .how-fold > summary h2 { display: inline; }
 .how-fold > .fold-body { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); justify-items: start; }
@@ -39,10 +43,13 @@
 .how-contracts li { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .how-contracts li > span { min-width: 12em; white-space: nowrap; }
 @media (max-width: 900px) {
-  .home { padding: 6px 0; gap: 8px; }
+  .home { padding: 2px 0; gap: 8px; }
+  .home-payment h1 .seal-large, .home-payment h1 .ui-figure { margin: 0; }
+  .frame-front .frame-main { padding-top: 8px; }
+  .frame-front .frame-foot { padding-block: 4px; }
   .home-payment { gap: var(--space-1); }
   .home-claim { gap: var(--space-2); padding-top: var(--space-3); }
-  .home-payment .tx-line { min-height: calc(2lh + 4px); align-content: flex-start; } /* the block arrives on a second line */
+  .home-payment .tx-line { min-height: calc(2lh + 9px); align-content: flex-start; } /* the block arrives on a second line */
   .frame:has(.home) .cover-foot { min-height: 57px; } /* "last block read" arrives on a second line, and pushed the page */
   .cta .button { padding: 10px 14px; font-size: var(--size-foot); }
   .how, .how-col { gap: var(--space-5); }
@@ -50,3 +57,9 @@
 .how > .demand .fold { border: 0; padding: 0; }
 /* With the node gone the frame has a box above the page; Home stays one screen by standing closer. */
 .frame:has([data-testid="chain-down"]) .home:not(.how) { padding: 4px 0; gap: 6px; }
+.frame:has([data-testid="chain-down"]) .home:not(.how) h1 { --size-figure: clamp(29px, 3.3334vw, 64px); font-size: var(--size-sentence); }
+.frame:has([data-testid="chain-down"]) .home .home-said { min-height: 0; }
+@media (min-width: 901px) { .frame:has([data-testid="chain-down"]) .home-payment h1 :is(.seal-large, .ui-figure) { display: inline-flex; vertical-align: middle; margin-left: .3em; } }
+.frame-front .chain-down { font-size: var(--size-note); gap: var(--space-2); padding-block: var(--space-2); margin-block: 0 var(--space-2); }
+.frame-front .chain-down .buttons { column-gap: var(--space-5); }
+.frame-front .chain-down .button { padding: .5em .9em; font-size: var(--size-body); }

@@ -89,7 +89,7 @@ test.describe("who can open this, on BSC testnet", () => {
     await expect(row(page, "Cy")).toContainText("joined the pool, no part in this payment");
     for (const name of ["Cy", "Our keeper", "Our deployer"]) await expect(said(page, name)).toHaveText("no");
     await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
-    await expect(page.getByTestId("who-read")).toContainText(/Read from the chain at \d\d:\d\d:\d\d, block \d+\./);
+    await expect(page.getByTestId("who-read")).toContainText(/Read from the chain at \d\d:\d\d:\d\d, block [\d,]+\./);
     await expect(page.getByTestId("who-panel")).toContainText("We hold the keys of Ana and Ben: test wallets of ours.");
     const handle = (await page.getByTestId("who-read").locator("code[title]").getAttribute("title")) as Hash;
     const rows = await page.getByTestId("who-row").evaluateAll((all) => all.map((r) => [r.getAttribute("data-address")!, r.querySelector("[data-testid=who-answer]")!.textContent]));
@@ -121,7 +121,7 @@ test.describe("who can open this, on BSC testnet", () => {
     const typed = page.getByTestId("who-typed");
     await expect(typed.getByTestId("who-answer")).toHaveText("no");
     await expect(typed).toContainText(stranger); // all of it, so that it can be read back
-    await expect(typed).toContainText(/Not on the list for this amount at \d\d:\d\d:\d\d, block \d+\./);
+    await expect(typed).toContainText(/Not on the list for this amount at \d\d:\d\d:\d\d, block [\d,]+\./);
     await expect(page.getByTestId("who-wrong")).toHaveCount(0);
     await expect(page.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets).");
     await ask(ana.toLowerCase());
@@ -162,7 +162,7 @@ test.describe("who can open this, on BSC testnet", () => {
       await route.fulfill({ json: { jsonrpc: "2.0", id: ask.id, result: encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: answers }) } });
     });
     await card(page).getByTestId("who-can-open").click();
-    await expect(page.getByTestId("who-no-answer")).toContainText("The node answered from block 150739093, before this payment's block 150739094.");
+    await expect(page.getByTestId("who-no-answer")).toContainText("The node answered from block 150,739,093, before this payment's block 150,739,094.");
     expect([...new Set(await everyAnswer(page))]).toEqual(["not read yet"]);
     await expect(page.getByTestId("who-read")).toHaveCount(0);
     behind = false;
@@ -321,7 +321,21 @@ test.describe("who can open this, on the mock chain", () => {
       await page.setViewportSize({ width, height });
       await page.goto("about:blank");
       await page.goto(`/#/tx/${hash}`);
-      await page.getByTestId("who-can-open").click();
+      // Closed: the kit's space between two parts of a page (--space-6), under the ink and above the button.
+      const open = page.getByTestId("who-can-open");
+      await expect(open).toBeVisible();
+      const [underInk, aboveButton, least] = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const ruler = document.body.appendChild(document.createElement("div"));
+        ruler.style.width = "var(--space-6)";
+        const least = ruler.getBoundingClientRect().width;
+        ruler.remove();
+        return [box(".explorer .handle").top - box(".explorer .seal").bottom, box('[data-testid="who-can-open"]').top - box(".explorer .tx-line").bottom, least] as const;
+      });
+      expect(least, "the kit's space").toBeGreaterThan(20);
+      expect(underInk, `${width}: under the ink`).toBeGreaterThanOrEqual(least - 0.5);
+      expect(aboveButton, `${width}: above the button`).toBeGreaterThanOrEqual(least - 0.5);
+      await open.click();
       const leading = page.locator(".who-lead > .ui-rows > li");
       await expect(leading.getByTestId("who-answer")).toHaveText(["yes", "yes", "no"]);
       await expect(leading.filter({ visible: true })).toHaveCount(3);

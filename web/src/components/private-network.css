@@ -2,10 +2,16 @@
 .network-stopped { padding-inline: 14px; background: var(--badge); color: var(--badge-ink); }
 .network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
 .network .buttons > .network-ask { flex-basis: 100%; }
-.network-now { display: grid; gap: var(--space-6); padding: var(--space-5) 0; }
+.network-now { display: grid; gap: var(--space-5); padding-bottom: var(--space-4); }
+/* What stands under the rows is below the camera's corner on a wide screen, and may use the width. */
+@media (min-width: 1441px) {
+  .frame-main > main > .network-now { max-width: none; }
+  .network-now > * { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
+  .network-now > .ui-rows ~ p { max-width: none; font-size: var(--size-note); }
+}
 .network-now .ui-note { font-size: var(--size-body); }
 /* Name, way and count on one line, the host below: a row keeps its height and its places while the count grows. */
-.network-now .ui-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
+.network-now .ui-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-4); align-items: baseline; }
 .network-now .ui-rows .ui-label { display: contents; }
 .network-now .ui-rows .ui-note { grid-row: 2; grid-column: 1 / -1; }
 .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 1; grid-column: 2; margin: 0; }
@@ -22,6 +28,19 @@
 @media (max-width: 700px) { .network-hosts :is(th, td) { padding-right: 8px; } }
 @media (max-width: 700px) {
   .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 3; grid-column: 1 / -1; }
+}
+/* With the strip above it while it connects: one screen all the same. */
+@media (min-width: 901px) {
+  :has(> .network:not([hidden])) .network-now { --size-total: 8.4vw; gap: var(--space-4); }
+  :has(> .network:not([hidden])) .network-now .ui-rows > li { row-gap: 0; }
+}
+/* The strip is a notice above a page: its buttons are smaller, side by side, and the box under it is as dense. */
+@media (min-width: 901px) {
+  .network .button { padding: .5em .9em; font-size: var(--size-body); }
+  .network .buttons { column-gap: var(--space-5); }
+  .network-stopped + .chain-down { gap: var(--space-1); margin-block: var(--space-2); padding-block: var(--space-1); font-size: var(--size-foot); }
+  .network-stopped + .chain-down h2 { font-size: var(--size-body); }
+  :has(> .network-stopped):has(.chain-down) .network-now { --size-figure: 5vw; --size-sentence: 2.6vw; --size-row: 2.4vw; padding: 0; }
 }
 /* Stopped, with the box about it (ChainDown) on top as well: closer together, so all of it stays on one screen. */
 :has(> .network-stopped):has(.chain-down) .network-now { --size-total: clamp(46px, 4.4vw, 84px); gap: var(--space-2); padding: var(--space-1) 0; }

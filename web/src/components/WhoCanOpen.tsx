@@ -55,6 +55,7 @@ const Address = ({ of, full }: { of: Address; full?: boolean }) => {
   return LOCAL || PRIVATE ? code : <a href={addressUrl(of)} target="_blank" rel="noreferrer">{code}</a>;
 };
 
+const n = (block: number) => block.toLocaleString("en-US");
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString("en-GB");
 
 /** What the chain said. `holder`: the contract that holds the amount. */
@@ -70,7 +71,7 @@ function Missing({ access }: { access: Access }) {
   return (
     <p className="hint" data-testid="who-no-answer">
       {access.error instanceof NodeBehind ? (
-        <>The node answered from block {access.error.block}, before this payment's block {access.error.since}.</>
+        <>The node answered from block {n(access.error.block)}, before this payment's block {n(access.error.since)}.</>
       ) : (
         <NoAnswer who="The chain" />
       )}{" "}
@@ -90,7 +91,7 @@ function Typed({ amount, address }: { amount: Amount; address: Address }) {
       {/* All 42 characters, so that it can be read back: the field shows only part of it. */}
       <p>{label && <strong>{label.label}</strong>} <Address of={address} full /></p>
       <p><Answer large said={said(access, yes, same(address, amount.payment.token))} /></p>
-      {access.data && <p className="hint">{letIn ? `${letIn} Asked` : `${yes ? "On the list" : "Not on the list"} for this amount`} at {clock(access.data.at)}, block {access.data.block}.</p>}
+      {access.data && <p className="hint">{letIn ? `${letIn} Asked` : `${yes ? "On the list" : "Not on the list"} for this amount`} at {clock(access.data.at)}, block {n(access.data.block)}.</p>}
       <Missing access={access} />
     </div>
   );
@@ -113,7 +114,7 @@ function AskAny({ amount }: { amount: Amount }) {
     <form className="who-ask" onSubmit={ask} noValidate>
       <label className="field">
         Ask about any other address
-        <input data-testid="who-address" value={text} onChange={(e) => setText(e.target.value)} placeholder="0x…" autoComplete="off" spellCheck={false} aria-invalid={!!wrong} />
+        <input className="is-address" data-testid="who-address" value={text} onChange={(e) => setText(e.target.value)} placeholder="0x…" autoComplete="off" spellCheck={false} aria-invalid={!!wrong} />
       </label>
       <Button main type="submit" data-testid="who-ask">Ask</Button>
       {wrong && <p className="who-wrong" role="alert" data-testid="who-wrong">{wrong}</p>}
@@ -186,7 +187,7 @@ function Panel({ hash, payment, block, close }: { hash: string; payment: SealedP
           {data && <p className="hint" data-testid="who-meaning">A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.</p>}
           {data && (
             <p className="hint" data-testid="who-read">
-              Read from the chain at {clock(data.at)}, block {data.block}. Contract asked: <Address of={data.acl} />. The amount's handle: <code title={handle}>{handle}</code>.
+              Read from the chain at {clock(data.at)}, block {n(data.block)}. Contract asked: <Address of={data.acl} />. The amount's handle: <code title={handle}>{handle}</code>.
             </p>
           )}
           <p className="hint">

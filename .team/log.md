@@ -2984,6 +2984,27 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
 - Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.
 
+## S2a: the look on the frame (Passbook)
+
+- `web/src/skin/`: colours, sizes, two self-hosted fonts (Hepta Slab, Courier Prime for what comes from the chain), the mark, the cover. `web/src/ui/ui.css`: rows, sums, form, steps, answers, "sealed". `web/public/`: favicon, logo, mark.
+- Panels of the old pages keep their denser sizes through one rule in `skin.css` ("legacy scale"). It goes when `/app`, home, `/replay`, `/limits` and `/reader` are replaced.
+- The name on a cover is as large as its longest word allows (`--letters` in `ui/Page.tsx`), so no name breaks.
+- Outside the theme layer, for one screen at 1920x1080: `components/{who-can-open,explorer-card,private-network}.css`, `pages/pay.css`, `features/round/round.css`. `/tx` writes blocks with thousands separators.
+- The cover has two states and neither is told by colour alone: issued is filled, "Outsider" and "another network" are dashed and empty.
+- New: `e2e/specs/look.spec.ts` with `e2e/pages/look.ts` (contrast, whole names, fonts from this site, a visible focus).
+- Chromium on Linux rounds the width of each letter up to a whole pixel. Three layouts that fitted on Windows did not fit in CI; an address of 42 characters needs room for that.
+- Seen in CI once, not caused by the look and not fixed here: on `/pay?to=…` a payee that the test typed was "Ben" again (`pay.spec`, "somebody else paid: declined is shown").
+- Not done here: `cover.png` and its alt texts, the pages' own classes (S2b).
 ## R5: QA fixes
 
 Merged `redesign` (Round, Private network). A press that cannot be taken back (`features/actions/press.ts`) sends only as a click on its own button, after what stands beside it has stood 600 ms; Enter in a field submits nothing; double clicks and key repeats are ignored; one send per confirmation. Used by cash-out, both ways of leaving and "Finish it". A payment that cannot be read is now said before the press and asks for the second one.
+
+### S2a, QA fixes and merge
+
+- Merged `redesign` (Cash out, Take out, Home, How this works).
+- `/tx` closed: the button has the kit's space above it, and so has the line under the ink. `who-can-open.spec.ts` measures both against `--space-6`.
+- One screen at 1920x1080 and 1440x900, corner free: the round while sealed, closing and being paid out; Cash out while sealed; Pay after a refusal in the wallet (steps above the form); the network page while it connects, failed and stopped; Home without a node. `/how` is within 2.2 screens on testnet too.
+- The specs that need chain 97 do not run in CI. Run against a testnet build they showed five layout faults that the mock chain hid. Run `home`, `how` and `private-network` that way after every change of the look.
+- Two small edits of markup: a span about the figure and its comma in `features/actions/cash-out.tsx`, a span about "chain N" and the rosette of Home's cover in `ui/Page.tsx`. No text changed.
+- "The payee went back to Ben": `openPay()` typed into the form of `/app`, which has the same test ids and was about to go. It waits for the form of `/pay` now.
+- `hardening.spec.ts`, "refresh while a round is being finished": the test took the missing button for the end. It is also missing between "settled" and the answer who is still unpaid. With that answer held for three seconds the old test failed 2 of 2 and the new one passed 2 of 2.

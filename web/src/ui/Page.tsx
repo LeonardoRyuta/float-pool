@@ -3,10 +3,10 @@
 // Nothing of it reaches the top right corner of a wide screen.
 import { addressUrl, type Address } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useOursOnScreen, useSeen } from "../app/cast";
-import { CHAIN_ID, LOCAL, onRescueDemo, shownDeployment } from "../app/env";
+import { CHAIN_ID, LOCAL, onRescueDemo, shownDeployment, TEST_U } from "../app/env";
 import { paths } from "../app/paths";
 import { useChainDown, useLastBlock } from "../app/queries";
 import { PRIVATE } from "../app/route";
@@ -20,6 +20,9 @@ import { useRunningElsewhere } from "../features/actions/session";
 import { UnfinishedReminder } from "../features/actions/unfinished";
 import { RoundReminder } from "../features/round/reminder";
 import { Rosette, Wordmark } from "../skin/marks";
+
+/** Letters of the longest word: a name is set so large that this one fits the cover, and is never broken. */
+const longest = (name: string) => Math.max(...name.split(/\s+/).map((word) => word.length));
 
 const NOBODY: Viewer = { kind: "outsider", name: "Outsider" }; // a signed-in wallet changes nothing on such a page
 
@@ -93,13 +96,14 @@ function Account({ address }: { address: Address }) {
   );
 }
 
-function CoverFoot({ address }: { address?: Address }) {
+function CoverFoot({ address, front }: { address?: Address; front?: boolean }) {
   const { block } = useLastBlock();
   return (
     <div className="cover-foot">
-      {address && <Rosette address={address} />}
+      {/* On the front of the book there is one too. It is drawn from the test dollar's address: any would do. */}
+      {(address || front) && <Rosette address={address ?? TEST_U} />}
       <p className="network-line" data-testid="network-line">
-        <b>{LOCAL ? "Local mock chain" : "BSC testnet"}</b>, chain {CHAIN_ID}{" "}
+        <b>{LOCAL ? "Local mock chain" : "BSC testnet"}</b>, <span>chain {CHAIN_ID}</span>{" "}
         {block !== undefined && <code data-testid="last-block"><span className="network-said">last </span>block <span className="network-said">read </span>{block.toLocaleString("en-US")}</code>}
       </p>
     </div>
@@ -143,7 +147,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
       <header className="topbar">
         <Link className="wordmark" to={paths.home}><Wordmark /></Link>
         {!(cover === "front" && outsider) && (
-          <span className="viewer">
+          <span className="viewer" style={{ "--letters": longest(who.name) } as CSSProperties}>
             {member ? <Link className="viewer-name" data-testid="viewer" to={paths.wallet}>{who.name}</Link> : <b className="viewer-name" data-testid="viewer">{who.name}</b>}
             {who.note && <span className="viewer-note" data-testid="viewer-note">{who.note}</span>}
           </span>
@@ -152,7 +156,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
         {outsider && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">Connect wallet</Link></p>}
       </header>
       {member && <Menu />}
-      <CoverFoot address={member ? who.address : undefined} />
+      <CoverFoot address={member ? who.address : undefined} front={cover === "front"} />
       <div className="frame-main">
         {onRescueDemo() && <p className="frame-line" data-testid="rescue-demo-badge">Rescue demo pool, not the main pool</p>}
         <NetworkStrip />

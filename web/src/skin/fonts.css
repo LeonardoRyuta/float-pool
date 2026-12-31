@@ -1,2 +1,3 @@
-/* Served from this site: no request goes to a font host. Licence: web/public/fonts/OFL.txt. */
+/* Served from this site: no request goes to a font host. Licences: web/public/fonts/OFL.txt (Hepta Slab), OFL-courier-prime.txt. */
 @font-face { font-family: "Hepta Slab"; src: url("/fonts/hepta-slab-latin.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Courier Prime"; src: url("/fonts/courier-prime-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }

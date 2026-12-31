@@ -1,15 +1,24 @@
-/* The answers on the left, a stranger's question on the right: all of it on one screen. */
-.who-can-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-10); }
+/* The answers on the left, a stranger's question on the right: all of it on one screen. It begins below the camera's corner,
+   so on a wide screen it may use the whole page. */
+.who-can-open { display: grid; grid-template-columns: minmax(0, 535fr) minmax(0, 669fr); align-items: start; gap: var(--space-4) var(--space-7); margin-top: var(--space-3); }
+.explorer > .who-can-open { width: min(1240px, 100vw - var(--cover-width) - var(--cover-gap) - var(--space-6)); }
+/* Closed there is room: the kit's space between the parts of a page, under the ink and above the button. */
+.explorer:not(:has(.who-can-open)) .facts { gap: var(--space-2) var(--space-6); margin-top: var(--space-6); }
+.explorer > .buttons { margin-top: var(--space-6); }
 .who-lead, .who-typed { display: grid; gap: var(--space-2); }
-.who-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; }
-.who-can-open .ui-rows > li { flex-wrap: nowrap; padding: var(--space-2) 0; }
-.who-can-open .ui-rows b { font-size: var(--size-row); white-space: nowrap; }
-.who-can-open .ui-note { display: block; }
-.who-can-open .who-typed b.ui-answer-large { font-size: var(--size-figure); }
+.who-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; }
+.who-can-open .ui-rows .ui-label { column-gap: var(--space-3); line-height: 1.2; }
+.who-can-open .ui-rows .ui-note { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+.who-lead > .fold { border-top: 0; padding-top: 0; }
 .who-can-open .fold-body { display: grid; gap: var(--space-3); }
 .who-can-open code { overflow-wrap: anywhere; }
+.who-typed > p:first-child code { letter-spacing: -.04em; }
 .who-ask { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.who-ask .button { padding-inline: .9em; }
 .who-ask .field { flex: 1 1 220px; }
 .who-ask > :is(p, div) { flex: 1 0 100%; }
-.who-ask .who-wrong { color: var(--warn); }
-@media (max-width: 900px) { .who-can-open { grid-template-columns: minmax(0, 1fr); } }
+.who-ask .who-wrong { color: var(--wrong); font-weight: 650; }
+@media (max-width: 900px) {
+  .who-can-open { grid-template-columns: minmax(0, 1fr); }
+  .explorer > .who-can-open { width: auto; }
+}
