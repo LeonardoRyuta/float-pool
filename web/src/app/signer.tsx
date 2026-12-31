@@ -139,6 +139,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     forgetSigner();
     // What waited for a block belongs to the wallet that sent it (pay.tsx, add.tsx).
     for (const key of Object.keys(sessionStorage)) if (/^float\.(paying|adding)\./.test(key)) sessionStorage.removeItem(key);
+    dispatchEvent(new Event("float:forgot")); // and what those pages hold of it in memory
     setOwn(null);
     setError(null);
     press.current++;

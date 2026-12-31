@@ -20,13 +20,14 @@ import { houseOf, useFigures } from "./figures";
 import { WRAP, type Forms } from "./forms";
 import { addToPool, parseDollars } from "./money";
 import { AmountField, Move, Progress } from "./parts";
-import { failedInBlock, useResult, useRun, useTask, useTrail } from "./session";
+import { explain, failedInBlock, useResult, useRun, useTask, useTrail } from "./session";
 import "./add.css";
 
 /** A transaction that was sent from this form and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. The hash, no amount. */
 const waitingKey = (me: Address) => `float.adding.${CHAIN_ID}.${me}`.toLowerCase();
 /** The same, kept while its end is on the page. */
 const sentBy = new Map<string, Hash>();
+addEventListener("float:forgot", () => sentBy.clear()); // Disconnect (app/signer.tsx)
 const sentFrom = (me: Address) => sentBy.get(waitingKey(me)) ?? (sessionStorage.getItem(waitingKey(me)) as Hash | null) ?? undefined;
 function forget(me: Address) {
   sentBy.delete(waitingKey(me));
@@ -74,18 +75,25 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
           if (!units || tooMuch || busy) return;
           const doing = first ? "Making 1,000 dollars private" : "Checking your private dollars";
           let sent = false;
+          let lost = false; // no answer: it may have gone through all the same
+          let declined = false;
           const joined = await run("add", doing, async (s) => {
             s.onSent((hash) => {
               sent = true;
               sentBy.set(waitingKey(me), hash);
               sessionStorage.setItem(waitingKey(me), hash);
             });
-            const { arrived, round } = await addToPool(s, units);
+            const { arrived, round } = await addToPool(s, units).catch((error: unknown) => {
+              const why = explain(error, s.sending());
+              [lost, declined] = [why.includes("may have gone through"), why.startsWith("You declined")];
+              throw error;
+            });
             forget(me); // every receipt is read
             s.result({ units: arrived === null ? undefined : String(arrived), round });
           });
-          // Whatever became of it: once something is sent, the same amount must not be one press away.
-          if (joined || sent) setText("");
+          // Once something is sent or may have been, the same amount must not be one press away. After a decline the join
+          // was not sent, so the amount stays and "Add" does the rest.
+          if (joined || lost || (sent && !declined)) setText("");
         }}
       >
         {start && !done && note && (

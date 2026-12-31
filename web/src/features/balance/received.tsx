@@ -27,8 +27,8 @@ function WhatYouCanDo({ gas }: { gas: boolean }) {
       <h3>What you can do with it</h3>
       <ul>
         <li><b>Leave it:</b> it stays in the pool{LOCAL ? "" : ", on Venus, and earns"}.</li>
-        <li><b>Pay it on:</b> "Pay someone". The amount is sealed again.</li>
-        <li><b>Take it out:</b> "Leave the pool" makes it private dollars, then "Cash out" makes them public ones. What you cash out, anyone can read.</li>
+        <li><b>Pay it on:</b> <Link to={paths.pay}>Pay someone</Link>. The amount is sealed again.</li>
+        <li><b>Take it out:</b> <Link to={paths.takeOut}>Leave the pool</Link> makes it private dollars, then "Cash out" makes them public ones. What you cash out, anyone can read.</li>
       </ul>
       {!gas && <p className="hint">Each of these needs a little test BNB for the fee.</p>}
     </div>

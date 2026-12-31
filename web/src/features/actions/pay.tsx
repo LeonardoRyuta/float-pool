@@ -31,6 +31,7 @@ export type Asked = { to: Address; units: bigint; text: string; link?: Address; 
 /** What the form begins with after a press. */
 export type Again = { to?: Address; text: string };
 const asked = new Map<Address, Asked>();
+addEventListener("float:forgot", () => asked.clear()); // Disconnect (app/signer.tsx)
 
 /** A payment that was sent and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. No amount. */
 const waitingKey = (me: Address) => `float.paying.${CHAIN_ID}.${me}`.toLowerCase();
