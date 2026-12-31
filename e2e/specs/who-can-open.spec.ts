@@ -21,12 +21,21 @@ const MEANING = "A wallet on the list can ask Zama's key network to open the amo
 /** The links that would show BscScan an address, anywhere in the page itself. The foot's three lead to our contracts. */
 const addressLinks = (page: Page) => page.locator('main a[href*="/address/"]');
 
+/** "Close" is not covered by "sealed", and a click would reach it. */
+async function closeIsFree(page: Page, what: string) {
+  const close = card(page).getByRole("button", { name: "Close", exact: true });
+  const [a, b] = [(await card(page).locator("h1 .seal").boundingBox())!, (await close.boundingBox())!];
+  expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${what}: "sealed" and "Close" apart`).toBe(true);
+  await close.click({ trial: true }); // fails when something else would take the click
+}
+
 /** "X paid Y" on one line, inside its heading: only "sealed" may stand below it. */
 async function oneLine(page: Page, what: string) {
   const said = card(page).locator("h1 .said");
   await expect(said).toBeVisible();
   expect(await said.evaluate((e) => [new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size, Math.max(0, Math.ceil(e.getBoundingClientRect().right - e.closest("h1")!.getBoundingClientRect().right))]), what).toEqual([1, 0]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what}: sideways`).toBeLessThanOrEqual(0);
+  await closeIsFree(page, what);
 }
 
 const SIZES = [[1920, 1080], [1440, 900], [390, 844]] as const;
@@ -190,6 +199,22 @@ test.describe("who can open this, on BSC testnet", () => {
     }
   });
 
+  test("the payment of Ana to Ben: \"sealed\" covers nothing, closed and opened", async ({ page }) => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.goto("about:blank");
+      await page.goto("/#/tx/0x6d86922fdf85513963c7685c18b5df9c950e01050c9206b0602abb95bca1ab3e");
+      await expect(card(page).getByRole("heading", { level: 1 })).toHaveText("Ana paid Ben sealed");
+      await oneLine(page, `${width}`);
+      await page.screenshot({ path: test.info().outputPath(`pay-closed-${width}.png`), fullPage: true });
+      await page.getByTestId("who-can-open").click();
+      await expect(said(page, "Ben")).toHaveText("yes");
+      await oneLine(page, `${width}, opened`);
+      if (width === 1920) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), "one screen").toBeLessThanOrEqual(0);
+      await page.screenshot({ path: test.info().outputPath(`pay-opened-${width}.png`), fullPage: true });
+    }
+  });
+
   test("no such button on a public payment, a join or a settlement", async ({ page }) => {
     await page.goto("/#/");
     await page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" }).click();
@@ -315,11 +340,12 @@ test.describe("who can open this, on the mock chain", () => {
     await expect(said(page, "Pool balance contract")).toHaveText("on the list");
   });
 
-  test("a payment between guests or unnamed wallets: who paid whom stays on one line, and with the answers open it is one screen", async ({ page }) => {
+  test("a payment between named, guest or unnamed wallets: who paid whom stays on one line, and with the answers open it is one screen", async ({ page }) => {
     await giveBalance(PAYER, 100n);
     const payee = privateKeyToAccount(generatePrivateKey()).address;
     const { hash } = await (await as(PAYER)).pay(payee, 25n * DOLLAR);
     const casts = [
+      ["Ana and Ben", { [PAYER.address]: { label: "Ana", team: "test wallet" }, [payee]: { label: "Ben", team: "test wallet" } }, null],
       ["guests", { [PAYER.address]: guest(1), [payee]: guest(2) }, "The keys of Guest 1 and Guest 2 are published, so anyone can use them to open this amount."],
       ["one guest", { [PAYER.address]: guest(1) }, "The key of Guest 1 is published, so anyone can use it to open this amount."],
       ["unnamed", {}, null],
@@ -332,6 +358,7 @@ test.describe("who can open this, on the mock chain", () => {
         await view.goto("about:blank");
         await view.goto(`/#/tx/${hash}`);
         await oneLine(view, `${name}, ${width}`);
+        await view.screenshot({ path: test.info().outputPath(`${name.replaceAll(" ", "-")}-closed-${width}.png`), fullPage: true });
         await view.getByTestId("who-can-open").click();
         await expect(view.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
         if (keys) await expect(view.getByTestId("who-guest-keys")).toHaveText(keys);
@@ -345,7 +372,7 @@ test.describe("who can open this, on the mock chain", () => {
           expect(await view.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${name}: one screen`).toBeLessThanOrEqual(0);
           expect(await inCorner(view)).toEqual([]);
         }
-        await view.screenshot({ path: test.info().outputPath(`${name.replace(" ", "-")}-${width}.png`), fullPage: true });
+        await view.screenshot({ path: test.info().outputPath(`${name.replaceAll(" ", "-")}-${width}.png`), fullPage: true });
       }
       await view.close();
     }

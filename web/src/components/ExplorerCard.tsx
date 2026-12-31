@@ -60,10 +60,13 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
 
   return (
     <section className="explorer" data-testid="explorer-card">
-      <div className="card-head">
-        {!paid && <h1>{card.data?.title ?? "What the explorer shows"}</h1>}
-        <Quiet onClick={onClose}>Close</Quiet>
-      </div>
+      {/* A payment's heading is its sentence, which fills the line: its "Close" stands below, beside the handle, where nothing can cover it. */}
+      {!paid && (
+        <div className="card-head">
+          <h1>{card.data?.title ?? "What the explorer shows"}</h1>
+          <Quiet onClick={onClose}>Close</Quiet>
+        </div>
+      )}
       {!d && <p>There is no Float pool on this chain to read the transaction against yet.</p>}
       {card.isFetching && !card.data && <Pending step="Reading the receipt from the chain" />}
       {card.isError && <p data-testid="explorer-no-answer"><NoAnswer who="The RPC" /> <button type="button" className="quiet" onClick={() => void card.refetch()}>Ask again</button></p>}
@@ -82,6 +85,7 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
           )}
           <div className="facts">
             <Handle value={payment?.handle} label />
+            {paid && <Quiet onClick={onClose}>Close</Quiet>}
             {!fixture && <TxLine hash={hash} block={card.data.block} linkTestId="explorer-open-bscscan" />}
           </div>
           {guests.length > 0 && <div className="guest-keys">{guests.map((g) => <p key={g!.label}>{plain(g!.label)}: its key is published.</p>)}</div>}
