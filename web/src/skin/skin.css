@@ -27,10 +27,10 @@ small { font-size: var(--size-foot); }
 .wordmark svg { display: block; height: clamp(28px, 2.5vw, 48px); width: auto; }
 .wordmark-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* --letters: of the longest word in the name (ui/Page.tsx). */
-.viewer { --fits: calc((var(--cover-width) - var(--cover-pad) - var(--space-8)) * 1.5 / var(--letters, 1)); display: block; margin-top: clamp(20px, 3.2vw, 62px); }
-.viewer-name { display: block; font: 850 min(clamp(50px, 5.2084vw, 100px), var(--fits))/1 var(--font-display); letter-spacing: -.05em; text-decoration: none; }
-[data-viewer="guest"] .viewer-name, [data-viewer="outsider"] .viewer-name { font-size: clamp(34px, 3.4375vw, 66px); }
-[data-viewer="elsewhere"] .viewer-name { font-size: clamp(30px, 3.0209vw, 58px); }
+.viewer { --name: clamp(50px, 5.2084vw, 100px); --fits: calc((var(--cover-width) - var(--cover-pad) - var(--space-8)) * 1.5 / var(--letters, 1)); display: block; margin-top: clamp(20px, 3.2vw, 62px); }
+.viewer-name { display: block; font: 850 min(var(--name), var(--fits))/1 var(--font-display); letter-spacing: -.05em; text-decoration: none; }
+[data-viewer="guest"] .viewer, [data-viewer="outsider"] .viewer { --name: clamp(34px, 3.4375vw, 66px); }
+[data-viewer="elsewhere"] .viewer { --name: clamp(30px, 3.0209vw, 58px); }
 .viewer-note { display: block; margin-top: var(--space-2); font-size: var(--size-foot); }
 .account { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); margin-top: var(--space-3); font-size: var(--size-foot); }
 .account code { font-size: clamp(16px, 1.3542vw, 26px); }
@@ -44,7 +44,7 @@ small { font-size: var(--size-foot); }
 /* Stays at the foot of the window while a long page scrolls. */
 .cover-foot { grid-row: 3 / -1; align-self: end; position: sticky; bottom: 0; padding-bottom: var(--cover-pad); font-size: var(--size-foot); }
 .network-line code { display: block; font-size: inherit; letter-spacing: -.01em; }
-.rosette { display: block; width: clamp(100px, 10.42vw, 200px); height: auto; margin: var(--space-6) auto var(--space-5); }
+.rosette { display: block; width: clamp(100px, 9.375vw, 180px); height: auto; margin: var(--space-6) auto var(--space-4); }
 .rosette path { fill: none; stroke: currentColor; stroke-width: 2.6; }
 .cover-foot .rosette { color: var(--cover-line); }
 .rosette-small { display: inline-block; width: 1.5em; margin: 0 .45em 0 0; vertical-align: -.42em; color: var(--accent); }
@@ -75,8 +75,8 @@ small { font-size: var(--size-foot); }
 /* Reading pages: a slim cover, the page ends at x = 1,440. */
 .frame-slim { --cover-width: clamp(210px, 15.625vw, 300px); --cover-pad: clamp(20px, 1.875vw, 36px); }
 .frame-slim .topbar, .frame-slim .menu, .frame-slim .cover-foot { padding-right: var(--space-5); }
-.frame-slim .viewer-name { font-size: clamp(34px, 2.9167vw, 56px); }
-.frame-slim.frame-outsider .viewer-name { font-size: clamp(30px, 2.3959vw, 46px); }
+.frame-slim .viewer { --name: clamp(34px, 2.9167vw, 56px); }
+.frame-slim.frame-outsider .viewer { --name: clamp(30px, 2.3959vw, 46px); }
 .frame-slim .menu { font-size: clamp(17px, 1.3542vw, 26px); }
 .frame-slim .cover-foot { font-size: clamp(15px, 1.0417vw, 20px); }
 .frame-slim .rosette { width: clamp(100px, 9vw, 172px); }
@@ -116,6 +116,7 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   --size-body: clamp(17px, 1.25vw, 24px); --size-lead: clamp(18px, 1.5vw, 29px); --size-row: clamp(23px, 1.9vw, 36px); --size-sentence: clamp(25px, 2.9vw, 56px); --size-figure: clamp(38px, 3.75vw, 72px); --size-total: clamp(52px, 6.25vw, 120px);
   font-size: var(--size-body);
 }
+.frame .frame-main .limits-page { --size-body: clamp(16px, 1.11vw, 21px); }
 :is(.you, .home, .reader-page) .button { padding: .6em 1.1em .66em; }
 :is(.you, .home, .reader-page) .field input { padding: .32em .5em .36em; }
 
@@ -129,9 +130,9 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   .frame :is(.topbar, .menu, .cover-foot) { padding: 0 20px; }
   .frame .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; padding-top: 10px; }
   .frame .wordmark svg { height: 26px; }
-  .viewer { margin: 0; text-align: right; }
-  .frame .viewer .viewer-name { font-size: 32px; letter-spacing: -.04em; }
-  .frame[data-viewer="elsewhere"] .viewer .viewer-name { font-size: 25px; }
+  .frame .viewer { --name: 32px; --fits: calc((100vw - 165px) * 1.5 / var(--letters, 1)); margin: 0; text-align: right; }
+  .viewer-name { letter-spacing: -.04em; }
+  .frame[data-viewer="elsewhere"] .viewer { --name: 25px; }
   .viewer-note { margin: 0; line-height: 1.15; letter-spacing: -.025em; }
   .account { grid-column: 1 / -1; margin: 4px 0 0; }
   .account code { font-size: inherit; }
@@ -153,4 +154,8 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   .button { border-width: 3px; }
   .field input, .field input:disabled { border-width: 3px; }
   .field input.is-address { font-size: 14.5px; }
+  /* The old pages again: the balance and the button to pay share the first screen of a phone. */
+  .frame .you { gap: 4px; padding-top: 0; line-height: 1.28; }
+  .frame .you :is(.panel, .move) { padding-top: 6px; gap: 6px; }
+  :is(.you, .home, .reader-page) .field input { padding-block: .2em .24em; }
 }

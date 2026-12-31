@@ -27,6 +27,7 @@
 
   /* The second value is a share of the window: at 1920 px it gives the third, which a recording needs. */
   --size-foot: clamp(16px, 1.1459vw, 22px);
+  --size-note: clamp(17px, 1.271vw, 24.4px); /* sentences that use the whole width below the camera's corner */
   --size-body: clamp(17px, 1.3542vw, 26px);
   --size-lead: clamp(20px, 1.7709vw, 34px);
   --size-row: clamp(28px, 2.8125vw, 54px);
