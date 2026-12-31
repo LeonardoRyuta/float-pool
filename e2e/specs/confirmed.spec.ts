@@ -93,7 +93,8 @@ test.describe("confirmed amounts", () => {
     await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
     await expect(page.getByTestId("cash-out-amount")).toHaveValue("150");
     await page.getByTestId("cash-out-confirm").click();
-    await expect(page.getByTestId("action-error")).toContainText("Nothing moved.");
+    await expect(page.locator("main h1")).toHaveText("Nothing moved."); // the headline of /cash-out says it
+    await expect(page.getByTestId("action-error")).toContainText("The transaction went through, but it moved zero.");
     await expect(page.getByTestId("cashed-out")).toHaveCount(0);
     await expect(page.getByTestId("unfinished")).toHaveCount(0);
     await emptyRound();
