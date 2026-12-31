@@ -152,6 +152,7 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
     const before = await nonce(me.address);
     await tab(page, "leave");
+    await page.getByTestId("back-to-form").click(); // from what the last leaving came to
     await expect(page.getByTestId("leave-all")).toBeDisabled();
     await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
@@ -186,7 +187,7 @@ test.describe("hardening", () => {
     await page.reload();
     on = false;
     const button = page.getByTestId("finish-round");
-    await expect(button).toBeVisible();
+    await expect(button).toHaveText("Finish this round");
     await button.click();
     await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
     await expect(button).toHaveCount(0);

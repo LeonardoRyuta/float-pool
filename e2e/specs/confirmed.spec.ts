@@ -7,6 +7,7 @@ import {
 import { openAdd } from "../pages/add";
 import { go } from "../pages/entry";
 import { openRoundDetails } from "../pages/round";
+import { openBalance } from "../pages/cash-out";
 import { openWallet } from "../pages/wallet";
 import type { Page } from "@playwright/test";
 import { getAddress } from "viem";
@@ -44,7 +45,7 @@ test.describe("confirmed amounts", () => {
     await expect(page.getByTestId("action-error")).toContainText("The transaction went through, but it moved zero. This happens when the wallet holds less than the amount.");
     await expect(page.getByTestId("sent-amount")).toHaveCount(0);
     await expect(page.getByTestId("tx-line")).toContainText(/Transaction 0x\w{4}…\w{4} block [\d,]+/);
-    await expect(page.locator("main")).not.toContainText(/Sent 80|Paid 80|80\.00 U to/);
+    await expect(page.locator("main")).not.toContainText(/Sent 80|Paid 80|80\.00 U to|You paid .*80\.00/);
     await openHistory(page);
     await expect(page.getByTestId("activity-row").first()).toContainText("Payment that moved nothing");
     await shot(page, "nothing-moved");
@@ -89,7 +90,8 @@ test.describe("confirmed amounts", () => {
     await page.getByTestId("show-balance").click(); // the page checks a cash-out against your own balance
     await page.getByTestId("cash-out-amount").fill("150");
     await justBefore(page, async () => (await as(account)).cashOutRequest(100n * DOLLAR));
-    await expect(page.getByTestId("cash-out-warning")).toContainText("150.00 U");
+    await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
+    await expect(page.getByTestId("cash-out-amount")).toHaveValue("150");
     await page.getByTestId("cash-out-confirm").click();
     await expect(page.getByTestId("action-error")).toContainText("Nothing moved.");
     await expect(page.getByTestId("cashed-out")).toHaveCount(0);
@@ -107,12 +109,15 @@ test.describe("confirmed amounts", () => {
     await go(page, "#/cash-out");
     await page.reload();
     await expect(page.getByTestId("unfinished")).toContainText("Your cash-out is not finished: you asked for 30.00 U.");
-    await page.getByTestId("show-balance").click(); // the page checks a cash-out against your own balance
-    await page.getByTestId("cash-out-amount").fill("20");
-    await expect(page.getByTestId("finish-first")).toBeVisible();
-    await expect(page.getByTestId("cash-out-confirm")).toBeDisabled();
+    // No second one: the page of an unfinished cash-out has no form at all.
+    await expect(page.getByTestId("cash-out-amount")).toHaveCount(0);
+    await expect(page.getByTestId("cash-out-confirm")).toHaveCount(0);
     await page.getByTestId("finish-exit").click();
     await expect(page.getByTestId("unfinished")).toHaveCount(0);
+    const back = page.getByTestId("back-to-form");
+    await back.click();
+    await openBalance(page);
+    await page.getByTestId("cash-out-amount").fill("20");
     await expect(page.getByTestId("cash-out-confirm")).toBeEnabled();
     await openWallet(page);
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("30.00");

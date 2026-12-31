@@ -233,7 +233,8 @@ async function loneVisitor(page: Page): Promise<number> {
   const before = parseFloat(await page.getByTestId("bal-public-dollars").innerText()); // B9
   await go(page, "#/cash-out");
   await page.getByTestId("cash-out-amount").fill("25");
-  await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see 25.00 U arrive at your address.");
+  await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
+  await expect(page.getByTestId("cash-out-amount")).toHaveValue("25");
   await expect(page.getByTestId("cash-out-confirm")).toBeEnabled(SLOW);
   await page.getByTestId("cash-out-confirm").click();
   await expect(page.getByTestId("cashed-out")).toContainText("25.00 U arrived", SLOW);

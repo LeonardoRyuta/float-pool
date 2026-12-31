@@ -6,6 +6,8 @@ import { headlineHolds, openBalance, said, screens } from "../pages/cash-out";
 import { cornerAfterScrolling } from "../pages/frame";
 import { openOutside } from "../pages/outside";
 import { leaveAmount, openTakeOut, takeOut } from "../pages/take-out";
+import { openRoundPage } from "../pages/round";
+import { openWallet } from "../pages/wallet";
 
 test.describe("take out", () => {
   onLocalChain();
@@ -15,6 +17,7 @@ test.describe("take out", () => {
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
     await emptyRound();
+    await openWallet(page);
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
 
@@ -24,30 +27,41 @@ test.describe("take out", () => {
     await page.getByTestId("leave-public").click();
     await expect(page.getByTestId("leave-public-warning")).toContainText("you took out 40.00 U");
     await page.getByTestId("leave-public-confirm").click();
+    await openWallet(page);
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("40.00");
     await expect(page.getByTestId("bal-pool")).toHaveText("60.00 U");
 
     // The rest from a round that nobody else joins: refused, then taken back.
+    await formAgain(page);
     await expect(page.getByTestId("leave-public")).toBeVisible();
     await page.getByTestId("leave-amount").fill("");
     await page.getByTestId("leave-all").click();
-    await expect(ownRow(page)).toContainText("Your 60.00 out");
+    await expect(page.getByTestId("leaving")).toBeVisible();
+    await openRoundPage(page);
+    await expect(ownRow(page)).toContainText("60.00");
+    await expect(page.getByTestId("member-row").filter({ has: page.getByTestId("own-pending") }).getByTestId("moving")).toHaveText("taking out");
     await page.getByTestId("close-round").click();
     const held = page.getByTestId("round-held");
     await expect(held).toContainText("Round held. 1 of 3 members. Closing now would publish your amount.");
     await expect(held).toContainText("alone it is public. Leaving still needs Zama's network and Venus.");
-    await shot(page, "round-held", page.locator(".round").first());
+    await shot(page, "round-held", page.getByTestId("round-page"));
     await held.getByTestId("take-back").click();
+    await openWallet(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("60.00 U");
     await expect.poll(async () => (await openRound()).members.length).toBe(0);
 
     // And once more, this time leaving in public from the banner.
+    await formAgain(page);
     await page.getByTestId("leave-all").click();
-    await expect(ownRow(page)).toContainText("Your 60.00 out");
+    await expect(page.getByTestId("leaving")).toBeVisible();
+    await openRoundPage(page);
+    await expect(ownRow(page)).toContainText("60.00");
+    await expect(page.getByTestId("member-row").filter({ has: page.getByTestId("own-pending") }).getByTestId("moving")).toHaveText("taking out");
     await page.getByTestId("close-round").click();
     await held.getByTestId("leave-public").click();
     await expect(held.getByTestId("leave-public-warning")).toContainText("60.00 U");
     await held.getByTestId("leave-public-confirm").click();
+    await openWallet(page);
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("100.00");
     await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
     await openOutside(page);
@@ -57,6 +71,14 @@ test.describe("take out", () => {
     await expect.poll(async () => (await openRound()).members.length).toBe(0);
   });
 });
+
+/** Back to /take-out: its form, in place of what the last press there came to. */
+async function formAgain(page: import("@playwright/test").Page) {
+  await tab(page, "leave");
+  const back = page.getByTestId("back-to-form");
+  await expect(back.or(page.getByTestId("leave-all")).first()).toBeVisible();
+  if (await back.isVisible()) await back.click();
+}
 
 /** A member with 100.00 in the pool, on /take-out with the balance opened. */
 async function member(page: import("@playwright/test").Page) {

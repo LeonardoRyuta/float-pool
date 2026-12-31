@@ -6,9 +6,11 @@ import type { Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, RPC, test, useTestKey } from "../fixtures";
-import { as, d, dev, DOLLAR, finish, gas, giveBalance, onLocalChain, ownRow, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { as, d, dev, DOLLAR, finish, gas, giveBalance, onLocalChain, openHistory, ownRow, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 import { amount, confirm, headlineHolds, openBalance, openCashOut, said, screens, usePart } from "../pages/cash-out";
 import { cornerAfterScrolling } from "../pages/frame";
+import { openRoundPage } from "../pages/round";
+import { openWallet } from "../pages/wallet";
 import { lookOutside, openOutside } from "../pages/outside";
 import { openTakeOut, takeOut } from "../pages/take-out";
 
@@ -19,13 +21,17 @@ test.describe("cash out", () => {
     const key = generatePrivateKey();
     await giveBalance(privateKeyToAccount(key), 100n);
     const me = await visitor(page, useTestKey, key);
-    await page.getByTestId("cash-out").click();
+    await openCashOut(page);
+    await openBalance(page);
     await page.getByTestId("cash-out-amount").fill("901");
     await expect(page.getByTestId("cash-out-refused")).toContainText("900.00 private dollars");
     await page.getByTestId("cash-out-amount").fill("30");
-    await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see 30.00 U arrive at your address.");
+    await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
+    await expect(page.getByTestId("cash-out-amount")).toHaveValue("30");
     await expect(page.getByTestId("reveal-warning")).toHaveCount(0);
     await page.getByTestId("cash-out-confirm").click();
+    await expect(page.getByTestId("cashed-out").locator('[data-money="public"]')).toHaveText("30.00");
+    await openHistory(page);
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("30.00");
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("870.00");
     await expect(page.getByTestId("activity-row").filter({ hasText: /Asked to cash out|Cashed out/ })).toHaveCount(2);
@@ -38,29 +44,37 @@ test.describe("cash out", () => {
     const key = generatePrivateKey();
     await (await as(PAYER)).pay(privateKeyToAccount(key).address, 80n * DOLLAR);
     const ben = await visitor(page, useTestKey, key);
+    await openWallet(page);
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer. Worth now: 80.00 U");
     await lookOutside(page, () => expect(page.locator(".worked-out .about li").first()).toContainText("nothing yet"));
     await seatHouse();
     await tab(page, "leave");
     await page.getByTestId("leave-all").click();
-    await expect(ownRow(page)).toContainText("Your 80.00 out");
+    await expect(page.getByTestId("leaving")).toBeVisible();
+    await openRoundPage(page);
+    await expect(ownRow(page)).toContainText("80.00");
+    await expect(page.getByTestId("member-row").filter({ has: page.getByTestId("own-pending") }).getByTestId("moving")).toHaveText("taking out");
     await finish(page);
+    await openWallet(page);
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("80.00");
 
-    await page.getByTestId("cash-out").click();
+    await openCashOut(page);
+    await openBalance(page);
     await page.getByTestId("cash-out-amount").fill("80");
-    await expect(page.getByTestId("reveal-warning")).toContainText("everything here was paid to you");
-    await shot(page, "reveal-warning", page.locator(".actions"));
+    await expect(page.getByTestId("reveal-warning")).toHaveText("Cash out all of it and anyone can read what you were paid.");
+    await shot(page, "reveal-warning");
     const before = await pc.getTransactionCount({ address: ben.address });
     await page.getByTestId("cash-out-confirm").click(); // the first click only arms it
     await expect(page.getByTestId("cash-out-confirm")).toHaveText("Yes, show it and cash out");
     expect(await pc.getTransactionCount({ address: ben.address })).toBe(before);
 
     await page.getByTestId("cash-out-amount").fill("30");
-    await expect(page.getByTestId("cash-out-warning")).toContainText("30.00 U");
+    await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
     await expect(page.getByTestId("reveal-warning")).toHaveCount(0);
     await page.getByTestId("cash-out-confirm").click();
+    await expect(page.getByTestId("cashed-out")).toBeVisible();
+    await openWallet(page);
     await expect(page.getByTestId("bal-public-dollars")).toHaveText("30.00");
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("50.00");
     await openOutside(page);
@@ -361,16 +375,6 @@ test.describe("the page of /cash-out", () => {
     await confirm(page).focus();
     await holdEnter(page);
     await expect(confirm(page)).toHaveText("Yes, show it and cash out");
-    await page.waitForTimeout(1_500);
-    expect(await nonce(me)).toBe(before);
-
-    // The panel of /app is the same.
-    await page.evaluate(() => void (location.hash = "#/app"));
-    await page.getByTestId("cash-out").click();
-    await amount(page).fill("20");
-    await expect(confirm(page)).toBeEnabled();
-    await amount(page).focus();
-    await holdEnter(page);
     await page.waitForTimeout(1_500);
     expect(await nonce(me)).toBe(before);
 

@@ -43,7 +43,8 @@ async function wholeWay(page: Page) {
   await expect(page.getByTestId("bal-public-dollars")).toHaveText("0.00");
   await go(page, "#/cash-out");
   await page.getByTestId("cash-out-amount").fill("50");
-  await expect(page.getByTestId("cash-out-warning")).toContainText("50.00 U arrive at your address");
+  await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
+  await expect(page.getByTestId("cash-out-amount")).toHaveValue("50");
   await page.getByTestId("cash-out-confirm").click();
   await expect(page.getByTestId("cashed-out")).toContainText("50.00 U");
   await openWallet(page);
@@ -118,6 +119,7 @@ test.describe("actions", () => {
     expect(total(), "nothing is asked for to see it").toBe(paid);
     await go(page, "#/cash-out");
     await page.getByTestId("cash-out-amount").fill("50");
+    await page.getByText("More about cashing out").click(); // where /cash-out says it
     await kept(forms, "Your wallet will ask 2 times: 2 transactions.", 2, async () => {
       await page.getByTestId("cash-out-confirm").click();
       await expect(page.getByTestId("cashed-out")).toBeVisible();
