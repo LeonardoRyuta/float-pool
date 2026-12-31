@@ -2,6 +2,7 @@
 import { privateKeyToAccount } from "viem/accounts";
 import { LOCAL } from "../../fixtures";
 import { as } from "../../local";
+import { openPosition } from "../../pages/wallet";
 import { picture } from "../../pictures";
 import { expect, keyOf, openBalance, script, SLOW, test } from "../../stage";
 import { cents, goldenBeat, notChecked, readCard } from "./beat";
@@ -13,6 +14,7 @@ test.describe("golden path", () => {
     const g = await golden.at("netted");
     const fay = await g.open("fay");
     const now = await openBalance(fay);
+    await openPosition(fay);
     const own = fay.getByTestId("position-value").or(fay.locator(".balance").getByTestId("position-card"));
     await expect(own).toContainText("Put in: 500.00 U", SLOW);
     const text = await own.innerText();

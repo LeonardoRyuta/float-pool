@@ -1,9 +1,12 @@
 // Putting money in: the faucet, the join, and what is said when it does not go through.
 import { abis } from "@float/core";
+import type { Page } from "@playwright/test";
 import { type AbiFunction, toFunctionSelector } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, isRpc, test, useTestKey } from "../fixtures";
-import { addToPool, emptyRound, finish, gas, noFalseClaims, onLocalChain, pc, seatHouse, shot, tab, visitor } from "../local";
+import { addToPool, emptyRound, finish, gas, giveBalance, noFalseClaims, onLocalChain, openRound, pc, seatHouse, shot, tab, visitor } from "../local";
+import { go } from "../pages/entry";
+import { openRoundDetails } from "../pages/round";
 
 test.describe("add", () => {
   onLocalChain();
@@ -37,6 +40,7 @@ test.describe("add", () => {
   test("QA2 N9: a wallet without gas gets a whole sentence", async ({ page }) => {
     await useTestKey(page, generatePrivateKey());
     await page.goto("/#/app");
+    await expect(page).toHaveURL(/#\/add$/); // nothing in the pool, so the way in leads to putting money in
     await expect(page.getByTestId("no-gas-note")).toHaveText("This wallet has no test BNB for gas. Use one of the funded test accounts of the local chain (docs/OPERATIONS.md).");
   });
 
@@ -49,15 +53,17 @@ test.describe("add", () => {
     await page.goto("/#/app");
     await page.getByTestId("wallet-guest").click();
     await expect(page.getByTestId("signer-address")).toHaveText(address);
+    await expect(page).toHaveURL(/#\/add$/);
     // This one has no pool balance, so nothing to pay with: it opens on joining, and that begins with test dollars.
     await page.getByTestId("get-test-dollars").click();
     await expect(page.getByTestId("first-step")).toHaveText("Start here: join the open round with 100. Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back.");
-    await expect(page.getByTestId("tab-pay")).toHaveCount(0);
+    await expect(page.getByTestId("pay")).toHaveCount(0);
     await addToPool(page, "100.00");
     await expect(page.getByTestId("added")).toContainText("this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount");
     await expect(page.getByTestId("added")).not.toContainText("hidden from outsiders");
-    await expect(page.getByTestId("independent-members")).toContainText("Members not known to be ours: 0 of 3");
     await expect(page.getByTestId("guest-note")).toHaveText("This guest wallet's key is published on this site: anyone can open and spend it. Never send real funds.");
+    await openRoundDetails(page, (await openRound()).id);
+    await expect(page.getByTestId("independent-members")).toContainText("Members not known to be ours: 0 of 3");
     await noFalseClaims(page);
     await finish(page);
   });
@@ -65,7 +71,10 @@ test.describe("add", () => {
   test("house truth: the page says what we can work out", async ({ page }) => {
     await visitor(page);
     await seatHouse();
+    const { id } = await openRound();
+    await openRoundDetails(page, id);
     await expect(page.getByTestId("house-note")).toHaveText("2 house members (ours) are in this round.");
+    await tab(page, "add");
     await page.getByTestId("get-test-dollars").click();
     await tab(page, "add");
     await page.getByTestId("add-to-pool-amount").fill("1000");
@@ -76,6 +85,7 @@ test.describe("add", () => {
     await addToPool(page, "100.00");
     await expect(page.getByTestId("large-amount-warning")).toHaveCount(0);
     await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
+    await openRoundDetails(page, id);
     await expect(page.getByTestId("independent-members")).toHaveText("Members not known to be ours: 1 of 3");
     await expect(page.getByTestId("house-truth")).toContainText("When the round closes, its net becomes public");
     await expect(page.locator(".house > p").first()).toContainText("We can work out your amount.");
@@ -84,8 +94,104 @@ test.describe("add", () => {
     await noFalseClaims(page);
     await shot(page, "house-truth", page.locator(".round").first());
     await finish(page);
+    await openRoundDetails(page, id);
     // 200 net; the house put in 80 to 240 together.
     await expect(page.getByTestId("outsider-bound")).toHaveText("An outsider can place your amount between 0.00 and 120.00.");
     await noFalseClaims(page);
+  });
+});
+
+/** Holds back receipts: `held` says of which transaction. The node has them; the page gets none. */
+async function hold(page: Page, held: (hash: string) => boolean) {
+  await page.route(isRpc, async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.method !== "eth_getTransactionReceipt" || !held(body.params[0])) return route.continue();
+    await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: null } }).catch(() => {});
+  });
+}
+const sentBy = (who: `0x${string}`) => pc.getTransactionCount({ address: who });
+/** What this tab keeps about a transaction that has no receipt yet. */
+const keptOf = (page: Page) => page.evaluate(() => Object.entries(sessionStorage).filter(([k]) => k.startsWith("float.adding.")).map(([, v]) => v as string));
+
+test.describe("add: what was sent", () => {
+  onLocalChain();
+
+  /** A wallet that has made money private before, so that joining is one transaction. */
+  async function member(page: Page) {
+    const key = generatePrivateKey();
+    const account = privateKeyToAccount(key);
+    await giveBalance(account, 100n);
+    await visitor(page, useTestKey, key);
+    await go(page, "#/add");
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("");
+    return account.address;
+  }
+
+  test("three transactions are three steps; a late receipt is waited for without a second button, and names the round", async ({ page }) => {
+    await page.clock.install();
+    const me = await visitor(page);
+    await seatHouse();
+    await page.getByTestId("get-test-dollars").click(); // one
+    await expect(page.getByTestId("add-to-pool")).toBeVisible();
+    const before = await sentBy(me.address);
+    const seen: string[] = [];
+    let late = false;
+    // The third transaction of the press is the join.
+    await hold(page, (hash) => (seen.includes(hash) || seen.push(hash), !late && seen.indexOf(hash) === 2));
+    await page.getByTestId("add-to-pool-amount").fill("100");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.getByTestId("step").filter({ has: page.getByRole("link") })).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block");
+    await page.clock.fastForward(181_000);
+    await expect(page.locator("main")).toContainText("A transaction is waiting for a block.", { timeout: 60_000 });
+    await expect(page.getByTestId("add-to-pool")).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText(/failed|Your join is/);
+    await shot(page, "add-no-confirmation");
+    late = true;
+    await expect(page.locator("main")).toContainText(/Your join is in round \d+\./, { timeout: 60_000 });
+    await expect(page.locator("main")).not.toContainText("100.00");
+    await page.getByTestId("back-to-form").click();
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("");
+    expect(await sentBy(me.address)).toBe(before + 3);
+    expect(await keptOf(page)).toEqual([]);
+  });
+
+  test("a double press joins once; a reload while it waits keeps the hash and no amount", async ({ page }) => {
+    const me = await member(page);
+    const before = await sentBy(me);
+    let late = false;
+    await hold(page, () => !late);
+    await page.getByTestId("add-to-pool-amount").fill("40");
+    await page.getByTestId("add-to-pool").dblclick();
+    await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block", { timeout: 60_000 });
+    const kept = await keptOf(page);
+    expect(kept, "one hash, nothing else").toEqual([expect.stringMatching(/^0x[0-9a-f]{64}$/)]);
+    await page.reload();
+    await expect(page.locator("main")).toContainText("A transaction is waiting for a block.");
+    await expect(page.locator("main")).toContainText("It was sent before this page was loaded again.");
+    await expect(page.getByTestId("add-to-pool")).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText("40.00");
+    await expect(page.getByTestId("tx-line").getByRole("link").first()).toHaveAttribute("title", kept[0]!);
+    await shot(page, "add-after-reload");
+    late = true;
+    await expect(page.locator("main")).toContainText(/Your join is in round \d+\./, { timeout: 60_000 });
+    await expect(page.locator("main .ui-warn")).toContainText("Its amount was not read.");
+    expect(await sentBy(me)).toBe(before + 1);
+    await page.reload();
+    await expect(page.getByTestId("add-to-pool"), "its receipt was read, so nothing waits").toBeVisible();
+    await emptyRound();
+  });
+
+  test("Disconnect forgets the transaction that was waited for", async ({ page }) => {
+    await member(page);
+    await hold(page, () => true);
+    await page.getByTestId("add-to-pool-amount").fill("40");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block", { timeout: 60_000 });
+    await page.reload();
+    await expect(page.locator("main")).toContainText("A transaction is waiting for a block.");
+    await page.getByRole("button", { name: "Disconnect" }).click();
+    expect(await keptOf(page)).toEqual([]);
+    await emptyRound();
   });
 });
