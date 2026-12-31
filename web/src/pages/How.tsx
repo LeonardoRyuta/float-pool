@@ -1,10 +1,12 @@
 // What the first page leaves out, in six short parts, with a link to everything that is told in full elsewhere.
+import { useSyncExternalStore, type ReactNode } from "react";
 import { addressUrl, explainTx, formatDollars, type Address } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useOpenCard } from "../app/card";
 import { useSeen } from "../app/cast";
 import { SUBHEAD, TRUST_LINE } from "../app/copy";
+import { UNANSWERED, useReadAge } from "../components/ReadAge";
 import { LOCAL, pc, REPO, shownDeployment, TEST_U, VENUS_VU } from "../app/env";
 import { paths, roundPath } from "../app/paths";
 import { useLiveRate, usePool } from "../app/queries";
@@ -61,9 +63,11 @@ function Market() {
   const pool = usePool(d);
   const rate = useLiveRate(d);
   const apr = LOCAL ? "not modelled on the local mock" : rate.data === undefined ? <Reading inline /> : `${rate.data.toFixed(2)}% a year`;
+  const age = useReadAge(...(LOCAL ? [pool] : [pool, rate]));
   return (
     <p className="live-numbers" data-testid="live-numbers">
-      {(LOCAL || rate.data !== undefined) && pool.data ? "Read from the chain just now. " : ""}Venus's supply rate: <b>{apr}</b>. In the Float pool:{" "}
+      {age?.unanswered && `${UNANSWERED} `}
+      {age ? `Read from the chain ${age.ago}. ` : <span className="room" aria-hidden="true">Read from the chain 00 s ago. </span>}Venus's supply rate: <b>{apr}</b>. In the Float pool:{" "}
       <b>{!d ? (LOCAL ? "no pool on this chain yet" : "no pool on testnet yet") : pool.data ? `${formatDollars(pool.data.poolValueDollarUnits)} U` : <Reading inline />}</b>.
     </p>
   );
@@ -88,6 +92,36 @@ function Contracts() {
 
 const doc = (path: string) => `${REPO}/blob/main/${path}`;
 
+const NARROW = "(max-width: 900px)";
+const onWidth = (changed: () => void) => {
+  const query = matchMedia(NARROW);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+
+/** The parts pressed open, kept while the site is open: coming back from a transaction, the part is as it was left. */
+const opened = new Set<string>();
+
+/** One part of the page. On a phone a part that `folds` is its heading until it is pressed. `own`: its content brings the heading. */
+function Part({ name, title, folds, own, children }: { name: string; title: string; folds?: boolean; own?: boolean; children: ReactNode }) {
+  const narrow = useSyncExternalStore(onWidth, () => matchMedia(NARROW).matches);
+  return (
+    <section className="how-part" data-testid={`how-${name}`}>
+      {narrow && folds ? (
+        <details className="fold how-fold" open={opened.has(name)} onToggle={(e) => void (e.currentTarget.open ? opened.add(name) : opened.delete(name))}>
+          <summary><h2>{title}</h2></summary>
+          <div className="fold-body">{children}</div>
+        </details>
+      ) : (
+        <>
+          {!own && <h2>{title}</h2>}
+          {children}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function HowPage() {
   const round = usePool(shownDeployment()).data?.currentRound;
   return (
@@ -95,26 +129,28 @@ export function HowPage() {
       <div className="home how">
         <p className="subhead" data-testid="subhead">{SUBHEAD}</p>
 
-        <section data-testid="how-public">
-          <h2>What stays public</h2>
-          <p>Who pays whom, and when, is public too. Two seats of three can work out the third.</p>
+        <div className="how-col">
+        <Part name="public" title="What stays public">
+          <p>Who pays whom, and when, is public too. Whoever holds two of three seats in a round can work out the third amount.</p>
           <PublicCard />
           <p className="how-links">
             <Link to={paths.outside}>What an outsider sees</Link>
             <a href={doc("docs/PRIVACY.md#what-can-be-worked-out")} target="_blank" rel="noreferrer">What can be worked out</a>
           </p>
-        </section>
+        </Part>
 
-        <section data-testid="how-rounds">
+        <Part name="rounds" title="Why a round?" own folds>
           <AloneOrRound id="why-rounds" heading="h2" more={<a href={doc("contracts/src/FloatPool.sol")} target="_blank" rel="noreferrer">Read the contract</a>} />
           <NetLine />
           <EarnedLine />
           <Market />
-          {round !== undefined && <p><Link to={roundPath(round, true)} data-testid="how-round">Technical details of round {round}</Link></p>}
-        </section>
+          <p>{round === undefined ? <span className="room" aria-hidden="true">Technical details of round 00</span> : <Link to={roundPath(round, true)} data-testid="how-round">Technical details of round {round}</Link>}</p>
+        </Part>
 
-        <section data-testid="how-read">
-          <h2>Who can read what</h2>
+        </div>
+
+        <div className="how-col">
+        <Part name="read" title="Who can read what" folds>
           <p>
             To check a payment, press "Who can open this?" on its page: it asks Zama's access list, on the chain, about both sides and
             any address you type. A contract on the list can compute with the amount but has no key to open it. The list does not say
@@ -128,16 +164,14 @@ export function HowPage() {
           </p>
           <DecryptTable />
           </More>
-        </section>
+        </Part>
 
-        <section data-testid="how-wrong">
-          <h2>What can go wrong</h2>
+        <Part name="wrong" title="What can go wrong">
           <p className="trust" data-testid="trust-line">{TRUST_LINE}</p>
           <p><Link to={paths.limits}>All limits, and what happens when something fails</Link></p>
-        </section>
+        </Part>
 
-        <section data-testid="how-network">
-          <h2>Private network</h2>
+        <Part name="network" title="Private network" folds>
           <p>
             Off by default. With it on, the chain's nodes and Zama's relayer see the address of a Nym exit instead of yours. They still see
             which wallet asks for what. No round has been closed or settled through the mixnet yet.
@@ -152,16 +186,17 @@ export function HowPage() {
             <Link to={paths.network}>Turn it on, or see where it stands</Link>
             <Link to={paths.networkDetails}>What this hides, what it does not, and where this page's requests went</Link>
           </p>
-        </section>
+        </Part>
 
-        <section data-testid="how-check">
-          <h2>Check it yourself</h2>
+        <Part name="check" title="Check it yourself" folds>
           <ReplayHint after="and check it against the chain yourself." />
           <p className="how-links">
             <a href={`${REPO}#what-other-projects-do-and-what-float-does`} target="_blank" rel="noreferrer">What other projects do, and what Float does</a>
           </p>
           <Contracts />
-        </section>
+        </Part>
+
+        </div>
 
         <Demand />
       </div>
