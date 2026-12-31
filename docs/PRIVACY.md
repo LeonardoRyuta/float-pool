@@ -6,7 +6,7 @@ What can go wrong with money is in [SAFETY.md](SAFETY.md). The limits in one lis
 
 ## Who can read what
 
-The site shows the short form of this table under "Who can read what" ([`DecryptTable.tsx`](../web/src/components/DecryptTable.tsx)).
+The site shows the short form of this table under "Who can read what", on the pages "What an outsider sees" (`#/outside`), "How this works" (`#/how`) and `#/limits` ([`DecryptTable.tsx`](../web/src/components/DecryptTable.tsx)).
 
 | Value | Where it is | Who can read it |
 |---|---|---|
@@ -20,15 +20,15 @@ The site shows the short form of this table under "Who can read what" ([`Decrypt
 
 Opening your own balance takes one signature, the first time, and no transaction. That signature covers both balances and your amounts in the rounds for 30 days in that browser. The amounts are decrypted by Zama's key network for the wallet that signed. The page asks for it again when the balance changes.
 
-You can check the row about payments yourself, without a wallet: open the card of a sealed payment ("What the explorer shows" on the home page) and press **Who can open this?**. After a payment of your own the same button stands under the form. It asks Zama's access list, a contract on BSC testnet, about that amount (`readAccessList` in [`acl.ts`](../packages/core/src/acl.ts)): the payer, the payee, the contract that holds the amount, somebody else, our keeper, our deployer, anyone (publicly decryptable), and any address you type. For each of them it also asks whether the payer or the payee lets it read this amount, and then says "yes" and by whom. The answers in the table are from one block; an address you type is asked separately, and its answer names its own block. A read that fails is shown as "no answer", never as "no", and an answer from before the payment's block as "not read yet".
+You can check the row about payments yourself, without a wallet: open the page of a sealed payment ("Check this payment yourself" on the home page) and press **Who can open this?**. After a payment of your own the same button stands beside the result. It asks Zama's access list, a contract on BSC testnet, about that amount (`readAccessList` in [`acl.ts`](../packages/core/src/acl.ts)): the payer, the payee and anyone (publicly decryptable), and behind "The contract that holds it, and the others we asked about" that contract, somebody else, our keeper, our deployer and any address you type. For each of them it also asks whether the payer or the payee lets it read this amount, and then says "yes" and by whom. The answers in the table are from one block; an address you type is asked separately, and its answer names its own block. A read that fails is shown as "no answer", never as "no", and an answer from before the payment's block as "not read yet".
 
 What those answers do not cover: what can be worked out from public figures (next section); other wallets that the payer or the payee lets read, because the panel knows only the addresses it asked about; and who holds a key. We hold the keys of our test wallets, Ana and Ben among them, and the guest keys are published. The contract is on the list so that it can compute with the amount; it has no key to open it with, and Zama's library does not let a contract open an amount by asking for itself (`isUserDecryptable` in `FHE.sol`). An address you type goes to the BSC node the page asks, like every read.
 
-You can check the row about totals yourself: "Technical details" under each round asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
+You can check the row about totals yourself: the page "Technical details" of each round (`#/round/47/details`, say) asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
 
 ### A second reader
 
-On the page `#/reader`, linked under "Who can read what", a wallet can let another one read its pool balance for 7 or 30 days, and stop it. It is one transaction to Zama's access list (`delegateForUserDecryption`); our contracts take no part and did not change. The reader opens the balance with a signature of their own and cannot move anything. The code is [`reader.ts`](../packages/core/src/reader.ts).
+On the page `#/reader`, linked under "Who can read what" and on the wallet's own page ("Let somebody read"), a wallet can let another one read its pool balance for 7 or 30 days, and stop it. It is one transaction to Zama's access list (`delegateForUserDecryption`); our contracts take no part and did not change. The reader opens the balance with a signature of their own and cannot move anything. The code is [`reader.ts`](../packages/core/src/reader.ts).
 
 - **It opens every sealed amount of the pool balance,** from before the permission and until it ends: each balance, each payment sent or received, what you leave with, also while that waits in a round, and what a round pays you in shares. So also what the other side of a payment sent or got, without asking them. The page shows the reader the balance only, but they could open the rest with other software.
 - **It does not open your private dollars, or a join while it waits.** Those are in other contracts. But the rate of every round is public, so the reader can work out what you joined with once it is paid out in shares, and what leaving paid you. With your amount they also know what you know about the others in that round (next section).
@@ -50,7 +50,7 @@ What was shown, and where:
 
 ## What can be worked out
 
-Encryption hides the numbers, not the arithmetic around them. The app computes these from public data and shows them in the outsider column, "What can be worked out" ([`inference.ts`](../packages/core/src/inference.ts)).
+Encryption hides the numbers, not the arithmetic around them. The app computes these from public data and shows them on the page "What an outsider sees" (`#/outside`), under "What can be worked out" ([`inference.ts`](../packages/core/src/inference.ts)).
 
 | Who | What they can work out |
 |---|---|
@@ -106,7 +106,7 @@ The site has no form for the way without a round. A test shows that it works: "v
 
 The chain never shows who is behind a wallet address. But the BSC nodes the app asks, and Zama's relayer, get your internet (IP) address together with your wallet address and with what you read, open and send.
 
-The app has a **private network** switch in the wallet chooser, off by default. When it is on, all of those requests of this app go through the [Nym mixnet](https://nym.com/docs) or fail.
+The app has a page **Private network** (`#/network`, in the menu and linked where a wallet is chosen), off by default. When it is on, all of those requests of this app go through the [Nym mixnet](https://nym.com/docs) or fail.
 
 | | |
 |---|---|
@@ -114,7 +114,7 @@ The app has a **private network** switch in the wallet chooser, off by default. 
 | Does not hide | Wallet addresses, who pays whom, times and each round's net: as public as before. The nodes and the relayer still see which wallet asks for what |
 | Still see your IP address | GitHub, which serves the site; Nym's directory and entry gateway; any link you open. The faucet gets it with the wallet address you type there |
 | Not covered | MetaMask and other browser wallets, which send through servers of their own. They cannot be connected while it is on |
-| Too late for | What a wallet asked for over the direct connection before. `?route=nym` in the address starts with it on |
+| Too late for | What a wallet asked for over the direct connection before. Opening the site with `?route=nym`, in a new tab, starts with it on. Typed over a page that is already open, up to 56 requests of that page still ended directly in our runs, some with the wallet address ([figures](NYM.md#if-you-type-the-address-over-an-open-page)) |
 | Undone by | Using the same wallet over the direct connection afterwards: the nodes and the relayer then get its address with your IP address. The page warns, asks, and signs the wallet out when you turn it off |
 | Holds for | The tab. Another tab, a link or a reload cannot turn it off |
 
@@ -122,4 +122,4 @@ Amounts are sealed by Zama's encryption with it or without it. It is slower: fig
 
 ## On the local mock chain
 
-`pnpm local` uses Zama's cleartext mock. Nothing there is confidential, and the page says so at the top.
+`pnpm local` uses Zama's cleartext mock. Nothing there is confidential, and every page says so at its foot.

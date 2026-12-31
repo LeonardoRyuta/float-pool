@@ -1,12 +1,12 @@
 # Limits
 
-What Float does not do. The app shows the short form next to the pool ([`LimitsPanel.tsx`](../web/src/components/LimitsPanel.tsx)). The contract-level list, each item tied to a simulation case, is [`contracts/LIMITS.md`](../contracts/LIMITS.md); failures and their tests are in [SAFETY.md](SAFETY.md).
+What Float does not do. The app shows the short form on the page `#/limits` ([`LimitsPanel.tsx`](../web/src/components/LimitsPanel.tsx)). The contract-level list, each item tied to a simulation case, is [`contracts/LIMITS.md`](../contracts/LIMITS.md); failures and their tests are in [SAFETY.md](SAFETY.md).
 
 ## Money
 
 - Testnet only. The dollars are test dollars and are worth nothing.
 - The contracts are not audited.
-- Zama's mainnet on BNB Chain is planned ([Q1 2027, says Zama](https://www.zama.org/post/zama-is-now-multichain-bringing-confidentiality-to-the-bnb-chain-ecosystem)), not there, so this cannot hold real money yet.
+- Float is not deployed on BNB Chain's mainnet. It cannot hold real money.
 - Money in the pool is lent out through Venus. A loss there is a loss for every member.
 - If Zama's network stops, balances cannot be read or cashed out until it returns. Money can be stuck. Leaving alone also needs it, and needs Venus to pay out.
 - If Venus's supply cap is full, rounds that would supply are refused and rescued. No new money gets in until there is room.
@@ -16,7 +16,7 @@ What Float does not do. The app shows the short form next to the pool ([`LimitsP
 ## Privacy
 
 - Addresses, round membership, times and who paid whom are public.
-- The BSC nodes and Zama's relayer see your internet address with your wallet address, unless you switch on the private network. It is slow and does not cover MetaMask ([NYM.md](NYM.md)).
+- The BSC nodes and Zama's relayer see your internet address with your wallet address, unless you turn the private network on before you choose a wallet. It is slow and does not cover MetaMask. Typing `?route=nym` over a page that is already open lets requests of that page still end directly ([NYM.md](NYM.md#if-you-type-the-address-over-an-open-page)).
 - Making dollars private or public shows that amount.
 - The pool total and each round's net are public. With one team in the pool, the total is that team's cash.
 - Three members means three addresses. Whoever controls two seats of three can work out the third amount. Where our keeper has seated house wallets, as it does while it runs for [the live site](https://leonardoryuta.github.io/float-pool/), two of the seats are ours.

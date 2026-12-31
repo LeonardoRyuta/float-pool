@@ -43,7 +43,7 @@ What they build on, not ours:
 - **When test BNB runs out.** A whole guest visit (join, payment, leave, cash-out: two rounds) cost our wallets about 0.0017 test BNB, the guest's refill included. The keeper pays from its own balance and passes on at most `KEEPER_TOPUP_DAILY_CAP` (a repository variable) a day to the house and guest wallets. The guests, whose keys are public, are sent at most half of that. The house also pays the gas of up to 24 payments a day into their pool balances, about 0.0016 test BNB. At a cap of 0.02 that is about 16% of the house's half, so emptying the guest wallets does not use up what the house needs; at 0.005 it is about 63% of it. Nothing refills the keeper by itself. When it cannot pay for one more round its job stops with an error. When only a house wallet is empty, the keeper goes on closing, settling and paying out rounds, but the house takes no seats. The site reads those balances from the chain, says who is out, and points to the replay, which needs none. Anyone can still try to close and settle a round of three. Until a round is closed, what you added can be taken back; one that is not settled within an hour of closing can be rescued ([SAFETY.md](SAFETY.md#if-something-fails)).
 - **To refill it,** on the machine with the keys: `pnpm fund keeper --amount 0.01` fills it up to 0.01 (the amount is the level, not what is added). The next run picks it up; if a failed one is still holding it back, cancel that and use `gh workflow run keeper.yml`.
 - **If Venus refuses a round's net** (its market is full, say), the keeper tries again on every pass and, once the hour in which a round can be settled is over, calls `rescue`, which gives every member back what they brought. Newer rounds go on meanwhile, and the page keeps the refused one in view for its members.
-- **Between two jobs** nobody of ours closes rounds for about a minute or two (40 seconds when measured once, with the next job already waiting); until then members can try "Finish this round".
+- **Between two jobs** nobody of ours closes rounds for about a minute or two (40 seconds when measured once, with the next job already waiting); until then anyone can try "Close the round" on the page of a round, or "Finish this round" once it is closed.
 
 ## The judging window (13 to 22 January 2027)
 
@@ -109,7 +109,7 @@ node tools/local-keys.mjs                        # writes stand-in keys, prints 
 pnpm keeper --loop --house
 ```
 
-Open http://localhost:4173/#/app, paste the printed `sessionStorage.setItem(...)` line into the browser console and reload. Enter an amount under 1000 and add it to the pool (press "Get test dollars" first if the app offers it). The round closes once it is about 45 seconds old and then settles; a few seconds later "Show my balance" shows your position.
+Open http://localhost:4173/#/app, paste the printed `sessionStorage.setItem(...)` line into the browser console and reload. Without a pool balance the page "Add to the pool" opens. Enter an amount under 1000 and press "Add" (press "Get test dollars" first if the page offers it). The round closes once it is about 45 seconds old and then settles; a few seconds later "Show my balance", on the page Pay, shows what you have in the pool.
 
 The two house members are run by your keeper from stand-in keys. The local app labels them House 1 and House 2 and says they are ours, as on testnet ([`tools/local-house.json`](../tools/local-house.json)).
 
