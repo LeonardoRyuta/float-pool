@@ -1,6 +1,7 @@
 // /cash-out, and what holds for its headline and /take-out's.
 import type { Page } from "@playwright/test";
 import { expect } from "../fixtures";
+import { shot } from "../local";
 
 /** In the same tab, without loading the page again: what it has opened stays open. */
 export async function openCashOut(page: Page) {
@@ -22,8 +23,9 @@ export async function openBalance(page: Page) {
 /**
  * At 1920, 1440 and 390: no word and no figure of the headline is broken, the parts of the page do not lie on one another,
  * the headline stays left of the camera's corner, and nothing scrolls sideways. Ends at 1920 x 1080.
+ * `phone`: the name of a picture to take at 390, when pictures are asked for.
  */
-export async function headlineHolds(page: Page) {
+export async function headlineHolds(page: Page, phone?: string) {
   for (const [width, height] of [[1440, 900], [390, 844], [1920, 1080]] as const) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
@@ -48,6 +50,7 @@ export async function headlineHolds(page: Page) {
       return found;
     });
     expect(wrong, `${width} x ${height}`).toEqual([]);
+    if (phone && width === 390) await shot(page, `${phone}-390`);
   }
 }
 

@@ -77,7 +77,7 @@ test.describe("the page of /take-out", () => {
     const me = await member(page);
     await expect(page.getByText("No need to wait for other members or us: alone it is public.")).toBeVisible();
     await expect(takeOut(page)).toHaveText("Take out in a round");
-    await headlineHolds(page);
+    await headlineHolds(page, "take-out");
     expect(await screens(page)).toBeLessThanOrEqual(1);
     expect(await cornerAfterScrolling(page)).toEqual([]);
     await shot(page, "take-out");
@@ -90,7 +90,7 @@ test.describe("the page of /take-out", () => {
     await expect(page.getByTestId("tx-line")).toContainText(/block \d/);
     expect(await pc.getTransactionCount({ address: me })).toBe(before + 1);
     expect(await page.locator("[data-money]").count()).toBeLessThanOrEqual(3);
-    await headlineHolds(page);
+    await headlineHolds(page, "take-out-in-round");
     await shot(page, "take-out-in-round");
     await page.getByTestId("back-to-form").click();
     await expect(leaveAmount(page)).toHaveValue("");
@@ -132,7 +132,7 @@ test.describe("the page of /take-out", () => {
     await expect(said(page)).toHaveText("You left in public.", { timeout: 90_000 });
     await expect(page.getByTestId("left-in-public").locator('[data-money="public"]')).toHaveText(/^(39\.99|40\.00)$/);
     expect(await pc.getTransactionCount({ address: me })).toBe(before + 3);
-    await headlineHolds(page);
+    await headlineHolds(page, "take-out-left-in-public");
     await shot(page, "take-out-left-in-public");
   });
 });

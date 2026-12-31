@@ -148,7 +148,7 @@ test.describe("the page of /cash-out", () => {
     console.log(`      the balance is ${balance} units; offered: ${formatDollars(offered)}`);
     await expect(usePart(page)).toHaveText(`Use ${formatDollars(offered)}`);
     await expect(page.locator("main .button:not(.secondary)")).toHaveCount(1);
-    await headlineHolds(page);
+    await headlineHolds(page, "cash-out-warning");
     for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
       expect(await screens(page), `${width}: one screen`).toBeLessThanOrEqual(1);
@@ -183,7 +183,7 @@ test.describe("the page of /cash-out", () => {
     await expect(done.getByTestId("handle")).toHaveAttribute("title", handle);
     expect((await pc.readContract({ address: d.dollars, abi: abis.wrapper, functionName: "publicOut", args: [me] })) as bigint).toBe(offered * 10n ** 12n);
     expect(await page.locator("[data-money]").count()).toBeLessThanOrEqual(3);
-    await headlineHolds(page);
+    await headlineHolds(page, "cashed-out");
     expect(await screens(page), "one screen").toBeLessThanOrEqual(1);
     expect(await cornerAfterScrolling(page)).toEqual([]);
     await shot(page, "cashed-out");
