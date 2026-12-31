@@ -2962,4 +2962,6 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - Outside the theme layer, for one screen at 1920x1080: `components/{who-can-open,explorer-card,private-network}.css`, `pages/pay.css`, `features/round/round.css`. `/tx` writes blocks with thousands separators.
 - The cover has two states and neither is told by colour alone: issued is filled, "Outsider" and "another network" are dashed and empty.
 - New: `e2e/specs/look.spec.ts` with `e2e/pages/look.ts` (contrast, whole names, fonts from this site, a visible focus).
+- Chromium on Linux rounds the width of each letter up to a whole pixel. Three layouts that fitted on Windows did not fit in CI; an address of 42 characters needs room for that.
+- Seen in CI once, not caused by the look and not fixed here: on `/pay?to=…` a payee that the test typed was "Ben" again (`pay.spec`, "somebody else paid: declined is shown").
 - Not done here: `cover.png` and its alt texts, the pages' own classes (S2b).
