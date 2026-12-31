@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { dollarsToShares, exchangeRate, readRound } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
-import { addToPool, as, d, DOLLAR, emptyRound, finish, gas, giveBalance, joinAs, onLocalChain, openRound, PAYER, pc, seatHouse, shot, visitor } from "../local";
+import { as, d, DOLLAR, emptyRound, gas, giveBalance, joinAs, onLocalChain, openRound, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 import { amount, confirm, openCashOut } from "../pages/cash-out";
 import { cornerSeen, inCorner, sidewaysScroll, watchCorner } from "../pages/frame";
 import { counts, openNetwork, standInForNym, strip } from "../pages/network";
@@ -22,14 +22,14 @@ const person = (label: string) => {
 };
 type Person = ReturnType<typeof person>;
 
-/** Signs in as `who` with a node that takes its time and a key network that takes seconds. `hold.receipts`: no block comes while it is true. */
+/** Signs in as `who` with a node that takes its time and a key network that takes seconds. `hold.receipts`: no block comes while it is true. `hold.slow`: it comes late. */
 async function slowly(page: Page, who: Person, all: Person[]) {
-  const hold = { receipts: false };
+  const hold = { receipts: false, slow: false };
   await watchCorner(page);
   await page.addInitScript((s) => sessionStorage.setItem("float.mockKeys", `slow:${s}`), SLOW_KEYS);
   await page.route(isRpc, async (route) => {
     const body = route.request().postDataJSON();
-    await new Promise((done) => setTimeout(done, 150));
+    await new Promise((done) => setTimeout(done, hold.slow && body?.method === "eth_getTransactionReceipt" ? 3_000 : 150));
     if (hold.receipts && body?.method === "eth_getTransactionReceipt") return route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: null } }).catch(() => {});
     await route.continue().catch(() => {});
   });
@@ -102,14 +102,17 @@ test.describe("states that pass", () => {
 
     const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1920, height: 1080 } });
     const payee = await context.newPage();
-    await slowly(payee, ben, [ana, ben]);
+    const late = await slowly(payee, ben, [ana, ben]);
     await payee.goto("/#/received");
     await expect(payee.getByTestId("show-balance")).toBeVisible();
     await opens(payee, "received-decrypting");
     await expect(payee.getByTestId("received-amount")).toContainText("80.00", { timeout: 60_000 });
     await passing(payee, "received-opened");
+    late.slow = true;
     await payee.evaluate((h) => void (location.hash = `#/tx/${h}`), hash);
-    await expect(payee.getByTestId("who-can-open")).toBeVisible();
+    await expect(payee.getByTestId("explorer-card")).toContainText("Reading the receipt");
+    await passing(payee, "tx-reading");
+    await expect(payee.getByTestId("who-can-open")).toBeVisible({ timeout: 60_000 });
     await payee.getByTestId("who-can-open").click();
     await passing(payee, "tx-asking");
     await expect(payee.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
@@ -175,6 +178,7 @@ test.describe("states that pass", () => {
     await expect(page.locator("main h1")).toContainText("80.00", { timeout: 60_000 });
     await amount(page).fill("30");
     await expect(confirm(page)).not.toHaveAttribute("aria-disabled", "true");
+    await page.evaluate(() => sessionStorage.setItem("float.mockKeys", "slow:15")); // so that "being opened" outlasts a picture
     hold.receipts = true;
     await confirm(page).click();
     await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block", { timeout: 90_000 });
@@ -195,9 +199,19 @@ test.describe("states that pass", () => {
     await emptyRound();
     await seatHouse();
     await slowly(page, cy, [cy]);
-    await addToPool(page, "60.00");
+    await tab(page, "add");
+    await page.getByTestId("get-test-dollars").click();
+    await expect(page.getByTestId("bal-public-dollars")).toHaveText("1000.00", { timeout: 60_000 });
+    await page.getByTestId("add-to-pool-amount").fill("60");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.getByTestId("pending-state")).toBeVisible();
+    await passing(page, "add-running");
+    await expect(page.getByTestId("added")).toContainText("Your 60.00 ", { timeout: 120_000 });
     await passing(page, "add-done");
-    await finish(page);
+    const { id } = await openRound();
+    await page.goto(`/#/round/${id}`);
+    await page.getByTestId("close-round").click();
+    await expect(roundPage(page).getByTestId("round-headline")).toContainText("paid out", { timeout: 120_000 });
     await neverInCorner(page);
   });
 });

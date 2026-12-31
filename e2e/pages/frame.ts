@@ -23,7 +23,8 @@ export const sidewaysScroll = (page: Page) => page.evaluate(() => document.docum
 /** Text, controls and every box one can see that reach into the camera's corner (x 1440 to 1920, y 0 to 300 of the window). */
 const cornerHits = (): string[] => {
   const hits: string[] = [];
-  const inBox = (r: DOMRect) => r.width > 0 && r.height > 0 && r.right > 1440 && r.left < 1920 && r.top < 300 && r.bottom > 0;
+  // Less than half a pixel is not drawn: Firefox gives 1440.00005 for an edge that is meant for 1440.
+  const inBox = (r: DOMRect) => r.width > 0 && r.height > 0 && r.right > 1440.5 && r.left < 1920 && r.top < 300 && r.bottom > 0;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.textContent?.trim() || !node.parentElement?.checkVisibility()) continue;
