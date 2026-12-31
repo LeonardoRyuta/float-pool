@@ -1,5 +1,5 @@
 // Money leaving the private side in public: say who will see what, and stop a member from giving a payment away.
-import { formatDollars, revealRisk, sharesToDollars, type RevealRisk } from "@float/core";
+import { formatDollars, revealRisk, sharesToDollars, type Hash, type RevealRisk } from "@float/core";
 import { useEffect, useState } from "react";
 import { shownDeployment } from "../../app/env";
 import { usePool, usePublicFacts } from "../../app/queries";
@@ -10,6 +10,7 @@ import { useRecord } from "./member";
 import { leaveInPublic } from "./money";
 import { Progress } from "./parts";
 import { useRun, useTask } from "./session";
+import { tracked } from "./unfinished";
 
 /** `null` while the figures the check needs are still being decrypted. */
 export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): RevealRisk[] | null {
@@ -90,7 +91,16 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
             <button
               type="button" className="button secondary" data-testid="leave-public-confirm" disabled={!!task || earlier || risks === null}
               onClick={async () => {
-                if (await run(ID, "Reading your pool balance", (s) => leaveInPublic(s, amount, fromRound))) setAsking(false);
+                const left = await run(ID, "Reading your pool balance", async (s) => {
+                  let hash: Hash | undefined;
+                  const session = tracked(s, (sent) => (hash = sent));
+                  await leaveInPublic({ ...session, exit: { ...session.exit, redeem: async () => {
+                    const out = await session.exit.redeem();
+                    s.result({ units: String(out.dollarUnits), hash });
+                    return out;
+                  } } }, amount, fromRound);
+                });
+                if (left) setAsking(false);
               }}
             >
               {risks === null ? "Reading your balance…" : risks.length ? "Show it anyway and leave" : "Yes, leave in public"}

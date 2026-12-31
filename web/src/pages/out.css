@@ -1,0 +1,11 @@
+/* /cash-out and /take-out: what these two add to the spacing of pay.css. */
+.out-form { display: grid; justify-items: start; gap: var(--space-4); }
+.out-form > .field { width: 100%; max-width: 720px; }
+.out-form .amount-input input { font-size: var(--size-row); }
+.out-figure { white-space: nowrap; }
+.out-wait { font-size: var(--size-row); font-weight: 600; white-space: nowrap; }
+.split .ui-label > :first-child { font-size: var(--size-row); font-weight: 750; }
+@media (max-width: 900px) {
+  .out-form { gap: var(--space-3); }
+  .out-form .amount-input input { font-size: var(--size-lead); }
+}
