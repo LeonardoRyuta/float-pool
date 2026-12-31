@@ -1,24 +1,14 @@
-.tabs { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: var(--rule) solid var(--line); }
-.tabs button { background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: calc(-1 * var(--rule)); padding: 8px 14px; color: var(--soft); font-weight: 600; font-size: var(--size-foot); }
-.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--seal); }
-.tabs button:hover { color: var(--ink); }
 /* the tab, or the title of the page, already says it */
-[role="tabpanel"] .move, main > .you > .actions > .move { border-top: 0; padding-top: 0; }
-[role="tabpanel"] .move:first-child > h3 { display: none; }
-[role="tabpanel"] .move + .move { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 .actions .field { max-width: 720px; }
 .actions { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .move { display: grid; gap: 12px; align-content: start; justify-items: start; border-top: var(--rule) solid var(--ink); padding-top: 12px; }
 .move > * { max-width: 100%; }
-/* Brought into view after a payment: clear of the strip that may stay at the top. */
-.paid-who { scroll-margin: 84px 0 16px; }
 .reveal { background: var(--warn-paper); color: var(--warn); padding: 12px 16px; display: grid; gap: 6px; }
 .leave-public { display: grid; gap: 10px; justify-items: start; }
 .unfinished { background: var(--warn-paper); padding: 14px 18px; display: grid; gap: 10px; justify-items: start; }
 .amount-hint { color: var(--warn); font-weight: 400; }
 @media (max-width: 900px) {
   .actions, .actions .move { gap: 8px; }
-  .actions .tabs button { padding: 4px 8px; }
   .actions .hint { line-height: 1.35; }
   .actions .button { padding: 10px 18px; }
 }

@@ -1,12 +1,3 @@
-/* The one thing to do next. Its headline and button stay in view while the page scrolls (next.tsx), its sentence does not.
-   The strip that stays is 72 px high at most. */
-.next { display: grid; gap: 6px; padding: 8px 16px; border: var(--rule) solid var(--seal); }
-.next-strip { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 4px 20px; }
-.next-strip .button { flex: none; padding: 9px 20px; }
-.next-headline { flex: 1; }
-.next-detail { margin-top: 6px; font-size: var(--size-foot); line-height: 1.4; }
-.next-stays { position: fixed; top: 0; z-index: 3; max-height: 72px; padding: 8px 16px; background: var(--paper); border: var(--rule) solid var(--seal); }
-.next-stays .next-headline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; }
 
 .state { border: 2px solid currentColor; padding: 0 8px; font-weight: 700; font-size: var(--size-foot); }
 .state-open { color: var(--seal); } .state-closed { color: var(--warn); } .state-settled { color: var(--earn); }
@@ -22,7 +13,7 @@
 .round-settled .lines .net strong { font-size: var(--size-lead); }
 
 .house { display: grid; gap: 4px; color: var(--soft); font-size: var(--size-foot); }
-.house .fold, .round-says .fold, .next .fold { border: 0; padding: 0; }
+.house .fold, .round-says .fold { border: 0; padding: 0; }
 .round-says { display: grid; gap: 4px; }
 .held { display: grid; gap: 12px; justify-items: start; background: var(--warn-paper); padding: 16px 18px; }
 .round-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
@@ -40,9 +31,6 @@
 .delta th, .delta td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-top: 1px solid var(--line); }
 .delta th { width: 34%; font-weight: 600; }
 @media (max-width: 900px) {
-  .next, .next-stays { padding-inline: 10px; }
-  .next-strip { gap: 4px 12px; font-size: var(--size-foot); }
-  .next-strip .button { padding: 9px 12px; font-size: var(--size-foot); }
   .member { grid-template-columns: minmax(0, 1fr) auto; }
   .amount { justify-content: flex-start; }
   .stepper { grid-template-columns: 1fr; }
