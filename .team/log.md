@@ -2886,3 +2886,14 @@ Built: `/pay` and `/received` for film shots 1 and 2. `/pay` shows one thing at 
 - `chain-parts.spec.ts`, the block of "Ask again": the helper notes a question before its answer has arrived, so the test polls for the answer. "Block NaN" came from the test, not from the page.
 - `home.spec.ts`, two cards side by side: both measured in one look. Between two looks the page above them may move by 2 px.
 - In the page: a declined switch is forgotten on Disconnect, also when the refusal arrives after it. Once a late receipt says that a transaction went through, "may have gone through" is not said any more. The sentence about another network uses one name for ours, that of the button.
+
+## R5: Cash out and Leave the pool
+
+Built: `/cash-out` (film shots 6 and 7) and `/take-out`, one view at a time.
+
+- `/cash-out`: balance in a sentence, amount, one warning sentence, "Use …" with the figure core works out, "Cash out anyway" (second press; a double click is not one). Then the steps, then "public" and "sealed to others" with the new balance's handle ("being opened" until that balance is read).
+- `/take-out`: "Take out in a round", quietly "Leave now, in public", what alone would show before the press.
+- A transaction sent whose receipt was not read is kept as hash and kind in sessionStorage (`float.sent.<chain>.<wallet>`), no amount: waiting, failed or late success, also after a reload. The record of an unfinished cash-out (`member.ts`, unchanged) still holds the asked amount, as before.
+- The panel of `/app` keeps its own forms (`CashOut`, `Leave`), on the same checks and sending.
+- `ui/Page.tsx`, one line: no reminder of an unfinished exit on `/take-out`, which has the box.
+- On the mock chain the film's amounts give a balance of 79.998400 U and "Use 30.00"; a balance of exactly 80.00 is offered 40.00.
