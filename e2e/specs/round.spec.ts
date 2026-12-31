@@ -456,6 +456,7 @@ test.describe("round", () => {
 });
 
 const CHECKED = "This page has checked only that they add up to the net the chain shows, to within 0.05 U.";
+const IT_CHECKED = CHECKED.replace("This page", "It");
 const NOT_ADDING = "The amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them.";
 
 /** One screen, at both sizes a viewer sees, with the camera's corner free and the page's one button in view. */
@@ -537,7 +538,7 @@ test.describe("the page of a round", () => {
     await expect(main.getByTestId("round-headline")).toContainText("paid out");
     const sum = main.locator(".ui-sum > li");
     await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw into Venus\s*220\.00$/]);
-    await expect(main.getByTestId("disclosed-label")).toHaveText(`300 and 80 are amounts we chose, not readable on chain. ${CHECKED}`);
+    await expect(main.getByTestId("disclosed-label")).toHaveText(`80 is this wallet's own amount, read here. 300 is an amount we chose and gave to this page; it did not read it from the chain. ${IT_CHECKED}`);
     const [came, went, saw] = await Promise.all([0, 1, 2].map((i) => fontSize(sum.nth(i).locator("[data-money]"))));
     expect(saw!, "the largest of the three").toBeGreaterThan(Math.max(came!, went!));
     // The line of the settlement is the chain's: its hash emitted the event, in the block that the pool recorded.

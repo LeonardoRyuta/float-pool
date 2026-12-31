@@ -13,10 +13,21 @@ import { short } from "../../components/Who";
 import { useRoundKinds } from "../actions/figures";
 import { amountsOf, CHECKED, notAdding, readHere } from "./status";
 
-/** Everyone's amount in a round, as far as this page may know it: decrypted here by the wallet in use, or disclosed by us. What other wallets opened in this browser is theirs. */
+/** What the wallet in use moved in a settled round, in dollars, if it has opened that in this browser. Only its own: what other wallets opened here is theirs. */
+export function useKept(d: Deployment, round: RoundView): { join: bigint; exit: bigint } | undefined {
+  const kept = useOwnAmounts(d.pool, round.id);
+  const me = useSigner().signer?.address.toLowerCase();
+  const mine = me ? kept[me] : undefined;
+  if (!mine || round.dollarsPerShare === undefined || !round.members.some((m) => m.toLowerCase() === me)) return undefined;
+  // An exit is a number of shares; the round's pinned rate, which is public, turns it into the dollars paid out.
+  const own = { join: BigInt(mine.join), exit: (BigInt(mine.exitShares) * round.dollarsPerShare) / 1_000_000_000n };
+  return own.join || own.exit ? own : undefined;
+}
+
+/** Everyone's amount in a round, as far as this page may know it: decrypted here by the wallet in use, or disclosed by us. */
 function useAmounts(d: Deployment, round: RoundView) {
   const cast = useCast();
-  const kept = useOwnAmounts(d.pool, round.id);
+  const own = useKept(d, round);
   const me = useSigner().signer?.address.toLowerCase();
   const key = disclosedKey(d.pool, round.id);
   const chosen = Object.entries(cast.disclosed).find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1];
@@ -25,16 +36,14 @@ function useAmounts(d: Deployment, round: RoundView) {
   const exits: Record<Address, string> = {};
   let read = 0;
   for (const who of round.members) {
-    const mine = who.toLowerCase() === me ? kept[me] : undefined;
-    // An exit is a number of shares; the round's pinned rate, which is public, turns it into the dollars paid out.
-    const out = mine && (BigInt(mine.exitShares) * (round.dollarsPerShare ?? 0n)) / 1_000_000_000n;
-    const [join, exit] = mine ? [mine.join, String(out)] : [of(chosen?.joins, who), of(chosen?.exits, who)];
+    const mine = who.toLowerCase() === me ? own : undefined;
+    const [join, exit] = mine ? [String(mine.join), String(mine.exit)] : [of(chosen?.joins, who), of(chosen?.exits, who)];
     if (mine) read++;
     if (join && join !== "0") joins[who] = join;
     if (exit && exit !== "0") exits[who] = exit;
   }
   const ours = round.members.every((m) => cast.labels[m] && cast.labels[m]!.role !== GUEST_ROLE);
-  return { joins, exits, read, ours, cast: { labels: cast.labels, disclosed: { [key]: { joins, exits } } } };
+  return { joins, exits, read, ours, own, cast: { labels: cast.labels, disclosed: { [key]: { joins, exits } } } };
 }
 
 /** Less than half a cent in full, because "0.00" would say that there is none. */
@@ -51,12 +60,15 @@ export function useTotalsSealed(d: Deployment, round: RoundView, ask: boolean): 
 
 /** What went in and out, when every member's amount is known here. `fits`: the two sums add up to the net on chain; nobody is shown them otherwise. */
 export function useMoved(d: Deployment, round: RoundView) {
-  const { joins, exits, read, ours, cast } = useAmounts(d, round);
+  const { joins, exits, read, ours, own, cast } = useAmounts(d, round);
   const seen = movedVersusSeen(cast, d, round);
   const known = round.members.every((m) => joins[m] || exits[m]) && round.dollarsPerShare !== undefined && venusNet(round).exact;
   if (!seen || !(seen.matchesChain || known)) return null;
   const sum = (side: Record<string, string>) => Object.values(side).reduce((t, v) => t + BigInt(v), 0n);
-  return { came: sum(joins), went: sum(exits), seen: seen.seenDollarUnits, fits: seen.matchesChain, source: { ours, read, members: round.members.length } };
+  const [came, went] = [sum(joins), sum(exits)];
+  const alone = (mine: bigint, side: Record<string, string>) => !mine || Object.keys(side).length === 1;
+  const part = own && { came: own.join ? plain(own.join) : undefined, went: own.exit ? plain(own.exit) : undefined, whole: alone(own.join, joins) && alone(own.exit, exits) };
+  return { came, went, seen: seen.seenDollarUnits, fits: seen.matchesChain, source: { ours, read, members: round.members.length, own: part } };
 }
 
 /** Only when neither total was published. */

@@ -245,8 +245,14 @@ test("whose wallets, which way and which side: none, one and more", () => {
 
 test("where the two sums come from: read here only what the wallet in use has opened, and never more checked than was", () => {
   const says = (ours: boolean, read: number, members = 3) => notOnChain("300", "80", { ours, read, members });
-  assert.equal(says(true, 0), `300 and 80 are amounts we chose, not readable on chain. ${CHECKED}`);
-  assert.equal(says(true, 1), says(true, 0));
+  const IT_CHECKED = CHECKED.replace("This page", "It");
+  assert.equal(says(true, 0), `300 and 80 are amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
+  const own = (part: { came?: string; went?: string; whole: boolean }) => notOnChain("300", "80", { ours: true, read: 1, members: 4, own: part });
+  assert.equal(own({ went: "80", whole: true }), `80 is this wallet's own amount, read here. 300 is an amount we chose and gave to this page; it did not read it from the chain. ${IT_CHECKED}`);
+  assert.equal(own({ came: "300", whole: true }), `300 is this wallet's own amount, read here. 80 is an amount we chose and gave to this page; it did not read it from the chain. ${IT_CHECKED}`);
+  assert.equal(own({ came: "300", went: "80", whole: true }), `300 and 80 are this wallet's own amounts, read here. ${CHECKED}`);
+  assert.equal(own({ came: "200", whole: false }), `300 and 80 are made of amounts we chose. This wallet's own amount, 200, was read here; we gave the others to this page, and it did not read them from the chain. ${IT_CHECKED}`);
+  assert.equal(own({ came: "200", went: "80", whole: false }), `300 and 80 are made of amounts we chose. This wallet's own amounts, 200 in and 80 out, were read here; we gave the others to this page, and it did not read them from the chain. ${IT_CHECKED}`);
   assert.equal(says(false, 0), `300 and 80 are amounts disclosed by us, not readable on chain. ${CHECKED}`);
   assert.equal(says(false, 1), `300 and 80 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. ${CHECKED}`);
   assert.equal(says(false, 3), `300 and 80 are amounts read by this browser's own wallet, not readable on chain. ${CHECKED}`);

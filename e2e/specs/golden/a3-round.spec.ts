@@ -58,7 +58,7 @@ test.describe("golden path", () => {
     await openRoundPage(ana, id);
     const sum = roundPage(ana).locator(".ui-sum > li");
     await expect(sum).toHaveText([/300\.00$/, /80\.00$/, /^Venus saw .*220\.00$/], SLOW);
-    await expect(roundPage(ana).getByTestId("disclosed-label")).toHaveText("300 and 80 are amounts we chose, not readable on chain. This page has checked only that they add up to the net the chain shows, to within 0.05 U.");
+    await expect(roundPage(ana).getByTestId("disclosed-label")).toHaveText("300 and 80 are made of amounts we chose. This wallet's own amount, 200, was read here; we gave the others to this page, and it did not read them from the chain. It has checked only that they add up to the net the chain shows, to within 0.05 U.");
     await expect(roundPage(ana).getByTestId("tx-line")).toContainText("Settled", SLOW);
     await picture(ana, "A3", "round-page", "The page of the round: in, out, and what Venus saw", [roundPage(ana).locator(".ui-sum")]);
 
