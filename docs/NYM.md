@@ -38,7 +38,7 @@ It protects network-level metadata only. It does not make Float or its users pri
 | Entry into the mixnet | one Nym gateway, a WebSocket on port 9001 in our runs; drawn anew at every load of the page | **direct**: this is the tunnel |
 | A link the visitor opens (BscScan, faucet, this file) | that site | **direct**: an ordinary visit in a new tab. BscScan sees the IP address with what is looked at. **The faucet gets the IP address together with the wallet address** typed into it, which matters for a throwaway wallet |
 
-MetaMask and other browser wallets send through servers of their own, which a page cannot change. So they cannot be connected while the mode is on, and the wallet chooser says so. It covers the guest and the throwaway wallet, which sign inside the page.
+MetaMask and other browser wallets send through servers of their own, which a page cannot change. So they cannot be connected while the mode is on, and the pages where a wallet is chosen and where the mode is turned on say so. It covers the guest and the throwaway wallet, which sign inside the page.
 
 ## 2. How it is enforced
 
@@ -53,18 +53,38 @@ Limits of these stops:
 
 - The policy cannot name one gateway, because it is another one at every load. It allows a WebSocket to **any** host on port 9001. In Nym's directory all 575 entry gateways that offered a `wss` port offered 9001 (29 December 2026). The two BSC WebSocket nodes we tried listen on port 443, which is refused. In the page itself the code stops every WebSocket; an empty frame or window and a worker started from a blob, Nym's own included, are held by the policy alone. A new window with a plain file of this site is held by neither.
 - The site installs a service worker, the package [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker), which adds two headers that isolate the page from other sites. By its code it passes on what the page requests and starts no request of its own. We read that; we did not measure it: our browser tests run with service workers switched off, except the one for the switch below.
-- **The moment of turning it on.** The page that is left asked the nodes directly, and the service worker finishes such a request even when its page is gone. So after the press on "Turn it on and reload" that page asks nothing more and waits until nothing is under way, for at most five seconds, and only then loads the private page. In 36 rounds on 30 December 2026 no direct request ended after the private page was asked for. One that has been running for longer than five seconds still can: with a node slowed by 7 s it did in 3 rounds of 3. **Typing `?route=nym` over an open direct page has no such wait.** Up to some fifty requests of that page can then still end, for under a second in our runs, and some may begin just after the private page was asked for. They can carry the address of a wallet in use. They belong to the direct page and go to the node it was already using, not to a new one. So use the button, or type the address into a new tab. If the private page has not begun to arrive twenty seconds after it was asked for, the old page gives that load up, says that the private page did not load, and goes on directly.
+- **The moment of turning it on.** The page that is left asked the nodes directly, and the service worker finishes such a request even when its page is gone. So after the press on "Turn it on and reload" that page asks nothing more and waits until nothing is under way, for at most five seconds, and only then loads the private page. In 36 rounds on 30 December 2026 no direct request ended after the private page was asked for. One that has been running for longer than five seconds still can: with a node slowed by 7 s it did in 3 rounds of 3. **Typing `?route=nym` over an open direct page has no such wait.** Up to 56 requests of that page still ended then in our runs, for under a second, and some began just after the private page was asked for. They can carry the address of a wallet in use. They belong to the direct page and go to the node it was already using, not to a new one. **So use the button, or start with `?route=nym` in a new tab.** The figures are [below](#if-you-type-the-address-over-an-open-page). If the private page has not begun to arrive twenty seconds after it was asked for, the old page gives that load up, says that the private page did not load, and goes on directly.
 - A Content-Security-Policy in a page does not cover browser extensions or the browser's own services.
 - **What was sent before counts.** The mode is off on a first visit, so the page has asked the nodes directly before anyone can turn it on. To start with it on, open the site with `?route=nym`. A wallet used over the direct connection before has already been seen with that IP address.
 - **So does what is sent after.** A wallet used privately and chosen again over the direct connection is then seen with the IP address, and what it did privately can be connected with it.
 
+### If you type the address over an open page
+
+Measured on 30 December 2026 on a local copy of the testnet site in Chromium. A round is one change from a direct page to the private one. Counted are requests to a BSC node that ended after the private page was asked for.
+
+| How | Wallet | Node slowed by | Rounds | Rounds with a late request |
+|---|---|---:|---:|---|
+| The button | none | | 12 | 0 |
+| The button | signed in | | 12 | 0 |
+| The button | signed in | 0.4 s | 12 | 0 |
+| The button | none | 7 s | 3 | 3; the last 1.9 s after |
+| Typed, page still loading | none | | 12 | 7; up to 16 requests, the last 0.17 s after |
+| Typed, page still loading | signed in | | 10 | 10; up to 56 requests, the last 0.30 s after |
+| Typed, page still loading | signed in | 0.4 s | 10 | 10 |
+| Typed, page open for 9 s | signed in | | 8 | 7; up to 3 requests, the last 0.24 s after |
+| Typed, page open for 9 s | none | 0.4 s | 8 | 8; one request each, the last 0.76 s after |
+
+In some of the typed rounds up to 20 requests also began after the private page was asked for, at most 0.06 s later. Some of the late requests carried the wallet's address. How often this happens on other computers and connections, in Firefox or in Safari: not measured.
+
+**To avoid it,** open the site with `?route=nym` from the start, in a new tab, or press "Turn it on and reload" on the page Private network.
+
 ## 3. Check it yourself
 
 1. Open <https://leonardoryuta.github.io/float-pool/?route=nym#/app> with the browser's developer tools on the Network tab. (Deployed; QA opened it there on 27 December 2026.)
-2. Choose the guest wallet and press "Show my balance".
+2. Press "Use a guest wallet", then "Show my balance" on the page Pay. If the page "Add to the pool" opened instead, choose Pay in the menu.
 3. Expected hosts in the Network tab: `leonardoryuta.github.io`, `validator.nymtech.net`, one `wss://` gateway. There must be no line for `bnbchain.org`, `zama.org`, `publicnode.com` or `amazonaws.com`.
 4. In the console, `await fetch("https://api.ipify.org").then(r => r.text())` gives the address other servers see. Compare it with the one in an ordinary tab.
-5. In the page, open "What this hides, what it does not, and where this page's requests went" for the count per host.
+5. In the page, choose "Private network" in the menu. It shows how many answers have come through the mixnet since this page was loaded, and "Ask again" asks the BSC node once more. The link "What this hides, what it does not, and where this page's requests went" leads to the count per host (`#/network/details`). Step 3 is the stronger check: these counts are the page's own.
 
 The same as a test, against the public site, read only: it chooses a guest wallet, presses "Show my balance" and writes the flows, the address seen, the ways around it and the times to `test-results/routing-report.md`.
 
@@ -88,6 +108,19 @@ The [report of 27 December](../evidence/nym/routing-report-20261227.md) is older
 | `relayer.testnet.zama.org` (`/v2/user-decrypt`) | mixnet | 6 |
 
 The logs host was not asked by the app in this visit. The hosts the browser itself contacted were this site, `validator.nymtech.net` and one WebSocket to a gateway.
+
+### The new pages, 30 and 31 December 2026
+
+The site's pages were rebuilt after that report. We looked again on a local copy of the testnet site, in Chromium, with a guest wallet and the browser's own network log on, in two visits. From turning the mode on until turning it off, more than five minutes that included the pages Private network, Round, "What an outsider sees", "How this works" and Home and opening one balance, the log of each visit holds these and no others:
+
+| Host | Requests the browser started |
+|---|---:|
+| This site | 12 |
+| `validator.nymtech.net`, Nym's directory | 20, half of them preflight checks |
+| One Nym gateway, port 9001 | 2 WebSockets |
+| A BSC node, Zama's relayer | 0 |
+
+Not measured on the new pages: joining, paying, taking back, closing or settling a round through the mixnet, how long they take to load through it, the public site, Firefox, Safari and phones. The transactions and load times in section 7 are from the pages before.
 
 ## 4. Address seen from outside
 
@@ -154,7 +187,7 @@ Median of 7 requests in one visit, the first request to each host left out. The 
 | Zama relayer, key list (`GET /v2/keyurl`) | 638 ms | 81 ms | 638 ms | 92 ms |
 | Logs host (`eth_blockNumber`) | 775 ms | 234 ms | 817 ms | 235 ms |
 
-The first request to a host opens a connection inside the tunnel and takes several seconds. The panel in the app can show a longer median: it counts everything since the page was loaded, so that first request too, many reads sent together, and large answers such as blocks and receipts.
+The first request to a host opens a connection inside the tunnel and takes several seconds. The table on the page's details (`#/network/details`) can show a longer median: it counts everything since the page was loaded, so that first request too, many reads sent together, and large answers such as blocks and receipts.
 
 ## 7. Real transactions through the mixnet
 
@@ -191,7 +224,7 @@ The third run used the build with all of that (commit `ee8a753`), in a browser p
 
 Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 
-**The whole app page.** The first figure is not the page. On 28 December 2026 we loaded `#/app` five times with the build before this change (28f214a) and five times with the one after it, in turn, without a wallet, a new browser each time. Seconds from the start of the load, median (fastest to slowest):
+**The whole app page, before the redesign.** The first figure is not the page. `#/app` was then one page with both rounds, the balance and the forms; they are separate pages now, whose loading times through the mixnet are not measured. On 28 December 2026 we loaded `#/app` five times with the build before this change (28f214a) and five times with the one after it, in turn, without a wallet, a new browser each time. Seconds from the start of the load, median (fastest to slowest):
 
 | Shown on the page | Before | After | Direct, after, 5 loads |
 |---|---:|---:|---:|
@@ -203,11 +236,11 @@ Raw figures: [`visits-20261227.json`](../evidence/nym/visits-20261227.json).
 
 No load failed. One of the five before the change needed a second try to connect; none of the five after it did, so part of the difference in the slowest load is chance. The site was served by the same computer, so the download of its files, 6.5 MB for Nym's client, is not in these times. Raw figures: [`app-loads-20261228.json`](../evidence/nym/app-loads-20261228.json).
 
-What changed in this mode: who joined or left is shown as soon as it is read, and a receipt's transaction is looked up when "Receipt" is pressed. The large question about old rounds (about 100 KB) no longer travels together with the small ones. Rounds before the last three, usual times and the exact payout of a round that took money out of Venus are read last. The times of recent rounds therefore come later than before.
+What changed in this mode: who joined or left is shown as soon as it is read, and a receipt's transaction is looked up when "Receipt" is pressed (now on a round's details page). The large question about old rounds (about 100 KB) no longer travels together with the small ones. Rounds before the last three, usual times and the exact payout of a round that took money out of Venus are read last. The times of recent rounds therefore come later than before.
 
 ## 8. Known limits
 
-- **It is slow**, and it varies from visit to visit. The whole app page took 83 to 123 seconds in five loads (section 7). The figures above are from one computer on two days.
+- **It is slow**, and it varies from visit to visit. The whole app page, as it was before the redesign, took 83 to 123 seconds in five loads (section 7). The figures above are from one computer on two days.
 - **Gateways and exits are picked by chance, and some do not work.** We met three kinds: a gateway that was down, an exit that passed nothing on, and an exit that answered small requests while everything larger than about one network packet was lost. So the page counts the tunnel as ready only once a node has answered a 4 KB request through it. Otherwise it reloads and draws again, up to four tries, and then asks the member. In 25 visits, each in a fresh browser profile, 3 needed a second try, and all 25 got their figures. The draw can hit the same gateway twice.
 - **A new Nym client at every load.** Nym's package keeps one client under a fixed name unless told otherwise. A second tab then could not connect, a reload kept its gateway, and that gateway could recognise a returning browser. A review found this. Each load now makes a client with a random name, and the stored keys of closed pages are deleted at the next load, where the browser supports it. Two private tabs at once are tested.
 - **A page crash we could not explain.** In our first visit the browser tab crashed 44 seconds after the first figure, while a balance was being opened. We do not know the cause and could not make it happen again: not in more than 60 later visits on the same computer, with the browser's error output kept for most of them. Nothing had been sent. If it happens, reload the page.
