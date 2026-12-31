@@ -1,12 +1,16 @@
 /* /pay and /received: the spacing between the parts of a page with one task. The parts themselves are in ui/. */
-main:has(> .task-said) { display: grid; justify-items: start; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-6); }
+main:has(> .task-said) { display: grid; justify-items: start; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-4); }
 /* "Guest 2 10.00" must not break into "Guest" and "2 10.00". */
 .task-who { white-space: nowrap; }
 .task-worth { display: inline-block; }
 main:has(> .task-said) > * { width: 100%; }
 .task-lead { font-size: var(--size-lead); font-weight: 600; }
 .task-list { display: grid; gap: var(--space-2); }
-.pay-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-5) var(--space-6); }
+.pay-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-5) var(--space-6); padding-top: var(--space-5); }
+/* The notes under the form belong to it, and stand below the camera's corner like the form. */
+.pay-form ~ p { margin-top: calc(-1 * var(--space-2)); }
+.frame-main > main > .pay-form ~ p { max-width: 1240px; }
+.pay-form .field input { padding-block: .4em .44em; }
 .pay-form > .ui-wide { grid-column: 1 / -1; }
 .pay-form .amount-input input { font-size: var(--size-row); }
 .pay-form label code { line-height: 1; }
@@ -19,6 +23,7 @@ main:has(> .task-said) > * { width: 100%; }
   main:has(> .task-said) { gap: var(--space-4); }
   .pay-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pay-address { display: block; }
+  .pay-form label code { display: none; }
   .pay-form > .button { grid-column: 1 / -1; }
   .pay-form .amount-input input { font-size: var(--size-lead); }
 }

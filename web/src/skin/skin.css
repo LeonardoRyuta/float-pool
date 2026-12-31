@@ -55,8 +55,8 @@ small { font-size: var(--size-foot); }
 .frame-main { grid-column: 2; grid-row: 1 / 4; min-width: 0; max-width: 1240px; padding-top: var(--cover-pad); }
 /* A sentence without a figure stands lower, so that the rule under it starts below those 300 px. */
 .frame-main .ui-sentence:not(:has(.ui-figure, .seal-large, .ui-inline-figure)) { padding-top: clamp(20px, 7.1vw, 136px); }
-.frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-7) 0 clamp(14px, 1.7709vw, 34px); font-size: var(--size-foot); color: var(--ink); }
-.frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-7); }
+.frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-6) 0 clamp(14px, 1.7709vw, 34px); font-size: var(--size-foot); color: var(--ink); }
+.frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .contracts { color: var(--ink-soft); }
 .frame-line { font-size: var(--size-body); padding: 0 0 var(--space-3); margin-bottom: var(--space-4); border-bottom: var(--rule) solid var(--line); }
 
@@ -116,6 +116,8 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   --size-body: clamp(17px, 1.25vw, 24px); --size-lead: clamp(18px, 1.5vw, 29px); --size-row: clamp(23px, 1.9vw, 36px); --size-sentence: clamp(25px, 2.9vw, 56px); --size-figure: clamp(38px, 3.75vw, 72px); --size-total: clamp(52px, 6.25vw, 120px);
   font-size: var(--size-body);
 }
+:is(.you, .home, .reader-page) .button { padding: .6em 1.1em .66em; }
+:is(.you, .home, .reader-page) .field input { padding: .32em .5em .36em; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 900px) {
@@ -133,12 +135,12 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   .viewer-note { margin: 0; line-height: 1.15; letter-spacing: -.025em; }
   .account { grid-column: 1 / -1; margin: 4px 0 0; }
   .account code { font-size: inherit; }
-  .cover-foot { grid-row: 2; position: static; margin-top: 4px; }
+  .cover-foot { grid-row: 2; position: static; margin-top: 4px; font-size: 15px; }
   .frame .network-line code { display: inline; font-size: inherit; white-space: nowrap; margin-left: 4px; }
   .frame .menu { grid-row: 3; margin-top: 4px; padding-bottom: 8px; }
   .frame .menu { font-size: 16px; }
   .menu ul { display: flex; flex-wrap: wrap; gap: 0 12px; }
-  .menu a { padding: 2px 0 5px; }
+  .menu a { padding: 2px 0 5px; line-height: 1.25; }
   .menu a[aria-current="page"] { box-shadow: inset 0 -3px currentColor; }
   /* Without a menu the strip ends under the network. */
   :is(.frame-outsider, [data-viewer="elsewhere"]) .cover-foot { padding-bottom: 10px; }

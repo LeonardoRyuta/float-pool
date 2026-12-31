@@ -1,5 +1,5 @@
 /* What a block explorer shows of one transaction: on its own page, and in a replay. */
-.explorer { padding: 0 0 var(--space-5); }
+.explorer { padding: 0; }
 .card-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin-bottom: 12px; }
 .card-head h1 { font-size: var(--size-row); }
 .card-head button { white-space: nowrap; flex-shrink: 0; }
@@ -10,12 +10,15 @@
 .rows.paid .row { display: block; padding: 0; border: 0; }
 .rows.paid .said { white-space: nowrap; }
 .rows.paid .said-long { font-size: var(--size-row); }
-.rows.paid .seal { line-height: 1.1; }
+/* The published keys of guest wallets take room: with the answers open, "sealed" is then no larger than the names. */
+.explorer:has(.guest-keys):has(.who-can-open) h1 .seal-large { font-size: var(--size-sentence); }
 @media (max-width: 900px) { .rows.paid .said-long { font-size: var(--size-body); } }
-.guest-keys { display: flex; flex-wrap: wrap; gap: 0 var(--space-8); margin-bottom: var(--space-3); }
+.guest-keys { display: flex; flex-wrap: wrap; gap: 0 var(--space-8); margin-bottom: var(--space-2); }
 .guest-keys p { margin: 0; }
-.explorer .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-8); margin: var(--space-2) 0; }
+.explorer .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); margin: var(--space-3) 0 0; }
 .explorer .facts > button.quiet { margin-left: auto; padding: 0; }
 .rows-internal, .card-foot { font-size: var(--size-foot); color: var(--soft); }
 .card-foot { margin: var(--space-2) 0; }
 @media (max-width: 900px) { .venus-line { font-size: var(--size-row); } }
+/* Below the camera's corner on a wide screen, so the transaction and its link stay on one line. */
+@media (min-width: 1441px) { .explorer .facts > .tx-line { margin-right: -350px; } }

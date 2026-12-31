@@ -23,6 +23,7 @@
 .ui-rows > li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-6); padding: var(--space-2) 0; border-bottom: var(--rule) solid var(--line); }
 .ui-rows .ui-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); min-width: 0; font-weight: 650; }
 .ui-rows .ui-label > span:first-child { font-size: var(--size-lead); }
+.ui-rows .ui-label strong { font-weight: 750; }
 .ui-rows .ui-note { font-size: var(--size-body); font-weight: 450; }
 .ui-rows .ui-aside { margin-left: auto; white-space: nowrap; }
 .ui-rows .ui-label .handle { flex-basis: 100%; }
@@ -70,14 +71,14 @@
 .ui-wrong { color: var(--wrong); font-weight: 650; }
 
 /* A sealed amount: the entry is inked over. The word is real text on top of the ink. */
-.seal { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; padding: .06em .72em .14em; white-space: nowrap; line-height: 1.12; }
+.seal { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; padding: .16em .72em .08em; white-space: nowrap; line-height: 1.12; }
 .seal-sealed, .seal-decrypting { color: var(--on-accent); font-family: var(--font-display); font-weight: 700; letter-spacing: -.03em; }
 .seal-face svg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; color: var(--accent); }
 .seal-open { border: var(--rule) solid var(--ink); white-space: normal; padding: .1em .6em; }
 .seal-decrypting svg { animation: seal-opens .8s ease-in-out infinite alternate; }
 .seal-large { font-size: var(--size-figure); padding-inline: 1.05em; }
 .seal-large.seal-decrypting { padding-inline: .5em; }
-.seal-decrypting { padding-bottom: .26em; }
+.seal-decrypting { padding-bottom: .2em; }
 .seal-row { font-size: var(--size-row); }
 @keyframes seal-opens { to { transform: skewX(-1.5deg) scaleY(.93); } }
 @media (max-width: 900px) {
