@@ -724,6 +724,8 @@ test.describe("the page of a round", () => {
     await roundPage(page).getByTestId("close-round").click();
     const label = roundPage(page).getByTestId("disclosed-label");
     await expect(label).toHaveText(`167 and 20 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. ${CHECKED}`);
+    // Measured once everyone is paid: until then the button to pay out may stand there for a moment.
+    await expect(roundPage(page).getByTestId("round-headline")).toContainText("paid out");
     await pictures(page, "result-mixed");
     // The sentence does not say which amount was his, so his row does. That makes four, on a page that the film does not show.
     await expect(memberRow(page, ben.address).getByTestId("own-pending")).toHaveText("20.00");
@@ -825,6 +827,8 @@ test.describe("the page of a round", () => {
     for (const gone of ["disclosed-label", "not-adding", "show-mine"]) await expect(main.getByTestId(gone)).toHaveCount(0);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage })), "what Ana opened is kept here").toContain(ana.address.toLowerCase());
     await expect(page.locator("main")).not.toContainText(/\b(461|443|904)(\.00)?\b/);
+    // Measured once everyone is paid: until then the button to pay out may stand there for a moment.
+    await expect(roundPage(page).getByTestId("round-headline")).toContainText("paid out");
     await oneScreen(page, "the result, with only this wallet's own amount");
     await pictures(page, "result-own");
 
