@@ -460,13 +460,13 @@ const IT_CHECKED = CHECKED.replace("This page", "It");
 const NOT_ADDING = "The amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them.";
 
 /** One screen, at both sizes a viewer sees, with the camera's corner free and the page's one button in view. */
-async function oneScreen(page: Page, what: string) {
+async function oneScreen(page: Page, what: string, most = 3) {
   for (const [width, height] of [[1920, 1080], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     const below = await belowTheFold(page);
     console.log(`      ${what}, ${width} x ${height}: ${below} px below the window`);
     expect(below, `${what} at ${width} x ${height}`).toBeLessThanOrEqual(0);
-    expect(await page.locator("[data-money]").count(), "amounts on the page").toBeLessThanOrEqual(3);
+    expect(await page.locator("[data-money]").count(), "amounts on the page").toBeLessThanOrEqual(most);
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
   expect(await inCorner(page), "the camera's corner").toEqual([]);
@@ -539,6 +539,8 @@ test.describe("the page of a round", () => {
     const sum = main.locator(".ui-sum > li");
     await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw into Venus\s*220\.00$/]);
     await expect(main.getByTestId("disclosed-label")).toHaveText(`80 is this wallet's own amount, read here. 300 is an amount we chose and gave to this page; it did not read it from the chain. ${IT_CHECKED}`);
+    // The sentence has named Ben's own amount: no rows that say it again.
+    await expect(main.getByTestId("member-row")).toHaveCount(0);
     const [came, went, saw] = await Promise.all([0, 1, 2].map((i) => fontSize(sum.nth(i).locator("[data-money]"))));
     expect(saw!, "the largest of the three").toBeGreaterThan(Math.max(came!, went!));
     // The line of the settlement is the chain's: its hash emitted the event, in the block that the pool recorded.
@@ -723,7 +725,9 @@ test.describe("the page of a round", () => {
     const label = roundPage(page).getByTestId("disclosed-label");
     await expect(label).toHaveText(`167 and 20 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. ${CHECKED}`);
     await pictures(page, "result-mixed");
-    await oneScreen(page, "the result, partly read here");
+    // The sentence does not say which amount was his, so his row does. That makes four, on a page that the film does not show.
+    await expect(memberRow(page, ben.address).getByTestId("own-pending")).toHaveText("20.00");
+    await oneScreen(page, "the result, partly read here", 4);
 
     // The same browser without a wallet, in a tab of its own: Ben's amount is still stored there, and is his alone.
     const sealed = [/^in\s*sealed$/, /^out\s*sealed$/, /147\.00$/];
@@ -780,6 +784,84 @@ test.describe("the page of a round", () => {
     await expect(roundPage(page).getByTestId("not-adding")).toHaveText(NOT_ADDING.replace("The amounts", "With what this browser's own wallet read, the amounts"));
     await expect(roundPage(page).locator(".ui-sum > li")).toHaveText(sealed);
     await pictures(page, "result-not-adding");
+  });
+
+  test("after the settlement a member sees their own amount in their own row, and nobody else's; and the sentence says what was given to the page", async ({ page }) => {
+    const [ana, ben, cy] = [wallet(), wallet(), wallet()];
+    for (const who of [ana, cy]) await gas(who.address);
+    await giveBalance(ben.account, 100n);
+    await emptyRound();
+    // Amounts that no round or block number on this chain can be taken for.
+    await joinAs(ana.account, 461n);
+    await joinAs(cy.account, 443n);
+    await (await as(ben.account)).leave(await inShares(30n));
+    const { id } = await openRound();
+    const labels = Object.fromEntries([[ana, "Ana"], [ben, "Ben"], [cy, "Cy"]].map(([who, label]) => [(who as typeof ana).address, { label: label as string, team: "test wallet" }]));
+
+    // A key counts from the next load of the page.
+    const use = async (key: Parameters<typeof useTestKey>[1]) => (await useTestKey(page, key), await page.reload());
+
+    // Ana and Ben both open theirs in this browser; nothing is given to the page.
+    await visitor(page, useTestKey, ana.key, { labels, disclosed: {} });
+    await openRoundPage(page);
+    const main = roundPage(page);
+    await main.getByTestId("show-mine").click();
+    await expect(page.locator("h1")).toContainText("461.00");
+    await use(ben.key);
+    await openRoundPage(page);
+    await main.getByTestId("show-mine").click();
+    await expect(page.locator("h1")).toContainText("30.00");
+    await main.getByTestId("close-round").click();
+
+    const sum = main.locator(".ui-sum > li");
+    const sealed = [/^in\s*sealed$/, /^out\s*sealed$/, /874\.00$/];
+    await expect(main.getByTestId("round-headline")).toHaveText(new RegExp(`^Round ${id} is settled`));
+    await expect(memberRow(page, ben.address).getByTestId("own-pending")).toHaveText("30.00");
+    await expect(memberRow(page, ben.address)).toContainText("Ben, you");
+    await expect(memberRow(page, ben.address).getByTestId("moving")).toHaveText("left");
+    await expect(main.getByTestId("member-row"), "one row, so that the page stays one screen").toHaveCount(1);
+    await expect(sum).toHaveText(sealed);
+    await expect(page.locator("[data-money]")).toHaveText(["874.00", "30.00"]);
+    for (const gone of ["disclosed-label", "not-adding", "show-mine"]) await expect(main.getByTestId(gone)).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage })), "what Ana opened is kept here").toContain(ana.address.toLowerCase());
+    await expect(page.locator("main")).not.toContainText(/\b(461|443|904)(\.00)?\b/);
+    await oneScreen(page, "the result, with only this wallet's own amount");
+    await pictures(page, "result-own");
+
+    // The details page: the same row, and no figures for the two sums.
+    await main.getByTestId("round-details").click();
+    const rows = page.getByTestId("member-row");
+    await expect(rows).toHaveCount(3);
+    await expect(page.getByTestId("own-pending")).toContainText("Your 30.00 out");
+    await expect(rows.getByTestId("sealed-amount").filter({ hasText: /^\s*sealed$/ })).toHaveCount(2);
+    await expect(page.getByTestId("moved-vs-seen")).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText(/\b(461|443|904)(\.00)?\b/);
+    await shot(page, "r3-details-own-1920");
+
+    // Cy opened nothing here, so there is nothing to show; the same without a wallet.
+    await use(cy.key);
+    await openRoundPage(page, id);
+    await expect(sum).toHaveText(sealed);
+    await page.waitForTimeout(2_000);
+    await expect(page.locator("[data-money]")).toHaveText(["874.00"]);
+    await expect(rows).toHaveCount(0);
+
+    // All amounts given to the page. Cy read none of them; Ana read a part of one side; Ben the whole of his.
+    await disclose(page, d.pool, id, { joins: { [ana.address]: 461, [cy.address]: 443 }, exits: { [ben.address]: 30 } });
+    const label = main.getByTestId("disclosed-label");
+    await expect(label).toHaveText(`904 and 30 are amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
+    await oneScreen(page, "the result, all given to the page");
+    await pictures(page, "result-given");
+    await use(ana.key);
+    await openRoundPage(page, id);
+    await expect(label).toHaveText(`904 and 30 are made of amounts we chose. This wallet's own amount, 461, was read here; we gave the others to this page, and it did not read them from the chain. ${IT_CHECKED}`);
+    await expect(rows).toHaveCount(0);
+    await oneScreen(page, "the result, a part read here");
+    await pictures(page, "result-part");
+    await page.getByRole("button", { name: "Disconnect" }).click();
+    await expect(sum).toHaveText(sealed);
+    await expect(rows).toHaveCount(0);
+    await expect(page.locator("[data-money]")).toHaveText(["874.00"]);
   });
 
   test("an even round: the little that went to Venus is shown in full, and a net of zero went nowhere", async ({ page }) => {

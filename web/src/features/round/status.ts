@@ -111,6 +111,9 @@ export const CLOSE = "Close the round";
 export const moving = (part: { joined?: boolean; left?: boolean } | undefined) =>
   [part?.joined && "putting in", part?.left && "taking out"].filter(Boolean).join(" and ");
 
+/** The same once the round is settled. */
+export const did = (part: { joined?: boolean; left?: boolean } | undefined) => [part?.joined && "joined", part?.left && "left"].filter(Boolean).join(" and ");
+
 /** Whose wallets sit in a round. `ours`: how many have a name on this site; guest wallets are ours as well. */
 export const whose = (ours: number, members: number) =>
   ours === 0 ? "" : ours < members ? `${ours} of these ${members} ${ours === 1 ? "is" : "are"} ours` : members === 1 ? "This one is ours" : "All of these are ours";

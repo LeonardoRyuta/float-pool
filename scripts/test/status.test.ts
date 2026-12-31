@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MATCH_TOLERANCE } from "@float/core";
-import { amountsOf, CHECKED, comesFirst, FINAL, joinNote, listRounds, moving, notAdding, notOnChain, oneSided, pickRound, readHere, span, statusOf, unfinished, whose, withVenus } from "../../web/src/features/round/status.js";
+import { amountsOf, CHECKED, comesFirst, did, FINAL, joinNote, listRounds, moving, notAdding, notOnChain, oneSided, pickRound, readHere, span, statusOf, unfinished, whose, withVenus } from "../../web/src/features/round/status.js";
 import { CELLS, FILE, markdown, NOTES, PICKS, STATES, VIEWERS } from "./states.js";
 
 const said = (c: (typeof CELLS)[number]) => [c.status.headline, c.status.detail, c.status.stuck, c.status.slow, c.status.net, c.status.outside, c.status.steps.now].filter(Boolean).join(" ");
@@ -239,6 +239,7 @@ test("the page of a round: what stands beside its button is in the sentence of a
 test("whose wallets, which way and which side: none, one and more", () => {
   assert.deepEqual([[0, 3], [1, 3], [2, 3], [3, 3], [1, 1], [0, 0]].map(([a, b]) => whose(a!, b!)), ["", "1 of these 3 is ours", "2 of these 3 are ours", "All of these are ours", "This one is ours", ""]);
   assert.deepEqual([undefined, {}, { joined: true }, { left: true }, { joined: true, left: true }].map(moving), ["", "", "putting in", "taking out", "putting in and taking out"]);
+  assert.deepEqual([undefined, {}, { joined: true }, { left: true }, { joined: true, left: true }].map(did), ["", "", "joined", "left", "joined and left"]);
   assert.match(oneSided("exit", false), /^Nobody left in this round, so the net is the join total: public\. Each/);
   assert.match(oneSided("join", true), /^Nobody is joining in this round so far, so the net would be the exit total: public once it closes\. Each/);
 });

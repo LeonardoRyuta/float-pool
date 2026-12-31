@@ -12,8 +12,8 @@ import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
 import { useRoundStatus } from "../features/round/facts";
-import { oneSided, withVenus } from "../features/round/status";
-import { inFull, MovedVersusSeen, TechnicalDetails } from "../features/round/details";
+import { did, oneSided, withVenus } from "../features/round/status";
+import { inFull, MovedVersusSeen, TechnicalDetails, useKept } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety/recent-rounds";
@@ -45,7 +45,7 @@ export function LookUp({ label, find, onFound }: { label: string; find(): Promis
   );
 }
 
-function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: RoundView; member: Address; exchangeRate: bigint }) {
+function MemberRow({ d, round, member, exchangeRate, reading }: { d: Deployment; round: RoundView; member: Address; exchangeRate: bigint; reading?: boolean }) {
   const { signer } = useSigner();
   const getActions = useFloatActions();
   const openCard = useOpenCard();
@@ -66,21 +66,24 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
       setState("failed");
     }
   };
+  const kept = useKept(d, round);
+  const after = reading && you && round.state === "settled" ? kept : undefined;
   const opened = you && mine && round.state !== "settled" && !info?.claimed;
-  const amounts = opened
+  const amounts = after
+    ? [after.join > 0n && `Your ${formatDollars(after.join)} in`, after.exit > 0n && `Your ${formatDollars(after.exit)} out`].filter(Boolean)
+    : opened
     ? [
         mine.joinDollarUnits > 0n && `Your ${formatDollars(mine.joinDollarUnits)} in`,
         mine.exitShareUnits > 0n && `Your ${formatDollars(sharesToDollars(mine.exitShareUnits, exchangeRate))} out`,
       ].filter(Boolean)
     : [];
-  const did = !info ? "" : info.joined && info.left ? "joined and left" : info.joined ? "joined" : info.left ? "left" : "";
 
   return (
     <li className="member" data-testid="member-row">
       <Who address={member} you={you} />
-      <span className="did">{did}</span>
+      <span className="did">{did(info)}</span>
       <span className="amount" data-testid={you ? "own-pending" : undefined}>
-        {opened && amounts.length ? (
+        {amounts.length ? (
           <>
             <SealedAmount state="open" text={amounts.join(", ")} />
             <small>opened for you; sealed on the explorer</small>
@@ -188,7 +191,7 @@ export function RoundPanel({ d, round, pool, aside, reading }: { d: Deployment; 
     <>
       <ul className="members">
         {round.members.map((m) => (
-          <MemberRow key={m} d={d} round={round} member={m} exchangeRate={pool.exchangeRate} />
+          <MemberRow key={m} d={d} round={round} member={m} exchangeRate={pool.exchangeRate} reading={reading} />
         ))}
       </ul>
       {round.state !== "open" && <Stepper d={d} round={round} />}

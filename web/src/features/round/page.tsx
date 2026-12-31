@@ -22,14 +22,14 @@ import { askForFigures, emptySide, useFigures, useRoundKinds } from "../actions/
 import { Progress } from "../actions/parts";
 import { useRun, useTask, whyNotOpened } from "../actions/session";
 import { NoCompany } from "./company";
-import { inFull, plain, useMoved, useTotalsSealed } from "./details";
+import { inFull, plain, useKept, useMoved, useTotalsSealed } from "./details";
 import { sits, useOlder, useRoundStatus } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
 import { OutOfGas } from "./gas";
 import { Held, RescuedNote, TakeBack } from "./index";
 import { canFinish, Detail, LABEL, useNext } from "./next";
 import { useLastRounds } from "./panels";
-import { CLOSE, FINAL, moving, notAdding, notOnChain, oneSided, PRESS, STUCK, THEN, whose, withVenus, type Status } from "./status";
+import { CLOSE, did, FINAL, moving, notAdding, notOnChain, oneSided, PRESS, STUCK, THEN, whose, withVenus, type Status } from "./status";
 import "./round.css";
 
 /** Our label without the number of the cast, as on the cover. */
@@ -64,10 +64,11 @@ type Own = ReturnType<typeof useOwn>;
 
 const dollars = (own: OwnPending, pool: PoolView) => ({ join: own.joinDollarUnits, exit: sharesToDollars(own.exitShareUnits, pool.exchangeRate) });
 
-function MemberRow({ d, round, pool, member, pending, own }: { d: Deployment; round: RoundView; pool: PoolView; member: Address; pending?: PendingHandles; own?: Own }) {
+function MemberRow({ d, round, pool, member, pending, own, kept }: { d: Deployment; round: RoundView; pool: PoolView; member: Address; pending?: PendingHandles; own?: Own; kept?: { join: bigint; exit: bigint } }) {
   const info = useLabel(member);
   const part = usePart(d, round, member, pending);
-  const mine = own?.amounts && !part.claimed ? dollars(own.amounts, pool) : undefined;
+  const over = round.state === "settled";
+  const mine = kept ?? (own?.amounts && !part.claimed ? dollars(own.amounts, pool) : undefined);
   const both = mine && mine.join > 0n && mine.exit > 0n;
   return (
     <li data-testid="member-row" data-member={member}>
@@ -77,15 +78,15 @@ function MemberRow({ d, round, pool, member, pending, own }: { d: Deployment; ro
           {info ? named(info.label) : own ? "You" : <code>{short(member)}</code>}
           {info && own && ", you"}
         </span>
-        <span className="ui-note" data-testid="moving">{moving(part)}</span>
+        <span className="ui-note" data-testid="moving">{over ? did(part) : moving(part)}</span>
         {info?.role === GUEST_ROLE && <span className="ui-note">its key is published</span>}
       </span>
-      {!mine && part.waits && <span className="ui-aside"><Handle value={part.waits.join} /> <Handle value={part.waits.exit} /></span>}
+      {!mine && !over && part.waits && <span className="ui-aside"><Handle value={part.waits.join} /> <Handle value={part.waits.exit} /></span>}
       <span className="round-own" data-testid={own ? "own-pending" : undefined}>
         {!mine ? <Sealed size="row" state={own?.state} />
           : both ? <><Money units={mine.join} size="row" mine /> in <Money units={mine.exit} size="row" mine /> out</>
           : <Money units={mine.join || mine.exit} size="row" mine />}
-        {own && !mine && !part.claimed && <Quiet onClick={own.open} disabled={own.state === "decrypting"} data-testid="show-mine">{own.why ? "Try again" : "Show mine"}</Quiet>}
+        {own && !mine && !over && !part.claimed && <Quiet onClick={own.open} disabled={own.state === "decrypting"} data-testid="show-mine">{own.why ? "Try again" : "Show mine"}</Quiet>}
       </span>
     </li>
   );
@@ -114,8 +115,8 @@ function Line({ round, pool, wide }: { round: RoundView; pool: PoolView; wide?: 
   );
 }
 
-/** In, out, and what Venus saw. The first two are figures only for a member (`mine`), and only where every amount behind them is known here. Everybody else sees what the chain publishes; what we published stands on the details page. */
-function Result({ d, round, mine }: { d: Deployment; round: RoundView; mine: boolean }) {
+/** In, out, and what Venus saw. The first two are figures only for a member (`mine`), and only where every amount behind them is known here. Everybody else sees what the chain publishes; what we published stands on the details page. A member's own amount stands in the sentence under the figures, or else in a row of its own (after `children`). One row, whatever the number of members, keeps the page to one screen; all rows are on the details page. */
+function Result({ d, round, pool, mine, own, children }: { d: Deployment; round: RoundView; pool: PoolView; mine?: Address; own: Own; children: ReactNode }) {
   const [known] = useRoundKinds(d, [round]);
   const empty = emptySide(known);
   const sums = useMoved(d, round);
@@ -125,6 +126,8 @@ function Result({ d, round, mine }: { d: Deployment; round: RoundView; mine: boo
   const both = !!known && !empty && !!sealed;
   const net = venusNet(round);
   const shown = both && moved?.fits ? moved : undefined;
+  const kept = useKept(d, round);
+  const told = moved?.fits && moved.source.ours && !empty && sealed !== false;
   const hash = useRoundTxs(d, round).data?.settleTx ?? looked;
   const side = (name: string, units: bigint | undefined) => (
     <li><span className="ui-label"><span>{name}</span></span>{units === undefined ? <Sealed size="row" /> : <Money units={units} size="row" />}</li>
@@ -151,6 +154,8 @@ function Result({ d, round, mine }: { d: Deployment; round: RoundView; mine: boo
             {PRIVATE && <LookUp label="See the receipt" find={async () => (await readRoundTxs(pc, d, round.id)).settleTx} onFound={setLooked} />}
           </p>
         )}
+      {children}
+      {mine && kept && !told && <ul className="ui-rows"><MemberRow d={d} round={round} pool={pool} member={mine} own={own} kept={kept} /></ul>}
     </>
   );
 }
@@ -255,9 +260,9 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
         {ready ? also && <p data-testid="round-also">{also}</p> : (status.detail || also) && <p data-testid="round-status"><Detail status={status} also={also} /></p>}
         {own.why && <p className="warn" role="alert" data-testid="show-mine-failed">{own.why}</p>}
       </div>
-      {settled && <Result d={d} round={round} mine={!!mine} />}
+      {settled && <Result d={d} round={round} pool={pool} mine={mine} own={own}><Line round={round} pool={pool} wide={wide} /></Result>}
       {round.rescued && <RescuedNote />}
-      <Line round={round} pool={pool} wide={wide} />
+      {!settled && <Line round={round} pool={pool} wide={wide} />}
       {!over && round.members.length > 0 && (
         <ul className={`ui-rows ${wide ? "ui-wide" : ""}`}>
           {round.members.map((m) => <MemberRow key={m} d={d} round={round} pool={pool} member={m} pending={pending} own={m === mine ? own : undefined} />)}

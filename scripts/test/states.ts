@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CLOSE, FINAL, KEEPER_LATE_S, joinNote, moving, notAdding, nothingToFinish, notOnChain, oneSided, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, THEN, whose, withVenus, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { CLOSE, did, FINAL, KEEPER_LATE_S, joinNote, moving, notAdding, nothingToFinish, notOnChain, oneSided, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, THEN, whose, withVenus, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -176,6 +176,8 @@ export function markdown(): string {
     `| The same, and the wallet in use has opened its own amount. The first where it is the whole of one side; the second where others are on its side | "${notOnChain("300", "80", { ours: true, read: 1, members: 4, own: { went: "80", whole: true } })}" or "${notOnChain("300", "80", { ours: true, read: 1, members: 4, own: { came: "200", whole: false } })}" | its own decryption in this browser, and what we gave to the page of the others |`,
     `| Every amount is known here and they add up, but a wallet is not ours, or is one that visitors use; the wallet in use has opened nothing | "${notOnChain("300", "80", { ours: false, read: 0, members: 3 })}" | every amount shown is one that we published |`,
     `| The same, and the wallet in use has opened its own amount | "${notOnChain("300", "80", { ours: false, read: 1, members: 3 })}" | its own decryption in this browser, and what we published of the others. What another wallet has opened in the same browser is not used, and without a wallet only what we published is |`,
+    `| Settled, for a member who has opened their own amount in this browser, where no sentence above names it | one row: their name, ${[{ joined: true }, { left: true }, { joined: true, left: true }].map((p) => `"${did(p)}"`).join(" or ")}, and their own amount. In and out stay sealed as long as one amount is unknown | its own decryption, kept in this browser. No other wallet's kept amount is used |`,
+    `| The same on the details page, always | a row for every member: "Your 80.00 out" for this one, "sealed" for the others | the same |`,
     `| Settled, for whoever is not in the round or has no wallet | in and out "sealed", and the net. No word on what we published: that is on the details page, one link away | the chain publishes the net and no more |`,
     `| Settled, every amount is known here, and they do not add up to the net | in and out stay "sealed", and "${notAdding(0)}" or "${notAdding(1)}" | the sums against \`rounds(id)\`. Two sums that are both wrong by as much cannot be told from right ones |`,
     `| Beside "Venus saw" | "${withVenus({ dollarUnits: 1n, out: false, exact: true })}", "${withVenus({ dollarUnits: 1n, out: true, exact: true })}"; if both nets are zero "${withVenus({ dollarUnits: 0n, out: false, exact: true })}" | \`netSupply\` and \`netRedeem\` of \`rounds(id)\`. An amount below half a cent is shown in full |`,
