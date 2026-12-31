@@ -16,7 +16,7 @@ test.describe("how this works", () => {
     await settled(page);
     await expect(page.locator(".how > *").first()).toHaveAttribute("data-testid", "subhead");
     await expect(page.locator(".how > section h2")).toHaveText(
-      ["What stays public", "Why a round?", "Who can read what", "What can go wrong", "Private network", "Check it yourself", "For people who are paid, or pay others, in dollars on a public chain"]);
+      ["What stays public", "Why a round?", "Who can read what", "What can go wrong", "Private network", "Check it yourself"]);
     await expect(part(page, "public")).toContainText("Two seats of three can work out the third.");
     await expect(part(page, "network")).toContainText("No round has been closed or settled through the mixnet yet.");
     await expect(part(page, "network")).toContainText("they can carry the address of a wallet in use");
@@ -34,6 +34,10 @@ test.describe("how this works", () => {
     await expect(page.getByTestId("decrypt-table")).toBeHidden();
     await part(page, "read").locator("summary").click();
     await expect(page.getByTestId("decrypt-table")).toBeVisible();
+
+    await expect(page.getByTestId("user-quote").first()).toBeHidden();
+    await page.getByText("For people who are paid, or pay others, in dollars on a public chain").click();
+    await expect(page.getByTestId("user-quote").first()).toContainText("they'd know my salary");
 
     // The comparison with other projects is in the README, under the heading the link names.
     await context.route(/github\.com/, (route) => route.fulfill({ contentType: "text/html", body: "stand-in" }));
@@ -57,7 +61,7 @@ test.describe("how this works", () => {
     const id = /\d+/.exec(await round.innerText())![0];
     await round.click();
     await expect(page).toHaveURL(new RegExp(`#/round/${id}/details$`));
-    await expect(page.locator("main")).toContainText(new RegExp(`Round ${id}\\b`));
+    await expect(page.locator("main")).toContainText(new RegExp(`Round ${id}(?!\\d)`));
     await back();
     await page.getByRole("link", { name: "What an outsider sees" }).click();
     await expect(page.getByTestId("outsider-hidden")).toBeVisible();
@@ -76,7 +80,7 @@ test.describe("how this works", () => {
       if (!LOCAL) await expect(page.getByTestId("net-line-label")).toBeVisible();
       const long = await screens(page);
       console.log(`      how, ${width} x ${height}: ${long.toFixed(2)} screens`);
-      if (width === 1440) expect(long).toBeLessThanOrEqual(2.2);
+      if (width >= 1440) expect(long).toBeLessThanOrEqual(2.2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await layoutFaults(page, BLOCKS)).toEqual([]);
       await shot(page, `how-${width}`);

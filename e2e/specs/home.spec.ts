@@ -59,6 +59,7 @@ test.describe("home", () => {
     // No netted run is bundled yet, or it is: the line and its label always come together.
     if (!LOCAL) await expect(page.getByTestId("net-line")).toBeVisible();
     expect(await page.getByTestId("net-line-label").count()).toBe(LOCAL ? 0 : 1);
+    await page.getByText("For people who are paid, or pay others, in dollars on a public chain").click();
     const quotes = page.getByTestId("user-quote");
     await expect(quotes).toHaveCount(3);
     for (const [i, source] of [/ycombinator\.com\/item\?id=32816517/, /ycombinator\.com\/item\?id=34926521/, /cointelegraph\.com\/news\/cz-privacy/].entries())

@@ -45,6 +45,7 @@ test.describe("golden path", () => {
     await expect(plain.locator(".pay-figure")).toHaveText("80.00 U");
     await expect(plain).toContainText("Anyone can read this.");
     await expect(plain).not.toContainText(/earning/i);
+    await page.getByText("For people who are paid, or pay others, in dollars on a public chain").click();
     await expect(page.getByTestId("user-quote").first().getByRole("link")).toHaveAttribute("href", /news\.ycombinator\.com/);
 
     if (LOCAL) {
