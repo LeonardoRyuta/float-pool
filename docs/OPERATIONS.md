@@ -121,7 +121,7 @@ Stop the keeper (Ctrl+C), wait one minute, then in the same terminal:
 pnpm demo:stage --fresh       # fresh cast, a settled four-member round, two members waiting in the next
 ```
 
-To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, "Show my balance" opens her 120.00 U in the pool, with 880.00 private dollars below it; the round panel names Cy and Dee, each waiting with a sealed amount, and the settled round below shows its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
+To see it, keep the app of terminal 2 running and open http://localhost:4173/#/app. `--fresh` ends by printing two lines, "as Ana" and "as Ben". Paste one into the browser console and reload. As Ana, the page Pay opens, and "Show my balance" shows her 120.00 U in the pool; the page of her wallet (her address, at the top) adds her 880.00 private dollars. The page Round names Cy and Dee, each putting in a sealed amount, and leads to the settled round before it, with its net of 550.00 U. Pay Ben some of it, then paste Ben's line in a second tab. The keys in those lines were just made for this mock chain; on BSC testnet the script prints none.
 
 When you have seen it:
 
