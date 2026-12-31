@@ -2995,3 +2995,9 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 ## R5: QA fixes
 
 Merged `redesign` (Round, Private network). A press that cannot be taken back (`features/actions/press.ts`) sends only as a click on its own button, after what stands beside it has stood 600 ms; Enter in a field submits nothing; double clicks and key repeats are ignored; one send per confirmation. Used by cash-out, both ways of leaving and "Finish it". A payment that cannot be read is now said before the press and asks for the second one.
+
+## R8. QA fixes and merge (branch rd8)
+
+- Merged `origin/redesign` (rd5, rd7, rd-fix1). The twelve tests that failed after it drove the cash-out and leave panels of the removed `/app`; they go through `/cash-out` and `/take-out` now, and the unused panels are deleted.
+- Product: Disconnect also clears the in-memory waiting record of add and pay; a lost answer empties the amount; a decline keeps it; "Pay someone" and "Leave the pool" on the wallet page are links; no "Connect wallet" for a connected wallet on an outsider's page.
+- Proof on the merged tree: `pnpm e2e` on a fresh mock chain 225 passed, 129 skipped; `pnpm walkthrough` 8 passed; contracts 34, core 67, keeper 24, script tests 65, `check:commits` OK; chain 97 read only (private-network, entry, shell, who-can-open) 53 passed, 19 skipped.
