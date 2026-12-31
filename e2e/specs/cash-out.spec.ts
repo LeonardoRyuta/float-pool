@@ -1,5 +1,5 @@
 // Cashing out: what is said before the press, and what arrives.
-import { createWalletClient, http, parseEther, type Address, type Hash, type Hex } from "viem";
+import { createWalletClient, http, parseEther, toFunctionSelector, type Address, type Hash, type Hex } from "viem";
 import { abis, formatDollars, revealRisk } from "@float/core";
 import { createLocalZama } from "@float/core/local";
 import type { Page } from "@playwright/test";
@@ -102,6 +102,27 @@ async function givePrivate(to: Address, units: bigint) {
   await send(d.dollars, abis.wrapper, "wrap", [from.address, parseEther("1000")]);
   const sealed = (await zama.encrypt64(units, d.dollars, from.address)) as unknown as { handle: Hex; proof: Hex };
   await send(d.dollars, abis.wrapper, "confidentialTransfer", [to, sealed.handle, sealed.proof]);
+}
+/** The key held down: the first press and the repeats the keyboard makes of it. */
+async function holdEnter(page: Page) {
+  for (let n = 0; n < 4; n++) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(350); // past the moment a new warning needs, so that only the repeat itself can stop it
+  }
+  await page.keyboard.up("Enter");
+}
+/** A wallet that made 1,000.00 private and did nothing else: its balance follows from that public figure. */
+async function wrappedOnly() {
+  const key = generatePrivateKey();
+  const account = privateKeyToAccount(key);
+  await gas(account.address);
+  await (await as(account)).getTestDollars();
+  const wc = createWalletClient({ account, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
+  for (const [address, abi, functionName, args] of [
+    [d.underlying, abis.erc20, "approve", [d.dollars, parseEther("1000")]],
+    [d.dollars, abis.wrapper, "wrap", [account.address, parseEther("1000")]],
+  ] as const) await pc.waitForTransactionReceipt({ hash: await wc.writeContract({ address, abi, functionName, args } as never) });
+  return key;
 }
 /** A guest of the pool who was paid into private dollars, on /cash-out with the balance opened. */
 async function paidOut(page: Page, units: bigint) {
@@ -300,5 +321,120 @@ test.describe("the page of /cash-out", () => {
     await expect(page.locator("main")).toContainText("marked as failed. Nothing moved in it; its fee was paid.");
     await expect(page.getByTestId("cashed-out")).toHaveCount(0);
     await shot(page, "cash-out-failed");
+  });
+
+  test("Enter in the field sends nothing, held or twice; a press before the warning has stood, and a changed amount, start again", async ({ page }) => {
+    const me = await paidOut(page, 100n * DOLLAR);
+    const before = await nonce(me);
+    for (const [typed, says] of [["100", "Cash out anyway"], ["20", "Cash out"]] as const) {
+      await amount(page).fill(typed);
+      await expect(confirm(page)).toHaveText(says);
+      await expect(confirm(page)).toBeEnabled();
+      await amount(page).focus();
+      await holdEnter(page);
+      await amount(page).press("Enter");
+      await amount(page).press("Enter");
+      await expect(confirm(page), "Enter in the field is no press of the button").toHaveText(says);
+    }
+
+    // Typed and pressed at once, before what it gives away has stood on the page: ignored.
+    await page.evaluate(async () => {
+      const field = document.querySelector<HTMLInputElement>('[data-testid="cash-out-amount"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "30");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      document.querySelector<HTMLButtonElement>('[data-testid="cash-out-confirm"]')!.click();
+    });
+    await page.waitForTimeout(1_500);
+    expect(await nonce(me)).toBe(before);
+
+    // Armed, then another amount: not armed any more, also back on the first.
+    await amount(page).fill("100");
+    await confirm(page).click();
+    await expect(confirm(page)).toHaveText("Yes, show it and cash out");
+    await amount(page).fill("99");
+    await amount(page).fill("100");
+    await expect(confirm(page)).toHaveText("Cash out anyway");
+
+    // Held on the button itself: it arms, and its repeats confirm nothing.
+    await expect(confirm(page)).toBeEnabled();
+    await confirm(page).focus();
+    await holdEnter(page);
+    await expect(confirm(page)).toHaveText("Yes, show it and cash out");
+    await page.waitForTimeout(1_500);
+    expect(await nonce(me)).toBe(before);
+
+    // The panel of /app is the same.
+    await page.evaluate(() => void (location.hash = "#/app"));
+    await page.getByTestId("cash-out").click();
+    await amount(page).fill("20");
+    await expect(confirm(page)).toBeEnabled();
+    await amount(page).focus();
+    await holdEnter(page);
+    await page.waitForTimeout(1_500);
+    expect(await nonce(me)).toBe(before);
+
+    // A second, separate press sends once: two transactions.
+    await openCashOut(page);
+    await amount(page).fill("100");
+    await confirm(page).click();
+    await confirm(page).click();
+    await expect(page.getByTestId("cashed-out")).toBeVisible({ timeout: 90_000 });
+    expect(await nonce(me)).toBe(before + 2);
+  });
+
+  test("a payment that cannot be read is said before the press, and asks for the second one", async ({ page }) => {
+    const key = generatePrivateKey();
+    const account = privateKeyToAccount(key);
+    await giveBalance(PAYER, 100n);
+    await giveBalance(account, 100n);
+    await (await as(PAYER)).pay(account.address, 80n * DOLLAR);
+    const receivedAt = toFunctionSelector("receivedAt(address,uint256)").slice(2);
+    await page.route(isRpc, (route) => ((route.request().postData() ?? "").includes(receivedAt) ? route.abort("connectionreset") : route.fallback()));
+    await visitor(page, useTestKey, key);
+    await openCashOut(page);
+    await openBalance(page);
+    await amount(page).fill("80");
+    await expect(page.getByTestId("reveal-warning")).toHaveText("This page could not read your last payment, so it cannot tell what this cash-out would show.", { timeout: 90_000 });
+    await expect(usePart(page), "no smaller amount is called safe").toHaveCount(0);
+    await expect(confirm(page)).toHaveText("Cash out anyway");
+    const before = await nonce(account.address);
+    await confirm(page).click();
+    await expect(confirm(page)).toHaveText("Yes, show it and cash out");
+    expect(await nonce(account.address)).toBe(before);
+    await shot(page, "cash-out-unread-payment");
+
+    await openTakeOut(page);
+    await page.getByTestId("leave-amount").fill("40");
+    await page.getByTestId("leave-public").click();
+    await expect(page.getByTestId("reveal-warning")).toHaveText("This page could not read your last payment, so it cannot tell what leaving in public would show.", { timeout: 90_000 });
+    await expect(page.getByTestId("leave-public-confirm")).toHaveText("Show it anyway and leave");
+  });
+
+  test("nothing is called reading or sealed that is not; a finish that finds it done says so", async ({ page }) => {
+    const key = await wrappedOnly();
+    const me = privateKeyToAccount(key).address;
+    await visitor(page, useTestKey, key);
+    await openCashOut(page);
+    await amount(page).fill("20");
+    await expect(confirm(page)).toHaveText("Cash out");
+    await openBalance(page);
+    await expect(said(page)).toHaveText("You have 1000.00U in private dollars.");
+
+    // Both steps taken, and this browser still holds the first as unfinished: the answer to the second never came.
+    const wallet = await as(privateKeyToAccount(key));
+    const { sent, requestId } = await wallet.cashOutRequest(30n * DOLLAR);
+    await wallet.cashOutFinalize(requestId);
+    await page.evaluate(
+      ([k, v]) => localStorage.setItem(k!, v!),
+      [`float.member.31337.${d.pool}.${me}`.toLowerCase(), JSON.stringify({ unfinished: { kind: "cashOut", tx: sent.hash, dollarUnits: String(30n * DOLLAR) } })] as const,
+    );
+    await page.reload();
+    await openCashOut(page).catch(() => {});
+    const before = await nonce(me);
+    await page.getByTestId("finish-exit").click();
+    await expect(said(page)).toHaveText("That cash-out had already gone through.", { timeout: 90_000 });
+    await expect(page.getByTestId("already-done")).toHaveText("Nothing was sent now.");
+    expect(await nonce(me)).toBe(before);
   });
 });

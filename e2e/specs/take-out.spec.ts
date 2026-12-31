@@ -135,4 +135,21 @@ test.describe("the page of /take-out", () => {
     await headlineHolds(page, "take-out-left-in-public");
     await shot(page, "take-out-left-in-public");
   });
+
+  test("Enter in the field leaves nothing, held or twice", async ({ page }) => {
+    const me = await member(page);
+    await seatHouse();
+    await leaveAmount(page).fill("40");
+    await expect(takeOut(page)).toBeEnabled();
+    const before = await pc.getTransactionCount({ address: me });
+    await leaveAmount(page).focus();
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await leaveAmount(page).press("Enter");
+    await leaveAmount(page).press("Enter");
+    await page.waitForTimeout(2_000);
+    expect(await pc.getTransactionCount({ address: me })).toBe(before);
+    await expect(leaveAmount(page)).toHaveValue("40");
+  });
 });

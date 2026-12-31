@@ -2964,3 +2964,7 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
 - A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
 - Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.
+
+## R5: QA fixes
+
+Merged `redesign` (Round, Private network). A press that cannot be taken back (`features/actions/press.ts`) sends only as a click on its own button, after what stands beside it has stood 600 ms; Enter in a field submits nothing; double clicks and key repeats are ignored; one send per confirmation. Used by cash-out, both ways of leaving and "Finish it". A payment that cannot be read is now said before the press and asks for the second one.
