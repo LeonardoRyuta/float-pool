@@ -3029,3 +3029,12 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - A button that ignores presses for its first 600 ms (`aria-disabled`) is drawn like a disabled one. The guard is unchanged.
 - Shorter on a phone: `/replay`, `/replay/<run>`, round details, network details, reader. `/limits` stays long: it is content.
 - New checks in `pay.spec.ts`, `cash-out.spec.ts` and `round.spec.ts` for one screen after "declined" and when asked once more, and for the refused close at 390 px.
+
+### S2b, QA fixes
+
+- The word "decrypting" was set as large as the figure and reached into the camera's corner at 1920x1080 (S2b-1), and over the edge of a phone (S2b-2). It is set smaller now: its block starts where "sealed" stands, is no wider and as high, at every size.
+- `e2e/specs/passing.spec.ts` (new): the pages that are filmed, on a slow node and slow keys, each state that passes held and looked at. The page also watches the corner itself all the time (`watchCorner`). It found one more: "Close" on `/tx` stood in the corner until the receipt was read. `FLOAT_BROWSER=firefox` or `webkit` runs it in another browser.
+- `scripts/capture.ts`: `openBalance` waits for the opened figure; before the cash-out shot the private dollars are opened off camera.
+- Correction: the check for the refused close at 390 px that S2b named was never committed. It is in `round.spec.ts` now, with one's own amount open and sealed. On a phone the message comes right under the button.
+- One screen at 1920x1080: a round after a refused press, open or closed; `/round` on the wrong network; a cash-out typed under a line about a round, and its second step. Round details are shorter.
+- `/add`, beside a join while a round can close: "..., or press "Finish this round" on its card below." is gone, because the card is not on that page. It ends "You can join it first."
