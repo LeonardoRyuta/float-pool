@@ -7,7 +7,7 @@ import { bscTestnet } from "viem/chains";
 import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
 import { expectNoAmount } from "../pages/amounts";
-import { inCorner } from "../pages/frame";
+import { inCorner, sidewaysScroll } from "../pages/frame";
 import { lookOutside, openOutside } from "../pages/outside";
 import { inUse } from "../pages/entry";
 import { openWallet } from "../pages/wallet";
@@ -983,6 +983,20 @@ test.describe("the page of a round", () => {
     await page.route(isRpc, (route) => (refuse && /eth_(sendRawTransaction|estimateGas)/.test(route.request().postData() ?? "") ? route.abort() : route.continue()));
     await page.getByTestId("close-round").click();
     await expect(roundPage(page).getByTestId("action-error")).toBeInViewport({ ratio: 1 });
+    // On a phone as well: with one's own amount open, and after a reload, when it is sealed and has a button of its own.
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const sealed of [false, true]) {
+      if (sealed) {
+        await page.goto("about:blank");
+        await openRoundPage(page);
+        await expect(page.getByTestId("show-mine")).toBeVisible();
+        await page.getByTestId("close-round").click();
+      }
+      await expect(roundPage(page).getByTestId("action-error")).toBeVisible();
+      await page.evaluate(() => scrollTo(0, 0));
+      await expect(roundPage(page).getByTestId("action-error"), sealed ? "own amount sealed" : "own amount open").toBeInViewport({ ratio: 1 });
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    }
     refuse = false;
     await page.getByTestId("close-round").click();
     await expect(roundPage(page)).toContainText(`Round ${id} is settled and paid out.`);
