@@ -9,6 +9,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import fixed from "../../evidence/wallets.json" with { type: "json" };
 import { installInjectedWallet, LOCAL } from "../fixtures";
 import { noFalseClaims, openHistory, tab } from "../local";
+import { go } from "../pages/entry";
+import { openRoundDetails } from "../pages/round";
 import { picture } from "../pictures";
 import {
   chain, expect, keyOf, onEitherChain, openBalance, pendingSeen, pendingTimes, pool, recordEncryption, recordSettlement, roundPanel, SLOW, test, watchPending,
@@ -39,8 +41,9 @@ test.describe("member", () => {
     const dee = fixed.find((w) => w.name === "dee")!.address;
     const asked = await installInjectedWallet(page, key!);
     await watchPending(page);
-    await page.goto("/#/app");
+    await page.goto("/#/wallet");
     await expect(page.getByTestId("signer-address")).toHaveText(eli);
+    await openRoundDetails(page, await currentRound());
     await expect(page.getByTestId("house-note").first(), "is `pnpm keeper --loop --house` running?").toContainText("2 house members (ours)", SLOW);
 
     // 1. Own balance: a real user decryption.
@@ -54,16 +57,18 @@ test.describe("member", () => {
     await tab(page, "add");
     await page.getByTestId("add-to-pool-amount").fill("100.00");
     await page.getByTestId("add-to-pool").click();
+    await expect(page.getByTestId("added")).toBeVisible(SLOW);
+    await picture(page, BEAT, "joined", "Eli adds 100 to the pool", [page.getByTestId("added")]);
+    await openRoundDetails(page, id);
     await expect(roundPanel(page, id).getByTestId("own-pending")).toContainText("Your 100.00 in", SLOW);
-    await expect(page.getByTestId("added")).toBeVisible();
-    await picture(page, BEAT, "joined", "Eli adds 100 to the pool", [page.getByTestId("next-step"), page.getByTestId("added"), roundPanel(page, id).locator(".house > p").first()]);
     await keeperFinishes(page, id, eli);
     const joined = await readRound(chain, pool(), id);
     expect(joined.members).toHaveLength(3);
+    await expect(roundPanel(page, id).getByTestId("round-lines")).toContainText("Exit total: sealed.");
+    await openBalance(page);
     await expect.poll(() => figure(page, "bal-pool"), SLOW).toBeCloseTo(inPool + 100, 1);
     await expect.poll(() => figure(page, "bal-private-dollars"), SLOW).toBeCloseTo(hidden - 100, 1);
-    await expect(roundPanel(page, id).getByTestId("round-lines")).toContainText("Exit total: sealed.");
-    await picture(page, BEAT, "round-settled", "The keeper closes, settles and pays out; Eli does nothing", [page.getByTestId("bal-total"), roundPanel(page, id).getByTestId("round-lines")]);
+    await picture(page, BEAT, "round-settled", "The keeper closes, settles and pays out; Eli does nothing", [page.getByTestId("bal-total")]);
     expect(asked.signatures, "the row in the round needs no other").toBeLessThanOrEqual(1);
 
     // 3. Pays Dee 10.
@@ -72,18 +77,23 @@ test.describe("member", () => {
     await page.getByTestId("pay-amount").fill("10");
     const clicked = Date.now();
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("sent-amount")).toHaveText("Sent 10.00 U to Dee", SLOW);
+    await expect(page.getByTestId("sent-amount")).toHaveText("You paid Dee 10.00U", SLOW);
     record("click on Pay to payment sent, injected wallet", (Date.now() - clicked) / 1000);
+    await openBalance(page);
     await expect.poll(() => figure(page, "bal-pool"), SLOW).toBeCloseTo(inPool + 90, 1);
 
     // 4. Leaves with 40, sealed, in the next round with the house.
-    await expect(page.getByTestId("house-note").first()).toContainText("2 house members (ours)", SLOW);
     id = await currentRound();
+    await openRoundDetails(page, id);
+    await expect(page.getByTestId("house-note").first()).toContainText("2 house members (ours)", SLOW);
     await tab(page, "leave");
     await page.getByTestId("leave-amount").fill("40");
     await page.getByTestId("leave-all").click();
+    await expect(page.getByTestId("leaving")).toBeVisible(SLOW);
+    await openRoundDetails(page, id);
     await expect(roundPanel(page, id).getByTestId("own-pending")).toContainText("Your 40.00 out", SLOW);
     await keeperFinishes(page, id, eli);
+    await openBalance(page);
     await expect.poll(() => figure(page, "bal-private-dollars"), SLOW).toBeCloseTo(hidden - 60, 1);
     await expect.poll(() => figure(page, "bal-pool"), SLOW).toBeCloseTo(inPool + 50, 1);
 
@@ -97,13 +107,14 @@ test.describe("member", () => {
     const leaving = Date.now();
     await page.getByTestId("leave-public-confirm").click();
     await openHistory(page);
+    await openBalance(page);
     await expect(page.getByTestId("activity-row").filter({ hasText: "Left in public" })).toBeVisible(SLOW);
     record("public exit, all three steps", (Date.now() - leaving) / 1000);
     await expect.poll(async () => (await readPublicFacts(chain, pool(), eli)).publicDollars - publicBefore, SLOW).toBeGreaterThanOrEqual(19_990_000n);
     await expect.poll(() => figure(page, "bal-pool"), SLOW).toBeCloseTo(inPool + 30, 1);
 
     // 6. Cashing out what he left with is flagged; a part of it is not.
-    await page.getByTestId("cash-out").click();
+    await go(page, "#/cash-out");
     await page.getByTestId("cash-out-amount").fill("40");
     await expect(page.getByTestId("reveal-warning")).toContainText("is what you last left the pool with", SLOW);
     await picture(page, BEAT, "cash-out-warning", "Eli types 40, the amount he left the pool with", [page.getByTestId("cash-out-warning"), page.getByTestId("reveal-warning")]);
@@ -113,8 +124,10 @@ test.describe("member", () => {
     await page.getByTestId("cash-out-confirm").click();
     await expect(page.getByTestId("cashed-out")).toContainText("15.00 U arrived at your address, in public.", SLOW);
     record("cash-out, both steps", (Date.now() - cashing) / 1000);
+    await picture(page, BEAT, "cashed-out", "Eli cashes out 15 instead", [page.getByTestId("cashed-out")]);
+    await openBalance(page);
     await expect.poll(() => figure(page, "bal-private-dollars"), SLOW).toBeCloseTo(hidden - 75, 1);
-    await picture(page, BEAT, "cashed-out", "Eli cashes out 15 instead", [page.getByTestId("cashed-out"), page.getByTestId("bal-total"), page.locator(".split")]);
+
 
     await recordEncryption(page);
     for (const s of await pendingTimes(page, "Waiting for Zama's network to open the amount")) record("Zama's network opens a cash-out or public exit, and it is sent", s);

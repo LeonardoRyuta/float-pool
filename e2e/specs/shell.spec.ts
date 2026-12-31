@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, d, finish, giveBalance, HOUSE, onLocalChain, openRound, pc, seatHouse, shot, visitor } from "../local";
+import { openRoundDetails } from "../pages/round";
 import { cornerAfterScrolling, foot, inCorner, menu, ROUTES, sidewaysScroll, viewer } from "../pages/frame";
 import { closeCard } from "../pages/tx";
 
@@ -138,13 +139,15 @@ test.describe("shell", () => {
   });
 
   test("on a large screen nothing a visitor reads is smaller than 18 px, labels 16", async ({ page }) => {
-    await page.goto("/#/app");
-    await expect(page.getByTestId("round-id").first()).toBeVisible({ timeout: 60_000 });
-    const small = await page.evaluate(() => [...document.querySelectorAll("p, li, button, summary, span")].filter((e) =>
-      e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim().length > 25) && parseFloat(getComputedStyle(e).fontSize) < 18)
-      .map((e) => `${getComputedStyle(e).fontSize} ${e.textContent!.slice(0, 60)}`));
-    expect(small).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const [path, loaded] of [["/#/app", page.locator(".wallets")], ["/#/round", page.getByTestId("round-id").first()]] as const) {
+      await page.goto(path);
+      await expect(loaded).toBeVisible({ timeout: 60_000 });
+      const small = await page.evaluate(() => [...document.querySelectorAll("p, li, button, summary, span")].filter((e) =>
+        e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim().length > 25) && parseFloat(getComputedStyle(e).fontSize) < 18)
+        .map((e) => `${getComputedStyle(e).fontSize} ${e.textContent!.slice(0, 60)}`));
+      expect(small, path).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
+    }
     if (process.env.FLOAT_SHOTS_DIR) await page.screenshot({ path: `${process.env.FLOAT_SHOTS_DIR}/large-app.png`, fullPage: true });
   });
 
@@ -154,8 +157,10 @@ test.describe("shell", () => {
     await expect(page.getByTestId("chain-down")).toBeVisible({ timeout: 15_000 });
     await page.goto("/#/how");
     await expect(page.getByTestId("chain-silent").first()).toBeVisible({ timeout: 15_000 });
-    await page.goto("/#/app");
-    if (LOCAL) await expect(page.locator(".you").getByTestId("chain-silent")).toBeVisible({ timeout: 15_000 });
+    await page.goto("/#/app"); // the way in: said above the choice of a wallet
+    await expect(page.getByTestId("chain-down")).toBeVisible({ timeout: 15_000 });
+    await page.goto("/#/round"); // and where a figure is missing, in its place
+    if (LOCAL) await expect(page.locator("main").getByTestId("chain-silent")).toBeVisible({ timeout: 15_000 });
   });
 
   for (const who of ["a visitor", "a guest"])
@@ -168,11 +173,15 @@ test.describe("shell", () => {
       if (who === "a guest") {
         await page.goto(`/?guest=${guest}#/app`);
         await expect(viewer(page)).toHaveText(name);
+        // The way in leads on once the wallet's balance handle is read; a route opened before that would be left again.
+        await expect(page).toHaveURL(/#\/(pay|add)$/);
       }
       for (const path of [...ROUTES, "/replay/nothing-of-that-name", `/tx/${TX}`, `/tx/${TX}?who=1`, "/round/1", "/round/1/details"]) {
         await page.evaluate((hash) => void (location.hash = hash), `#${path}`).catch(() => {});
         if (!page.url().startsWith("http")) await page.goto(`/#${path}`);
-        await expect(page).toHaveURL(new RegExp(`#${path.replace(/[?/]/g, "\\$&")}$`));
+        // The way in leads a wallet on to the page for its first task.
+        const on = path === "/app" && who === "a guest" ? /#\/(pay|add)$/ : new RegExp(`#${path.replace(/[?/]/g, "\\$&")}$`);
+        await expect(page).toHaveURL(on);
         await expect(page.locator("main"), path).toHaveCount(1);
         await expect(page.locator("main"), path).toContainText(/\w/);
         const outside = path === "/outside" || path.startsWith("/tx/");
@@ -202,7 +211,7 @@ test.describe("shell", () => {
       [`?capture=1#/app?tx=${TX}`, `?capture=1#/tx/${TX}`],
       // Read once and then taken out of the address, as before: a reload must not bring the guest back.
       [`?guest=${guest}&paid=1#/app?tx=${TX}`, `#/tx/${TX}`],
-      [`?guest=${guest}&paid=1#/app`, "#/app"],
+      [`?guest=${guest}&paid=1#/app`, "#/received"], // a wallet that came to see a payment
       ["?pool=rescue-demo#/app", "?pool=rescue-demo#/app"],
     ];
     for (const [from, to] of old) {
@@ -211,7 +220,7 @@ test.describe("shell", () => {
       await expect(page.locator("main")).toBeVisible();
       await expect.poll(() => page.evaluate(() => location.search + location.hash), from).toBe(to);
       if (from.includes("tx=")) await expect(page.getByTestId("explorer-venus-row"), from).toBeVisible();
-      if (from.includes("guest=") && to === "#/app") {
+      if (to === "#/received") {
         await expect(viewer(page), from).toHaveText("Guest 1");
         await page.getByRole("button", { name: "Disconnect" }).click();
       }
@@ -235,6 +244,7 @@ test.describe("shell on the local chain", () => {
   test("P0-2: 'all wallets are ours' only while no other wallet is on screen", async ({ page, browser, baseURL }) => {
     await seatHouse();
     const me = await visitor(page);
+    await openRoundDetails(page, (await openRound()).id);
     await expect(page.locator(".round").first().getByTestId("member-row")).toHaveCount(2);
     await expect(page.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets).");
 
@@ -245,6 +255,7 @@ test.describe("shell on the local chain", () => {
     const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
     const second = await context.newPage();
     await visitor(second, useTestKey, generatePrivateKey(), { labels });
+    await openRoundDetails(second, id);
     await expect(second.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets)."); // the signer is not
     await second.getByRole("button", { name: "Disconnect" }).click();
     await second.evaluate(() => sessionStorage.removeItem("float.testKey"));
@@ -264,7 +275,7 @@ test.describe("shell on the local chain", () => {
       if (outsiders.includes(route)) {
         await expect(menu(page), route).toHaveCount(0);
         await expect(viewer(page)).toHaveText("Outsider");
-        await expect(page.locator(".topbar").getByRole("link", { name: "Connect wallet" })).toHaveAttribute("href", "#/app");
+        await expect(page.locator(".topbar").getByRole("link", { name: "Connect wallet" }), "a wallet is connected").toHaveCount(0);
         continue;
       }
       await expect(viewer(page), route).toHaveText("You");
@@ -313,13 +324,13 @@ test.describe("shell on the local chain", () => {
     await addToPool(page, "100.00");
     const { id } = await openRound();
     const line = page.getByTestId("round-reminder");
-    await expect(page.getByTestId("next-step")).toBeVisible();
-    await expect(line, "this page has the round itself").toHaveCount(0);
+    await expect(line, "the page that added says it as well").toContainText(`You are in round ${id}.`);
     await page.evaluate(() => void (location.hash = "#/limits"));
     await expect(line).toContainText(`You are in round ${id}.`);
     await line.getByRole("link", { name: "See the round" }).click();
     await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
-    await expect(line).toHaveCount(0);
+    await expect(page.getByTestId("round-page")).toBeVisible();
+    await expect(line, "this page has the round itself").toHaveCount(0);
     await finish(page);
     await page.evaluate(() => void (location.hash = "#/limits"));
     await expect(page.getByTestId("limits-panel")).toBeVisible();
@@ -352,7 +363,7 @@ test.describe("shell on the testnet", () => {
     await page.route((url) => url.origin === first, (route) => (refused++, route.abort()));
     await page.goto("/#/how");
     await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year.*\d+\.\d{2} U/, { timeout: 60_000 });
-    await page.goto("/#/app");
+    await page.goto("/#/round");
     await expect(page.getByTestId("round-id").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("chain-down")).toHaveCount(0);
     expect(refused).toBeGreaterThan(0);

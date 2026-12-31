@@ -22,6 +22,7 @@ import { offTheClock } from "../clock";
 import { expect, LOCAL, RPC, test } from "../fixtures";
 import * as mock from "../local";
 import { directRow, maskAddress } from "../mask";
+import { go } from "../pages/entry";
 import { deployedCommit, gatewaysOf, modeOf, routeProblems } from "../send-checks";
 
 const MODE = modeOf(process.env);
@@ -238,7 +239,7 @@ async function run(base: string, { fund = true } = {}) {
     page.setDefaultTimeout(patience);
     open.push({ guest, context, page });
     const t = Date.now();
-    await page.goto(new URL(`?guest=${guest.address}${LOCAL ? "" : "&route=nym"}#/app`, base.replace(/\/*$/, "/")).href);
+    await page.goto(new URL(`?guest=${guest.address}${LOCAL ? "" : "&route=nym"}#/wallet`, base.replace(/\/*$/, "/")).href);
     if (!LOCAL) await expect(page.getByTestId("network-strip")).toHaveAttribute("data-phase", "ready", { timeout: patience });
     await expect(page.getByTestId("signer-address")).toHaveText(guest.address, { timeout: patience });
     for (const src of await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean))) served.add(new URL(src).pathname);
@@ -285,7 +286,9 @@ async function run(base: string, { fund = true } = {}) {
   async function showBalance(guest: Guest): Promise<Page> {
     const page = await signedIn(guest);
     const t = Date.now();
-    await page.getByTestId("show-balance").click();
+    await go(page, "#/wallet");
+    await page.getByTestId("show-balance").or(page.getByTestId("bal-total")).first().waitFor({ timeout: patience });
+    if (await page.getByTestId("show-balance").isVisible()) await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("bal-total")).toBeVisible({ timeout: patience });
     await expect(page.getByTestId("bal-updating")).toHaveCount(0, { timeout: patience });
     note({ step: "open the balance (a signature)", wallet: guest.label, result: "ok", seconds: (Date.now() - t) / 1000 });
@@ -355,7 +358,8 @@ async function run(base: string, { fund = true } = {}) {
         await page.getByTestId("add-to-pool-amount").fill(JOIN);
         await expect(page.getByTestId("add-to-pool")).toBeVisible({ timeout: patience });
         note({ step: "join: form filled, not pressed", wallet: member.label, result: "ok" });
-        const finishable = await mock.panelOf(page, roundId).getByTestId("finish-round").count();
+        await go(page, `#/round/${roundId}`);
+        const finishable = await page.getByTestId("close-round").or(page.getByTestId("finish-round")).count();
         note({ step: `finish round ${roundId}: button ${finishable ? "there" : "not there yet"}, not pressed`, wallet: member.label, result: "ok" });
       } else {
         await send("pay", member, page, () => page.getByTestId("pay").click(), async () => (await page.getByTestId("sent-amount").count()) > 0);
@@ -366,7 +370,8 @@ async function run(base: string, { fund = true } = {}) {
           await send(`join round ${roundId}`, g, p, () => p.getByTestId("add-to-pool").click(), async () => (await readRound(clientOn(p), d, roundId)).members.includes(g.address) && (await p.getByTestId("added").count()) > 0);
         }
         await page.bringToFront();
-        await send(`close, open the net, settle and pay out round ${roundId}`, member, page, () => mock.panelOf(page, roundId).getByTestId("finish-round").click(), async () => {
+        await go(page, `#/round/${roundId}`);
+        await send(`close, open the net, settle and pay out round ${roundId}`, member, page, () => page.getByTestId("close-round").click(), async () => {
           const now = await readRound(pc, d, roundId);
           if (now.state !== "settled") return false;
           for (const m of now.members) {
@@ -374,7 +379,7 @@ async function run(base: string, { fund = true } = {}) {
             if (pending.some((h) => BigInt(h) !== 0n)) return false;
           }
           // Until the app is done too, so that its last hash is in its list.
-          return (await mock.panelOf(page, roundId).getByTestId("finish-round").count()) === 0;
+          return (await page.getByTestId("close-round").or(page.getByTestId("finish-round")).count()) === 0;
         });
       }
     } else if (SEND) throw new Error(`Stopped before the first transaction: ${problems.join("; ")}.`);

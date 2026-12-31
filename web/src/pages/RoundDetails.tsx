@@ -7,6 +7,7 @@ import { usePool, useRound } from "../app/queries";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { RoundById } from "../features/round/page";
+import { StillReading } from "../features/wallets/still-reading";
 import { Page } from "../ui";
 import { useRoundId } from "./Round";
 import "./app.css";
@@ -21,9 +22,12 @@ function Details({ id }: { id: number }) {
 
 export function RoundDetailsPage() {
   const id = useRoundId();
+  // What the line names is about the last two rounds: beside an older one it would name parts that are on the page.
+  const current = usePool(shownDeployment()).data?.currentRound;
   return (
     <Page cover="slim" title="Round">
       <div className="you">
+        {(!current || !id || id >= current - 1) && <StillReading />}
         <p><Link to={id ? roundPath(id) : paths.round} data-testid="round-back">See the round</Link></p>
         {id && <Details id={id} />}
         <p><Link to={paths.outside}>What an outsider sees</Link></p>

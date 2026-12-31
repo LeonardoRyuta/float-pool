@@ -2995,6 +2995,14 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - Chromium on Linux rounds the width of each letter up to a whole pixel. Three layouts that fitted on Windows did not fit in CI; an address of 42 characters needs room for that.
 - Seen in CI once, not caused by the look and not fixed here: on `/pay?to=…` a payee that the test typed was "Ben" again (`pay.spec`, "somebody else paid: declined is shown").
 - Not done here: `cover.png` and its alt texts, the pages' own classes (S2b).
+## R8. Way in, Put money in, Wallet (branch rd8)
+
+- `/app` is the way in only: three rows (one line, one button) without a wallet; with one it leads to `/received` (opened with `?paid=1`), `/pay` (money in the pool) or `/add`. `AppPage.tsx` and the old panels (`features/actions/index.tsx`, the strip in `round/next.tsx`, `RoundPanels`, the `Pay` panel) are gone.
+- `/add`: amount and one button; a join that was sent and has no receipt has its own view, survives a reload as a hash only, and the form comes back empty.
+- `/wallet`: name, whole address, kind, balances, public dollars, Disconnect; position, activity, payments and CSV behind a click.
+- `Disconnect` also clears the waiting records of pay and add (`app/signer.tsx`). The round details page says what is still being read through the mixnet.
+- Tests of the old `/app` were moved to the pages that hold the behaviour now; `chain-parts` pays on `/pay`, which asks for the receipt once more than the old panel did (BEFORE is 15, was 14).
+- For integration: `cash-out`, `take-out` and `golden/a8` were only adapted to the missing `/app`; where R5 rewrote them, take R5's.
 ## R5: QA fixes
 
 Merged `redesign` (Round, Private network). A press that cannot be taken back (`features/actions/press.ts`) sends only as a click on its own button, after what stands beside it has stood 600 ms; Enter in a field submits nothing; double clicks and key repeats are ignored; one send per confirmation. Used by cash-out, both ways of leaving and "Finish it". A payment that cannot be read is now said before the press and asks for the second one.
@@ -3008,3 +3016,8 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - Two small edits of markup: a span about the figure and its comma in `features/actions/cash-out.tsx`, a span about "chain N" and the rosette of Home's cover in `ui/Page.tsx`. No text changed.
 - "The payee went back to Ben": `openPay()` typed into the form of `/app`, which has the same test ids and was about to go. It waits for the form of `/pay` now.
 - `hardening.spec.ts`, "refresh while a round is being finished": the test took the missing button for the end. It is also missing between "settled" and the answer who is still unpaid. With that answer held for three seconds the old test failed 2 of 2 and the new one passed 2 of 2.
+## R8. QA fixes and merge (branch rd8)
+
+- Merged `origin/redesign` (rd5, rd7, rd-fix1). The twelve tests that failed after it drove the cash-out and leave panels of the removed `/app`; they go through `/cash-out` and `/take-out` now, and the unused panels are deleted.
+- Product: Disconnect also clears the in-memory waiting record of add and pay; a lost answer empties the amount; a decline keeps it; "Pay someone" and "Leave the pool" on the wallet page are links; no "Connect wallet" for a connected wallet on an outsider's page.
+- Proof on the merged tree: `pnpm e2e` on a fresh mock chain 225 passed, 129 skipped; `pnpm walkthrough` 8 passed; contracts 34, core 67, keeper 24, script tests 65, `check:commits` OK; chain 97 read only (private-network, entry, shell, who-can-open) 53 passed, 19 skipped.

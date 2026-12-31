@@ -18,8 +18,11 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { offTheClock } from "./clock";
 import { test as base, expect, LOCAL, RPC } from "./fixtures";
+import { signedIn } from "./pages/entry";
+import { account } from "./pages/frame";
 import { fillPay } from "./pages/pay";
-import { roundPanel } from "./pages/round";
+import { openRoundDetails, roundPanel } from "./pages/round";
+import { openWallet } from "./pages/wallet";
 import { record } from "./timings";
 import { emptyRound, giveBalance, onLocalChain, openRound, tab } from "./local";
 
@@ -264,7 +267,7 @@ export class Golden {
       [key, JSON.stringify({ labels, disclosed })] as const,
     );
     await page.goto("/#/app");
-    if (key) await expect(page.getByTestId("signer-address")).toHaveText(privateKeyToAccount(key).address);
+    if (key) await signedIn(page, privateKeyToAccount(key).address);
     return page;
   }
 
@@ -273,7 +276,7 @@ export class Golden {
     const context = await this.browser.newContext({ baseURL: this.site, viewport: { width: 1920, height: 1080 }, serviceWorkers: "block" });
     const page = await this.open(null, false, context);
     await page.getByTestId("wallet-throwaway").click();
-    await expect(page.getByTestId("signer-address")).toBeVisible();
+    await expect(account(page)).toBeVisible();
     return page;
   }
 }
@@ -318,6 +321,7 @@ export async function recordSettlement(id: number): Promise<void> {
 }
 /** "239.99 U" as a number, once the balance is open. */
 export async function openBalance(page: Page): Promise<number> {
+  await openWallet(page);
   await expect(page.getByTestId("show-balance").or(page.getByTestId("bal-pool")).first()).toBeVisible(SLOW);
   const pressed = (await page.getByTestId("show-balance").isVisible()) ? Date.now() : null;
   if (pressed) await page.getByTestId("show-balance").click();
@@ -332,7 +336,7 @@ export async function payBen(g: Golden, ana: Page): Promise<{ clicked: number; s
   await fillPay(ana, g.address("ben"), "80");
   const clicked = Date.now();
   await ana.getByTestId("pay").click();
-  await expect(ana.getByTestId("sent-amount")).toHaveText("Sent 80.00 U to Ben", SLOW);
+  await expect(ana.getByTestId("sent-amount")).toHaveText("You paid Ben 80.00U", SLOW);
   return { clicked, sent: Date.now() };
 }
 
@@ -341,11 +345,15 @@ export async function nettedRound(g: Golden, ana: Page, ben: Page): Promise<void
   const id = g.rounds.netted;
   await tab(ben, "leave");
   await ben.getByTestId("leave-all").click();
+  await expect(ben.getByTestId("leaving")).toBeVisible(SLOW);
+  await openRoundDetails(ben, id);
   await expect(roundPanel(ben, id).getByTestId("own-pending")).toContainText("Your 80.00 out", SLOW);
   await ana.bringToFront();
   await tab(ana, "add");
   await ana.getByTestId("add-to-pool-amount").fill("200");
   await ana.getByTestId("add-to-pool").click();
+  await expect(ana.getByTestId("added")).toBeVisible(SLOW);
+  await openRoundDetails(ana, id);
   await expect(roundPanel(ana, id).getByTestId("own-pending")).toContainText("Your 200.00 in", SLOW);
   await withKeeper(["--no-house"], async () => {
     await expect(roundPanel(ana, id).getByTestId("round-state"), "no keeper finished the round: is `ROUND_MIN_MEMBERS=4 pnpm keeper --loop --no-house` running?").toHaveText("settled", SLOW);

@@ -73,8 +73,11 @@ export function MoreBalance() {
   );
 }
 
-/** `second`: the form above it holds the first step, so its button is not the main one. */
-export function BalanceCard({ second }: { second?: boolean }) {
+/**
+ * `second`: the form above it holds the first step, so its button is not the main one. `tucked`: what a balance is made of
+ * (put in, earned, how fast it grows) stands behind a click.
+ */
+export function BalanceCard({ second, tucked }: { second?: boolean; tucked?: boolean }) {
   const d = shownDeployment();
   const { signer } = useSigner();
   const rate = usePool(d).data?.exchangeRate;
@@ -113,7 +116,7 @@ export function BalanceCard({ second }: { second?: boolean }) {
         {!wanted && <button className={`button ${second ? "secondary" : ""}`} data-testid="show-balance" onClick={() => askForFigures(signer.address)}>Show my balance</button>}
       </div>
       {!wanted && <AsksToShow />}
-      {open && !stale && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
+      {!tucked && open && !stale && figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
       {open && (
         <ul className={`split ${stale ? "stale" : ""}`}>
           <li className="private-line">{poolLeads ? <>{dollarsSay}: {dollars}</> : <>{inPoolSays}: {pool}</>}</li>
@@ -123,7 +126,13 @@ export function BalanceCard({ second }: { second?: boolean }) {
       {waiting.length > 0 && !stale && (
         <p className="hint" data-testid="bal-waiting">Not counted here: what you have waiting in {listRounds(waiting)}.</p>
       )}
-      {open && !updating && <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />}
+      {open && !updating && !tucked && <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />}
+      {tucked && open && !updating && (
+        <More title="Position and interest">
+          {figures.shareUnits > 0n && <Earning d={d} poolUnits={inPool} />}
+          <Position d={d} me={signer.address} shareUnits={figures.shareUnits} handle={handles.share} rate={rate} />
+        </More>
+      )}
       {stale && <p className="hint">These are the figures from before the last change. The new ones are being opened.</p>}
       {wanted && updating && !failed && !open && <Pending step={`${LOCAL ? "The mock" : "Zama's network"} is opening your balance for you`} usual={USUAL} />}
       {failed && (

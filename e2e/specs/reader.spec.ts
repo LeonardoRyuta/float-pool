@@ -49,9 +49,10 @@ test.describe("a second reader, on the mock chain", () => {
     await page.setViewportSize({ width: 1366, height: 768 });
 
     // The way in is the table on the outsider's page, inside its fold.
-    await page.goto(`/?guest=${one.address}#/app`);
+    await page.goto(`/?guest=${one.address}#/wallet`);
     await expect(page.getByTestId("signer-address")).toHaveText(one.address);
-    await page.getByTestId("outside-link").click();
+    await page.evaluate(() => void (location.hash = "#/how"));
+    await page.getByRole("link", { name: "What an outsider sees" }).click();
     await page.getByTestId("who-reads").locator("summary").click();
     await page.getByTestId("reader-page-link").click();
 

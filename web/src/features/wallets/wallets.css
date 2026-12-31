@@ -1,4 +1,12 @@
-.wallets { display: grid; gap: 14px; }
-.wallets li { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 8px 20px; align-items: center; }
-.wallets p { color: var(--soft); font-size: var(--size-foot); }
-@media (max-width: 900px) { .wallets li { grid-template-columns: minmax(0, 1fr); } }
+/* The ways in: one line and one button. */
+.wallets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.ways > li { align-items: center; flex-wrap: nowrap; }
+.ways p { min-width: 0; }
+.ways .button { flex: none; min-width: 14em; }
+@media (max-width: 900px) {
+  .wallets { gap: var(--space-3); }
+  .ways > li { flex-wrap: wrap; }
+}
+/* Before a wallet is chosen, the note that no round can be finished stays small: the three rows fit the same screen. */
+.you:has(> .wallets) > :is([data-testid="no-company"], [data-testid="out-of-gas"]) { padding: 0; font-size: var(--size-foot); line-height: 1.35; }
+.you:has(> .wallets) > [data-testid="no-company"] h2 { font-size: var(--size-lead); }

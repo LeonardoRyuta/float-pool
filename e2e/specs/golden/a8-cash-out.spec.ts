@@ -38,7 +38,6 @@ test.describe("golden path", () => {
     await expect(phone.getByTestId("left-sealed")).toHaveText(/^(49\.9\d|50\.00) U$/, SLOW);
     await picture(phone, "A8", "cashed-out", "Ben takes out the part the page offers", [done]);
     await noSidewaysScroll(phone);
-    await phone.evaluate(() => void (location.hash = "#/app"));
     await openHistory(phone);
     await readCard(phone, phone.getByTestId("activity-row").filter({ hasText: "Cashed out" }).getByRole("button"));
     await expect(card(phone)).toContainText("Ben");

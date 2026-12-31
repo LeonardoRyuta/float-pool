@@ -14,7 +14,7 @@ Examples: round 46, three members needed, 12 s since the last step or much longe
 
 **Where it stands.** A round has a page of its own, `#/round/46`. `#/round` opens the one that comes first for whoever looks: the second table from the end, and where that names none, the round before the open one while it waits, otherwise the open one. It is picked once and stays until the page is left; the others are links at its foot. The headline is the first line of the page and the rest of the sentence stands under it. Of a round that can close the rest stands beside the button instead: what cannot be undone, then what the press goes on to do, and how long it has waited once that is half an hour. That it has enough members is in the line above the names. The fold is open on the details page, `#/round/46/details`, which has no buttons. Every other page has the headline and a link while a round of the wallet in use waits for a press.
 
-`/app` still has today's parts until it is taken away: the sentence in the box at the top (`next-step`) for the round that comes first, and in the panel of its own for any other; its button for a round that can close is called "Finish this round". Older rounds have a panel only while somebody's money is in them. While we record a film (`?capture=1`) only this wallet's own rounds count, and there is no pay-out button.
+While we record a film (`?capture=1`) only this wallet's own rounds count, and there is no pay-out button.
 
 Two things come on top of any row. A browser wallet on another network is asked to switch when a button is pressed; the sentence stays as it is. When the chain cannot be reached, a panel at the top says so, and that the figures may be old.
 
