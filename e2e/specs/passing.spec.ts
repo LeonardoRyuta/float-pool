@@ -46,8 +46,8 @@ async function passing(page: Page, name: string) {
 }
 /** Everything that was on this page since it was loaded. */
 async function neverInCorner(page: Page) {
-  const { hits, looks } = await cornerSeen(page);
-  expect(looks, "the page was watched").toBeGreaterThan(50);
+  await expect.poll(async () => (await cornerSeen(page)).looks, { message: "the page is watched", timeout: 60_000 }).toBeGreaterThan(50);
+  const { hits } = await cornerSeen(page);
   expect(hits).toEqual([]);
 }
 const large = (page: Page) => page.locator("main .seal-large");
@@ -216,7 +216,7 @@ test.describe("states that pass", () => {
   });
 });
 
-test("the private network, switched on from its page: connecting, then counting", async ({ page }) => {
+test("the private network, switched on from its page: its client loads, then it counts", async ({ page }) => {
   test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
   test.setTimeout(200_000);
   await watchCorner(page);
@@ -230,9 +230,9 @@ test("the private network, switched on from its page: connecting, then counting"
   await expect(page.getByTestId("network-node")).toHaveText("directly");
   await neverInCorner(page);
   await Promise.all([page.waitForEvent("load"), page.getByTestId("network-on").click()]);
-  await expect(strip(page)).toHaveAttribute("data-phase", "connecting");
+  await expect(strip(page)).toHaveAttribute("data-phase", "loading");
   await page.waitForTimeout(2_000);
-  await passing(page, "network-connecting");
+  await passing(page, "network-switching");
   connected();
   await expect(strip(page)).toHaveAttribute("data-phase", "ready", { timeout: 60_000 });
   await expect.poll(async () => (await counts(page)).node, { timeout: 60_000 }).toBeGreaterThan(0);
