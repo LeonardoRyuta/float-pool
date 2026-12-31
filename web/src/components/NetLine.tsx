@@ -14,7 +14,7 @@ function word(n: number, first = false) {
 }
 
 /** Set only by the e2e harness. The line says so when it is used. */
-function fixtureRuns(): EvidenceRun[] | null {
+export function fixtureRuns(): EvidenceRun[] | null {
   try {
     return JSON.parse(sessionStorage.getItem("float.fixtureRuns") ?? "null") as EvidenceRun[] | null;
   } catch {
@@ -48,6 +48,8 @@ export function NetLine() {
   if (!line) return null;
   // No answer from the chain: the figure of the recorded run, called that. A chain that contradicts it still hides the line.
   const recorded = !seen.data && (wait.late || seen.isError);
+  // Until the chain has answered, the line's room is kept, so that what follows does not jump.
+  if (!recorded && !seen.data) return <p className="net-line net-line-room" aria-hidden="true" />;
   if (!recorded && !seen.data?.matchesChain) return null;
   const net = recorded ? line.net : seen.data!.seenDollarUnits;
   return (
