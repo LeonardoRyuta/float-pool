@@ -2953,3 +2953,12 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
 - A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
 - Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.
+
+## R8. Way in, Put money in, Wallet (branch rd8)
+
+- `/app` is the way in only: three rows (one line, one button) without a wallet; with one it leads to `/received` (opened with `?paid=1`), `/pay` (money in the pool) or `/add`. `AppPage.tsx` and the old panels (`features/actions/index.tsx`, the strip in `round/next.tsx`, `RoundPanels`, the `Pay` panel) are gone.
+- `/add`: amount and one button; a join that was sent and has no receipt has its own view, survives a reload as a hash only, and the form comes back empty.
+- `/wallet`: name, whole address, kind, balances, public dollars, Disconnect; position, activity, payments and CSV behind a click.
+- `Disconnect` also clears the waiting records of pay and add (`app/signer.tsx`). The round details page says what is still being read through the mixnet.
+- Tests of the old `/app` were moved to the pages that hold the behaviour now; `chain-parts` pays on `/pay`, which asks for the receipt once more than the old panel did (BEFORE is 15, was 14).
+- For integration: `cash-out`, `take-out` and `golden/a8` were only adapted to the missing `/app`; where R5 rewrote them, take R5's.
