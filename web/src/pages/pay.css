@@ -1,5 +1,5 @@
 /* /pay and /received: the spacing between the parts of a page with one task. The parts themselves are in ui/. */
-main:has(> .task-said) { display: grid; justify-items: start; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); padding: var(--space-8) 0; }
+main:has(> .task-said) { display: grid; justify-items: start; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-6); }
 /* "Guest 2 10.00" must not break into "Guest" and "2 10.00". */
 .task-who { white-space: nowrap; }
 .task-worth { display: inline-block; }
@@ -16,7 +16,7 @@ main:has(> .task-said) > * { width: 100%; }
 /* The camera's corner ends at y = 300: what stands under the sentence begins below it, so it may use the whole width. */
 @media (min-width: 1441px) { .task-said { min-height: 232px; } }
 @media (max-width: 900px) {
-  main:has(> .task-said) { gap: var(--space-4); padding-top: var(--space-4); }
+  main:has(> .task-said) { gap: var(--space-4); }
   .pay-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pay-address { display: block; }
   .pay-form > .button { grid-column: 1 / -1; }
