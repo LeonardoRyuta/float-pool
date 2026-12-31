@@ -7,6 +7,7 @@ import { usePool, useRound } from "../app/queries";
 import { Reading } from "../components/Reading";
 import { RoundPanel } from "../components/RoundPanel";
 import { RoundById } from "../features/round/page";
+import { StillReading } from "../features/wallets/still-reading";
 import { Page } from "../ui";
 import { useRoundId } from "./Round";
 import "./app.css";
@@ -24,6 +25,7 @@ export function RoundDetailsPage() {
   return (
     <Page cover="slim" title="Round">
       <div className="you">
+        <StillReading />
         <p><Link to={id ? roundPath(id) : paths.round} data-testid="round-back">See the round</Link></p>
         {id && <Details id={id} />}
         <p><Link to={paths.outside}>What an outsider sees</Link></p>
