@@ -3,6 +3,7 @@ main:has(> .task-said) { display: grid; justify-items: start; gap: var(--space-5
 /* "Guest 2 10.00" must not break into "Guest" and "2 10.00". */
 .task-who { white-space: nowrap; }
 .task-worth { display: inline-block; }
+@media (max-width: 900px) { .task-worth { display: block; } }
 main:has(> .task-said) > * { width: 100%; }
 .task-lead { font-size: var(--size-lead); font-weight: 600; }
 .task-list { display: grid; gap: var(--space-2); }
