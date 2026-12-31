@@ -2898,6 +2898,14 @@ Built: Home is one screen: the recorded payment ("Ana paid Ben", sealed) with it
 - Lengths on BSC testnet: Home 1.00 screen at 1920x1080, 1440x900, 390x844. `/how` 2.59 / 2.18 / 4.03. The plan's limit of 2.2 is set at 1440x900. `/limits` and `/replay` are excepted by the plan.
 - Runs. CI on `8f008bc`: green (run 52906656490). `pnpm walkthrough` on a fresh mock chain: 8 passed. BSC testnet, read only: `home`, `how`, `shell`, `private-network` 57 passed; `who-can-open`, `replay`, `independent` passed before the last layout commits. Web typecheck clean.
 - Not run to the end locally: the whole mock suite (stopped after 95 tests with no failure, the machine was too loaded; CI runs it whole) and the script tests (59 of 60 in the time given, one killed by the time limit; CI runs them). `golden/a1-home` and `a9-limits` are skipped on the testnet by their own setup.
+
+### R7 after QA (qa-r7.md)
+
+- F1: no "just now" on the page. The figures say how long ago they were read, counted on; after a question without an answer they say that too (`components/ReadAge.tsx`; `/how`, the interest line, the live rate on `/app`). A test cuts the node after a good load.
+- F2, F6: Home with the real payment is one screen at 390x844, and with no node at 1920x1080 and 1440x900.
+- F3: lines that come late have their words' room, unseen, before they come; tested with a slow node at three sizes.
+- Lengths of `/how` on BSC testnet: 2.18 screens at 1920x1080, 1.78 at 1440x900, 1.70 at 390x844 with the long parts closed (they are closed on a phone until pressed, and stay open across a visit to another page). Little is spare at 1920.
+- F4 and F7 reworded. Not changed: F5 (a phone with the outsiders' line or a guest signed in is more than one screen; it needs a choice of what to drop), F8 (`docs/PRIVACY.md`, S3), F9 (dated and linked comparison, older than this package).
 ## R3: Round
 
 Built: `/round` and `/round/N` are a page of their own now (`features/round/page.tsx`), and `/round/N/details` is what stood on the card: receipts, steps, whose wallets and why that matters, both totals with the live check, recent times, the comparison with other projects. The page has the round line, one row per person with the sealed amount's name on the chain, one button, and after the settlement in, out and what Venus saw as a sum with the transaction's line. The details page has no buttons.
