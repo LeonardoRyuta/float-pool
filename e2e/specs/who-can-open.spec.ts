@@ -321,7 +321,21 @@ test.describe("who can open this, on the mock chain", () => {
       await page.setViewportSize({ width, height });
       await page.goto("about:blank");
       await page.goto(`/#/tx/${hash}`);
-      await page.getByTestId("who-can-open").click();
+      // Closed: the kit's space between two parts of a page (--space-6), under the ink and above the button.
+      const open = page.getByTestId("who-can-open");
+      await expect(open).toBeVisible();
+      const [underInk, aboveButton, least] = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const ruler = document.body.appendChild(document.createElement("div"));
+        ruler.style.width = "var(--space-6)";
+        const least = ruler.getBoundingClientRect().width;
+        ruler.remove();
+        return [box(".explorer .handle").top - box(".explorer .seal").bottom, box('[data-testid="who-can-open"]').top - box(".explorer .tx-line").bottom, least] as const;
+      });
+      expect(least, "the kit's space").toBeGreaterThan(20);
+      expect(underInk, `${width}: under the ink`).toBeGreaterThanOrEqual(least - 0.5);
+      expect(aboveButton, `${width}: above the button`).toBeGreaterThanOrEqual(least - 0.5);
+      await open.click();
       const leading = page.locator(".who-lead > .ui-rows > li");
       await expect(leading.getByTestId("who-answer")).toHaveText(["yes", "yes", "no"]);
       await expect(leading.filter({ visible: true })).toHaveCount(3);

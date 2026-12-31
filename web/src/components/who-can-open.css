@@ -2,7 +2,9 @@
    so on a wide screen it may use the whole page. */
 .who-can-open { display: grid; grid-template-columns: minmax(0, 535fr) minmax(0, 669fr); align-items: start; gap: var(--space-4) var(--space-7); margin-top: var(--space-3); }
 .explorer > .who-can-open { width: min(1240px, 100vw - var(--cover-width) - var(--cover-gap) - var(--space-6)); }
-.explorer > .button { margin-top: var(--space-5); }
+/* Closed there is room: the kit's space between the parts of a page, under the ink and above the button. */
+.explorer:not(:has(.who-can-open)) .facts { gap: var(--space-2) var(--space-6); margin-top: var(--space-6); }
+.explorer > .buttons { margin-top: var(--space-6); }
 .who-lead, .who-typed { display: grid; gap: var(--space-2); }
 .who-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; }
 .who-can-open .ui-rows .ui-label { column-gap: var(--space-3); line-height: 1.2; }
