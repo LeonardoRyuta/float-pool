@@ -38,9 +38,9 @@
 @media (min-width: 901px) {
   .network .button { padding: .5em .9em; font-size: var(--size-body); }
   .network .buttons { column-gap: var(--space-5); }
-  .network-stopped + .chain-down { gap: var(--space-1); margin-block: var(--space-2); padding-block: var(--space-2); font-size: var(--size-note); }
+  .network-stopped + .chain-down { gap: var(--space-1); margin-block: var(--space-2); padding-block: var(--space-1); font-size: var(--size-foot); }
   .network-stopped + .chain-down h2 { font-size: var(--size-body); }
-  :has(> .network-stopped):has(.chain-down) .network-now { --size-figure: 5vw; --size-sentence: 2.6vw; --size-row: 2.4vw; }
+  :has(> .network-stopped):has(.chain-down) .network-now { --size-figure: 5vw; --size-sentence: 2.6vw; --size-row: 2.4vw; padding: 0; }
 }
 /* Stopped, with the box about it (ChainDown) on top as well: closer together, so all of it stays on one screen. */
 :has(> .network-stopped):has(.chain-down) .network-now { --size-total: clamp(46px, 4.4vw, 84px); gap: var(--space-2); padding: var(--space-1) 0; }
