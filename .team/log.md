@@ -2886,6 +2886,17 @@ Built: `/pay` and `/received` for film shots 1 and 2. `/pay` shows one thing at 
 - `chain-parts.spec.ts`, the block of "Ask again": the helper notes a question before its answer has arrived, so the test polls for the answer. "Block NaN" came from the test, not from the page.
 - `home.spec.ts`, two cards side by side: both measured in one look. Between two looks the page above them may move by 2 px.
 - In the page: a declined switch is forgotten on Disconnect, also when the refusal arrives after it. Once a late receipt says that a transaction went through, "may have gone through" is not said any more. The sentence about another network uses one name for ours, that of the button.
+
+## R5: Cash out and Leave the pool
+
+Built: `/cash-out` (film shots 6 and 7) and `/take-out`, one view at a time.
+
+- `/cash-out`: balance in a sentence, amount, one warning sentence, "Use …" with the figure core works out, "Cash out anyway" (second press; a double click is not one). Then the steps, then "public" and "sealed to others" with the new balance's handle ("being opened" until that balance is read).
+- `/take-out`: "Take out in a round", quietly "Leave now, in public", what alone would show before the press.
+- A transaction sent whose receipt was not read is kept as hash and kind in sessionStorage (`float.sent.<chain>.<wallet>`), no amount: waiting, failed or late success, also after a reload. The record of an unfinished cash-out (`member.ts`, unchanged) still holds the asked amount, as before.
+- The panel of `/app` keeps its own forms (`CashOut`, `Leave`), on the same checks and sending.
+- `ui/Page.tsx`, one line: no reminder of an unfinished exit on `/take-out`, which has the box.
+- On the mock chain the film's amounts give a balance of 79.998400 U and "Use 30.00"; a balance of exactly 80.00 is offered 40.00.
 ## R3: Round
 
 Built: `/round` and `/round/N` are a page of their own now (`features/round/page.tsx`), and `/round/N/details` is what stood on the card: receipts, steps, whose wallets and why that matters, both totals with the live check, recent times, the comparison with other projects. The page has the round line, one row per person with the sealed amount's name on the chain, one button, and after the settlement in, out and what Venus saw as a sum with the transaction's line. The details page has no buttons.
@@ -2953,3 +2964,7 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
 - A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
 - Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.
+
+## R5: QA fixes
+
+Merged `redesign` (Round, Private network). A press that cannot be taken back (`features/actions/press.ts`) sends only as a click on its own button, after what stands beside it has stood 600 ms; Enter in a field submits nothing; double clicks and key repeats are ignored; one send per confirmation. Used by cash-out, both ways of leaving and "Finish it". A payment that cannot be read is now said before the press and asks for the second one.
