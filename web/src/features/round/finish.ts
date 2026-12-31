@@ -1,12 +1,13 @@
 // Close, open the net, settle, pay out: one round, by id. Anyone can do any step, so each one checks first whether the
 // keeper or another member got there, and carries on from the state on chain. That also makes it resumable.
-import { abis, formatDollars, readRound, type Address, type Deployment, type Hash, type Net, type RoundView } from "@float/core";
+import { abis, readRound, type Address, type Deployment, type Hash, type Net, type RoundView } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { BaseError, ContractFunctionRevertedError } from "viem";
 import { pc } from "../../app/env";
 import { recordRefusal } from "../../app/stores";
 import type { Session } from "../actions/session";
 import { EVERY, isZero } from "../actions/figures";
+import { inFull } from "./details";
 import type { Refusal } from "./status";
 
 /** Members of a round whose money has not been paid out (or rescued) yet. */
@@ -57,7 +58,7 @@ export async function finishRound(s: Session, id: number) {
       s.at(id, "answered");
       s.step("Sending the difference to Venus");
       try {
-        s.record((await s.a.settle(id, net)).hash, `Settled round ${id}`, `net ${formatDollars(net.netSupply || net.netRedeem)}`);
+        s.record((await s.a.settle(id, net)).hash, `Settled round ${id}`, `net ${inFull(net.netSupply || net.netRedeem)}`);
       } catch (error) {
         if ((await read()).state !== "settled") {
           const reason = refusalOf(error);

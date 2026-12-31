@@ -25,8 +25,8 @@ export function missingParts(all: readonly Read[], rest: boolean): string[] {
       : waits("pool") || waits("round") ? ["the rounds", "who joined or left", "where each round stands"] : []),
     ...(waits("handles") ? ["what this wallet can do"] : []),
     ...(waits("facts") ? ["what each wallet made private"] : []),
-    ...(!rest || waits("older") || ["round", "member", "unpaid"].some((key) => waits(key, older)) ? ["earlier rounds"] : []),
-    ...(!rest || waits("public-amounts") ? ["the rest of what can be worked out"] : []),
+    // The page cannot ask for them before it knows the newest round.
+    ...(!current || waits("older") || ["round", "member", "unpaid"].some((key) => waits(key, older)) ? ["earlier rounds"] : []),
     ...(!rest || waits("round-times") ? ["how long rounds take"] : []),
   ];
 }

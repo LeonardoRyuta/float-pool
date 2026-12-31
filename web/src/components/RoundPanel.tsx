@@ -12,7 +12,8 @@ import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
 import { useRoundStatus } from "../features/round/facts";
-import { MovedVersusSeen, TechnicalDetails } from "../features/round/details";
+import { did, oneSided, withVenus } from "../features/round/status";
+import { inFull, MovedVersusSeen, TechnicalDetails, useKept } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
 import { RecentRounds } from "../features/safety/recent-rounds";
@@ -22,8 +23,8 @@ import { ReplayHint } from "./ReplayLink";
 import { SealedAmount } from "./SealedAmount";
 import { Who } from "./Who";
 
-/** Private mode: a receipt's transaction is looked up when it is asked for. It takes several requests, and few are ever opened. */
-function LookUp({ label, find }: { label: string; find(): Promise<Hash | undefined> }) {
+/** Private mode: a receipt's transaction is looked up when it is asked for. It takes several requests, and few are ever opened. `onFound`: instead of opening its page. */
+export function LookUp({ label, find, onFound }: { label: string; find(): Promise<Hash | undefined>; onFound?(hash: Hash): void }) {
   const openCard = useOpenCard();
   const [state, setState] = useState<"" | "looking" | "none" | "failed">("");
   const here = useRef(true);
@@ -33,7 +34,7 @@ function LookUp({ label, find }: { label: string; find(): Promise<Hash | undefin
     const next = await find().then((hash) => hash ?? ("none" as const), () => "failed" as const);
     if (!here.current) return; // the visitor has gone to another page
     setState(next === "none" || next === "failed" ? next : "");
-    if (next !== "none" && next !== "failed") openCard(next);
+    if (next !== "none" && next !== "failed") (onFound ?? openCard)(next);
   };
   return (
     <>
@@ -44,7 +45,7 @@ function LookUp({ label, find }: { label: string; find(): Promise<Hash | undefin
   );
 }
 
-function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: RoundView; member: Address; exchangeRate: bigint }) {
+function MemberRow({ d, round, member, exchangeRate, reading }: { d: Deployment; round: RoundView; member: Address; exchangeRate: bigint; reading?: boolean }) {
   const { signer } = useSigner();
   const getActions = useFloatActions();
   const openCard = useOpenCard();
@@ -65,21 +66,24 @@ function MemberRow({ d, round, member, exchangeRate }: { d: Deployment; round: R
       setState("failed");
     }
   };
+  const kept = useKept(d, round);
+  const after = reading && you && round.state === "settled" ? kept : undefined;
   const opened = you && mine && round.state !== "settled" && !info?.claimed;
-  const amounts = opened
+  const amounts = after
+    ? [after.join > 0n && `Your ${formatDollars(after.join)} in`, after.exit > 0n && `Your ${formatDollars(after.exit)} out`].filter(Boolean)
+    : opened
     ? [
         mine.joinDollarUnits > 0n && `Your ${formatDollars(mine.joinDollarUnits)} in`,
         mine.exitShareUnits > 0n && `Your ${formatDollars(sharesToDollars(mine.exitShareUnits, exchangeRate))} out`,
       ].filter(Boolean)
     : [];
-  const did = !info ? "" : info.joined && info.left ? "joined and left" : info.joined ? "joined" : info.left ? "left" : "";
 
   return (
     <li className="member" data-testid="member-row">
       <Who address={member} you={you} />
-      <span className="did">{did}</span>
+      <span className="did">{did(info)}</span>
       <span className="amount" data-testid={you ? "own-pending" : undefined}>
-        {opened && amounts.length ? (
+        {amounts.length ? (
           <>
             <SealedAmount state="open" text={amounts.join(", ")} />
             <small>opened for you; sealed on the explorer</small>
@@ -112,11 +116,12 @@ function Stepper({ d, round }: { d: Deployment; round: RoundView }) {
   const status = useRoundStatus(d, round);
   const at = status?.steps.done ?? 0;
   const redeem = (round.netRedeem ?? 0n) > 0n;
+  const none = round.netSupply === 0n && round.netRedeem === 0n;
   const steps = [
     { label: "Open" },
     { label: "Closed", tx: txs?.closeTx, find: round.closedBlock ? ("closeTx" as const) : undefined },
     { label: round.rescueOpen ? "Not settled in time" : at === 2 && status ? status.steps.now : "Working out the difference" },
-    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx, find: round.settledBlock ? ("settleTx" as const) : undefined },
+    { label: round.rescued ? "Returned to every member" : round.rescueOpen ? "Rescue" : at === 3 && status ? status.steps.now : at < 3 ? "Settle with Venus" : none ? "Nothing went to Venus" : redeem ? "Brought back from Venus" : "Sent to Venus", tx: txs?.settleTx, find: round.settledBlock ? ("settleTx" as const) : undefined },
   ];
   return (
     <ol className="stepper">
@@ -141,8 +146,9 @@ const OPENED_BY = LOCAL ? "opened by the mock that stands in for Zama's key netw
 function Net({ d, round }: { d: Deployment; round: RoundView }) {
   const status = useRoundStatus(d, round);
   if (round.state !== "settled") return <>{status?.net}</>;
-  const { dollarUnits, out, exact } = venusNet(round);
-  return <><strong>Net {!exact && "about "}{formatDollars(dollarUnits)} U {out ? "out of" : "into"} Venus</strong>: {OPENED_BY}.</>;
+  const net = venusNet(round);
+  const { dollarUnits, out, exact } = net;
+  return <><strong>Net {!exact && "about "}{inFull(dollarUnits)} U{dollarUnits === 0n && !out ? `, ${withVenus(net)}` : ` ${out ? "out of" : "into"} Venus`}</strong>: {OPENED_BY}.</>;
 }
 
 /** What becomes of the two totals. With one side empty the net is the other side's total, and saying "sealed" would be false. */
@@ -153,10 +159,7 @@ function Totals({ d, round }: { d: Deployment; round: RoundView }) {
   const open = round.state === "open";
   if (empty)
     return (
-      <li data-testid="one-sided">
-        {empty === "exit" ? (open ? "Nobody is leaving in this round so far" : "Nobody left in this round") : open ? "Nobody is joining in this round so far" : "Nobody joined in this round"}
-        , so the net {open ? "would be" : "is"} the {empty === "exit" ? "join" : "exit"} total: public{open && " once it closes"}. Each person's own amount stays sealed.
-      </li>
+      <li data-testid="one-sided">{oneSided(empty, open)}</li>
     );
   if (open) return null;
   return (
@@ -167,8 +170,8 @@ function Totals({ d, round }: { d: Deployment; round: RoundView }) {
   );
 }
 
-/** `aside`: a finished round under a busier one. Its result stays in view and the rest folds away. */
-export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: RoundView; pool: PoolView; aside?: boolean }) {
+/** `aside`: a finished round under a busier one. Its result stays in view and the rest folds away. `reading`: on the details page, without the buttons, which are on the round's own page. */
+export function RoundPanel({ d, round, pool, aside, reading }: { d: Deployment; round: RoundView; pool: PoolView; aside?: boolean; reading?: boolean }) {
   const count = round.members.length;
   const head = (
     <div className="panel-head">
@@ -188,7 +191,7 @@ export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: Ro
     <>
       <ul className="members">
         {round.members.map((m) => (
-          <MemberRow key={m} d={d} round={round} member={m} exchangeRate={pool.exchangeRate} />
+          <MemberRow key={m} d={d} round={round} member={m} exchangeRate={pool.exchangeRate} reading={reading} />
         ))}
       </ul>
       {round.state !== "open" && <Stepper d={d} round={round} />}
@@ -207,8 +210,8 @@ export function RoundPanel({ d, round, pool, aside }: { d: Deployment; round: Ro
       {round.state === "closed" && !round.rescueOpen && (
         <ReplayHint after="in the meantime." />
       )}
-      <RoundControls deployment={d} round={round} />
-      <TechnicalDetails d={d} round={round} />
+      <RoundControls deployment={d} round={round} reading={reading} />
+      <TechnicalDetails d={d} round={round} reading={reading} />
       <RecentRounds />
     </section>
   );

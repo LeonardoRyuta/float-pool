@@ -2,7 +2,7 @@
 // here: `npx tsx scripts/test/states.ts` writes it, and status.test.ts fails while the file and the code differ.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { KEEPER_LATE_S, joinNote, nothingToFinish, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
+import { CLOSE, did, FINAL, KEEPER_LATE_S, joinNote, moving, notAdding, nothingToFinish, notOnChain, oneSided, openNote, pickRound, RECENT_S, SLOW_S, statusOf, STUCK, THEN, whose, withVenus, type Facts, type OpenFacts, type Seen, type Status, type Viewer } from "../../web/src/features/round/status.js";
 
 export const VIEWERS: Viewer[] = ["visitor", "member", "other", "payee"];
 const WHO: Record<Viewer, string> = { visitor: "no wallet", member: "in the round", other: "wallet, not in the round", payee: "came to see a payment" };
@@ -112,7 +112,7 @@ export const PICKS: { who: Viewer; when: string; rounds: Seen[]; own?: boolean; 
 ];
 
 const ACTION: Record<string, string> = {
-  finish: "Finish this round", retry: "Try to settle it again", payout: "Pay out this round", rescue: "Rescue round 46", "take-back": "Take it back; See the round", balance: "Open my balance", wallet: "Choose a wallet", null: "none",
+  finish: "Finish this round", close: CLOSE, retry: "Try to settle it again", payout: "Pay out this round", rescue: "Rescue round 46", "take-back": `${CLOSE}, which says how many are missing and closes nothing while they are; Take it back`, balance: "Open my balance", wallet: "Choose a wallet", null: "none",
 };
 
 /** Rows that say the same are one row, with everybody they are for. */
@@ -127,7 +127,7 @@ function rows(state: State): string[] {
   }
   return [...groups.values()].map(({ who, cell: { status: s } }) => {
     const spread = [...new Set([...who.values()].map((r) => (r.length === 2 ? "either" : r[0] ? "yes" : "no")))].join(", ");
-    const button = `${ACTION[String(s.action)]}${s.busy ? " (greyed: at work)" : ""}`;
+    const button = `${ACTION[s.phase === "ready" && s.action === "finish" ? "close" : String(s.action)]}${s.busy ? " (greyed: at work)" : ""}`;
     return `| ${[...who.keys()].map((v) => WHO[v]).join("; ")} | ${spread} | **${s.headline}** ${[s.detail, s.slow, s.stuck && `<br>Folded under "${STUCK}": ${s.stuck}`].filter(Boolean).join(" ")} | ${button} | ${s.because.join("; ")} |`;
   });
 }
@@ -148,7 +148,9 @@ export function markdown(): string {
     "",
     "Examples: round 46, three members needed, 12 s since the last step or much longer, rescue from 15:02. A page without a wallet can be at work when \"Disconnect\" was pressed meanwhile; it has no button then.",
     "",
-    "The sentence is in the box at the top (`next-step`) for the round that comes first, and in the panel of its own for any other. Which one comes first is the second table from the end. Settled and paid-out rounds of others show only the tag \"settled\" there. An empty open round shows \"0 of 3 members needed to close\". Older rounds have a panel only while somebody's money is in them. While we record a film (`?capture=1`) only this wallet's own rounds are in the box or among the older panels, and there is no pay-out button in the box.",
+    "**Where it stands.** A round has a page of its own, `#/round/46`. `#/round` opens the one that comes first for whoever looks: the second table from the end, and where that names none, the round before the open one while it waits, otherwise the open one. It is picked once and stays until the page is left; the others are links at its foot. The headline is the first line of the page and the rest of the sentence stands under it. Of a round that can close the rest stands beside the button instead: what cannot be undone, then what the press goes on to do, and how long it has waited once that is half an hour. That it has enough members is in the line above the names. The fold is open on the details page, `#/round/46/details`, which has no buttons. Every other page has the headline and a link while a round of the wallet in use waits for a press.",
+    "",
+    "`/app` still has today's parts until it is taken away: the sentence in the box at the top (`next-step`) for the round that comes first, and in the panel of its own for any other; its button for a round that can close is called \"Finish this round\". Older rounds have a panel only while somebody's money is in them. While we record a film (`?capture=1`) only this wallet's own rounds count, and there is no pay-out button.",
     "",
     "Two things come on top of any row. A browser wallet on another network is asked to switch when a button is pressed; the sentence stays as it is. When the chain cannot be reached, a panel at the top says so, and that the figures may be old.",
     "",
@@ -163,12 +165,29 @@ export function markdown(): string {
     lines.push("| Who looks | Lately | Sentence | Button | Why it is true |", "|---|---|---|---|---|", ...rows(state), "");
   });
   lines.push(
-    "## Several rounds at once: which one is in the box?", "",
-    "Round 47 is open, 46 closed last, 44 and 45 before that. \"Waits\" means closed and not settled, past its deadline, or settled and not paid out. Own rounds that wait come first: those with this wallet's money still in them before one that owes only others, one that can go on before one whose settlement was refused this page, the oldest before the newer. Then the open round this wallet is in, then its result, then anybody's round, unless its last step was lately. Every other round that waits has its sentence and button in its own panel, and the box names it.", "",
-    "| Who looks | Rounds | In the box | Said besides |", "|---|---|---|---|",
+    "## Also on the page of a round", "",
+    "| When | Sentence | Why it is true |", "|---|---|---|",
+    `| It can close; beside the button, for whoever has a wallet | **${FINAL}** ${THEN} | \`withdrawPending()\` reaches only the open round. The press runs \`finishRound()\` (finish.ts): close, ask for the net, settle, pay out, each unless somebody else has done it |`,
+    `| Beside each name, while the round is not over | ${[{ joined: true }, { left: true }, { joined: true, left: true }].map((p) => `"${moving(p)}"`).join(", ")} | \`memberInfo(id, member)\`, and until it is read the sealed amounts of \`pendingOf(id, member)\` |`,
+    `| The first line for a member who goes one way | "You are ${moving({ joined: true })}" or "You are ${moving({ left: true })}", with the amount, or "sealed" until this wallet has opened it | the same, and the wallet's own decryption |`,
+    `| Above the names | ${[[3, 3], [2, 3], [1, 3], [1, 1]].map(([a, b]) => `"${whose(a!, b!)}"`).join(", ")} | names in \`evidence/\`, the published guest wallets and the staged cast. The page cannot tell whether a wallet without a name is ours; it only does not count it |`,
+    `| Settled, and only one side was used | "${oneSided("exit", false)}" or "${oneSided("join", false)}" | \`memberInfo\` of every member |`,
+    `| Settled, for a member, and on the details page for everybody: every amount is known here, they add up to the net, and Zama's access list shows neither total as opened; every wallet is ours, and the wallet in use has opened nothing | "${notOnChain("300", "80", { ours: true, read: 0, members: 4 })}" | every amount shown was given to the page by us. The net is \`rounds(id)\`. The details page says "amounts we chose (not readable on chain)" |`,
+    `| The same, and the wallet in use has opened its own amount. The first where it is the whole of one side; the second where others are on its side | "${notOnChain("300", "80", { ours: true, read: 1, members: 4, own: { went: "80", whole: true } })}" or "${notOnChain("300", "80", { ours: true, read: 1, members: 4, own: { came: "200", whole: false } })}" | its own decryption in this browser, and what we gave to the page of the others |`,
+    `| Every amount is known here and they add up, but a wallet is not ours, or is one that visitors use; the wallet in use has opened nothing | "${notOnChain("300", "80", { ours: false, read: 0, members: 3 })}" | every amount shown is one that we published |`,
+    `| The same, and the wallet in use has opened its own amount | "${notOnChain("300", "80", { ours: false, read: 1, members: 3 })}" | its own decryption in this browser, and what we published of the others. What another wallet has opened in the same browser is not used, and without a wallet only what we published is |`,
+    `| Settled, for a member who has opened their own amount in this browser, where no sentence above names it | one row: their name, ${[{ joined: true }, { left: true }, { joined: true, left: true }].map((p) => `"${did(p)}"`).join(" or ")}, and their own amount. In and out stay sealed as long as one amount is unknown | its own decryption, kept in this browser. No other wallet's kept amount is used |`,
+    `| The same on the details page, always | a row for every member: "Your 80.00 out" for this one, "sealed" for the others | the same |`,
+    `| Settled, for whoever is not in the round or has no wallet | in and out "sealed", and the net. No word on what we published: that is on the details page, one link away | the chain publishes the net and no more |`,
+    `| Settled, every amount is known here, and they do not add up to the net | in and out stay "sealed", and "${notAdding(0)}" or "${notAdding(1)}" | the sums against \`rounds(id)\`. Two sums that are both wrong by as much cannot be told from right ones |`,
+    `| Beside "Venus saw" | "${withVenus({ dollarUnits: 1n, out: false, exact: true })}", "${withVenus({ dollarUnits: 1n, out: true, exact: true })}"; if both nets are zero "${withVenus({ dollarUnits: 0n, out: false, exact: true })}" | \`netSupply\` and \`netRedeem\` of \`rounds(id)\`. An amount below half a cent is shown in full |`,
+    "",
+    "## Several rounds at once: which one comes first?", "",
+    "Round 47 is open, 46 closed last, 44 and 45 before that. \"Waits\" means closed and not settled, past its deadline, or settled and not paid out. Own rounds that wait come first: those with this wallet's money still in them before one that owes only others, one that can go on before one whose settlement was refused this page, the oldest before the newer. Then the open round this wallet is in, then its result, then anybody's round, unless its last step was lately. Every other round that waits has its own page, and is named and linked.", "",
+    "| Who looks | Rounds | First | Said besides |", "|---|---|---|---|",
     ...PICKS.map((p) => {
       const pick = pickRound(p.rounds, !!p.own);
-      return `| ${WHO[p.who]} | ${p.when} | ${pick ? `round ${pick.id}: **${p.rounds.find((r) => r.id === pick.id)!.status.headline}**` : "no box"} | ${pick?.also || "nothing"} |`;
+      return `| ${WHO[p.who]} | ${p.when} | ${pick ? `round ${pick.id}: **${p.rounds.find((r) => r.id === pick.id)!.status.headline}**` : "none"} | ${pick?.also || "nothing"} |`;
     }),
     "",
     "## The note above everything: could a new round be finished?", "",

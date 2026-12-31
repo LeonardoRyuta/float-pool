@@ -2894,3 +2894,70 @@ Built: Home is one screen: the recorded payment ("Ana paid Ben", sealed) with it
 - On the mock build no run is bundled: Home shows the illustration and says so. `sessionStorage["float.fixtureRuns"]` (e2e only, labelled on screen) feeds it a payment, as it already fed the net line.
 - Lines that come late have their room before they come: the block in the transaction line, the line under the switch, the net line.
 - Specs of other packages with small changes, because what they looked for moved from Home to `/how` or the order of the buttons changed: `shell`, `tx`, `who-can-open`, `private-network`, `visitor`, `walkthrough`. No assertion was removed.
+## R3: Round
+
+Built: `/round` and `/round/N` are a page of their own now (`features/round/page.tsx`), and `/round/N/details` is what stood on the card: receipts, steps, whose wallets and why that matters, both totals with the live check, recent times, the comparison with other projects. The page has the round line, one row per person with the sealed amount's name on the chain, one button, and after the settlement in, out and what Venus saw as a sum with the transaction's line. The details page has no buttons.
+
+- `/round` without a number opens the round that comes first (`pickRound`), or the one before the open one while it waits, or the open one. The choice is made once and kept until the page is left, so that nothing else is under the pointer when somebody presses; from the press on the number stands in the address. A result that was old already when the page opened gives way: right after a join elsewhere the first reading may still show the round before.
+- The sentences come from `status.ts`. New there, each with its reason in `docs/STATES.md`: what stands beside the button (`FINAL`, `THEN`, `PRESS`), "putting in" and "taking out" (`moving`), "2 of these 3 are ours" (`whose`), the one-sided round (`oneSided`, moved from the card), "300 and 80 are amounts we chose, not readable on chain." (`notOnChain`). `Status.waited` is how long a round that can close has waited, once that is half an hour.
+- "In" and "out" are figures only where this browser knows every member's amount and they add up to the net on chain. Otherwise they are "sealed", and only once Zama's access list has said that neither total was opened. A round with one side has only the net and the sentence for it.
+- Not taken away: the box at the top of `/app` with the part that stays while the page scrolls. `/app` is there until R8, `pay.spec.ts` (R2) tests that part, and the round's own page has none of it. "Finish this round" is still the name of the button there; on the round's page it is "Close the round" while the round is open and "Finish this round" once it is closed.
+
+| Test ids on the page of a round | |
+|---|---|
+| kept | `round-id`, `round-state`, `round-members`, `round-status`, `round-net`, `member-row`, `own-pending`, `moved-vs-seen`, `disclosed-label`, `one-sided`, `rescued-note`, `round-held`, `take-back`, `finish-round`, `rescue-round`, `next-balance`, `slow-state`, `no-company` |
+| `close-round` | on this page the button of every open round, also of one that can close; on `/app` as before only of one that has too few members |
+| new | `round-page`, `round-headline`, `round-needed`, `round-ours`, `round-details`, `round-back`, `round-wallet`, `other-round`, `moving`, `show-mine`, `show-mine-failed`, `settled-block` |
+
+Tests: the five of `states.spec.ts` run on the round's page now, with the steps and the net read on the details page. No test was taken away. Changed with a reason: "rescue is one press away" is "rescue is on the details page", because the fold is a link there; after one of two waiting rounds is finished the page stays with it and the other one is a link, where the box went on to the next by itself. New in `round.spec.ts`: seven on the mock chain and two that read chain 97. `golden/a3-round` looks at the sum on the page as well, for Ana and for a stranger; `golden/a5-held` presses "Close the round" there.
+
+Outside the package: `e2e/local.ts`, one line, `finish()` presses "Close the round" on the round's page.
+
+### R3: fixes after QA (qa-r3.md)
+
+- F1, F2: the sentence under in and out is chosen from what happened (`Source` in `status.ts`): "we chose", "disclosed by us", or how many members' amounts the wallet read here and how many we disclosed. It says that only the sum was checked. Published amounts that do not add up to the net are refused with a sentence (`not-adding`, new id).
+- F3: of the amounts kept in this browser a page uses only that of the wallet in use; without one, none. What is stored has not changed.
+- Ruling after that: on the round's page in and out are figures only for a member. Whoever is not in the round, or has no wallet, sees the net; what we published stands on the details page.
+- F4: less than half a cent is shown in full; a net of zero "nothing went to Venus", also in the steps of the details page.
+- F5, F6: the button in `docs/STATES.md`; the whole page of a refused round, with its button, has to be inside the window again.
+- F7: `session.ts` (R1b's), own commit: an error that the node gives to the sending itself is "No confirmation of the last step came from ...".
+
+Tests changed, with the reason: P1-2 and `golden/a3-round` read the caption from amounts that two wallets had opened in one browser. That is what F3 ends, so both first check that the caption is absent, then disclose the amounts of the test's own wallets. `walkthrough.spec.ts` (own commit) discloses them too. New: three tests in `round.spec.ts` and two in `status.test.ts`. The zero net is simulated by changing the node's answer; the mock chain always rounds up a little.
+
+R1 of the re-check: under a result of our own wallets the page says which figure it was given and which it read. All given: "300 and 80 are amounts we chose and gave to this page; it did not read them from the chain. It has checked only ...". Ben, who is the whole of one side and opened his: "80 is this wallet's own amount, read here. 300 is an amount we chose and gave to this page ...". Somebody who shares a side: "300 and 80 are made of amounts we chose. This wallet's own amount, 200, was read here; we gave the others to this page ...". "Disclosed by us" stays for the rest, and so do the details page's words. Changed for it: the sentence in `golden/a3-round`, `round.spec.ts` and `status.test.ts`.
+
+R2 of the re-check: a member who opened their own amount still sees it after the settlement. On the result it is one row (`member-row`, `own-pending`), left out where the sentence names the amount already, so that Ben's page keeps three figures; all rows did not fit one screen (78 px too long with three). On the details page it is the member's row, the others stay sealed. `/app` is as it was. New test in `round.spec.ts`; the partly read result there may have four amounts now, because a guest's round is not filmed.
+## R6: private network page
+
+Built: `/network` says On or Off, how many answers came through the mixnet since the page was loaded (the length of the page's own list of requests, without failed ones and those under way), the same for BNB Chain's node and for Zama's server, what is reached directly, and "Ask again", which sends one real `eth_blockNumber`. `/network/details` has everything that stood in the fold: what it hides, measured times, the table of hosts, and the way to turn it off.
+
+- The strip on top of every page is out of sight once the connection stands. It stays in the page with `data-phase`, which other spec files wait for. While it connects and when it stops it shows on every page, with the button that turns the mode off.
+- The fold in the wallet chooser is a link to `/network` now, `data-testid="network-choice"` as before.
+- Before an answer a server's line says "nothing asked yet", "waiting for an answer" or "no answer", never a way that was not used. A server that Zama's library asks besides these two is named in a line of its own, because the total counts it.
+- `app/missing.ts` no longer names "the rest of what can be worked out" on `/app` (it is on `/outside`), and names "earlier rounds" only while the page waits for them.
+- Tests: helper `e2e/pages/network.ts` with a stand-in for Nym's client; three new tests in `private-network.spec` (count against the requests the stand-in was given, the three states on every page, one screen and free corner). In the old ones the mode is turned off from the strip or the details page instead of the fold; one check that the chain is read again looks at the last block instead of the rate on `/app`. No test was removed.
+- The page keeps the last 2,000 requests (`route.ts`, not touched), so the count stops rising there.
+- Runs on `7c62f94`: `private-network` on BSC testnet through the real mixnet, read only, 17 passed, 1 skipped (mock only). An earlier run of it had one failure: Nym's network reported a mixing layer without nodes, and the page said "failed" as it should; the same test passed minutes later. The real run also showed that a count of two digits dropped below its line, which the stand-in had not shown; fixed, with a test. Mock chain: whole suite 148 passed, 115 skipped; `pnpm walkthrough` 8 passed; unit tests all green. `who-can-open`, `shell` and `chain-parts` on BSC testnet, read only: 24 passed, 18 skipped (mock only).
+- Not run: `member` and `private-send` (they send transactions).
+
+### R6 after QA
+
+- Turning it on: the page that is left asks no other host any more and waits for what is under way, at most 5 s (`app/leaving.ts`). A test with the site's service worker allowed holds this. Without the wait it finds requests that end about 0.5 s after the private page was asked for, and without the module also new ones to the second node.
+- A node that refuses (HTTP 429, JSON-RPC -32005): one press was some sixty requests, because viem's repeats, two addresses and the page's own repeats multiply. In private mode a read is given to each address once and viem tries it there twice; after a refusal the reads rest for 10 s (`app/calm.ts`, used in `env.ts`; `useLastBlock` does not repeat, `queries.ts`). A press is 4 requests now. Actions and transactions keep their patience, and so does the direct mode.
+- "Ask again" says "The node is at block N.", the number on the cover, or "BNB Chain's node gave no block." until a later block came. From 10 s on it says for how long there has been no answer.
+- The count is kept apart from the list of the last 2,000 requests. The Off page says what the servers see with it on. "failed" names no gateway. Failed and stopped fit one screen at 1920x1080 and 1440x900.
+- Runs on `f8436cd`: `private-network` on BSC testnet through the real mixnet, read only, 20 passed, 1 skipped (mock only); `who-can-open`, `shell` and `chain-parts` there, 24 passed, 18 skipped; whole suite on a fresh mock chain, 148 passed, 118 skipped; script tests 54 passed.
+- What is left of the switch: with `?route=nym` typed over an open page, up to two direct requests ended at most 0.46 s after the private page was asked for (node slowed by 0.4 s, four times); none began after it. Closing that needs `route.ts` or the service worker, which are frozen.
+
+### R6, second round after QA
+
+- "failed" said that only this site had been reached, also when Nym's directory had answered. It says now that the page cannot tell. Seen at a proxy: with the directory out of reach no gateway is asked for, so the sentence does not say either that gateways were tried. A test blocks everything but the directory.
+- A switch that brings no page: after eight seconds the old page gives that load up, asks what it had held back, and the button is free. It gives the load up first, so that it cannot come through while direct requests are under way again. The press stays remembered: a reload opens the private page.
+- "The last block read is N."; failed and stopped show the link to the details once, so stopped fits one screen with a third server listed; `docs/NYM.md` has QA's figures for the typed address.
+- One mistake of the round: the step that lists a third server first went into the wrong test, where it proved nothing. The picture showed it.
+
+### R6, third round after QA
+
+- The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
+- A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
+- Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.

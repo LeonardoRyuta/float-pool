@@ -80,7 +80,7 @@ function HouseTruth({ d, round }: { d: Deployment; round: RoundView }) {
 }
 
 /** Closing now would open the amounts of too few people. Nobody is stuck: take it back, or leave alone in public. */
-function Held({ d, round }: { d: Deployment; round: RoundView }) {
+export function Held({ d, round }: { d: Deployment; round: RoundView }) {
   const cast = useCast();
   const { signer } = useSigner();
   const pool = usePool(d).data;
@@ -109,29 +109,37 @@ function Held({ d, round }: { d: Deployment; round: RoundView }) {
   );
 }
 
-function TakeBack({ round }: { round: RoundView }) {
+export const RescuedNote = () => (
+  <p className="note" data-testid="rescued-note">
+    This round was not settled in time and was rescued. If you join again, choose a different amount: this round's net stays
+    public, and two nets that differ by one person show that person's amount.
+  </p>
+);
+
+export function TakeBack({ round, quiet }: { round: RoundView; quiet?: boolean }) {
   const run = useRun();
   const task = useTask();
+  const Line = quiet ? "span" : "p";
   return (
-    <p className="buttons">
-      <button className="button secondary" data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
+    <Line className={quiet ? "" : "buttons"}>
+      <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
         Take it back
       </button>
       <Asks tx={1} />
       <Progress of="take-back" />
-    </p>
+    </Line>
   );
 }
 
-export function RoundControls({ deployment: d, round }: { deployment: Deployment; round: RoundView }) {
+export function RoundControls({ deployment: d, round, reading }: { deployment: Deployment; round: RoundView; reading?: boolean }) {
   const { signer } = useSigner();
   const run = useRun();
   const task = useTask();
   const pool = usePool(d).data;
   const [refused, setRefused] = useState(false);
   const unpaid = useUnpaid(d, round);
-  // The strip at the top already shows the button and its progress for your own round.
-  const inStrip = useNext(d)?.round.id === round.id;
+  // On /app the strip at the top already shows the button and its progress for your own round.
+  const inStrip = useNext(d)?.round.id === round.id && !reading;
   const status = useRoundStatus(d, round);
   const newGuest = useNewGuest(); // their main button is in the form above
   const borrowed = useBorrowedSeat(); // over, an earlier visitor's round says nothing about this one
@@ -152,15 +160,10 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
   return (
     <>
       {(round.state === "open" || (mine && !borrowed)) && <HouseTruth d={d} round={round} />}
-      {status && !inStrip && !["settled", "paid"].includes(status.phase) && <StatusText status={status} />}
-      {round.rescued && (
-        <p className="note" data-testid="rescued-note">
-          This round was not settled in time and was rescued. If you join again, choose a different amount: this round's net stays
-          public, and two nets that differ by one person show that person's amount.
-        </p>
-      )}
+      {status && !inStrip && !["settled", "paid"].includes(status.phase) && <StatusText status={status} open={reading} />}
+      {round.rescued && <RescuedNote />}
       {held && refused && round.members.length > 0 && <Held d={d} round={round} />}
-      {signer && (
+      {signer && !reading && (
         <div className="round-buttons">
           {held && mine && !refused && (
             <button className="button secondary" data-testid="close-round" disabled={!!task} onClick={closeOrExplain}>Close round</button>
@@ -176,8 +179,8 @@ export function RoundControls({ deployment: d, round }: { deployment: Deployment
           {round.state === "open" && mine && !(held && refused) && <TakeBack round={round} />}
         </div>
       )}
-      {signer && finishable && !inStrip && !task && <AsksToFinish round={round} unpaid={unpaid} />}
-      {!inStrip && <Progress of={key} />}
+      {signer && !reading && finishable && !inStrip && !task && <AsksToFinish round={round} unpaid={unpaid} />}
+      {!inStrip && !reading && <Progress of={key} />}
     </>
   );
 }

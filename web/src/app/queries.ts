@@ -24,7 +24,7 @@ const LAST_BLOCK = ["last-block"];
  * is silent the last one stays.
  */
 export function useLastBlock(): { block?: number; askAgain(): Promise<number> } {
-  const { data, refetch } = useQuery({ queryKey: LAST_BLOCK, refetchInterval: EVERY, queryFn: async () => Number(await pc.getBlockNumber({ cacheTime: 0 })) });
+  const { data, refetch } = useQuery({ queryKey: LAST_BLOCK, refetchInterval: EVERY, ...(PRIVATE && { retry: false }), queryFn: async () => Number(await pc.getBlockNumber({ cacheTime: 0 })) });
   const askAgain = useCallback(async () => (await refetch({ throwOnError: true })).data!, [refetch]);
   return { block: data, askAgain };
 }
