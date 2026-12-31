@@ -2849,3 +2849,10 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - The count is kept apart from the list of the last 2,000 requests. The Off page says what the servers see with it on. "failed" names no gateway. Failed and stopped fit one screen at 1920x1080 and 1440x900.
 - Runs on `f8436cd`: `private-network` on BSC testnet through the real mixnet, read only, 20 passed, 1 skipped (mock only); `who-can-open`, `shell` and `chain-parts` there, 24 passed, 18 skipped; whole suite on a fresh mock chain, 148 passed, 118 skipped; script tests 54 passed.
 - What is left of the switch: with `?route=nym` typed over an open page, up to two direct requests ended at most 0.46 s after the private page was asked for (node slowed by 0.4 s, four times); none began after it. Closing that needs `route.ts` or the service worker, which are frozen.
+
+### R6, second round after QA
+
+- "failed" said that only this site had been reached, also when Nym's directory had answered. It says now that the page cannot tell. Seen at a proxy: with the directory out of reach no gateway is asked for, so the sentence does not say either that gateways were tried. A test blocks everything but the directory.
+- A switch that brings no page: after eight seconds the old page gives that load up, asks what it had held back, and the button is free. It gives the load up first, so that it cannot come through while direct requests are under way again. The press stays remembered: a reload opens the private page.
+- "The last block read is N."; failed and stopped show the link to the details once, so stopped fits one screen with a third server listed; `docs/NYM.md` has QA's figures for the typed address.
+- One mistake of the round: the step that lists a third server first went into the wrong test, where it proved nothing. The picture showed it.
