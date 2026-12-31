@@ -10,6 +10,7 @@ import { addToPool, as, dev, finish, gas, giveBalance, joinAs, onLocalChain, ope
 import { picture as shot } from "../pictures";
 import { expect, keyFile, nettedRound, openBalance, payBen, pool, roundPanel, script, SLOW, test, withKeeper } from "../stage";
 import { lookOutside } from "../pages/outside";
+import { openBalance as openCashOutBalance } from "../pages/cash-out";
 import { go } from "../pages/entry";
 import { disclose, openRoundDetails, openRoundPage, roundPage } from "../pages/round";
 import { openPosition, openWallet } from "../pages/wallet";
@@ -111,8 +112,9 @@ test.describe("walkthrough", () => {
     await shot(fay, "A7", "position", "Fay presses Show my balance (the mock market pays no interest)", [position]);
 
     await go(ben, "#/cash-out");
+    await openCashOutBalance(ben); // the page checks a cash-out against his own balance
     await ben.getByTestId("cash-out-amount").fill("80");
-    await shot(ben, "A8", "cash-out-warning", "Ben presses Cash out and types 80, everything he was paid", [ben.getByTestId("cash-out-warning"), ben.getByTestId("reveal-warning")]);
+    await shot(ben, "A8", "cash-out-warning", "Ben presses Cash out and types 80, everything he was paid", [ben.getByTestId("reveal-warning")]);
     await ben.getByTestId("cash-out-amount").fill("30");
     await expect(ben.getByTestId("reveal-warning")).toHaveCount(0);
     await shot(ben, "A8", "cash-out-30", "Ben changes it to 30", [ben.getByTestId("cash-out-warning")]);
