@@ -3021,3 +3021,11 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - Merged `origin/redesign` (rd5, rd7, rd-fix1). The twelve tests that failed after it drove the cash-out and leave panels of the removed `/app`; they go through `/cash-out` and `/take-out` now, and the unused panels are deleted.
 - Product: Disconnect also clears the in-memory waiting record of add and pay; a lost answer empties the amount; a decline keeps it; "Pay someone" and "Leave the pool" on the wallet page are links; no "Connect wallet" for a connected wallet on an outsider's page.
 - Proof on the merged tree: `pnpm e2e` on a fresh mock chain 225 passed, 129 skipped; `pnpm walkthrough` 8 passed; contracts 34, core 67, keeper 24, script tests 65, `check:commits` OK; chain 97 read only (private-network, entry, shell, who-can-open) 53 passed, 19 skipped.
+
+## S2b. The look finished (branch rd-skin2)
+
+- Merged `origin/rd8` (the way in, put money in, wallet) into `redesign`. One conflict, `hardening.spec.ts`: both sides' assertions kept.
+- CSS only. The way in, put money in (form, waiting, done, declined) and the wallet are one screen at 1920x1080 and 1440x900 with the corner free, and so are Pay after "declined" with a sealed balance, Cash out when it asks once more or has a payout to come, and a round that is closed or whose close failed.
+- A button that ignores presses for its first 600 ms (`aria-disabled`) is drawn like a disabled one. The guard is unchanged.
+- Shorter on a phone: `/replay`, `/replay/<run>`, round details, network details, reader. `/limits` stays long: it is content.
+- New checks in `pay.spec.ts`, `cash-out.spec.ts` and `round.spec.ts` for one screen after "declined" and when asked once more, and for the refused close at 390 px.
