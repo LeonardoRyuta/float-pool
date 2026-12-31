@@ -853,7 +853,7 @@ test.describe("private network", () => {
       expect(await remembered(p)).toBeNull();
     };
     await a.goto("/#/app");
-    await a.goto("/?route=nym#/");
+    await a.goto("/?route=nym#/how");
     await expect(strip(a)).toBeVisible();
     await a.evaluate(() => void (location.hash = "#/app"));
     await turnOff(a);
