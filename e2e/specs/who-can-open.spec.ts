@@ -7,6 +7,7 @@ import { bscTestnet, hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { as, DOLLAR, gas, giveBalance, HOUSE, onLocalChain, openRound, PAYER, pc, visitor } from "../local";
 import { inCorner, viewer } from "../pages/frame";
+import { openPayment } from "../pages/home";
 import { card, closeCard, others } from "../pages/tx";
 import { pool } from "../stage";
 
@@ -46,7 +47,7 @@ const stage = (page: Page, labels: object) => page.addInitScript((c) => sessionS
 /** Home, two clicks. */
 async function openPanel(page: Page, path = "/#/") {
   await page.goto(path);
-  await page.getByTestId("float-card").getByRole("button", { name: "What the explorer shows" }).click();
+  await openPayment(page);
   await card(page).getByTestId("who-can-open").click();
 }
 
@@ -133,7 +134,7 @@ test.describe("who can open this, on BSC testnet", () => {
 
   test("a node that does not answer is \"no answer\", never \"no\", and it can be asked again", async ({ page }) => {
     await page.goto("/#/");
-    await page.getByTestId("float-card").getByRole("button", { name: "What the explorer shows" }).click();
+    await openPayment(page);
     await expect(card(page).getByTestId("who-can-open")).toBeVisible();
     await page.route(isRpc, (route) => route.abort());
     await card(page).getByTestId("who-can-open").click();
@@ -149,7 +150,7 @@ test.describe("who can open this, on BSC testnet", () => {
 
   test("a node that is behind the payment is \"not read yet\", never \"no\"", async ({ page }) => {
     await page.goto("/#/");
-    await page.getByTestId("float-card").getByRole("button", { name: "What the explorer shows" }).click();
+    await openPayment(page);
     await expect(card(page).getByTestId("who-can-open")).toBeVisible();
     // As one a block behind the payment (150739094) answers: nobody is on the list yet.
     let behind = true;
@@ -216,7 +217,7 @@ test.describe("who can open this, on BSC testnet", () => {
   });
 
   test("no such button on a public payment, a join or a settlement", async ({ page }) => {
-    await page.goto("/#/");
+    await page.goto("/#/how");
     await page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" }).click();
     await expect(card(page).getByTestId("tx-line")).toContainText("block ");
     await expect(card(page).getByTestId("who-can-open")).toHaveCount(0);

@@ -168,7 +168,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await watchPending(page);
   const loaded = Date.now();
   await page.goto("/");
-  if (!LOCAL) await expect(page.locator(".cta a").first()).toHaveText("Watch a real round (no wallet)");
+  if (!LOCAL) await expect(page.getByTestId("watch-replay")).toHaveText("Watch a real round (no wallet)");
   await page.getByTestId("try-it").click(); // B1
   const guest = page.getByTestId("wallet-guest");
   await expect(guest.or(page.getByText("no guest wallets are set up")).first()).toBeVisible();

@@ -80,13 +80,13 @@ test.describe("tx on recorded runs", () => {
     let answer = () => {};
     const held = new Promise<void>((done) => (answer = done));
     await page.route(isRpc, (route) => held.then(() => route.continue()).catch(() => {}));
-    await page.goto("/");
+    await page.goto("/#/how");
     const fits = async () => {
       const close = card(page).getByRole("button", { name: "Close", exact: true });
       expect(await close.evaluate((e) => { const text = document.createRange(); text.selectNodeContents(e); return text.getClientRects().length; })).toBe(1);
       expect(await card(page).evaluate((e) => e.scrollWidth - e.clientWidth), "no sideways scroll in the card").toBeLessThanOrEqual(0);
     };
-    await page.getByRole("button", { name: "What the explorer shows" }).nth(1).click();
+    await page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" }).click();
     await expect(card(page).getByRole("heading")).toHaveText("What the explorer shows"); // the long title, while the receipt is read
     await fits();
     await shot(page, "card-390");

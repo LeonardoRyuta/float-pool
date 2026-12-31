@@ -32,8 +32,10 @@ test.describe("walkthrough", () => {
   test("golden path, A1 to A9", async ({ page, golden }) => {
     test.setTimeout(900_000);
     await page.goto("/");
+    await shot(page, "A1", "home", "Opens the site", [page.getByTestId("headline"), page.getByTestId("who-for"), page.getByTestId("try-it")]);
+    await page.goto("/#/how");
     await expect(page.getByTestId("live-numbers")).toContainText(/\d U/, SLOW);
-    await shot(page, "A1", "home", "Opens the site", [page.getByTestId("headline"), page.getByTestId("subhead"), page.getByTestId("trust-line"), page.getByTestId("plain-card"), page.getByTestId("float-card")]);
+    await shot(page, "A1", "how", "Opens How this works", [page.getByTestId("subhead"), page.getByTestId("trust-line"), page.getByTestId("plain-card")]);
 
     const g = await golden.at("staged");
     const { staged, netted } = g.rounds;
@@ -221,7 +223,7 @@ test.describe("walkthrough", () => {
   test("phone width, 390 px", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/");
-    await expect(page.getByTestId("live-numbers")).toContainText(/\d U/);
+    await expect(page.getByTestId("headline")).toBeVisible();
     const narrow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     expect(await narrow()).toBe(true);
     await shot(page, "Phone 390 px", "home", "Opens the site on a phone", [page.getByTestId("headline")]);
