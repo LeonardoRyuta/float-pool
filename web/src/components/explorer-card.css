@@ -23,7 +23,7 @@
 /* The published keys of guest wallets take room: with the answers open, "sealed" then stands beside the names. */
 @media (min-width: 901px) {
   .explorer:has(.guest-keys):has(.who-can-open) h1 .seal-large { display: inline-block; --size-figure: 2.1875vw; margin: 0; vertical-align: middle; }
-  .explorer:has(.guest-keys):has(.who-can-open) .card-foot { margin-block: 0; }
+  .explorer:has(.who-can-open) .card-foot { margin-block: 0; }
   .explorer:has(.guest-keys) :is(.who-lead, .guest-keys) { gap: var(--space-1) var(--space-8); margin-bottom: 0; }
   .explorer:has(.guest-keys) .who-lead > .ui-rows > li { padding-block: var(--space-1); }
   .explorer:has(.guest-keys):has(.who-can-open) .facts > .tx-line { margin-right: 0; }
