@@ -173,6 +173,8 @@ test.describe("shell", () => {
       if (who === "a guest") {
         await page.goto(`/?guest=${guest}#/app`);
         await expect(viewer(page)).toHaveText(name);
+        // The way in leads on once the wallet's balance handle is read; a route opened before that would be left again.
+        await expect(page).toHaveURL(/#\/(pay|add)$/);
       }
       for (const path of [...ROUTES, "/replay/nothing-of-that-name", `/tx/${TX}`, `/tx/${TX}?who=1`, "/round/1", "/round/1/details"]) {
         await page.evaluate((hash) => void (location.hash = hash), `#${path}`).catch(() => {});
