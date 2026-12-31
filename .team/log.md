@@ -2998,3 +2998,13 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 ## R5: QA fixes
 
 Merged `redesign` (Round, Private network). A press that cannot be taken back (`features/actions/press.ts`) sends only as a click on its own button, after what stands beside it has stood 600 ms; Enter in a field submits nothing; double clicks and key repeats are ignored; one send per confirmation. Used by cash-out, both ways of leaving and "Finish it". A payment that cannot be read is now said before the press and asks for the second one.
+
+### S2a, QA fixes and merge
+
+- Merged `redesign` (Cash out, Take out, Home, How this works).
+- `/tx` closed: the button has the kit's space above it, and so has the line under the ink. `who-can-open.spec.ts` measures both against `--space-6`.
+- One screen at 1920x1080 and 1440x900, corner free: the round while sealed, closing and being paid out; Cash out while sealed; Pay after a refusal in the wallet (steps above the form); the network page while it connects, failed and stopped; Home without a node. `/how` is within 2.2 screens on testnet too.
+- The specs that need chain 97 do not run in CI. Run against a testnet build they showed five layout faults that the mock chain hid. Run `home`, `how` and `private-network` that way after every change of the look.
+- Two small edits of markup: a span about the figure and its comma in `features/actions/cash-out.tsx`, a span about "chain N" and the rosette of Home's cover in `ui/Page.tsx`. No text changed.
+- "The payee went back to Ben": `openPay()` typed into the form of `/app`, which has the same test ids and was about to go. It waits for the form of `/pay` now.
+- `hardening.spec.ts`, "refresh while a round is being finished": the test took the missing button for the end. It is also missing between "settled" and the answer who is still unpaid. With that answer held for three seconds the old test failed 2 of 2 and the new one passed 2 of 2.
