@@ -1,14 +1,71 @@
-// A cash-out or public exit that stopped half way: the box with its button, and the line that leads there from other pages.
-import { formatDollars, type Address, type Deployment } from "@float/core";
+// Money on its way out that this page has not seen arrive: a cash-out or public exit that stopped half way (the box with its
+// button, and the line that leads there from other pages), and a transaction that was sent whose receipt was not read, which a
+// reload must not make look as if nothing had been sent. Of that one only the hash is kept, never an amount.
+import { formatDollars, type Address, type Deployment, type Hash } from "@float/core";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
-import { shownDeployment } from "../../app/env";
+import { CHAIN_ID, shownDeployment } from "../../app/env";
 import { paths } from "../../app/paths";
+import { useTxBlock } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { Asks } from "./asks";
-import { useRecord, type Unfinished as Kept } from "./member";
+import { updateRecord, useRecord, type Unfinished as Kept } from "./member";
 import { finishUnfinished } from "./money";
 import { Progress } from "./parts";
-import { useRun, useTask } from "./session";
+import { usePress } from "./press";
+import { useRun, useTask, type Session } from "./session";
+
+/** `last`: with this transaction in a block, nothing is left to send. */
+export type Sent = { hash: Hash; what: "cashOut" | "publicExit" | "leave"; last: boolean };
+
+const listeners = new Set<() => void>();
+const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
+const keyOf = (me: Address) => `float.sent.${CHAIN_ID}.${me}`.toLowerCase();
+export function keepSent(me: Address, sent: Sent | null) {
+  if (sent) sessionStorage.setItem(keyOf(me), JSON.stringify(sent));
+  else sessionStorage.removeItem(keyOf(me));
+  listeners.forEach((f) => f());
+}
+
+/** The session, with the hash of each transaction that takes money out kept from the moment it is sent until its receipt is read. */
+export function tracked(s: Session, seen?: (hash: Hash) => void): Session {
+  const watch = async <T,>(what: Sent["what"], last: boolean, send: () => Promise<T>) => {
+    s.onSent((hash) => {
+      keepSent(s.me, { hash, what, last });
+      seen?.(hash);
+    });
+    try {
+      const done = await send();
+      keepSent(s.me, null);
+      return done;
+    } finally {
+      s.onSent(undefined);
+    }
+  };
+  return {
+    ...s,
+    a: { ...s.a, leave: (units) => watch("leave", true, () => s.a.leave(units)), cashOutFinalize: (id) => watch("cashOut", true, () => s.a.cashOutFinalize(id)) },
+    exit: { ...s.exit, finalize: (id) => watch("publicExit", false, () => s.exit.finalize(id)), redeem: () => watch("publicExit", true, () => s.exit.redeem()) },
+  };
+}
+
+/** A transaction that was sent, once nothing runs any more, with what its receipt says when there is one by now. */
+export function useUnread(d: Deployment | null, me: Address | undefined): (Sent & { block?: number; failed?: boolean }) | undefined {
+  const raw = useSyncExternalStore(subscribe, () => (me ? sessionStorage.getItem(keyOf(me)) : null));
+  const sent = useMemo(() => (raw ? (JSON.parse(raw) as Sent) : undefined), [raw]);
+  const task = useTask();
+  const receipt = useTxBlock(task ? undefined : sent?.hash);
+  // A receipt that came late says what the run could not record: the cash-out is over, or its next step is there to be taken.
+  useEffect(() => {
+    if (!d || !me || !sent || sent.what === "leave" || !receipt || receipt.failed) return;
+    if (sent.last) updateRecord(d.pool, me, () => ({ unfinished: undefined }));
+    else keepSent(me, null);
+  }, [d, me, sent, receipt]);
+  return task || !sent ? undefined : { ...sent, ...receipt };
+}
+
+/** Which exit the box below finished, by wallet: its result is filed under one name for both kinds. */
+export const finished = new Map<Address, Kept["kind"]>();
 
 /** What is unfinished, and that it is not lost. */
 const Says = ({ of }: { of: Kept }) => (
@@ -23,12 +80,22 @@ export function Unfinished({ d, me }: { d: Deployment; me: Address }) {
   const run = useRun();
   const task = useTask();
   const { unfinished } = useRecord(d.pool, me);
+  const press = usePress(unfinished && !task ? unfinished.kind : null, () => {
+    finished.set(me, unfinished!.kind);
+    void run("unfinished", "Picking it up", async (s) => {
+      let hash: Hash | undefined;
+      const moved = await finishUnfinished(tracked(s, (sent) => (hash = sent)));
+      s.result({ units: moved === null ? undefined : String(moved), hash });
+    });
+  });
   if (!unfinished || (task && task.key !== "unfinished")) return null;
   return (
     <div className="unfinished" data-testid="unfinished">
       <p><Says of={unfinished} /></p>
       <Asks tx={unfinished.kind === "cashOut" ? 1 : 2} upTo={unfinished.kind !== "cashOut"} />
-      <button className="button" data-testid="finish-exit" disabled={!!task} onClick={() => run("unfinished", "Picking it up", finishUnfinished)}>Finish it</button>
+      <button {...press} className="button" data-testid="finish-exit" disabled={!!task}>
+        Finish it
+      </button>
       <Progress of="unfinished" />
     </div>
   );
@@ -38,6 +105,7 @@ export function Unfinished({ d, me }: { d: Deployment; me: Address }) {
 export function UnfinishedReminder() {
   const { signer } = useSigner();
   const task = useTask();
+  useUnread(shownDeployment(), signer?.address); // a cash-out whose receipt came late is not unfinished
   const { unfinished } = useRecord(shownDeployment()?.pool, signer?.address);
   if (!unfinished || task) return null; // while something runs, its own step is said
   return <p className="frame-line" data-testid="unfinished-reminder"><Says of={unfinished} /> <Link to={paths.cashOut}>Finish it</Link></p>;

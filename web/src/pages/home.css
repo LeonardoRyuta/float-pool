@@ -1,27 +1,52 @@
-/* The claim, the way in and the picture that explains it share the first screen. */
+/* Home: the payment, the claim, who it is for and the way in, on one screen. How this works: six short parts. */
 .home { padding: 20px 0 28px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-.home h1 { font-size: var(--size-sentence); }
-.lead { display: grid; gap: 10px; }
-.subhead { font-size: var(--size-lead); line-height: 1.35; color: var(--soft); max-width: 60em; }
-.trust, .why, .home > p { max-width: 80ch; }
-.home > .net-line { max-width: 70ch; }
-.pay-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; }
-.pay-card { display: grid; grid-template-rows: auto auto auto 1fr; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
-.pay-card.in-float { border-top: calc(2 * var(--rule)) solid var(--ink); }
-.pay-figure { display: flex; align-items: center; min-height: calc(1.6 * var(--size-figure)); }
-.pay-claim { font-weight: 650; }
-.pay-foot { align-self: end; }
+.home h2 { text-wrap: balance; }
+.home-name { white-space: nowrap; }
+.home-payment { display: grid; gap: var(--space-2); }
+.home-payment h1 { min-height: calc(1.7 * var(--size-figure)); }
+.home-switch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-5); font-size: var(--size-foot); }
+.home-switch button[aria-pressed="true"] { font-weight: 800; text-decoration-thickness: calc(2 * var(--rule)); }
+.home-said { font-size: var(--size-foot); line-height: 1.4; min-height: 2.8em; }
+.home-claim { display: grid; gap: var(--space-3); max-width: 60ch; border-top: var(--rule) solid var(--ink); padding-top: var(--space-4); }
+.home-headline { font-family: var(--font-display); font-size: var(--size-lead); font-weight: 700; line-height: 1.3; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
 .example { font-size: var(--size-foot); color: var(--warn); }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; }
-.live-numbers { color: var(--soft); }
-.home footer { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: var(--size-foot); color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
-@media (max-width: 900px) {
-  .home { padding: 12px 0; gap: 12px; }
-  .pay-cards { gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pay-card { padding: 8px 0; }
-  .pay-figure { min-height: 48px; }
-  .pay-card .clear-amount { font-size: var(--size-row); }
-  .pay-card .seal-large { font-size: var(--size-foot); width: 100%; min-height: 44px; }
-  .pay-card h2, .pay-claim, .example { font-size: var(--size-foot); line-height: 1.3; }
-  .cta .button { padding: 12px 14px; font-size: var(--size-foot); }
+
+.how { gap: var(--space-7); }
+.how-col, .how-part { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); align-content: start; }
+.how-col { gap: var(--space-7); }
+.how-part { border-top: 1px solid var(--line); padding-top: var(--space-4); justify-items: start; }
+.how-part > p { max-width: 80ch; }
+/* Two columns where the window is wide enough, each as long as its own parts; the subhead and the quotes go across both. What
+   comes late stands at the foot of the first column, and pushes nothing beside it. */
+@media (min-width: 1200px) {
+  .home.how { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: var(--space-7); }
+  .how > .subhead, .how > .demand { grid-column: 1 / -1; }
 }
+.how > .demand { justify-items: stretch; margin: 0; }
+.how > .demand .fold-body { display: grid; gap: var(--space-4); }
+.how .ways, .how .net-line, .how .fold { justify-self: stretch; }
+.how-fold > summary h2 { display: inline; }
+.how-fold > .fold-body { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.how-fold .ways > h2 { display: none; }
+.room { visibility: hidden; }
+.subhead { font-size: var(--size-lead); line-height: 1.35; color: var(--soft); max-width: 60em; }
+.how-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+.pay-card { display: grid; gap: var(--space-1); justify-items: start; }
+.pay-claim { font-weight: 650; }
+.live-numbers { color: var(--soft); }
+.how-contracts { display: grid; gap: var(--space-1); font-size: var(--size-foot); }
+.how-contracts li { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.how-contracts li > span { min-width: 12em; white-space: nowrap; }
+@media (max-width: 900px) {
+  .home { padding: 6px 0; gap: 8px; }
+  .home-payment { gap: var(--space-1); }
+  .home-claim { gap: var(--space-2); padding-top: var(--space-3); }
+  .home-payment .tx-line { min-height: calc(2lh + 4px); align-content: flex-start; } /* the block arrives on a second line */
+  .frame:has(.home) .cover-foot { min-height: 57px; } /* "last block read" arrives on a second line, and pushed the page */
+  .cta .button { padding: 10px 14px; font-size: var(--size-foot); }
+  .how, .how-col { gap: var(--space-5); }
+}
+.how > .demand .fold { border: 0; padding: 0; }
+/* With the node gone the frame has a box above the page; Home stays one screen by standing closer. */
+.frame:has([data-testid="chain-down"]) .home:not(.how) { padding: 4px 0; gap: 6px; }

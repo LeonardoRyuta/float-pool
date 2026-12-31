@@ -6,12 +6,12 @@ import { LOCAL } from "../app/env";
 
 export const hasReplay = bundledRuns.length > 0;
 
-/** The button on the home page. */
+/** The button on the home page. Not the main one: that is "Try it". */
 export function ReplayButton() {
   return (
     <span data-testid="replay-button">
       {hasReplay ? (
-        <Link className="button" data-testid="watch-replay" to="/replay">Watch a real round (no wallet)</Link>
+        <Link className="button secondary" data-testid="watch-replay" to="/replay">Watch a real round (no wallet)</Link>
       ) : (
         <button className="button secondary" data-testid="watch-replay" disabled>{LOCAL ? "No real rounds on the mock chain" : "No real round recorded yet"}</button>
       )}

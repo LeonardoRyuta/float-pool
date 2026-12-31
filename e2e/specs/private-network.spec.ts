@@ -216,7 +216,7 @@ test.describe("private network", () => {
   /** The three pages with figures from the chain, each with the places that say why a figure is missing. */
   async function missing(page: Page) {
     const said: string[] = [];
-    await page.goto("/?route=nym#/");
+    await page.goto("/?route=nym#/how");
     for (const id of ["live-numbers", "plain-card", "net-line"]) said.push(await page.getByTestId(id).innerText());
     await page.goto("/?route=nym#/app");
     await expect(page.getByTestId("wallet-guest")).toBeVisible();
@@ -264,7 +264,7 @@ test.describe("private network", () => {
           export const mixFetch = (url, init) => String(init?.body ?? "").length >= 4000 ? Promise.resolve(new Response("{}")) : new Promise(() => {});`,
       }));
     await page.clock.install();
-    await page.goto("/?route=nym#/");
+    await page.goto("/?route=nym#/how");
     await expect(strip(page)).toHaveAttribute("data-phase", "ready");
     const live = page.getByTestId("live-numbers");
     await page.clock.runFor(40_000);
@@ -853,7 +853,7 @@ test.describe("private network", () => {
       expect(await remembered(p)).toBeNull();
     };
     await a.goto("/#/app");
-    await a.goto("/?route=nym#/");
+    await a.goto("/?route=nym#/how");
     await expect(strip(a)).toBeVisible();
     await a.evaluate(() => void (location.hash = "#/app"));
     await turnOff(a);
