@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { readPublicFacts } from "@float/core";
 import { openHistory } from "../../local";
 import { amount, confirm, openBalance, openCashOut, usePart } from "../../pages/cash-out";
-import { go } from "../../pages/entry";
 import { openOutside } from "../../pages/outside";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";

@@ -149,7 +149,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
           </span>
         )}
         {who.address && <Account address={who.address} />}
-        {outsider && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">Connect wallet</Link></p>}
+        {noWallet && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">Connect wallet</Link></p>}
       </header>
       {member && <Menu />}
       <CoverFoot address={member ? who.address : undefined} />
