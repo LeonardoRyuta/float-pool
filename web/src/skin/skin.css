@@ -84,6 +84,7 @@ small { font-size: var(--size-foot); }
 .frame-slim .cover-foot { font-size: clamp(15px, 1.0417vw, 20px); }
 .frame-slim .rosette { width: clamp(100px, 9vw, 172px); }
 .frame-slim .frame-main, .frame-slim .frame-foot { max-width: 1060px; }
+.how-contracts code { font-size: clamp(14px, 1.0417vw, 20px); letter-spacing: -.03em; } /* a whole address on one line */
 .frame-slim .account code, .frame-slim .network-line code { font-size: clamp(15px, 1.0417vw, 20px); }
 
 /* One filled button on a page; the others are outlined. */
