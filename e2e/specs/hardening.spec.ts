@@ -176,10 +176,12 @@ test.describe("hardening", () => {
     await button.click();
     await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
     await expect(panelOf(page, id).getByTestId("finish-round")).toHaveCount(0);
-    expect(await nonce(me.address), "settle and three claims, no second close").toBe(sent + 4);
+    // The button is also away for the moment between "settled" and the answer who is still unpaid: the claims come after that.
+    await expect.poll(() => nonce(me.address), { message: "settle and three claims" }).toBe(sent + 4);
     expect((await openRound()).id).toBe(id + 1);
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
+    expect(await nonce(me.address), "no second close, and nothing after the claims").toBe(sent + 4);
   });
 
   test("double click on Pay sends one transaction", async ({ page }) => {
