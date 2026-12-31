@@ -17,18 +17,18 @@ import { useOlder } from "../round/facts";
 import "./safety.css";
 
 /**
- * A wallet on the outsider's page. In private mode the visitor's own address does not lead to BscScan, which would see it
- * beside the internet address the mode hides.
+ * A wallet on the outsider's page. In private mode no address leads to BscScan, which would see it beside the internet
+ * address the mode hides: any of them may be the visitor's own, whether or not that wallet is signed in now.
  */
 export function OutsideWho({ address, you, member = true }: { address: Address; you?: boolean; member?: boolean }) {
   const info = useLabel(address);
   return (
     <span className="who">
-      {PRIVATE && you ? (
+      {PRIVATE ? (
         <>
           {info && <strong>{info.label}</strong>}
           <code>{short(address)}</code>
-          <span className="tag tag-you">you</span>
+          {you && <span className="tag tag-you">you</span>}
           {(info || member) && <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>}
         </>
       ) : (
