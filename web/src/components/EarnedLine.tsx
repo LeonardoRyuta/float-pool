@@ -6,6 +6,7 @@ import { useOpenCard } from "../app/card";
 import { bundledRuns } from "../app/cast";
 import { pc, shownDeployment } from "../app/env";
 import { usePool } from "../app/queries";
+import { UNANSWERED, useReadAge } from "./ReadAge";
 
 /** The first deposit we recorded into this pool. */
 function firstJoin(pool: string | undefined) {
@@ -19,22 +20,33 @@ export function EarnedLine() {
   const d = shownDeployment();
   const openCard = useOpenCard();
   const join = firstJoin(d?.pool);
-  const rate = usePool(d).data?.exchangeRate;
+  const pool = usePool(d);
+  const rate = pool.data?.exchangeRate;
+  const age = useReadAge(pool);
   const given = useQuery({
     queryKey: ["earned-line", d?.pool, join?.round], enabled: !!d && !!join, staleTime: Infinity,
     queryFn: async () => (await readRound(pc, d!, join!.round!)).sharesPerDollar ?? null,
   }).data;
-  if (!join || !given || rate === undefined) return null;
+  if (!join) return null;
   const put = BigInt(join.disclosedByUs!.joinDollarUnits!);
+  const day = new Date(join.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  const sentence = (worth: string, ago: string) => (
+    <>
+      It earns: <b>{formatDollars(put)} U</b> that we put into round {join.round} on {day} is worth <b>{worth} U</b> at the shares that
+      round gave and Venus's rate, read {ago}. The {formatDollars(put)} is an amount we chose.{" "}
+    </>
+  );
+  // Until the chain has answered, the line's room is kept, so that what follows does not jump.
+  if (!given || rate === undefined || !age)
+    return <p className="room" aria-hidden="true">{sentence("000.0000", "00 s ago")}<button className="quiet" tabIndex={-1}>See the deposit</button></p>;
   const now = sharesToDollars((put * given) / 1_000_000_000n, rate);
   if (now - put < 100n) return null; // less than the four decimals shown
   const exact = `${now / 1_000_000n}.${String((now % 1_000_000n) / 100n).padStart(4, "0")}`;
-  const day = new Date(join.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
   return (
     <p data-testid="earned-line">
-      It earns: <b>{formatDollars(put)} U</b> that we put into round {join.round} on {day} is worth <b>{exact} U</b> now, at the shares that
-      round gave and Venus's rate read just now. The {formatDollars(put)} is an amount we chose.{" "}
+      {sentence(exact, age.ago)}
       <button className="quiet" onClick={() => openCard(join.tx!)}>See the deposit</button>
+      {age.unanswered && <> {UNANSWERED}</>}
     </p>
   );
 }

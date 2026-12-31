@@ -49,17 +49,19 @@ export function NetLine() {
   // No answer from the chain: the figure of the recorded run, called that. A chain that contradicts it still hides the line.
   const recorded = !seen.data && (wait.late || seen.isError);
   // Until the chain has answered, the line's room is kept, so that what follows does not jump.
-  if (!recorded && !seen.data) return <p className="net-line net-line-room" aria-hidden="true" />;
-  if (!recorded && !seen.data?.matchesChain) return null;
-  const net = recorded ? line.net : seen.data!.seenDollarUnits;
+  const room = !recorded && !seen.data;
+  if (!recorded && !room && !seen.data?.matchesChain) return null;
+  const net = seen.data && !recorded ? seen.data.seenDollarUnits : line.net;
+  // In the room nothing is shown or named: the same words, so that they have their place when they come.
+  const id = (name: string) => (room ? undefined : name);
   return (
-    <p className="net-line" data-testid="net-line">
-      <b data-testid="net-delta">{formatDollars(line.joins)} in, {formatDollars(line.exits)} out, Venus saw {formatDollars(net)}.</b> From our own test: {word(line.joiners + line.leavers)} test wallets of ours in one round. {word(line.joiners, true)} put in{" "}
+    <p className={room ? "net-line room" : "net-line"} data-testid={id("net-line")} aria-hidden={room || undefined}>
+      <b data-testid={id("net-delta")}>{formatDollars(line.joins)} in, {formatDollars(line.exits)} out, Venus saw {formatDollars(net)}.</b> From our own test: {word(line.joiners + line.leavers)} test wallets of ours in one round. {word(line.joiners, true)} put in{" "}
       <b>{formatDollars(line.joins)} U</b>, {word(line.leavers)} took out <b>{formatDollars(line.exits)}</b>{" "}
-      <span className="disclosed" data-testid="net-line-label">(amounts we chose, not readable on chain)</span>. Venus saw one
+      <span className="disclosed" data-testid={id("net-line-label")}>(amounts we chose, not readable on chain)</span>. Venus saw one
       deposit of{" "}
       <button className="quiet" onClick={() => openCard(line.settleTx)}>{formatDollars(net)}</button>
-      {" "}(<a href={txUrl(line.settleTx)} target="_blank" rel="noreferrer" data-testid="net-line-tx">the transaction</a>).
+      {" "}(<a href={txUrl(line.settleTx)} target="_blank" rel="noreferrer" data-testid={id("net-line-tx")}>the transaction</a>).
       {recorded && <span data-testid="net-line-recorded"> Our record of {line.run.startedAt.slice(0, 10)}: {wait.record}.</span>}
       {fixture && <small> Test fixture, not a real run.</small>}
     </p>

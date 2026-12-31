@@ -69,7 +69,7 @@ export function Observer({ replay }: { replay: Replay }) {
   return (
     <section className="panel" data-testid="replay-observer">
       <h2>Observer: what public data alone implies</h2>
-      <p className="empty">Read from the chain as it stands now, after the last step of this run. No amount of ours is used.</p>
+      <p className="empty">Read from the chain when it is opened, so it is the state after the last step of this run. No amount of ours is used.</p>
       <button className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show what an observer can work out"}</button>
       {open && <Findings replay={replay} />}
     </section>
