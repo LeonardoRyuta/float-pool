@@ -2953,3 +2953,13 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
 - A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
 - Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.
+
+## S2a: the look on the frame (Passbook)
+
+- `web/src/skin/`: colours, sizes, two self-hosted fonts (Hepta Slab, Courier Prime for what comes from the chain), the mark, the cover. `web/src/ui/ui.css`: rows, sums, form, steps, answers, "sealed". `web/public/`: favicon, logo, mark.
+- Panels of the old pages keep their denser sizes through one rule in `skin.css` ("legacy scale"). It goes when `/app`, home, `/replay`, `/limits` and `/reader` are replaced.
+- The name on a cover is as large as its longest word allows (`--letters` in `ui/Page.tsx`), so no name breaks.
+- Outside the theme layer, for one screen at 1920x1080: `components/{who-can-open,explorer-card,private-network}.css`, `pages/pay.css`, `features/round/round.css`. `/tx` writes blocks with thousands separators.
+- The cover has two states and neither is told by colour alone: issued is filled, "Outsider" and "another network" are dashed and empty.
+- New: `e2e/specs/look.spec.ts` with `e2e/pages/look.ts` (contrast, whole names, fonts from this site, a visible focus).
+- Not done here: `cover.png` and its alt texts, the pages' own classes (S2b).
