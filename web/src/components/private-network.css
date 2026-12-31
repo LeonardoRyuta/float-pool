@@ -34,6 +34,14 @@
   :has(> .network:not([hidden])) .network-now { --size-total: 8.4vw; gap: var(--space-4); }
   :has(> .network:not([hidden])) .network-now .ui-rows > li { row-gap: 0; }
 }
+/* The strip is a notice above a page: its buttons are smaller, side by side, and the box under it is as dense. */
+@media (min-width: 901px) {
+  .network .button { padding: .5em .9em; font-size: var(--size-body); }
+  .network .buttons { column-gap: var(--space-5); }
+  .network-stopped + .chain-down { gap: var(--space-1); margin-block: var(--space-2); padding-block: var(--space-2); font-size: var(--size-note); }
+  .network-stopped + .chain-down h2 { font-size: var(--size-body); }
+  :has(> .network-stopped):has(.chain-down) .network-now { --size-figure: 5vw; --size-sentence: 2.6vw; --size-row: 2.4vw; }
+}
 /* Stopped, with the box about it (ChainDown) on top as well: closer together, so all of it stays on one screen. */
 :has(> .network-stopped):has(.chain-down) .network-now { --size-total: clamp(46px, 4.4vw, 84px); gap: var(--space-2); padding: var(--space-1) 0; }
 :has(> .network-stopped):has(.chain-down) .network-now .ui-rows > li { row-gap: 0; padding: var(--space-1) 0; }
