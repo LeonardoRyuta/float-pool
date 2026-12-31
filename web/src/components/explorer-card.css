@@ -1,5 +1,5 @@
 /* What a block explorer shows of one transaction: on its own page, and in a replay. */
-.explorer { padding: 16px 0 28px; }
+.explorer { padding: 0 0 var(--space-5); }
 .card-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin-bottom: 12px; }
 .card-head h1 { font-size: var(--size-row); }
 .card-head button { white-space: nowrap; flex-shrink: 0; }

@@ -88,7 +88,7 @@ test.describe("who can open this, on BSC testnet", () => {
     await expect(row(page, "Cy")).toContainText("joined the pool, no part in this payment");
     for (const name of ["Cy", "Our keeper", "Our deployer"]) await expect(said(page, name)).toHaveText("no");
     await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
-    await expect(page.getByTestId("who-read")).toContainText(/Read from the chain at \d\d:\d\d:\d\d, block \d+\./);
+    await expect(page.getByTestId("who-read")).toContainText(/Read from the chain at \d\d:\d\d:\d\d, block [\d,]+\./);
     await expect(page.getByTestId("who-panel")).toContainText("We hold the keys of Ana and Ben: test wallets of ours.");
     const handle = (await page.getByTestId("who-read").locator("code[title]").getAttribute("title")) as Hash;
     const rows = await page.getByTestId("who-row").evaluateAll((all) => all.map((r) => [r.getAttribute("data-address")!, r.querySelector("[data-testid=who-answer]")!.textContent]));
@@ -120,7 +120,7 @@ test.describe("who can open this, on BSC testnet", () => {
     const typed = page.getByTestId("who-typed");
     await expect(typed.getByTestId("who-answer")).toHaveText("no");
     await expect(typed).toContainText(stranger); // all of it, so that it can be read back
-    await expect(typed).toContainText(/Not on the list for this amount at \d\d:\d\d:\d\d, block \d+\./);
+    await expect(typed).toContainText(/Not on the list for this amount at \d\d:\d\d:\d\d, block [\d,]+\./);
     await expect(page.getByTestId("who-wrong")).toHaveCount(0);
     await expect(page.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets).");
     await ask(ana.toLowerCase());
@@ -161,7 +161,7 @@ test.describe("who can open this, on BSC testnet", () => {
       await route.fulfill({ json: { jsonrpc: "2.0", id: ask.id, result: encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: answers }) } });
     });
     await card(page).getByTestId("who-can-open").click();
-    await expect(page.getByTestId("who-no-answer")).toContainText("The node answered from block 150739093, before this payment's block 150739094.");
+    await expect(page.getByTestId("who-no-answer")).toContainText("The node answered from block 150,739,093, before this payment's block 150,739,094.");
     expect([...new Set(await everyAnswer(page))]).toEqual(["not read yet"]);
     await expect(page.getByTestId("who-read")).toHaveCount(0);
     behind = false;
