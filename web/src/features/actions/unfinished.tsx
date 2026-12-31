@@ -12,6 +12,7 @@ import { Asks } from "./asks";
 import { updateRecord, useRecord, type Unfinished as Kept } from "./member";
 import { finishUnfinished } from "./money";
 import { Progress } from "./parts";
+import { usePress } from "./press";
 import { useRun, useTask, type Session } from "./session";
 
 /** `last`: with this transaction in a block, nothing is left to send. */
@@ -79,22 +80,20 @@ export function Unfinished({ d, me }: { d: Deployment; me: Address }) {
   const run = useRun();
   const task = useTask();
   const { unfinished } = useRecord(d.pool, me);
+  const press = usePress(unfinished && !task ? unfinished.kind : null, () => {
+    finished.set(me, unfinished!.kind);
+    void run("unfinished", "Picking it up", async (s) => {
+      let hash: Hash | undefined;
+      const moved = await finishUnfinished(tracked(s, (sent) => (hash = sent)));
+      s.result({ units: moved === null ? undefined : String(moved), hash });
+    });
+  });
   if (!unfinished || (task && task.key !== "unfinished")) return null;
   return (
     <div className="unfinished" data-testid="unfinished">
       <p><Says of={unfinished} /></p>
       <Asks tx={unfinished.kind === "cashOut" ? 1 : 2} upTo={unfinished.kind !== "cashOut"} />
-      <button
-        className="button" data-testid="finish-exit" disabled={!!task}
-        onClick={() => {
-          finished.set(me, unfinished.kind);
-          void run("unfinished", "Picking it up", async (s) => {
-            let hash: Hash | undefined;
-            const moved = await finishUnfinished(tracked(s, (sent) => (hash = sent)));
-            s.result({ units: moved === null ? undefined : String(moved), hash });
-          });
-        }}
-      >
+      <button {...press} className="button" data-testid="finish-exit" disabled={!!task}>
         Finish it
       </button>
       <Progress of="unfinished" />

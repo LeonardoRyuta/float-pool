@@ -15,6 +15,7 @@ import { useRecord } from "./member";
 import { fit, leave, parseDollars } from "./money";
 import { Back, LeftInPublic, Line, MovedNothing, movedNothing, Running, Said, Unread, usePutAway, type Me } from "./out";
 import { AmountField, Move, Progress } from "./parts";
+import { usePress } from "./press";
 import { LeaveInPublic } from "./reveal";
 import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
 import { finished, tracked, Unfinished, useUnread } from "./unfinished";
@@ -28,25 +29,24 @@ function useLeave(worth: bigint | undefined) {
   const unclear = text.trim() !== "" && !units;
   const tooMuch = units && worth !== undefined && units > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
   const empty = worth === 0n;
-  return {
-    text, setText, units, tooMuch, busy,
-    blocked: unclear || !!tooMuch || empty,
-    async submit() {
-      if (unclear || tooMuch || empty || busy) return;
-      let sent = false;
-      const left = await run("leave", "Checking your pool balance", async (s) => {
-        let hash: Hash | undefined;
-        try {
-          await leave(tracked(s, (h) => (hash = h)), units);
-          s.result({ units: units ? String(units) : undefined, hash });
-        } finally {
-          sent = s.sending();
-        }
-      });
-      // Whatever became of it: once something is sent, the same amount must not be one press away.
-      if (left || sent) setText("");
-    },
-  };
+  const blocked = unclear || !!tooMuch || empty;
+  const press = usePress(busy || blocked ? null : text, () => void send());
+  async function send() {
+    if (unclear || tooMuch || empty || busy) return;
+    let sent = false;
+    const left = await run("leave", "Checking your pool balance", async (s) => {
+      let hash: Hash | undefined;
+      try {
+        await leave(tracked(s, (h) => (hash = h)), units);
+        s.result({ units: units ? String(units) : undefined, hash });
+      } finally {
+        sent = s.sending();
+      }
+    });
+    // Whatever became of it: once something is sent, the same amount must not be one press away.
+    if (left || sent) setText("");
+  }
+  return { text, setText, units, tooMuch, busy, blocked, press };
 }
 
 const ALONE = "No need to wait for other members or us: alone it is public.";
@@ -59,10 +59,10 @@ function Form({ worth }: { worth?: bigint }) {
     <>
       <YouHave />
       <ShowBalance />
-      <form className="ui-wide out-form" onSubmit={(e) => { e.preventDefault(); void f.submit(); }}>
+      <form className="ui-wide out-form" onSubmit={(e) => e.preventDefault()}>
         <AmountField id="leave-amount" label="Amount, or leave empty for everything" value={f.text} placeholder="everything" onChange={f.setText} />
         {f.tooMuch && <p className="ui-wrong" role="alert" data-testid="leave-refused">{f.tooMuch}</p>}
-        <p className="buttons"><Button main type="submit" data-testid="leave-all" disabled={f.busy || f.blocked}>Take out in a round</Button></p>
+        <p className="buttons"><Button main {...f.press} data-testid="leave-all" disabled={f.busy || f.blocked}>Take out in a round</Button></p>
       </form>
       <Progress of="leave" />
       <p>{ALONE}</p>
@@ -125,11 +125,11 @@ export function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) 
   const f = useLeave(worth);
   const done = useResult("leave");
   return (
-    <Move title="Leave the pool" onSubmit={() => void f.submit()}>
+    <Move title="Leave the pool" onSubmit={() => {}}>
       <AmountField id="leave-amount" label="Amount, or leave empty for everything" value={f.text} placeholder="everything" onChange={f.setText} />
       {f.tooMuch && <p className="warn" role="alert" data-testid="leave-refused">{f.tooMuch}</p>}
       <Asks tx={1} opens={["shares", "pool"]} />
-      <button className="button secondary" data-testid="leave-all" disabled={f.busy || f.blocked}>Leave the pool</button>
+      <button {...f.press} className="button secondary" data-testid="leave-all" disabled={f.busy || f.blocked}>Leave the pool</button>
       <Progress of="leave" />
       {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. {JOINED}</p>}
       <p className="hint">{ALONE} {LEAVING_NEEDS}</p>

@@ -1,9 +1,10 @@
 // Private dollars become public ones: what that shows is said before the press. What the form checks and sends is here once,
 // for /cash-out (CashOutTask) and for the panel of /app (CashOut, which goes with that page).
-import { formatDollars, type Address, type Deployment, type Hash, type RevealRisk } from "@float/core";
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { formatDollars, type Address, type Deployment, type Hash } from "@float/core";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { paths } from "../../app/paths";
+import { usePublicFacts } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { Reading } from "../../components/Reading";
 import { Button, Handle, Money, More, Row, Rows, Sealed } from "../../ui";
@@ -15,84 +16,93 @@ import { useRecord } from "./member";
 import { cashOut, fit, parseDollars } from "./money";
 import { Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
 import { AmountField, Move, Progress } from "./parts";
-import { RevealWarning, useRevealRisk } from "./reveal";
+import { usePress } from "./press";
+import { RevealWarning, useRevealRisk, type Warning } from "./reveal";
 import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
 import { finished, tracked, Unfinished, useUnread } from "./unfinished";
 
 /** What the last press asked for and which balance it started from, by wallet. In memory, like the results. */
 const asked = new Map<Address, { units: bigint; before?: Hash }>();
 
-function useCashOut({ d, me }: Me, balance?: bigint) {
+function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
   const run = useRun();
   const busy = !!useTask();
   const handle = useHandles(d, me)?.dollar;
   const [text, setText] = useState("");
-  const [armed, setArmed] = useState<bigint | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
   const typed = parseDollars(text);
   const units = typed && fit(typed, balance);
   const risks = useRevealRisk(units, "private");
   const tooMuch = units && balance !== undefined && units > balance && `You have ${formatDollars(balance)} private dollars. Nothing was sent.`;
   const flagged = !!risks?.length && !tooMuch;
+  const off = !units || !!tooMuch || !risks || busy || held;
+  const shows = off ? null : `${units}|${risks.map((r) => r.kind)}`; // this exact amount, with these warnings
+  const confirmed = !!shows && armed === shows;
+  const press = usePress(shows && `${shows}|${confirmed}`, () => void send());
+  async function send() {
+    if (off) return;
+    if (flagged && !confirmed) return setArmed(shows);
+    setArmed(null); // one send for one confirmation
+    asked.set(me, { units, before: handle });
+    let sent = false;
+    const arrived = await run("cash-out", "Checking your private dollars", async (s) => {
+      let hash: Hash | undefined;
+      try {
+        const moved = await cashOut(tracked(s, (h) => (hash = h)), units);
+        s.result({ units: moved === null ? undefined : String(moved), hash });
+      } finally {
+        sent = s.sending();
+      }
+    });
+    // Whatever became of it: once something is sent, the same amount must not be one press away.
+    if (arrived || sent) setText("");
+  }
   return {
-    text, units, risks, tooMuch, flagged, armed, busy,
+    text, units, risks, tooMuch, flagged, armed: confirmed, off, press,
     change(value: string) {
       setText(value);
       setArmed(null);
     },
-    async submit() {
-      if (!units || tooMuch || !risks || busy) return;
-      if (flagged && armed !== units) return setArmed(units);
-      asked.set(me, { units, before: handle });
-      let sent = false;
-      const arrived = await run("cash-out", "Checking your private dollars", async (s) => {
-        let hash: Hash | undefined;
-        try {
-          const moved = await cashOut(tracked(s, (h) => (hash = h)), units);
-          s.result({ units: moved === null ? undefined : String(moved), hash });
-        } finally {
-          sent = s.sending();
-        }
-      });
-      // Whatever became of it: once something is sent, the same amount must not be one press away.
-      if (arrived || sent) {
-        setText("");
-        setArmed(null);
-      }
-    },
   };
 }
 
-/** A second press must be a second decision: not the other half of a double click, and not a key held down. */
-const onePress = {
-  onClick: (e: MouseEvent) => void (e.detail > 1 && e.preventDefault()),
-  onKeyDown: (e: KeyboardEvent) => void (e.repeat && e.preventDefault()),
-};
-const confirmSays = (f: ReturnType<typeof useCashOut>) => (f.units && !f.risks ? "Reading your balance…" : f.armed ? "Yes, show it and cash out" : f.flagged ? "Cash out anyway" : "Cash out");
+const confirmSays = (f: ReturnType<typeof useCashOut>, reading: boolean) => (reading && f.units && !f.risks ? "Reading your balance…" : f.armed ? "Yes, show it and cash out" : f.flagged ? "Cash out anyway" : "Cash out");
 const ARMED = "Press once more to go ahead. This cannot be undone.";
 const ADDS_UP = "Everything you take out is public, and it adds up.";
 const CHECKED = "What a cash-out gives away can only be checked against your own balance.";
 
 /** The one sentence on the page, by the first thing that would be given away. The longer ones are behind a click. */
-const SHORT: Record<RevealRisk["kind"], string> = {
+const SHORT: Record<Warning["kind"], string> = {
   everythingYouWerePaid: "Cash out all of it and anyone can read what you were paid.",
   equalsIncomingPayment: "Cash out this amount and anyone can read what you were last paid.",
-  equalsLastExit: "Cash out this amount and anyone can read what you last left the pool with.",
+  equalsLastExit: "Cash out this amount and anyone can read what you last asked to leave the pool with.",
   equalsYourJoin: "Cash out this amount and anyone can read what you last joined with.",
+  unreadPayment: "This page could not read your last payment, so it cannot tell what this cash-out would show.",
 };
+
+/**
+ * False when this wallet's public figures add up to exactly this balance: then others can work it out, and it is not
+ * called sealed. Unknown is not called sealed either.
+ */
+function useSealedToOthers(d: Deployment, me: Address, units?: bigint) {
+  const facts = usePublicFacts(d, me).data;
+  return !!facts && units !== undefined && facts.madePrivate - facts.madePublic !== units;
+}
 
 /** The amount as the field takes it: no comma. */
 const asTyped = (units: bigint) => formatDollars(units).replaceAll(",", "");
 
 function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boolean }) {
   const f = useCashOut({ d, me }, balance);
-  const { wanted } = useFigures();
+  const { wanted, failed } = useFigures();
   const { signer } = useSigner();
+  const sealed = useSealedToOthers(d, me, balance);
   const part = f.flagged ? f.risks![0]!.suggestDollarUnits : undefined;
   return (
     <>
       <Said>
         {balance !== undefined
-          ? <>You have <Money units={balance} size="figure" mine unit />, sealed to others.</>
+          ? <>You have <Money units={balance} size="figure" mine unit />{sealed ? ", sealed to others." : " in private dollars."}</>
           : <>You have <Sealed size="figure" state={opening ? "decrypting" : "sealed"} /> in private dollars.</>}
       </Said>
       {balance === undefined && (
@@ -101,12 +111,13 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
           <ShowBalance main />
         </>
       )}
-      <form className="ui-wide out-form" onSubmit={(e) => { e.preventDefault(); void f.submit(); }}>
+      {/* Enter in the field sends nothing: the warning is there as soon as the amount is. */}
+      <form className="ui-wide out-form" onSubmit={(e) => e.preventDefault()}>
         <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={f.change} describedBy="cash-out-says" />
         {f.tooMuch && <p className="ui-wrong" role="alert" data-testid="cash-out-refused">{f.tooMuch}</p>}
         {f.flagged ? (
           <div id="cash-out-says" role="alert" data-testid="reveal-warning">
-            <p className="task-lead ui-warn">{SHORT[f.risks![0]!.kind]}</p>
+            {f.risks!.filter((r, i) => i === 0 || r.kind === "unreadPayment").map((r) => <p key={r.kind} className="task-lead ui-warn">{SHORT[r.kind]}</p>)}
           </div>
         ) : (
           f.units && !f.tooMuch && <p id="cash-out-says" className="task-lead" data-testid="cash-out-warning">Anyone will see this amount arrive at your address.</p>
@@ -114,9 +125,9 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         <p className="buttons">
           {part !== undefined && <Button main data-testid="use-part" onClick={() => f.change(asTyped(part))}>Use {formatDollars(part)}</Button>}
           {f.flagged ? (
-            <button type="submit" className="quiet" data-testid="cash-out-confirm" disabled={f.busy} {...onePress}>{confirmSays(f)}</button>
+            <button {...f.press} className="quiet" data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</button>
           ) : (
-            <Button main={balance !== undefined} type="submit" data-testid="cash-out-confirm" disabled={!f.units || !!f.tooMuch || !f.risks || f.busy} {...onePress}>{confirmSays(f)}</Button>
+            <Button main={balance !== undefined} {...f.press} data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</Button>
           )}
         </p>
         {f.armed && <p className="ui-warn" role="status">{ARMED}</p>}
@@ -139,6 +150,7 @@ function CashedOut({ d, me, units, hash, back }: Me & { units: bigint; hash?: Ha
   // The balance read before the press may still be the newest there is.
   const fresh = !!handle && handle !== asked.get(me)?.before;
   const left = fresh && figures && !updating ? figures.privateDollarUnits : undefined;
+  const sealed = useSealedToOthers(d, me, left);
   return (
     <>
       <Said>Cashed out</Said>
@@ -146,7 +158,7 @@ function CashedOut({ d, me, units, hash, back }: Me & { units: bigint; hash?: Ha
         <Rows>
           <PublicRow units={units} hash={hash} />
           <Row
-            label="sealed to others"
+            label={left === undefined || sealed ? "sealed to others" : "in private dollars"}
             note={<>{left !== undefined ? "You can read it. " : ""}BscScan shows {fresh ? <Handle value={handle} /> : <Reading />}</>}
             value={
               left !== undefined ? <span className="out-figure" data-testid="left-sealed"><Money units={left} size="figure" mine /> <small className="ui-unit">U</small></span>
@@ -189,6 +201,17 @@ export function CashOutTask({ d, me }: Me) {
   if (unread && unread.what !== "leave") return <Unread me={me} unread={unread} />;
   if (movedNothing(error) && trail && !away(trail)) return <MovedNothing of="cash-out" back={() => back(trail)} />;
   const done = picked && (!own || picked.at > own.at) ? picked : own;
+  // "Finish it" found the last step already taken, by a send whose answer never came.
+  if (done && done === picked && !done.units && !away(done) && !task && !unfinished) {
+    const what = finished.get(me) === "publicExit" ? "exit" : "cash-out";
+    return (
+      <>
+        <Said>That {what} had already gone through.</Said>
+        <p className="task-lead" data-testid="already-done">Nothing was sent now.</p>
+        <Back back={() => back(done)} />
+      </>
+    );
+  }
   if (done?.units && !away(done) && !task) {
     if (done === picked && finished.get(me) === "publicExit") return <LeftInPublic result={done} back={() => back(done)} />;
     return <CashedOut d={d} me={me} units={BigInt(done.units)} hash={done.hash} back={() => back(done)} />;
@@ -209,19 +232,20 @@ export function CashOutTask({ d, me }: Me) {
 
 /** The form in the panel of /app, with its result below it. */
 export function CashOut({ d, me, balance }: { d: Deployment; me: Address; balance?: bigint }) {
-  const f = useCashOut({ d, me }, balance);
+  const busy = !!useTask();
+  const earlier = !!useRecord(d.pool, me).unfinished && !busy; // its button is above the forms
+  const f = useCashOut({ d, me }, balance, earlier);
   const result = useResult("cash-out");
   const read = useRef<number | null>(null); // a new amount puts the last result away
   const done = result?.units && result.at !== read.current ? formatDollars(BigInt(result.units)) : null;
-  const { wanted } = useFigures();
-  const earlier = !!useRecord(d.pool, me).unfinished && !f.busy; // its button is above the forms
+  const { wanted, failed } = useFigures();
   const change = (value: string) => {
     f.change(value);
     if (value) read.current = result?.at ?? null;
   };
 
   return (
-    <Move title="Cash out" onSubmit={() => void f.submit()}>
+    <Move title="Cash out" onSubmit={() => {}}>
       <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={change} describedBy="cash-out-says" />
       {!wanted && (
         <>
@@ -237,8 +261,8 @@ export function CashOut({ d, me, balance }: { d: Deployment; me: Address; balanc
       {f.flagged && <RevealWarning risks={f.risks!} onUse={(part) => change(asTyped(part))} />}
       {wanted && <Asks tx={2} opens={["dollars"]} />}
       <p className="buttons">
-        <button className="button secondary" data-testid="cash-out-confirm" disabled={!f.units || !!f.tooMuch || !f.risks || f.busy || earlier} {...onePress}>
-          {confirmSays(f)}
+        <button {...f.press} className="button secondary" data-testid="cash-out-confirm" disabled={f.off}>
+          {confirmSays(f, wanted && !failed)}
         </button>
       </p>
       {earlier && <p className="hint" data-testid="finish-first">Finish the earlier one first: its button is at the top of this box.</p>}
