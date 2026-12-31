@@ -75,10 +75,9 @@ test.describe("walkthrough", () => {
     await openCard(ana, row.getByRole("button", { name: "Receipt" }));
     await shot(ana, "A4", "ben-leave-card", "Ana opens the receipt of Ben's leave", [card(ana)]);
     await closeCard(ana);
-    await round.locator("details.technical summary").click();
+    await expect(round.locator("details.technical")).toHaveAttribute("open", ""); // the page of the details has it open
     await expect(round.getByTestId("seal-proof")).toContainText("checked on chain at", SLOW);
     await shot(ana, "A4", "technical-details", "Ana opens Technical details", [round.getByTestId("seal-proof"), round.getByTestId("delta-table")]);
-    await round.locator("details.technical summary").click();
 
     const dee = await desk("dee");
     await tab(dee, "leave");
