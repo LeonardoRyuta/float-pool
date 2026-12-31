@@ -1,104 +1,154 @@
-/* The shape of what every page has: the base of the page, the frame of a member and of an outsider, menu, buttons and fields. */
+/* The shape of what every page has: the base of the page, the cover of a member and of an outsider, menu, buttons and fields. */
 * { box-sizing: border-box; }
 html { background: var(--paper); color: var(--ink); }
-body { margin: 0; font: 400 var(--size-body)/1.45 var(--font-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+body { margin: 0; font: 450 var(--size-body)/1.4 var(--font-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 h1, h2, h3, h4, p, ul, ol, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.2; }
-h1 { font-size: var(--size-sentence); font-weight: var(--weight-display); line-height: 1.12; letter-spacing: -.015em; text-wrap: balance; }
-h2 { font-size: var(--size-lead); font-weight: 700; }
+h1 { font-size: var(--size-sentence); font-weight: var(--weight-display); line-height: 1.22; letter-spacing: -.035em; }
+h2 { font-size: var(--size-lead); font-weight: 750; letter-spacing: -.02em; }
 h3, h4 { font-size: var(--size-body); font-weight: 700; }
-a { color: var(--accent); text-underline-offset: 3px; }
-code { font: inherit; }
+a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .22em; }
+code { font: 400 1em/1.3 var(--font-mono); }
 small { font-size: var(--size-foot); }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+:focus-visible { outline: 4px solid var(--accent); outline-offset: 4px; }
 [hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
 /* The frame: the cover on the left, the page beside it. DOM order: .topbar, .menu, .cover-foot, .frame-main, .frame-foot. */
-.frame { --cover-width: clamp(250px, 24.48vw, 470px); --cover-pad: clamp(20px, 3.3334vw, 64px); --cover-gap: clamp(28px, 4.1667vw, 80px); min-height: 100vh; display: grid; grid-template-columns: var(--cover-width) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: var(--cover-gap); padding-right: var(--space-6); }
-.frame::before { content: ""; grid-column: 1; grid-row: 1 / -1; background: var(--cover); }
-.topbar, .menu, .cover-foot { grid-column: 1; position: relative; padding: 0 var(--space-6) 0 var(--cover-pad); color: var(--cover-ink); }
+.frame { --cover-width: clamp(250px, 24.48vw, 470px); --cover-pad: clamp(26px, 3.3334vw, 64px); --cover-gap: clamp(36px, 4.1667vw, 80px); position: relative; min-height: 100vh; display: grid; grid-template-columns: var(--cover-width) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: var(--cover-gap); padding-right: var(--space-6); }
+.frame::before { content: ""; grid-column: 1; grid-row: 1 / -1; background: var(--cover); border-radius: 0 26px 26px 0; }
+.frame::after { content: ""; position: absolute; left: 1.35vw; top: 1.35vw; bottom: 1.35vw; width: calc(var(--cover-width) - 2.4vw); border: 2px solid var(--cover-line); border-left-width: 2px; border-radius: 0 14px 14px 0; opacity: .6; pointer-events: none; }
+.topbar, .menu, .cover-foot { grid-column: 1; position: relative; z-index: 1; padding: 0 var(--space-8) 0 var(--cover-pad); color: var(--cover-ink); }
 .topbar a, .topbar button.quiet, .menu a, .cover-foot a { color: inherit; }
 .frame :is(.topbar, .menu, .cover-foot) :focus-visible { outline-color: currentColor; }
 
-.topbar { grid-row: 1; padding-top: clamp(20px, 2.5vw, 48px); }
-.wordmark { display: inline-flex; align-items: baseline; gap: var(--space-2); width: fit-content; font: 800 var(--size-lead)/1.2 var(--font-display); text-decoration: none; }
-.wordmark svg { width: 1.3em; height: auto; align-self: center; }
-.viewer { display: block; margin-top: clamp(16px, 2.5vw, 48px); }
-.viewer-name { display: block; font: var(--weight-display) clamp(34px, 3.75vw, 72px)/1.05 var(--font-display); letter-spacing: -.03em; text-decoration: none; }
-:is([data-viewer="guest"], [data-viewer="outsider"], [data-viewer="elsewhere"]) .viewer-name { font-size: clamp(30px, 3vw, 57px); }
-.viewer-note { display: block; margin-top: var(--space-1); font-size: var(--size-foot); }
-.account { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); margin-top: var(--space-2); font-size: var(--size-foot); }
-.topbar button.quiet { font-size: inherit; padding: 0; }
+.topbar { grid-row: 1; padding-top: var(--cover-pad); }
+.wordmark { display: block; width: fit-content; text-decoration: none; }
+.wordmark svg { display: block; height: clamp(28px, 2.5vw, 48px); width: auto; }
+.wordmark-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* --letters: of the longest word in the name (ui/Page.tsx). */
+.viewer { --fits: calc((var(--cover-width) - var(--cover-pad) - var(--space-8)) * 1.5 / var(--letters, 1)); display: block; margin-top: clamp(20px, 3.2vw, 62px); }
+.viewer-name { display: block; font: 850 min(clamp(50px, 5.2084vw, 100px), var(--fits))/1 var(--font-display); letter-spacing: -.05em; text-decoration: none; }
+[data-viewer="guest"] .viewer-name, [data-viewer="outsider"] .viewer-name { font-size: clamp(34px, 3.4375vw, 66px); }
+[data-viewer="elsewhere"] .viewer-name { font-size: clamp(30px, 3.0209vw, 58px); }
+.viewer-note { display: block; margin-top: var(--space-2); font-size: var(--size-foot); }
+.account { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); margin-top: var(--space-3); font-size: var(--size-foot); }
+.account code { font-size: clamp(16px, 1.3542vw, 26px); }
 
-.menu { grid-row: 2; padding-top: clamp(18px, 2.5vw, 48px); }
-.menu ul { display: grid; gap: var(--space-2); justify-items: start; }
-.menu a { text-decoration: none; white-space: nowrap; }
-.menu a:hover { text-decoration: underline; }
-.menu a[aria-current="page"] { font-weight: 800; text-decoration: underline; text-decoration-thickness: calc(2 * var(--rule)); }
+.menu { grid-row: 2; padding-top: var(--space-10); font-size: clamp(17px, 1.6667vw, 32px); }
+.menu ul { display: grid; gap: clamp(4px, .73vw, 14px); justify-items: start; }
+.menu a { display: block; padding: .08em 0 .14em; text-decoration: none; white-space: nowrap; }
+.menu a:hover { box-shadow: inset 0 -2px currentColor; }
+.menu a[aria-current="page"] { font-weight: 800; box-shadow: inset 0 -5px currentColor; }
 
 /* Stays at the foot of the window while a long page scrolls. */
-.cover-foot { grid-row: 3 / -1; align-self: end; position: sticky; bottom: 0; padding-bottom: clamp(16px, 1.7709vw, 34px); font-size: var(--size-foot); }
-.network-line code { display: block; }
-.rosette { display: block; width: clamp(90px, 10.42vw, 200px); height: auto; margin: var(--space-6) auto; color: var(--cover-line); }
+.cover-foot { grid-row: 3 / -1; align-self: end; position: sticky; bottom: 0; padding-bottom: var(--cover-pad); font-size: var(--size-foot); }
+.network-line code { display: block; font-size: inherit; letter-spacing: -.01em; }
+.rosette { display: block; width: clamp(100px, 10.42vw, 200px); height: auto; margin: var(--space-6) auto var(--space-5); }
 .rosette path { fill: none; stroke: currentColor; stroke-width: 2.6; }
+.cover-foot .rosette { color: var(--cover-line); }
 .rosette-small { display: inline-block; width: 1.5em; margin: 0 .45em 0 0; vertical-align: -.42em; color: var(--accent); }
 .rosette-small path { stroke-width: 14; }
 @media (max-height: 800px) and (min-width: 901px) { .cover-foot .rosette { display: none; } }
 
-.frame-main { grid-column: 2; grid-row: 1 / 4; min-width: 0; max-width: 1240px; padding-top: var(--space-3); }
-.frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-3) 0; border-top: 1px solid var(--line); font-size: var(--size-foot); color: var(--ink-soft); }
-.frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-6); }
-.frame-line { font-size: var(--size-foot); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
-code, .handle { font-family: var(--font-mono); }
+/* The page. Where it ends on the right is decided in ui/ui.css, so that the corner of a 1920 px screen stays empty. */
+.frame-main { grid-column: 2; grid-row: 1 / 4; min-width: 0; max-width: 1240px; padding-top: var(--cover-pad); }
+/* A sentence without a figure stands lower, so that the rule under it starts below those 300 px. */
+.frame-main .ui-sentence:not(:has(.ui-figure, .seal-large, .ui-inline-figure)) { padding-top: clamp(20px, 7.1vw, 136px); }
+.frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-7) 0 clamp(14px, 1.7709vw, 34px); font-size: var(--size-foot); color: var(--ink); }
+.frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-7); }
+.contracts { color: var(--ink-soft); }
+.frame-line { font-size: var(--size-body); padding: 0 0 var(--space-3); margin-bottom: var(--space-4); border-bottom: var(--rule) solid var(--line); }
 
-/* Nobody's cover: dashed and empty, so that it is not told by colour alone. */
-.frame-outsider { background: var(--outside-paper); color: var(--outside-ink); }
-html:has(.frame-outsider) { background: var(--outside-paper); }
+/* No wallet: a cover that has not been issued. Dashed and empty, so that it is not told by colour alone. */
+.frame-outsider, [data-viewer="elsewhere"] { color: var(--outside-ink); background: var(--outside-paper); }
 :is(.frame-outsider, [data-viewer="elsewhere"])::before { background: none; border: 3px dashed var(--accent); border-left: 0; }
-:is(.frame-outsider, [data-viewer="elsewhere"]) :is(.topbar, .menu, .cover-foot) { color: var(--outside-ink); }
-/* The front: Home. */
+:is(.frame-outsider, [data-viewer="elsewhere"])::after { display: none; }
+:is(.frame-outsider, [data-viewer="elsewhere"]) :is(.topbar, .menu, .cover-foot) { color: var(--accent); }
+/* The front of the book: Home. */
 .frame-front::before { background: var(--cover); border: 0; }
+.frame-front::after { display: block; }
 .frame-front :is(.topbar, .menu, .cover-foot) { color: var(--cover-ink); }
-.frame-front .wordmark { font-size: var(--size-sentence); }
-/* Reading pages: a slim cover. */
-.frame-slim { --cover-width: clamp(210px, 15.625vw, 300px); --cover-pad: clamp(18px, 1.875vw, 36px); }
-.frame-slim :is(.topbar, .menu, .cover-foot) { padding-right: var(--space-3); }
-.frame-slim .viewer-name { font-size: clamp(30px, 2.4vw, 46px); }
+.frame-front .wordmark svg { height: clamp(44px, 4.6875vw, 90px); }
+.frame-front h1 { font-size: clamp(44px, 5.4167vw, 104px); font-weight: 800; line-height: 1.12; letter-spacing: -.05em; }
+.frame-front .rosette { width: clamp(150px, 17.7vw, 340px); }
+/* Reading pages: a slim cover, the page ends at x = 1,440. */
+.frame-slim { --cover-width: clamp(210px, 15.625vw, 300px); --cover-pad: clamp(20px, 1.875vw, 36px); }
+.frame-slim .topbar, .frame-slim .menu, .frame-slim .cover-foot { padding-right: var(--space-5); }
+.frame-slim .viewer-name { font-size: clamp(34px, 2.9167vw, 56px); }
+.frame-slim.frame-outsider .viewer-name { font-size: clamp(30px, 2.3959vw, 46px); }
+.frame-slim .menu { font-size: clamp(17px, 1.3542vw, 26px); }
+.frame-slim .cover-foot { font-size: clamp(15px, 1.0417vw, 20px); }
+.frame-slim .rosette { width: clamp(100px, 9vw, 172px); }
+.frame-slim .frame-main, .frame-slim .frame-foot { max-width: 1060px; }
+.frame-slim .account code, .frame-slim .network-line code { font-size: clamp(15px, 1.0417vw, 20px); }
 
-.button, button { font: 650 var(--size-body)/1.2 var(--font-text); cursor: pointer; border-radius: var(--radius); }
-.button { display: inline-block; padding: .7em 1.2em; background: var(--accent); color: var(--on-accent); border: var(--rule) solid var(--accent); text-decoration: none; text-align: center; }
+/* One filled button on a page; the others are outlined. */
+.button, button { font: 750 var(--size-lead)/1.1 var(--font-text); cursor: pointer; border-radius: var(--radius); }
+.button { display: inline-block; padding: .72em 1.2em .78em; background: var(--accent); color: var(--on-accent); border: 4px solid var(--accent); letter-spacing: -.02em; text-decoration: none; text-align: center; }
 .button.secondary { background: transparent; color: var(--accent); }
-button.quiet { background: none; border: 0; padding: var(--space-1) 0; color: var(--accent); text-align: left; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; font-size: var(--size-foot); }
-button:disabled { opacity: .5; cursor: default; }
-.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.button:hover:not(:disabled) { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .2em; }
+.button:active:not(:disabled) { transform: translateY(2px); }
+button.quiet { background: none; border: 0; padding: var(--space-1) 0; color: var(--accent); text-align: left; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .22em; font-weight: 450; font-size: var(--size-body); }
+.topbar button.quiet, .frame-foot button.quiet { font-size: inherit; padding: 0; }
+/* Not faded: an empty dashed box, like the cover of somebody without a wallet. Its text keeps its contrast. */
+.button:disabled { background: transparent; color: var(--ink-soft); border: 4px dashed var(--line); cursor: default; }
+button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: default; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-8); }
 
-.field { display: grid; gap: var(--space-1); width: 100%; font-weight: 600; font-size: var(--size-foot); }
-.field input { width: 100%; min-width: 0; font: 500 var(--size-body)/1.3 var(--font-text); color: var(--ink); background: var(--field); border: 0; border-bottom: var(--rule) solid var(--ink); border-radius: var(--radius); padding: .4em .2em; }
-.field input::placeholder { color: var(--ink-soft); font-weight: 400; }
+.field { display: grid; gap: var(--space-2); width: 100%; font-weight: 450; font-size: var(--size-body); }
+.field input { width: 100%; min-width: 0; font: 700 var(--size-lead)/1.2 var(--font-display); letter-spacing: -.02em; color: var(--ink); background: var(--field); border: 4px solid var(--field); border-radius: var(--radius); padding: .5em .55em .55em; }
+.field input::placeholder { color: var(--ink-soft); font-weight: 450; opacity: 1; }
+.field input:focus-visible { outline: 0; border-color: var(--accent); }
+.field input[aria-invalid="true"] { border-color: var(--wrong); }
+.field input:disabled { background: transparent; border: 4px dashed var(--line); color: var(--ink-soft); opacity: 1; }
+.field input.is-address { font: 400 clamp(17px, 1.25vw, 24px)/1.2 var(--font-mono); letter-spacing: -.09em; padding: 1.02em .4em; }
 .amount-input { display: flex; align-items: center; gap: var(--space-2); }
-.amount-input input { font-size: var(--size-lead); }
+.amount-input input { font-size: var(--size-row); }
 
+/* Sizes between two steps of the scale: the figures of a sum, and a figure in the middle of a long line. */
+.ui-sum .ui-row { font-size: clamp(44px, 4.375vw, 84px); }
+.ui-inline-figure { font-size: 1.75em; font-weight: 850; line-height: 1; letter-spacing: -.045em; }
+
+/* Pages still made of the parts from before the redesign: several panels on one page, so they keep the smaller scale they were
+   made for. The rule goes when the last of these pages has gone. */
+:is(.you, .home, .replay, .limits-page, .outsider, .explorer > .rows:not(.paid)) {
+  --size-body: clamp(17px, 1.25vw, 24px); --size-lead: clamp(18px, 1.5vw, 29px); --size-row: clamp(23px, 1.9vw, 36px); --size-sentence: clamp(25px, 2.9vw, 56px); --size-figure: clamp(38px, 3.75vw, 72px); --size-total: clamp(52px, 6.25vw, 120px);
+  font-size: var(--size-body);
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 900px) {
-  .frame { --cover-pad: var(--space-4); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; padding: 0; }
-  .frame::before { grid-row: 1 / 4; }
+  /* The cover is a strip at the top: name and wallet, network, menu. It grows with what is in it. */
+  .frame { --cover-pad: 20px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; padding: 0; }
+  .frame::before { grid-row: 1 / 4; margin-right: 8px; border-radius: 0 0 14px 0; }
   .frame > * { grid-column: 1; }
-  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 var(--space-3); padding: var(--space-2) var(--space-4) 0; }
-  .frame .wordmark { font-size: var(--size-lead); }
+  .frame::after, .frame-front::after, .cover-foot .rosette, .network-said { display: none; }
+  .frame :is(.topbar, .menu, .cover-foot) { padding: 0 20px; }
+  .frame .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; padding-top: 10px; }
+  .frame .wordmark svg { height: 26px; }
   .viewer { margin: 0; text-align: right; }
-  .frame .viewer .viewer-name { font-size: 24px; }
-  .frame[data-viewer="guest"] .viewer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--space-2); }
-  .viewer-note { margin: 0; line-height: 1.2; }
-  .account { grid-column: 1 / -1; margin: 0; }
-  .cover-foot { grid-row: 2; position: static; padding: 0 var(--space-4); }
-  .cover-foot .rosette, .network-said { display: none; }
-  .network-line code { display: inline; white-space: nowrap; }
-  .menu { grid-row: 3; padding: 0 var(--space-4) var(--space-1); }
-  .menu ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
-  :is(.frame-outsider, [data-viewer="elsewhere"]) .cover-foot { padding-bottom: var(--space-2); }
-  .frame-main { grid-row: 4; padding: 0 var(--space-4); }
-  .frame-foot { grid-row: 5; padding: var(--space-3) var(--space-4); }
+  .frame .viewer .viewer-name { font-size: 32px; letter-spacing: -.04em; }
+  .frame[data-viewer="elsewhere"] .viewer .viewer-name { font-size: 25px; }
+  .viewer-note { margin: 0; line-height: 1.15; letter-spacing: -.025em; }
+  .account { grid-column: 1 / -1; margin: 4px 0 0; }
+  .account code { font-size: inherit; }
+  .cover-foot { grid-row: 2; position: static; margin-top: 4px; }
+  .frame .network-line code { display: inline; font-size: inherit; white-space: nowrap; margin-left: 4px; }
+  .frame .menu { grid-row: 3; margin-top: 4px; padding-bottom: 8px; }
+  .frame .menu { font-size: 16px; }
+  .menu ul { display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .menu a { padding: 2px 0 5px; }
+  .menu a[aria-current="page"] { box-shadow: inset 0 -3px currentColor; }
+  /* Without a menu the strip ends under the network. */
+  :is(.frame-outsider, [data-viewer="elsewhere"]) .cover-foot { padding-bottom: 10px; }
+  .frame-main { grid-row: 4; padding: 14px 20px 0; }
+  .frame-main .ui-sentence:not(:has(.ui-figure, .seal-large, .ui-inline-figure)) { padding-top: 6px; }
+  .ui-rows .ui-figure { font-size: 44px; }
+  .frame-foot { grid-row: 5; padding: 24px 20px 16px; }
   /* The pool's address is enough on a phone; the others are on a wide screen. */
   .contracts > :nth-child(n + 2) { display: none; }
+  .button { border-width: 3px; }
+  .field input, .field input:disabled { border-width: 3px; }
+  .field input.is-address { font-size: 14.5px; }
 }

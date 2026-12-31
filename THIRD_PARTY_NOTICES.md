@@ -719,9 +719,10 @@ Copyright Nym Technologies SA and contributors. Loaded only in private network m
 
 `web/public/zama/` holds unchanged copies of the public encryption key and the public parameters (CRS) of Zama's testnet, as Zama serves them to everybody. `node tools/zama-keys.mjs --check` compares them.
 
-## Font
+## Fonts
 
 - Hepta Slab, Copyright 2018 The Hepta Slab Project Authors (https://github.com/mjlagattuta/Hepta-Slab), SIL Open Font License 1.1. The latin subset is served from web/public/fonts with its licence (OFL.txt).
+- Courier Prime, Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime), SIL Open Font License 1.1. The latin subset is served from web/public/fonts with its licence (OFL-courier-prime.txt).
 
 ## Web app libraries
 
