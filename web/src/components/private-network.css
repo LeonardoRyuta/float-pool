@@ -25,6 +25,7 @@
 .network-hosts { border-collapse: collapse; font-size: var(--size-foot); }
 .network-hosts caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
 .network-hosts :is(th, td) { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (max-width: 700px) { .network-page { gap: 10px; padding-bottom: 0; line-height: 1.32; } }
 @media (max-width: 700px) { .network-hosts :is(th, td) { padding-right: 8px; } }
 @media (max-width: 700px) {
   .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 3; grid-column: 1 / -1; }

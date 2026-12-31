@@ -20,3 +20,8 @@
   .balance.balance-row { gap: 6px 12px; padding-block: 6px; }
   .balance-row h2, .balance-row .balance-line .figure { font-size: var(--size-body); }
 }
+/* On its own page the sealed balance is the first thing to see. */
+@media (min-width: 901px) {
+  .balance.balance-row { gap: var(--space-3) var(--space-6); padding-block: var(--space-4); }
+  .balance-row .balance-line .figure { font-size: var(--size-sentence); }
+}
