@@ -103,6 +103,7 @@
   .round-page > .ui-sum ~ .round-line b { font-size: inherit; }
 }
 @media (max-width: 900px) {
+  .round-page .round-own:has(> .seal + button) { display: grid; justify-items: end; gap: var(--space-1); } /* "Show mine" under the seal: beside it the name has no room */
   .round-page { gap: var(--space-4); }
   .round-line + .ui-rows { margin-top: calc(-1 * var(--space-4)); }
   .round-page .ui-rows > li:has(.ui-aside) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
