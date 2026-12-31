@@ -197,6 +197,10 @@ test.describe("the page of /cash-out", () => {
     await expect(confirm(page)).toHaveText("Yes, show it and cash out");
     await expect(page.getByText("Press once more to go ahead. This cannot be undone.")).toBeVisible();
     expect(await nonce(me)).toBe(before);
+    for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await screens(page), `${width}: one screen, asked once more`).toBeLessThanOrEqual(1);
+    }
 
     await usePart(page).click();
     await expect(amount(page)).toHaveValue(formatDollars(offered));

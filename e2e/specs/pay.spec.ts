@@ -8,6 +8,7 @@ import { addToPool, as, d, dev, DOLLAR, finish, gas, giveBalance, HOUSE, joinAs,
 import { cornerAfterScrolling, inCorner, menu, sidewaysScroll, steps, viewer } from "../pages/frame";
 import { openOutside } from "../pages/outside";
 import { openAdd } from "../pages/add";
+import { overflows } from "../pages/look";
 import { fillPay, openOnPay, openPay, said } from "../pages/pay";
 import { openRoundDetails, openRoundPage, roundPage } from "../pages/round";
 import { closeCard } from "../pages/tx";
@@ -537,6 +538,21 @@ test.describe("the page that pays", () => {
     await expect(page.getByTestId("pay")).toBeEnabled();
     expect(await nonce(account.address)).toBe(before);
     await shot(page, "pay-declined");
+  });
+
+  test("declined in the wallet with the balance still sealed: one screen, where the page is filmed", async ({ page }) => {
+    const { wallet } = await ana(page, true);
+    await page.getByTestId("pay-amount").fill("10");
+    wallet.refuses = true;
+    await page.getByTestId("pay").click();
+    await expect(page.getByTestId("action-error")).toHaveText("You declined it in your wallet. This step was not sent.");
+    await expect(said(page)).toHaveText("You have sealed in the pool.");
+    for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await overflows(page), `${width}: one screen`).toBeLessThanOrEqual(0);
+    }
+    expect(await cornerAfterScrolling(page)).toEqual([]);
+    await shot(page, "pay-declined-sealed");
   });
 
   test("failed on chain: called failed, with hash and block, and the form comes back without an amount", async ({ page }) => {
