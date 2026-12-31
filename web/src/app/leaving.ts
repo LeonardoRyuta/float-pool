@@ -4,6 +4,13 @@
 import { PRIVATE } from "./route";
 
 let left = false;
+let held: (() => void)[] = [];
+/** The page stays after all: what it wanted to ask meanwhile is asked now. */
+const stay = () => {
+  left = false;
+  held.forEach((go) => go());
+  held = [];
+};
 const underWay = new Set<object>();
 
 if (!PRIVATE) {
@@ -11,7 +18,7 @@ if (!PRIVATE) {
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === "object" && "url" in input ? input.url : String(input), location.href);
     if (!/^http/.test(url.protocol) || url.origin === location.origin) return own(input, init);
-    if (left) return new Promise<never>(() => {}); // neither sent nor failed: a failure would only be tried again
+    while (left) await new Promise<void>((go) => held.push(go)); // neither sent nor failed: a failure would only be tried again
     const one = {};
     underWay.add(one);
     try {
@@ -22,16 +29,27 @@ if (!PRIVATE) {
   };
   // Another way to leave, such as an address typed over this page: at least nothing is asked again.
   addEventListener("pagehide", () => void (left = true));
-  addEventListener("pageshow", () => void (left = false));
+  addEventListener("pageshow", stay);
 }
 
 const LONGEST_MS = 5_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** From now on this page asks no other host. Resolves when nothing is under way, or after five seconds. */
-export async function askNothingMore(): Promise<void> {
+const STILL_HERE_MS = 8_000;
+
+/**
+ * Leaves by `go`, a reload. From now on this page asks no other host, and it goes when nothing is under way, or after five
+ * seconds. Resolves only if the page is still here eight seconds later, because the load was stopped or brought no page. What
+ * is left of that load is given up first, so that it cannot come through after the page has begun to ask again.
+ */
+export async function leaveBy(go: () => void): Promise<void> {
   left = true;
   // An answer counts here when it begins to come in; the moment more is for the rest of it.
   for (const until = Date.now() + LONGEST_MS; underWay.size && Date.now() < until; ) await pause(20);
   await pause(200);
+  go();
+  await pause(STILL_HERE_MS);
+  if (!left) return; // it was away and has come back
+  window.stop();
+  stay();
 }

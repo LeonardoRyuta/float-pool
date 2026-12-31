@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Flow } from "@float/core";
 import { REPO, RPC_URL } from "../app/env";
-import { askNothingMore } from "../app/leaving";
+import { leaveBy } from "../app/leaving";
 import { paths } from "../app/paths";
 import { useLastBlock } from "../app/queries";
 import { chooseRoute, PRIVATE, PRIVATE_POSSIBLE, useRouteState } from "../app/route";
@@ -154,12 +154,12 @@ function Hosts() {
   );
 }
 
-/** What the browser reaches without the mixnet. Without a tunnel the page does not know whether a gateway was reached. */
+/** What the browser reaches without the mixnet. Without a tunnel the page does not know what of Nym it reached. */
 function ReachedDirectly() {
   const { phase, setupMs } = useRouteState();
   const check = <a href={doc} target="_blank" rel="noreferrer">How to check it yourself</a>;
   if (phase === "failed" && setupMs === undefined)
-    return <p data-testid="network-direct-hosts">Reached directly: this site. This page tried to reach Nym directly as well, and no connection came of it. {check}</p>;
+    return <p data-testid="network-direct-hosts">The browser connected to this site. This page cannot tell whether it also reached Nym's directory or a gateway. {check}</p>;
   return (
     <p>
       The browser itself connects to three places: this site, Nym's directory (validator.nymtech.net) and one Nym gateway. Its
@@ -247,7 +247,7 @@ function AskAgain() {
       <p role="status" data-testid="network-asked">
         {asking ? (seconds < 10 ? `Asking ${NODE}: ${seconds} s.` : `${NODE} has not answered for ${seconds} s.`)
           : asked?.over === "nothing" && asked.before === block ? `${NODE} gave no block.`
-          : asked && block !== undefined ? `The node is at block ${block.toLocaleString("en-US")}.`
+          : asked && block !== undefined ? `The last block read is ${block.toLocaleString("en-US")}.`
           : `This asks ${NODE} only.`}
       </p>
     </div>
@@ -277,8 +277,8 @@ function Off() {
   const [turning, setTurning] = useState(false);
   const turnOn = async () => {
     setTurning(true);
-    await askNothingMore();
-    chooseRoute("nym");
+    await leaveBy(() => chooseRoute("nym"));
+    setTurning(false);
   };
   return (
     <>
@@ -300,6 +300,7 @@ function Off() {
 
 /** The page about it: on or off, each server and the way to it, and what is still reached directly. */
 export function NetworkNow() {
+  const { phase } = useRouteState();
   return (
     <div className="network-now">
       {PRIVATE ? <On /> : PRIVATE_POSSIBLE ? <Off /> : (
@@ -308,7 +309,8 @@ export function NetworkNow() {
           <p data-testid="network-not-offered">It is not offered here: the mock chain runs on this computer, where the mixnet cannot reach it.</p>
         </>
       )}
-      <p><Link to={paths.networkDetails} data-testid="network-more">{PRIVATE ? DETAILS : "What this hides, and what it does not"}</Link></p>
+      {/* Until the connection stands, and when it stopped, the strip on top has this link. */}
+      {(!PRIVATE || phase === "ready") && <p><Link to={paths.networkDetails} data-testid="network-more">{PRIVATE ? DETAILS : "What this hides, and what it does not"}</Link></p>}
     </div>
   );
 }
