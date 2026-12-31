@@ -137,6 +137,8 @@ export function SignerProvider({ children }: { children: ReactNode }) {
 
   const clear = useCallback(() => {
     forgetSigner();
+    // What waited for a block belongs to the wallet that sent it (pay.tsx, add.tsx).
+    for (const key of Object.keys(sessionStorage)) if (/^float\.(paying|adding)\./.test(key)) sessionStorage.removeItem(key);
     setOwn(null);
     setError(null);
     press.current++;
