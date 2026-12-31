@@ -11,7 +11,7 @@
 }
 .network-now .ui-note { font-size: var(--size-body); }
 /* Name, way and count on one line, the host below: a row keeps its height and its places while the count grows. */
-.network-now .ui-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
+.network-now .ui-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-4); align-items: baseline; }
 .network-now .ui-rows .ui-label { display: contents; }
 .network-now .ui-rows .ui-note { grid-row: 2; grid-column: 1 / -1; }
 .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 1; grid-column: 2; margin: 0; }
@@ -28,6 +28,11 @@
 @media (max-width: 700px) { .network-hosts :is(th, td) { padding-right: 8px; } }
 @media (max-width: 700px) {
   .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 3; grid-column: 1 / -1; }
+}
+/* With the strip above it while it connects: one screen all the same. */
+@media (min-width: 901px) {
+  :has(> .network:not([hidden])) .network-now { --size-total: 8.4vw; gap: var(--space-4); }
+  :has(> .network:not([hidden])) .network-now .ui-rows > li { row-gap: 0; }
 }
 /* Stopped, with the box about it (ChainDown) on top as well: closer together, so all of it stays on one screen. */
 :has(> .network-stopped):has(.chain-down) .network-now { --size-total: clamp(46px, 4.4vw, 84px); gap: var(--space-2); padding: var(--space-1) 0; }
