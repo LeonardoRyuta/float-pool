@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useOursOnScreen, useSeen } from "../app/cast";
-import { CHAIN_ID, LOCAL, onRescueDemo, shownDeployment } from "../app/env";
+import { CHAIN_ID, LOCAL, onRescueDemo, shownDeployment, TEST_U } from "../app/env";
 import { paths } from "../app/paths";
 import { useChainDown, useLastBlock } from "../app/queries";
 import { PRIVATE } from "../app/route";
@@ -96,13 +96,14 @@ function Account({ address }: { address: Address }) {
   );
 }
 
-function CoverFoot({ address }: { address?: Address }) {
+function CoverFoot({ address, front }: { address?: Address; front?: boolean }) {
   const { block } = useLastBlock();
   return (
     <div className="cover-foot">
-      {address && <Rosette address={address} />}
+      {/* On the front of the book there is one too. It is drawn from the test dollar's address: any would do. */}
+      {(address || front) && <Rosette address={address ?? TEST_U} />}
       <p className="network-line" data-testid="network-line">
-        <b>{LOCAL ? "Local mock chain" : "BSC testnet"}</b>, chain {CHAIN_ID}{" "}
+        <b>{LOCAL ? "Local mock chain" : "BSC testnet"}</b>, <span>chain {CHAIN_ID}</span>{" "}
         {block !== undefined && <code data-testid="last-block"><span className="network-said">last </span>block <span className="network-said">read </span>{block.toLocaleString("en-US")}</code>}
       </p>
     </div>
@@ -155,7 +156,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
         {outsider && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">Connect wallet</Link></p>}
       </header>
       {member && <Menu />}
-      <CoverFoot address={member ? who.address : undefined} />
+      <CoverFoot address={member ? who.address : undefined} front={cover === "front"} />
       <div className="frame-main">
         {onRescueDemo() && <p className="frame-line" data-testid="rescue-demo-badge">Rescue demo pool, not the main pool</p>}
         <NetworkStrip />
