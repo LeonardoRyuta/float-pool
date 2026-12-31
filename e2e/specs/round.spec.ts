@@ -6,6 +6,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, advance, as, d, dev, DOLLAR, emptyRound, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { expectNoAmount } from "../pages/amounts";
 import { inCorner } from "../pages/frame";
 import { lookOutside, openOutside } from "../pages/outside";
 import { belowTheFold, disclose, fontSize, memberRow, openRoundDetails, openRoundPage, roundPage } from "../pages/round";
@@ -560,7 +561,7 @@ test.describe("the page of a round", () => {
     await expect(roundPage(stranger).locator(".ui-sum > li")).toHaveText([/^in\s*sealed$/, /^out\s*sealed$/, /220\.00$/]);
     await stranger.waitForTimeout(3_000);
     await expect(stranger.locator("[data-money]")).toHaveText(["220.00"]);
-    await expect(stranger.locator("main")).not.toContainText(/\b(300|80|200|60|40)(\.00)?\b/);
+    await expectNoAmount(stranger.locator("main"), /\b(300|80|200|60|40)(\.00)?\b/);
     await expect(stranger.getByTestId("disclosed-label")).toHaveCount(0);
     await oneScreen(stranger, "the result, for a stranger");
     await pictures(stranger, "result-stranger");
@@ -759,7 +760,7 @@ test.describe("the page of a round", () => {
       await who.waitForTimeout(3_000);
       await expect(who.locator("[data-money]")).toHaveText(["147.00"]);
       for (const gone of ["disclosed-label", "not-adding", "moved-vs-seen"]) await expect(who.getByTestId(gone)).toHaveCount(0);
-      await expect(who.locator("main")).not.toContainText(/\b(167|20|137|30)(\.00)?\b/);
+      await expectNoAmount(who.locator("main"), /\b(167|20|137|30)(\.00)?\b/);
     };
     await netAlone(stranger);
     await pictures(stranger, "result-disclosed");
@@ -775,7 +776,7 @@ test.describe("the page of a round", () => {
     // Published amounts that do not fit the net are not shown, and that is said.
     await disclose(stranger, d.pool, id, { joins: { [ana.address]: 138 } });
     await expect(stranger.getByTestId("not-adding")).toHaveText(NOT_ADDING);
-    await expect(stranger.locator("main")).not.toContainText(/\b(168|167)\b/);
+    await expectNoAmount(stranger.locator("main"), /\b(168|167)\b/);
     await openRoundPage(stranger, id);
     await netAlone(stranger);
     await context.close();
@@ -826,7 +827,7 @@ test.describe("the page of a round", () => {
     await expect(page.locator("[data-money]")).toHaveText(["874.00", "30.00"]);
     for (const gone of ["disclosed-label", "not-adding", "show-mine"]) await expect(main.getByTestId(gone)).toHaveCount(0);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage })), "what Ana opened is kept here").toContain(ana.address.toLowerCase());
-    await expect(page.locator("main")).not.toContainText(/\b(461|443|904)(\.00)?\b/);
+    await expectNoAmount(page.locator("main"), /\b(461|443|904)(\.00)?\b/);
     // Measured once everyone is paid: until then the button to pay out may stand there for a moment.
     await expect(roundPage(page).getByTestId("round-headline")).toContainText("paid out");
     await oneScreen(page, "the result, with only this wallet's own amount");
@@ -839,7 +840,7 @@ test.describe("the page of a round", () => {
     await expect(page.getByTestId("own-pending")).toContainText("Your 30.00 out");
     await expect(rows.getByTestId("sealed-amount").filter({ hasText: /^\s*sealed$/ })).toHaveCount(2);
     await expect(page.getByTestId("moved-vs-seen")).toHaveCount(0);
-    await expect(page.locator("main")).not.toContainText(/\b(461|443|904)(\.00)?\b/);
+    await expectNoAmount(page.locator("main"), /\b(461|443|904)(\.00)?\b/);
     await shot(page, "r3-details-own-1920");
 
     // Cy opened nothing here, so there is nothing to show; the same without a wallet.
