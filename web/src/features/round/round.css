@@ -61,9 +61,11 @@
 .round-own { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
 .round-page .buttons > .beside { flex: 1 1 20em; }
 .round-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); font-size: var(--size-foot); }
+.round-links button.quiet { font-size: inherit; padding: 0; }
 /* Rows that go on to the right of x = 1,440 have to begin below the corner of the camera. */
 @media (min-width: 1441px) {
   .round-top:has(+ .ui-wide, + .ui-sum) { min-height: 232px; align-content: end; }
+  .frame-main .round-top:has(> p) .ui-sentence:not(:has(.ui-figure, .seal-large)) { padding-top: 0; } /* the text under it holds the corner's height */
   .round-page > .ui-sum { max-width: none; }
   /* Four members, and still one screen. */
   .round-page:has(> .ui-rows > li:nth-child(4)) { --size-row: 2.3959vw; gap: var(--space-4); }
@@ -83,6 +85,22 @@
   .round-page > .ui-sum ~ .round-line + .ui-rows { margin-top: 0; }
   .round-page:has(> .ui-sum ~ .ui-rows) > .ui-sum { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-10); }
   .round-page:has(> .ui-sum ~ .ui-rows) > .ui-sum > li:last-child { grid-column: 1 / -1; }
+}
+/* What belongs together shares a line: a button and the step it is at, the settlement and whose round it was. */
+@media (min-width: 901px) {
+  .round-page:where(:has(> .buttons + p.progress, > .ui-sum ~ .round-line)) { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-8); align-items: center; }
+  .round-page:where(:has(> .buttons + p.progress, > .ui-sum ~ .round-line)) > * { grid-column: 1 / -1; }
+  .round-page > .buttons:has(+ p.progress), .round-page > .ui-sum ~ .tx-line { grid-column: 1; }
+  .round-page > .buttons + p.progress, .round-page > .ui-sum ~ .tx-line + .round-line { grid-column: 2; }
+  .round-page:has(> .ui-rows > li:nth-child(4)) .seal-large { --size-figure: 6.25vw; margin-block: var(--space-1); }
+  .round-page:has(> .ui-sum):has(> .buttons) { --size-total: 6.4vw; row-gap: var(--space-2); }
+  .round-page:has(> .ui-sum):not(:has(> .buttons, > .ui-sum ~ .ui-rows)) { row-gap: var(--space-4); }
+  .round-page:has(> .ui-rows:not(.ui-sum) ~ p.progress) { row-gap: var(--space-3); }
+  .round-page:has(> .ui-rows:not(.ui-sum) ~ p.progress) > .round-top { row-gap: var(--space-1); }
+  .round-page:has(> .ui-sum), .round-page:has(> .buttons + p.progress) { column-gap: var(--space-6); }
+  .round-page > .ui-sum ~ .tx-line { column-gap: var(--space-4); }
+  .round-page > .ui-sum ~ .round-line { font-size: var(--size-note); gap: 0 var(--space-4); }
+  .round-page > .ui-sum ~ .round-line b { font-size: inherit; }
 }
 @media (max-width: 900px) {
   .round-page { gap: var(--space-4); }
