@@ -141,6 +141,31 @@ test.describe("home", () => {
       await shot(page, `home-${width}`);
     });
 
+  // The real payment, not an invented one: the foot then also says whose wallets these are, and is a line longer.
+  for (const [width, height] of [[1920, 1080], [1366, 768], [390, 844]] as const)
+    test(`ux: home with what this build recorded is one screen at ${width} x ${height}, before and after its reads`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.getByTestId("try-it")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const where = (await page.getByTestId("try-it").boundingBox())!.y;
+      if (!LOCAL) await expect(payment(page).getByTestId("tx-line")).toContainText("block ", { timeout: 60_000 });
+      await page.waitForLoadState("networkidle");
+      expect(Math.abs((await page.getByTestId("try-it").boundingBox())!.y - where), "it did not jump").toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), "one screen").toBeLessThanOrEqual(0);
+    });
+
+  for (const [width, height] of [[1920, 1080], [1440, 900]] as const)
+    test(`ux: with no node home is still one screen at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.route(isRpc, (route) => route.abort());
+      await page.goto("/");
+      await expect(page.getByTestId("chain-down")).toBeVisible({ timeout: 30_000 });
+      if (!LOCAL) await expect(page.getByTestId("payment-recorded")).toBeVisible({ timeout: 30_000 });
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), "one screen").toBeLessThanOrEqual(0);
+      await shot(page, `home-dead-${width}`);
+    });
+
   test("the app does not repeat who needs this, and every limit is one click from it", async ({ page }) => {
     await page.goto("/#/app");
     await expect(page.getByTestId("limits-line")).toBeVisible();
@@ -192,7 +217,7 @@ test.describe("home on recorded runs", () => {
     // From the round's public share price and Venus's rate now. It can only grow: 500.0099 on 27 December.
     const earned = page.getByTestId("earned-line");
     await expect(earned).toContainText("500.00 U that we put into round 1 on 26 December");
-    const now = Number(/is worth (\d+\.\d{4}) U now/.exec(await earned.innerText())![1]);
+    const now = Number(/is worth (\d+\.\d{4}) U at the shares/.exec(await earned.innerText())![1]);
     expect(now).toBeGreaterThanOrEqual(500.0099);
     expect(now).toBeLessThan(502);
     await page.goto("/#/replay");
@@ -206,6 +231,7 @@ test.describe("home on recorded runs", () => {
       for (const [path, id] of [["/#/how", "why-rounds"], ["/#/replay", "story-why"]] as const) {
         await page.goto("about:blank");
         await page.goto(path);
+        if (width === 390 && id === "why-rounds") await page.getByTestId("how-rounds").locator("summary").first().click(); // closed on a phone
         const why = page.getByTestId(id);
         const [alone, round] = [why.getByTestId("left-alone"), why.getByTestId("left-in-round")];
         await expect(alone).toContainText("Eli left alone140.00 UAnyone can read it.");

@@ -6,6 +6,6 @@ export const part = (page: Page, name: "public" | "rounds" | "read" | "wrong" | 
 export const screens = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
 /** Everything on it that comes from a read has had time to come. */
 export const settled = async (page: Page) => {
-  await page.getByTestId("live-numbers").waitFor();
+  await page.getByTestId("live-numbers").waitFor({ state: "attached" }); // on a phone it is in a closed part
   await page.waitForLoadState("networkidle");
 };

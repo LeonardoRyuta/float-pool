@@ -1,7 +1,7 @@
 // "How this works": every item that may be one click away is reached from it by clicking, its length, its layout, and that
 // in private mode Home and this page ask nothing directly.
 import { readFileSync } from "node:fs";
-import { expect, LOCAL, test } from "../fixtures";
+import { expect, isRpc, LOCAL, test } from "../fixtures";
 import { shot } from "../local";
 import { layoutFaults } from "../pages/home";
 import { part, screens, settled } from "../pages/how";
@@ -15,9 +15,9 @@ test.describe("how this works", () => {
     await page.goto("/#/how");
     await settled(page);
     await expect(page.locator(".how > *").first()).toHaveAttribute("data-testid", "subhead");
-    await expect(page.locator(".how > section h2")).toHaveText(
+    await expect(page.locator(".how-part h2")).toHaveText(
       ["What stays public", "Why a round?", "Who can read what", "What can go wrong", "Private network", "Check it yourself"]);
-    await expect(part(page, "public")).toContainText("Two seats of three can work out the third.");
+    await expect(part(page, "public")).toContainText("Whoever holds two of three seats in a round can work out the third amount.");
     await expect(part(page, "network")).toContainText("No round has been closed or settled through the mixnet yet.");
     await expect(part(page, "network")).toContainText("they can carry the address of a wallet in use");
     await expect(part(page, "read")).toContainText("In a round's result only the net is read from the chain.");
@@ -77,13 +77,75 @@ test.describe("how this works", () => {
       await page.setViewportSize({ width, height });
       await page.goto("/#/how");
       await settled(page);
-      if (!LOCAL) await expect(page.getByTestId("net-line-label")).toBeVisible();
+      if (!LOCAL) await expect(page.getByTestId("net-line-label")).toBeAttached();
       const long = await screens(page);
       console.log(`      how, ${width} x ${height}: ${long.toFixed(2)} screens`);
-      if (width === 1440) expect(long).toBeLessThanOrEqual(2.2);
+      expect(long).toBeLessThanOrEqual(2.2); // on a phone with its parts closed, as the page opens
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await layoutFaults(page, BLOCKS)).toEqual([]);
       await shot(page, `how-${width}`);
+    });
+
+  test("on a phone the long parts are closed until pressed, and what is public and what can go wrong are not", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/#/how");
+    await settled(page);
+    await expect(page.locator(".how-part h2").filter({ visible: true })).toHaveText(
+      ["What stays public", "Why a round?", "Who can read what", "What can go wrong", "Private network", "Check it yourself"]);
+    await expect(part(page, "public").getByTestId("plain-card")).toBeVisible();
+    await expect(page.getByTestId("trust-line")).toBeVisible();
+    for (const id of ["why-rounds", "live-numbers", "how-contracts"]) await expect(page.getByTestId(id), id).toBeHidden();
+    for (const name of ["rounds", "read", "network", "check"] as const) await part(page, name).locator("summary").first().click();
+    for (const id of ["why-rounds", "live-numbers", "how-contracts"]) await expect(page.getByTestId(id), id).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await layoutFaults(page, BLOCKS)).toEqual([]);
+    await shot(page, "how-390-open");
+    // Away and back: what was pressed open still is.
+    await page.getByRole("link", { name: "All limits, and what happens when something fails" }).click();
+    await expect(page.getByTestId("limits-panel")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId("how-contracts")).toBeVisible();
+  });
+
+  test("the node stops answering after the figures came: nothing says \"just now\", their age goes on and the silence is said", async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.goto("/#/how");
+    const live = page.getByTestId("live-numbers");
+    await expect(live).toContainText(/^Read from the chain \d+ s ago\./, { timeout: 60_000 });
+    if (!LOCAL) await expect(page.getByTestId("earned-line")).toContainText(/Venus's rate, read \d+ s ago\./, { timeout: 60_000 });
+    await page.route(isRpc, (route) => route.abort());
+    const unanswered = "The last time this page asked, no answer came.";
+    await expect(live).toContainText(unanswered, { timeout: 120_000 }); // past the next refresh and its repeats
+    await expect(live).toContainText(/Read from the chain (\d+ s|\d+ min) ago\./);
+    if (!LOCAL) await expect(page.getByTestId("earned-line")).toContainText(unanswered);
+    const age = async () => Number(/(\d+) s ago/.exec(await live.innerText())![1]);
+    const before = await age();
+    await expect.poll(age).toBeGreaterThan(before);
+    expect(await page.locator("main").innerText()).not.toMatch(/just now|\bnow\b(?!" on)/i);
+  });
+
+  for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]] as const)
+    test(`a slow node at ${width} x ${height}: what stands under the figures has its place before they come`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.route(isRpc, async (route) => {
+        await new Promise((after) => setTimeout(after, 3000));
+        await route.continue().catch(() => {});
+      });
+      await page.goto("/#/how");
+      await expect(page.getByTestId("subhead")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const places = () => page.evaluate(() => [...document.querySelectorAll(".how-part > h2, .how-part > details, .how > .demand")]
+        .map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
+      const early = await places();
+      await settled(page);
+      await expect(page.getByTestId("live-numbers")).toContainText(/Read from the chain \d+ s ago/, { timeout: 60_000 });
+      if (!LOCAL) {
+        await expect(page.getByTestId("earned-line")).toBeAttached({ timeout: 90_000 });
+        await expect(page.getByTestId("net-line")).toBeAttached({ timeout: 90_000 });
+      }
+      await page.waitForLoadState("networkidle");
+      const late = await places();
+      expect(late.map((y, i) => y - early[i]!).filter((moved) => Math.abs(moved) > 2), JSON.stringify({ early, late })).toEqual([]);
     });
 
   test("private mode: Home and this page ask only this site and Nym; what goes to a node or to Zama goes inside the mixnet", async ({ page, context, baseURL }) => {
