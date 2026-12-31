@@ -237,7 +237,7 @@ async function loneVisitor(page: Page): Promise<number> {
   await expect(page.getByTestId("cash-out-amount")).toHaveValue("25");
   await expect(page.getByTestId("cash-out-confirm")).toBeEnabled(SLOW);
   await page.getByTestId("cash-out-confirm").click();
-  await expect(page.getByTestId("cashed-out")).toContainText("25.00 U arrived", SLOW);
+  await expect(page.getByTestId("cashed-out").locator('[data-money="public"]')).toHaveText("25.00", SLOW);
   await openWallet(page);
   await expect.poll(async () => parseFloat(await page.getByTestId("bal-public-dollars").innerText()) - before, SLOW).toBeCloseTo(25, 2);
   expect(await newestCard(page, /Cashed out/)).toContain("25.00 U");
