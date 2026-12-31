@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { readPublicFacts } from "@float/core";
 import { openHistory } from "../../local";
+import { amount, confirm, openBalance, openCashOut, usePart } from "../../pages/cash-out";
 import { openOutside } from "../../pages/outside";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";
@@ -12,29 +13,32 @@ import { goldenBeat, named, noSidewaysScroll, readCard, short } from "./beat";
 test.describe("golden path", () => {
   goldenBeat();
 
-  test("A8 Ben takes out 30, not 80, and Ana keeps her own list", async ({ golden }) => {
+  test("A8 Ben takes out the offered part, not 80, and Ana keeps her own list", async ({ golden }) => {
     const g = await golden.at("netted");
     const ben = g.address("ben");
     const phone = await g.open("ben", true);
     const publicBefore = (await readPublicFacts(chain, pool(), ben)).publicDollars;
-    await phone.getByTestId("cash-out").click();
-    await phone.getByTestId("cash-out-amount").fill("80");
+    await openCashOut(phone);
+    await openBalance(phone);
+    await amount(phone).fill("80");
     const warning = phone.getByTestId("reveal-warning");
-    await expect(warning).toContainText("everything here was paid to you", SLOW);
-    await expect(warning).toContainText("Take out part instead.");
-    await picture(phone, "A8", "cash-out-warning", "Ben presses Cash out and types 80, everything he was paid", [phone.getByTestId("cash-out-warning"), warning]);
-    await phone.getByTestId("cash-out-amount").fill("30");
+    await expect(warning).toHaveText("Cash out all of it and anyone can read what you were paid.", SLOW);
+    await picture(phone, "A8", "cash-out-warning", "Ben types 80, everything he was paid", [warning, usePart(phone)]);
+    await usePart(phone).click();
     await expect(warning).toHaveCount(0);
-    await expect(phone.getByTestId("cash-out-warning")).toHaveText("Anyone will see 30.00 U arrive at your address.");
+    await expect(phone.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
+    const part = await amount(phone).inputValue();
     const from = Date.now();
-    await phone.getByTestId("cash-out-confirm").click();
-    await expect(phone.getByTestId("cashed-out")).toContainText("30.00 U arrived at your address, in public.", SLOW);
+    await confirm(phone).click();
+    const done = phone.getByTestId("cashed-out");
+    await expect(done.locator('[data-money="public"]')).toHaveText(part, SLOW);
     record("cash-out, both steps", (Date.now() - from) / 1000);
     expect(await pendingSeen(phone)).toMatch(/Step 1 of 2.*Step 2 of 2/s);
-    expect((await readPublicFacts(chain, pool(), ben)).publicDollars - publicBefore).toBe(30_000_000n);
-    await expect(phone.getByTestId("bal-private-dollars")).toHaveText(/^(49\.9\d|50\.00)$/, SLOW);
-    await picture(phone, "A8", "cashed-out", "Ben takes out 30 instead", [phone.getByTestId("cashed-out"), phone.getByTestId("bal-total"), phone.locator(".split")]);
+    expect((await readPublicFacts(chain, pool(), ben)).publicDollars - publicBefore).toBe(BigInt(Number(part)) * 1_000_000n);
+    await expect(phone.getByTestId("left-sealed")).toHaveText(/^(49\.9\d|50\.00) U$/, SLOW);
+    await picture(phone, "A8", "cashed-out", "Ben takes out the part the page offers", [done]);
     await noSidewaysScroll(phone);
+    await phone.evaluate(() => void (location.hash = "#/app"));
     await openHistory(phone);
     await readCard(phone, phone.getByTestId("activity-row").filter({ hasText: "Cashed out" }).getByRole("button"));
     await expect(card(phone)).toContainText("Ben");

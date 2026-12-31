@@ -1,8 +1,11 @@
 // Leaving the pool, alone and in public.
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, test, useTestKey } from "../fixtures";
-import { emptyRound, giveBalance, onLocalChain, openRound, ownRow, shot, tab, visitor } from "../local";
+import { expect, isRpc, test, useTestKey } from "../fixtures";
+import { emptyRound, giveBalance, onLocalChain, openRound, ownRow, pc, seatHouse, shot, tab, visitor } from "../local";
+import { headlineHolds, openBalance, said, screens } from "../pages/cash-out";
+import { cornerAfterScrolling } from "../pages/frame";
 import { openOutside } from "../pages/outside";
+import { leaveAmount, openTakeOut, takeOut } from "../pages/take-out";
 
 test.describe("take out", () => {
   onLocalChain();
@@ -52,5 +55,84 @@ test.describe("take out", () => {
     // QA2 N2: the block beside it must not call the same amount sealed without saying when it is not.
     await expect(page.getByTestId("outsider-hidden")).toContainText("Each member's amount, unless they leave alone or cash out");
     await expect.poll(async () => (await openRound()).members.length).toBe(0);
+  });
+});
+
+/** A member with 100.00 in the pool, on /take-out with the balance opened. */
+async function member(page: import("@playwright/test").Page) {
+  const key = generatePrivateKey();
+  await giveBalance(privateKeyToAccount(key), 100n);
+  await emptyRound();
+  await visitor(page, useTestKey, key);
+  await openTakeOut(page);
+  await openBalance(page);
+  await expect(said(page)).toContainText("100.00U");
+  return privateKeyToAccount(key).address;
+}
+
+test.describe("the page of /take-out", () => {
+  onLocalChain();
+
+  test("in a round: what alone would show stands before the press, a double click sends once, and the form comes back empty", async ({ page }) => {
+    const me = await member(page);
+    await expect(page.getByText("No need to wait for other members or us: alone it is public.")).toBeVisible();
+    await expect(takeOut(page)).toHaveText("Take out in a round");
+    await headlineHolds(page);
+    expect(await screens(page)).toBeLessThanOrEqual(1);
+    expect(await cornerAfterScrolling(page)).toEqual([]);
+    await shot(page, "take-out");
+    await seatHouse();
+    await leaveAmount(page).fill("40");
+    const before = await pc.getTransactionCount({ address: me });
+    await takeOut(page).dblclick();
+    await expect(said(page)).toHaveText("You are in the round, sealed.", { timeout: 90_000 });
+    await expect(page.getByTestId("leaving")).toContainText("Your private dollars arrive once it is settled.");
+    await expect(page.getByTestId("tx-line")).toContainText(/block \d/);
+    expect(await pc.getTransactionCount({ address: me })).toBe(before + 1);
+    expect(await page.locator("[data-money]").count()).toBeLessThanOrEqual(3);
+    await headlineHolds(page);
+    await shot(page, "take-out-in-round");
+    await page.getByTestId("back-to-form").click();
+    await expect(leaveAmount(page)).toHaveValue("");
+  });
+
+  test("no receipt before a reload: it is waiting, not a fresh form, and a late success says so", async ({ page }) => {
+    const me = await member(page);
+    await seatHouse();
+    await page.route(isRpc, async (route) => {
+      if (route.request().postDataJSON()?.method !== "eth_getTransactionReceipt") return route.continue();
+      try {
+        const answer = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...answer, result: null } });
+      } catch { /* closed */ }
+    });
+    const before = await pc.getTransactionCount({ address: me });
+    await takeOut(page).click();
+    await expect.poll(() => pc.getTransactionCount({ address: me })).toBe(before + 1);
+    await expect(page.getByTestId("since-sent")).toBeVisible();
+    await page.reload();
+    await expect(said(page)).toHaveText("A request to leave is waiting for a block.");
+    await expect(takeOut(page)).toHaveCount(0);
+    await shot(page, "take-out-waiting");
+    await page.unrouteAll();
+    await expect(said(page)).toHaveText("Your request to leave is in a block", { timeout: 90_000 });
+    await expect(page.getByText(/Its amount was not read\./)).toBeVisible();
+    await page.getByTestId("back-to-form").click();
+    await expect(leaveAmount(page)).toHaveValue("");
+  });
+
+  test("alone, in public: the warning before the press, three transactions, and what anyone can read", async ({ page }) => {
+    const me = await member(page);
+    await leaveAmount(page).fill("40");
+    await page.getByTestId("leave-public").click();
+    await expect(page.getByTestId("leave-public-warning")).toContainText("Anyone will be able to read that you took out 40.00 U.");
+    await shot(page, "take-out-public-warning");
+    const before = await pc.getTransactionCount({ address: me });
+    await page.getByTestId("leave-public-confirm").dblclick();
+    await expect(said(page)).toHaveText("You left in public.", { timeout: 90_000 });
+    await expect(page.getByTestId("left-in-public").locator('[data-money="public"]')).toHaveText(/^(39\.99|40\.00)$/);
+    expect(await pc.getTransactionCount({ address: me })).toBe(before + 3);
+    await headlineHolds(page);
+    await shot(page, "take-out-left-in-public");
   });
 });
