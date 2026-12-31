@@ -16,6 +16,7 @@ import {
 import { createPublicClient, http, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
+import { offTheClock } from "./clock";
 import { test as base, expect, LOCAL, RPC } from "./fixtures";
 import { fillPay } from "./pages/pay";
 import { roundPanel } from "./pages/round";
@@ -70,7 +71,7 @@ export async function script(args: string[]): Promise<string> {
   const child = spawn(process.execPath, args[0]!.endsWith(".mjs") ? args : ["--import", "tsx", ...args], { cwd: ROOT, env: scriptEnv(), windowsHide: true });
   let text = "";
   for (const out of [child.stdout, child.stderr]) out.on("data", (c) => (text += c));
-  const code = await new Promise((done) => child.on("close", done));
+  const code = await offTheClock(() => new Promise((done) => child.on("close", done)));
   if (code !== 0) throw new Error(`${args.join(" ")} stopped with ${code}:\n${text.trim().slice(-1500)}`);
   return text;
 }
@@ -87,6 +88,17 @@ export async function withKeeper<T>(options: string[], work: () => Promise<T>, e
     for (const out of [child.stdout, child.stderr]) out?.on("data", (c) => (said = (said + c).slice(-8_000)));
   }
   try {
+    // `work` waits for what the keeper does, so it begins once the keeper is at work.
+    if (child) {
+      const [keeper, from] = [child, Date.now()];
+      await offTheClock(async () => {
+        while (!said.includes('"event":"pass start"')) {
+          if (keeper.exitCode !== null) throw new Error(`the keeper of this test ended with ${keeper.exitCode} before its first pass`);
+          await new Promise((done) => setTimeout(done, 100));
+        }
+      });
+      console.log(`      the keeper of this test was at work after ${((Date.now() - from) / 1000).toFixed(1)} s`);
+    }
     return await work();
   } catch (error) {
     if (child) console.log(`      the keeper of this test (${child.exitCode === null ? "still running" : `ended with ${child.exitCode}`}) said last:\n${said.trim() || "nothing"}`);

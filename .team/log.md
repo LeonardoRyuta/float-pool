@@ -2877,3 +2877,12 @@ Built: `/pay` and `/received` for film shots 1 and 2. `/pay` shows one thing at 
 - "In the pool, on Venus." only while the opened pool balance has at least as many shares as the payment.
 - Nothing moved: the cause that was a guess is gone; "This happens when the wallet holds less than the amount" is a rule of the token.
 - The guest's payment, the refusals and the hints are tested on `/app` as well as on `/pay`, as long as `/app` has a form.
+## R1c: a suite that holds under load
+
+- Cause of most of the flakes: this machine's disk. A program that is started for a test (keeper, staging script, a second Playwright run) reads a few thousand files first, up to two minutes while other builds run, and the tests counted that as part of what they waited for.
+- `e2e/clock.ts`, `offTheClock`: the start of a keeper, a staging script and the two nested runs of `private-send.spec.ts` have a limit of their own (15 minutes, then they count as hanging) and take nothing from the clock of the test.
+- `withKeeper` waits for the keeper's first "pass start" before the test's own waits begin, and says how long that took. A keeper that ends before its first pass fails the test at once, with the exit code.
+- `scripts/test/stage.test.ts`, the keeper with three visitors: one clock over the whole became a limit for each wait and each script that it runs; a script that hangs is named.
+- `chain-parts.spec.ts`, the block of "Ask again": the helper notes a question before its answer has arrived, so the test polls for the answer. "Block NaN" came from the test, not from the page.
+- `home.spec.ts`, two cards side by side: both measured in one look. Between two looks the page above them may move by 2 px.
+- In the page: a declined switch is forgotten on Disconnect, also when the refusal arrives after it. Once a late receipt says that a transaction went through, "may have gone through" is not said any more. The sentence about another network uses one name for ours, that of the button.

@@ -32,14 +32,24 @@ function startNode(port: number): Promise<{ node: ChildProcess; deployment: Depl
   const node = spawn(process.execPath, ["hh.mjs", "run", "safety/chain.ts"], { cwd: join(ROOT, "test"), env: { ...process.env, FLOAT_TEST_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
   return new Promise((done, fail) => {
     let output = "";
+    const late = setTimeout(() => {
+      node.kill();
+      fail(new Error(`the local chain did not start within 300 s:\n${output}`));
+    }, 300_000);
     const read = (chunk: Buffer) => {
       output += chunk;
       const line = /^READY (.*)$/m.exec(output);
-      if (line && output.indexOf("\n", line.index) !== -1) done({ node, deployment: JSON.parse(line[1]!).deployment });
+      if (line && output.indexOf("\n", line.index) !== -1) {
+        clearTimeout(late);
+        done({ node, deployment: JSON.parse(line[1]!).deployment });
+      }
     };
     node.stdout!.on("data", read);
     node.stderr!.on("data", read);
-    node.on("exit", () => fail(new Error(`the local chain stopped:\n${output}`)));
+    node.on("exit", () => {
+      clearTimeout(late);
+      fail(new Error(`the local chain stopped:\n${output}`));
+    });
   });
 }
 
@@ -76,13 +86,17 @@ export async function mockChain(t: TestContext) {
     };
     return actions({ pc, wc, d, zama: { ...zama, userDecrypt } });
   };
-  /** Runs a script to its end. `more` adds to the environment. */
-  const run = async (args: string[], more: NodeJS.ProcessEnv = {}) => {
+  /** Runs a script to its end. `more` adds to the environment; after `within` ms it is stopped and named in the error. */
+  const run = async (args: string[], more: NodeJS.ProcessEnv = {}, within?: number) => {
     const child = spawn(process.execPath, ["--import", "tsx", ...args, "--local"], { cwd: ROOT, env: { ...env, ...more } });
     let text = "";
     child.stdout.on("data", (c) => (text += c));
     child.stderr.on("data", (c) => (text += c));
+    let hung = false;
+    const late = within && setTimeout(() => ((hung = true), child.kill()), within);
     const [code] = await once(child, "close");
+    if (late) clearTimeout(late);
+    assert.ok(!hung, `${args.join(" ")}: not over within ${within! / 1000} s\n${text.slice(-3000)}`);
     return { code, text };
   };
   return { d, pc, rpc, act, run, keys, env };

@@ -161,8 +161,9 @@ test.describe("home on recorded runs", () => {
         await expect(round).toContainText("Venus saw the net, 220.00 U.");
         await expect(round).not.toContainText("80.00");
         await expect(why.getByTestId("ways-label")).toHaveText("Recorded on BSC testnet: Eli on 26 December 2026, Ben on 27 December 2026. Both are test wallets of ours.");
-        const [a, b] = [(await alone.boundingBox())!, (await round.boundingBox())!];
-        expect(Math.abs(a.y - b.y), "side by side").toBeLessThanOrEqual(1);
+        // Both in one look: the page above them may still move (a font, an answer) between two.
+        const [a, b] = await why.evaluate((e) => ["left-alone", "left-in-round"].map((id) => e.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top));
+        expect(Math.abs(a! - b!), "side by side").toBeLessThanOrEqual(1);
         // The paragraph is behind "How".
         await expect(why.getByText("Paying inside the pool needs no round.")).toBeHidden();
         await why.getByText("How", { exact: true }).click();

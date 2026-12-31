@@ -18,6 +18,7 @@ import { createPublicClient, custom, formatEther, formatGwei, type Hex, type Pub
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, hardhat } from "viem/chains";
 import { GAS } from "../../scripts/lib/gas";
+import { offTheClock } from "../clock";
 import { expect, LOCAL, RPC, test } from "../fixtures";
 import * as mock from "../local";
 import { directRow, maskAddress } from "../mask";
@@ -115,13 +116,17 @@ test.describe("private send", () => {
           process.execPath,
           [join(ROOT, "e2e/node_modules/@playwright/test/cli.js"), "test", "private-send", "-g", title, "--reporter=list", "--output", mkdtempSync(join(tmpdir(), "float-again-"))],
           // FLOAT_SITE_URL: the page that is already served, so that the second run builds and starts none.
-          { cwd: join(ROOT, "e2e"), timeout: 90_000, env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
+          { cwd: join(ROOT, "e2e"), env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
           (_error, stdout, stderr) => done(stdout + stderr),
         ));
+    const [both, unconfirmed] = await offTheClock(() => Promise.all([
+      again("with an empty wallet", { FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "1" }),
+      again("pay, join", { VITE_FLOAT_CHAIN: "", FLOAT_NYM_DRY: "1", FLOAT_SITE_COMMIT: "abcdef0" }),
+    ]));
     // Only a real run has this test: with both flags set it has to be skipped, not run.
-    expect(await again("with an empty wallet", { FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "1" })).toMatch(/1 skipped/);
+    expect(both).toMatch(/1 skipped/);
     // As a chain-97 run against a page that is not the public site: it must end at the commit check, before any browser.
-    expect(await again("pay, join", { VITE_FLOAT_CHAIN: "", FLOAT_NYM_DRY: "1", FLOAT_SITE_COMMIT: "abcdef0" })).toContain("The commit of the site could not be confirmed");
+    expect(unconfirmed).toContain("The commit of the site could not be confirmed");
     // A private run cannot be had without the mixnet, so for the route's verdict the source is read.
     const source = readFileSync(join(ROOT, "e2e/specs/private-send.spec.ts"), "utf8").replace(/\r/g, "");
     expect(source).toMatch(/^ {6}unshown = routeProblems\(/m);

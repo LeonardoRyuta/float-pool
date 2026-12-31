@@ -1,7 +1,7 @@
 // The four signers (C6): injected wallet, shared guest wallet, throwaway wallet made in this tab, and a test key the
 // e2e harness and capture script put in sessionStorage. No screen ever asks anyone to type or paste a key.
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createWalletClient, getAddress, type Address, type Hex, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWalletClient } from "wagmi";
@@ -77,7 +77,7 @@ export function useGuestWallets() {
 export const SWITCH = `Switch to ${CHAIN_NAME}`;
 /** What to do about a wallet on another network. */
 export const onAnotherNetwork = (chainId: number) =>
-  `Your wallet is on another network (chain ${chainId}). Approve the switch to ${chain.name} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press ${SWITCH} to be asked again.`;
+  `Your wallet is on another network (chain ${chainId}). Approve the switch to ${CHAIN_NAME} (chain ${CHAIN_ID}) in your wallet, change it there yourself, or press ${SWITCH} to be asked again.`;
 
 /** Why connecting did not work, in words a visitor can act on. */
 function sayWhy(e: unknown, button = "Connect my wallet"): string {
@@ -101,10 +101,12 @@ export function SignerProvider({ children }: { children: ReactNode }) {
 
   const elsewhere = account.isConnected && account.chainId !== CHAIN_ID;
   const [refused, setRefused] = useState<string>();
+  const press = useRef(0); // which press on the button an answer belongs to: one that comes after a disconnect says nothing about the next connection
   // Refused, or accepted without effect: the frame goes on saying where the wallet is until it is really here.
   const askToSwitch = useCallback(async () => {
+    const mine = ++press.current;
     setRefused(undefined);
-    await switchChainAsync({ chainId: CHAIN_ID }).catch((e) => setRefused(sayWhy(e, SWITCH)));
+    await switchChainAsync({ chainId: CHAIN_ID }).catch((e) => void (press.current === mine && setRefused(sayWhy(e, SWITCH))));
   }, [switchChainAsync]);
   useEffect(() => {
     // Asked without a press: the sentence says what to do, and a refusal is no news.
@@ -137,6 +139,8 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     forgetSigner();
     setOwn(null);
     setError(null);
+    press.current++;
+    setRefused(undefined);
   }, []);
 
   const api: SignerApi = {
