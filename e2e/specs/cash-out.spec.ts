@@ -378,7 +378,8 @@ test.describe("the page of /cash-out", () => {
     await page.waitForTimeout(1_500);
     expect(await nonce(me)).toBe(before);
 
-    // A second, separate press sends once: two transactions.
+    // A second, separate press sends once: two transactions. From another page and back, so that nothing is armed.
+    await openWallet(page);
     await openCashOut(page);
     await amount(page).fill("100");
     await confirm(page).click();
