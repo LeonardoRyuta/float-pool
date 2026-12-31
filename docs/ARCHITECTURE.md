@@ -70,7 +70,7 @@ The longer form is in [PRIVACY.md](PRIVACY.md).
 
 ## Which pool the site shows
 
-The newest `main` deployment in `packages/core/deployments/`. With `?pool=rescue-demo` before the `#` it shows the newest `rescue-demo` deployment instead: the same contracts with a rescue deadline of two minutes, so that a rescue can be tried out. The page says so at the top ([`env.ts`](../web/src/app/env.ts)).
+The newest `main` deployment in `packages/core/deployments/`. With `?pool=rescue-demo` before the `#` it shows the newest `rescue-demo` deployment instead: the same contracts with a rescue deadline of two minutes, so that a rescue can be tried out. The site says so under the cover of each page ([`env.ts`](../web/src/app/env.ts)).
 
 ## How the site finds transactions it did not send
 

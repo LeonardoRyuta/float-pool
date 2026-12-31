@@ -1,8 +1,14 @@
 # AI usage
 
-AI agents wrote the code, tests, documentation and text in this repository under the direction of a human, who chose the idea and approves what is published.
+AI agents wrote the code, tests, documentation and text in this repository under the direction of a human, who chose the idea. The agents also decided on details without asking each time, wording and merges among them.
 
-AI agents also made commits in this repository, under the owner's Git identity. The owner asked for no attribution lines ("Co-Authored-By", "Generated with") in commit messages, and `tools/check-commits.mjs` rejects them; this file is where the use of AI is disclosed. AI agents drafted the submission text and the video script too.
+AI agents also wrote and made the commits: they did so under the owner's direction and with the owner's GitHub identity, so an author's name on a commit here does not mean that a person typed the change. The agents also reviewed and tested each other's work; "QA" and "review" in this repository mean AI agents unless a sentence says otherwise. The owner asked for no attribution lines ("Co-Authored-By", "Generated with") in commit messages, and `tools/check-commits.mjs` rejects them; this file is where the use of AI is disclosed. AI agents drafted the submission text and the video script too.
+
+## The redesign of the web app, 30 and 31 December 2026
+
+The new pages, their look (called "Passbook"), the marks and the wording are AI-generated: agents wrote the plan, drew the design, wrote the code and the browser tests, and tested it. The owner directed it and approved the sentence that says who Float is for. The pictures in `docs/img/` are screenshots that an agent took of the running app on the local mock chain; none is drawn or edited.
+
+Tools installed for it: none beyond the packages in `pnpm-lock.yaml`, which the redesign did not change. Added to the site: the fonts Hepta Slab and Courier Prime (both SIL Open Font License 1.1). Used for checks and already on the machine: Playwright's Chromium, Firefox and WebKit, Microsoft Edge, and ffmpeg. The entries R1 to R9, S2a, S2b and S3 in the log below say what each step was.
 
 ## Code written during the event before this repository
 
@@ -92,3 +98,4 @@ Spike and simulation code written by this team's agents since 2026-12-25 (inside
 - R8 (way in, put money in, wallet): AI-generated `web/src/pages/{Entry,Add,Wallet}.tsx`, the chooser in `features/wallets`, the waiting state of a join in `features/actions/add.tsx`, the removal of the old `/app` page and its parts, `e2e/pages/{entry,add,wallet}.ts`, new tests in `add`, `wallet` and `entry` specs and the move of the old `/app` assertions to the pages that hold that behaviour now. An AI agent ran the tests on the mock chain and, read only, on BSC testnet; it sent no transaction there. Nothing new installed beyond the lockfile.
 - R8, fixes after QA and the merge: AI-generated changes in `features/actions/{add,pay}.tsx`, `features/balance/received.tsx`, `app/signer.tsx`, `ui/Page.tsx`, the removal of the old panels, and the browser tests that follow them.
 - RD-FIX1 (a test that a block number could fail): AI-generated `e2e/pages/amounts.ts` and its use in `e2e/specs/{round,received}.spec.ts`. An AI agent ran the tests on the local mock chain only. Nothing new installed beyond the lockfile.
+- S3 (README and docs of the redesign): AI-generated the changed `README.md`, `docs/{NYM,PRIVACY,LIMITS,OPERATIONS,ARCHITECTURE}.md`, this file and the screenshots in `docs/img/`, taken by a script on the local mock chain. An AI agent followed the README from a fresh clone. No transaction on a public chain. Nothing new installed beyond the lockfile.
