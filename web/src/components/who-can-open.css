@@ -1,7 +1,8 @@
 /* The answers on the left, a stranger's question on the right: all of it on one screen. It begins below the camera's corner,
    so on a wide screen it may use the whole page. */
-.who-can-open { display: grid; grid-template-columns: minmax(0, 535fr) minmax(0, 669fr); align-items: start; gap: var(--space-4) var(--space-7); margin-top: var(--space-4); }
+.who-can-open { display: grid; grid-template-columns: minmax(0, 535fr) minmax(0, 669fr); align-items: start; gap: var(--space-4) var(--space-7); margin-top: var(--space-3); }
 .explorer > .who-can-open { width: min(1240px, 100vw - var(--cover-width) - var(--cover-gap) - var(--space-6)); }
+.explorer > .button { margin-top: var(--space-5); }
 .who-lead, .who-typed { display: grid; gap: var(--space-2); }
 .who-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; }
 .who-can-open .ui-rows .ui-label { column-gap: var(--space-3); line-height: 1.2; }

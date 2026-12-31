@@ -7,7 +7,7 @@
 @media (min-width: 1441px) {
   .frame-main > main > .network-now { max-width: none; }
   .network-now > * { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
-  .network-now > .ui-rows ~ p { max-width: none; font-size: calc(var(--size-body) * .94); }
+  .network-now > .ui-rows ~ p { max-width: none; font-size: var(--size-note); }
 }
 .network-now .ui-note { font-size: var(--size-body); }
 /* Name, way and count on one line, the host below: a row keeps its height and its places while the count grows. */
