@@ -2886,3 +2886,11 @@ Built: `/pay` and `/received` for film shots 1 and 2. `/pay` shows one thing at 
 - `chain-parts.spec.ts`, the block of "Ask again": the helper notes a question before its answer has arrived, so the test polls for the answer. "Block NaN" came from the test, not from the page.
 - `home.spec.ts`, two cards side by side: both measured in one look. Between two looks the page above them may move by 2 px.
 - In the page: a declined switch is forgotten on Disconnect, also when the refusal arrives after it. Once a late receipt says that a transaction went through, "may have gone through" is not said any more. The sentence about another network uses one name for ours, that of the button.
+
+## R7: Home, How this works, reading pages (branch `rd7`)
+
+Built: Home is one screen: the recorded payment ("Ana paid Ben", sealed) with its transaction line and the receipt's block, the switch "as read by" BscScan or Ben (Ben's side says that we chose and published the amount), the headline, the approved "who it is for" line, "Try it" as the one main button, the replay, and "Check this payment yourself" (the payment's page with "Who can open this?" open). `/how` has the subhead first, six short parts, and what Home gave up: the public payment, "Why a round?", the net line, the interest line, the live figures, the trust line, the quotes and every contract address. The replay, the limits and the reader's page are unchanged.
+
+- On the mock build no run is bundled: Home shows the illustration and says so. `sessionStorage["float.fixtureRuns"]` (e2e only, labelled on screen) feeds it a payment, as it already fed the net line.
+- Lines that come late have their room before they come: the block in the transaction line, the line under the switch, the net line.
+- Specs of other packages with small changes, because what they looked for moved from Home to `/how` or the order of the buttons changed: `shell`, `tx`, `who-can-open`, `private-network`, `visitor`, `walkthrough`. No assertion was removed.
