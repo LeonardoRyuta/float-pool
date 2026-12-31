@@ -2851,6 +2851,7 @@ Outside the package: `e2e/local.ts`, one line, `finish()` presses "Close the rou
 
 - F1, F2: the sentence under in and out is chosen from what happened (`Source` in `status.ts`): "we chose", "disclosed by us", or how many members' amounts the wallet read here and how many we disclosed. It says that only the sum was checked. Published amounts that do not add up to the net are refused with a sentence (`not-adding`, new id).
 - F3: of the amounts kept in this browser a page uses only that of the wallet in use; without one, none. What is stored has not changed.
+- Ruling after that: on the round's page in and out are figures only for a member. Whoever is not in the round, or has no wallet, sees the net; what we published stands on the details page.
 - F4: less than half a cent is shown in full; a net of zero "nothing went to Venus", also in the steps of the details page.
 - F5, F6: the button in `docs/STATES.md`; the whole page of a refused round, with its button, has to be inside the window again.
 - F7: `session.ts` (R1b's), own commit: an error that the node gives to the sending itself is "No confirmation of the last step came from ...".

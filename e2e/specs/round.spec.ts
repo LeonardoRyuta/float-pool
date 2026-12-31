@@ -740,15 +740,28 @@ test.describe("the page of a round", () => {
     await expect(roundPage(page).locator(".ui-sum > li")).toHaveText(sealed);
     await expect(label).toHaveCount(0);
 
-    // QA's case: another browser, no wallet, nothing read, everything published. The details page says the same.
+    // QA's case: another browser, no wallet, nothing read, everything published. An outsider sees the net, and what we published only
+    // on the details page, one link away. A wallet that is not in the round is an outsider too.
     const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1920, height: 1080 } });
     await context.route("**/guest-wallets.json", isGuest);
     const stranger = await context.newPage();
     await stranger.addInitScript((cast) => sessionStorage.setItem("float.cast", cast), JSON.stringify(publish(all)));
     await openRoundPage(stranger, id);
-    await expect(roundPage(stranger).getByTestId("disclosed-label")).toHaveText(`167 and 20 are amounts disclosed by us, not readable on chain. ${CHECKED}`);
+    const netAlone = async (who: Page) => {
+      await expect(roundPage(who).locator(".ui-sum > li")).toHaveText(sealed);
+      await who.waitForTimeout(3_000);
+      await expect(who.locator("[data-money]")).toHaveText(["147.00"]);
+      for (const gone of ["disclosed-label", "not-adding", "moved-vs-seen"]) await expect(who.getByTestId(gone)).toHaveCount(0);
+      await expect(who.locator("main")).not.toContainText(/\b(167|20|137|30)(\.00)?\b/);
+    };
+    await netAlone(stranger);
     await pictures(stranger, "result-disclosed");
-    await openRoundDetails(stranger, id);
+    const elsewhere = await (await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1920, height: 1080 } })).newPage();
+    await visitor(elsewhere, useTestKey, wallet().key, publish(all));
+    await openRoundPage(elsewhere, id);
+    await netAlone(elsewhere);
+    await elsewhere.context().close();
+    await roundPage(stranger).getByTestId("round-details").click();
     await expect(stranger.getByTestId("disclosed-label")).toContainText(`167 and 20 are amounts disclosed by us (not readable on chain). ${CHECKED}`);
     await expect(stranger.locator("main")).not.toContainText("read by this browser");
 
@@ -757,11 +770,15 @@ test.describe("the page of a round", () => {
     await expect(stranger.getByTestId("not-adding")).toHaveText(NOT_ADDING);
     await expect(stranger.locator("main")).not.toContainText(/\b(168|167)\b/);
     await openRoundPage(stranger, id);
-    await expect(roundPage(stranger).getByTestId("not-adding")).toHaveText(NOT_ADDING);
-    await expect(roundPage(stranger).locator(".ui-sum > li")).toHaveText(sealed);
-    await expect(stranger.getByTestId("disclosed-label")).toHaveCount(0);
-    await pictures(stranger, "result-not-adding");
+    await netAlone(stranger);
     await context.close();
+    // A member is told on the page of the round itself.
+    await useTestKey(page, ben.key);
+    await disclose(page, d.pool, id, { joins: { [ana.address]: 138 } });
+    await openRoundPage(page, id);
+    await expect(roundPage(page).getByTestId("not-adding")).toHaveText(NOT_ADDING.replace("The amounts", "With what this browser's own wallet read, the amounts"));
+    await expect(roundPage(page).locator(".ui-sum > li")).toHaveText(sealed);
+    await pictures(page, "result-not-adding");
   });
 
   test("an even round: the little that went to Venus is shown in full, and a net of zero went nowhere", async ({ page }) => {

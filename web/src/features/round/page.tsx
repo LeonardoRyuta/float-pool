@@ -114,11 +114,12 @@ function Line({ round, pool, wide }: { round: RoundView; pool: PoolView; wide?: 
   );
 }
 
-/** In, out, and what Venus saw. The first two are figures only where this browser knows every amount behind them. */
-function Result({ d, round }: { d: Deployment; round: RoundView }) {
+/** In, out, and what Venus saw. The first two are figures only for a member (`mine`), and only where every amount behind them is known here. Everybody else sees what the chain publishes; what we published stands on the details page. */
+function Result({ d, round, mine }: { d: Deployment; round: RoundView; mine: boolean }) {
   const [known] = useRoundKinds(d, [round]);
   const empty = emptySide(known);
-  const moved = useMoved(d, round);
+  const sums = useMoved(d, round);
+  const moved = mine ? sums : null;
   const sealed = useTotalsSealed(d, round, useRest());
   const [looked, setLooked] = useState<Hash>();
   const both = !!known && !empty && !!sealed;
@@ -254,7 +255,7 @@ function One({ d, round, pool, status, also }: { d: Deployment; round: RoundView
         {ready ? also && <p data-testid="round-also">{also}</p> : (status.detail || also) && <p data-testid="round-status"><Detail status={status} also={also} /></p>}
         {own.why && <p className="warn" role="alert" data-testid="show-mine-failed">{own.why}</p>}
       </div>
-      {settled && <Result d={d} round={round} />}
+      {settled && <Result d={d} round={round} mine={!!mine} />}
       {round.rescued && <RescuedNote />}
       <Line round={round} pool={pool} wide={wide} />
       {!over && round.members.length > 0 && (
