@@ -167,9 +167,15 @@ async function standInSite(pay: () => Promise<unknown>) {
   async function render() {
     const route = location.hash.slice(1).split("?")[0];
     if (route === "/pay") {
-      main.innerHTML = "<p data-money>240.00</p>" + '<input data-testid="pay-to"><input data-testid="pay-amount">' + id("pay", "Pay", "button") + "<p></p>";
+      main.innerHTML = "<div>" + id("show-balance", "Show my balance", "button") + "</div>" + '<input data-testid="pay-to"><input data-testid="pay-amount">' + id("pay", "Pay", "button") + "<p></p>";
+      // It opens for two seconds, under the webcam: a shot must not begin before it is open.
+      q("show-balance").onclick = () => {
+        const all = main.querySelector("div");
+        all.innerHTML = '<span data-state="decrypting" style="position:fixed;right:40px;top:40px">decrypting</span>';
+        setTimeout(() => (all.innerHTML = '<b data-money="mine">240.00</b>'), 2000);
+      };
       q("pay").onclick = async () => { await fetch("/do/pay", { method: "POST" }); main.querySelector("p:last-child").innerHTML = id("sent-amount", "80.00"); };
-    } else if (route === "/received") main.innerHTML = id("received-amount", "80.00");
+    } else if (route === "/received") main.innerHTML = id("received-amount", '<b data-money="mine">80.00</b>');
     else if (route.startsWith("/tx/")) {
       main.innerHTML = id("who-can-open", "Who can open this?", "button") + "<div></div>";
       q("who-can-open").onclick = () => (main.querySelector("div").innerHTML = id("who-anyone", "Anyone: no"));
@@ -177,7 +183,7 @@ async function standInSite(pay: () => Promise<unknown>) {
       if ((await (await fetch("/do/toast")).json()).toast)
         setTimeout(() => { const t = document.createElement("div"); t.textContent = "Saved"; t.style.cssText = "position:fixed;right:40px;top:40px"; document.body.append(t); setTimeout(() => t.remove(), 1000); }, 6000);
     } else if (route === "/cash-out") {
-      main.innerHTML = '<input data-testid="cash-out-amount"><div></div>';
+      main.innerHTML = '<b data-money="mine">80.00</b><input data-testid="cash-out-amount"><div></div>';
       q("cash-out-amount").oninput = () => {
         main.querySelector("div").innerHTML = id("reveal-warning", "<button>Use 40.00</button>") + id("cash-out-confirm", "Cash out", "button");
         q("cash-out-confirm").onclick = () => fetch("/do/confirm", { method: "POST" });
