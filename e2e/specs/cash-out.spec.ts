@@ -93,7 +93,6 @@ async function receipts(page: Page, change: (receipt: any) => any) {
 /** Private dollars in a wallet that never made any private itself: sent from one that did, so that the balance is exact. */
 async function givePrivate(to: Address, units: bigint) {
   const from = dev(6);
-  await gas(from.address);
   const wc = createWalletClient({ account: from, chain: hardhat, transport: http(RPC), pollingInterval: 100 });
   const zama = await createLocalZama(wc, { rpcUrl: RPC });
   const send = async (address: Address, abi: unknown, functionName: string, args: unknown[]) =>
