@@ -34,8 +34,11 @@
 .round-line b { font-size: var(--size-lead); font-weight: 750; letter-spacing: -.02em; }
 .round-line + .ui-rows { border-top-width: var(--rule); }
 /* 300 in, 80 out, and what Venus saw: added up like a column, with a double rule. */
-.ui-sum > li:last-child { border-top: calc(4 * var(--rule)) double var(--ink); border-bottom: 0; margin-top: var(--space-1); padding-top: var(--space-3); }
+.ui-sum > li:last-child { flex-wrap: wrap; border-bottom: 0; }
+.ui-sum > li:last-child:not(:first-child) { border-top: calc(4 * var(--rule)) double var(--ink); margin-top: var(--space-1); padding-top: var(--space-3); }
 .ui-sum > li:last-child .ui-label > span:first-child { font-size: var(--size-sentence); }
+.ui-sum .ui-label { flex: 1 0 min-content; overflow-wrap: normal; }
+.ui-sum .ui-label > span { white-space: nowrap; }
 
 /* The form: fields and the button in one line, under a heavy rule. */
 .ui-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-5) var(--space-6); padding-top: var(--space-7); border-top: calc(2.5 * var(--rule)) solid var(--ink); }

@@ -9,7 +9,7 @@ main:has(> .task-said) > * { width: 100%; }
 .pay-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-5) var(--space-6); padding-top: var(--space-5); }
 /* The notes under the form belong to it, and stand below the camera's corner like the form. */
 .pay-form ~ p { margin-top: calc(-1 * var(--space-2)); }
-.frame-main > main > .pay-form ~ p { max-width: 1240px; }
+.frame-main > main > .pay-form ~ p { max-width: 1240px; font-size: calc(var(--size-body) * .94); }
 .pay-form .field input { padding-block: .4em .44em; }
 .pay-form > .ui-wide { grid-column: 1 / -1; }
 .pay-form .amount-input input { font-size: var(--size-row); }

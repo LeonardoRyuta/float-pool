@@ -2,7 +2,13 @@
 .network-stopped { padding-inline: 14px; background: var(--badge); color: var(--badge-ink); }
 .network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
 .network .buttons > .network-ask { flex-basis: 100%; }
-.network-now { display: grid; gap: var(--space-6); padding: var(--space-5) 0; }
+.network-now { display: grid; gap: var(--space-5); padding-bottom: var(--space-4); }
+/* What stands under the rows is below the camera's corner on a wide screen, and may use the width. */
+@media (min-width: 1441px) {
+  .frame-main > main > .network-now { max-width: none; }
+  .network-now > * { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
+  .network-now > .ui-rows ~ p { max-width: none; font-size: calc(var(--size-body) * .94); }
+}
 .network-now .ui-note { font-size: var(--size-body); }
 /* Name, way and count on one line, the host below: a row keeps its height and its places while the count grows. */
 .network-now .ui-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
