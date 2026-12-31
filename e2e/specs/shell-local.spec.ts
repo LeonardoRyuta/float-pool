@@ -8,6 +8,7 @@ import { mnemonicToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { lookOutside } from "../pages/outside";
+import { openRoundDetails } from "../pages/round";
 
 test.skip(!LOCAL, "needs `pnpm local` and VITE_FLOAT_CHAIN=local");
 
@@ -40,16 +41,16 @@ test("shell local: a real round shows in the panels and the settlement card", as
   await cy.join(25_000_000n);
 
   await useTestKey(page, toHex(account(2).getHdKey().privateKey!));
-  await page.goto("/?capture=1#/app");
+  await page.goto(`/?capture=1#/round/${id + 1}/details`);
   await lookOutside(page, () => expect(page.getByTestId("outsider-public")).toContainText("into Venus"));
   const open = page.locator(".round").first();
   await open.getByRole("button", { name: "Show mine" }).click();
   await expect(open.getByTestId("own-pending")).toContainText(`Your ${formatDollars(25_000_000n)} in`);
-  await page.screenshot({ path: test.info().outputPath("app-local.png") });
+  await page.screenshot({ path: test.info().outputPath("round-local.png") });
 
-  const settled = page.locator(".round").nth(1);
+  await openRoundDetails(page, id);
+  const settled = page.locator(".round").first();
   await expect(settled.getByTestId("member-row")).toHaveCount(3);
-  await settled.getByTestId("round-rest").locator(":scope > summary").click();
   await settled.getByRole("button", { name: /Sent to Venus/ }).click();
   const card = page.getByTestId("explorer-card");
   await expect(card.getByTestId("explorer-venus-row")).toContainText(`Venus: ${formatDollars((await readRound(pc, d, id)).netSupply!)} U supplied`);

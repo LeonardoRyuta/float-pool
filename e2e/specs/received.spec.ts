@@ -7,6 +7,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { as, d, DOLLAR, giveBalance, HOUSE, onLocalChain, PAYER, pc, shot, visitor } from "../local";
+import { openWallet } from "../pages/wallet";
 import { inCorner, menu, sidewaysScroll, viewer } from "../pages/frame";
 import { said } from "../pages/pay";
 import { openReceived, received } from "../pages/received";
@@ -19,7 +20,7 @@ test.describe("received", () => {
     const key = generatePrivateKey();
     await (await as(HOUSE[0])).pay(privateKeyToAccount(key).address, 4n * DOLLAR);
     await visitor(page, useTestKey, key);
-    // On /app, for as long as that page is there.
+    await openWallet(page);
     await page.getByTestId("show-balance").click();
     await expect(page.locator(".received")).toContainText("Received from House 1. Worth now: 4.00 U: a demo payment from our wallet, so you can see what being paid looks like");
     await openReceived(page);

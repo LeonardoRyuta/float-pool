@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { readPublicFacts } from "@float/core";
 import { openHistory } from "../../local";
+import { go } from "../../pages/entry";
 import { openOutside } from "../../pages/outside";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";
@@ -17,7 +18,8 @@ test.describe("golden path", () => {
     const ben = g.address("ben");
     const phone = await g.open("ben", true);
     const publicBefore = (await readPublicFacts(chain, pool(), ben)).publicDollars;
-    await phone.getByTestId("cash-out").click();
+    await go(phone, "#/cash-out");
+    await phone.getByTestId("show-balance").click(); // the page checks a cash-out against his own balance
     await phone.getByTestId("cash-out-amount").fill("80");
     const warning = phone.getByTestId("reveal-warning");
     await expect(warning).toContainText("everything here was paid to you", SLOW);

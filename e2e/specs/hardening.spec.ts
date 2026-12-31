@@ -5,7 +5,11 @@ import type { Page } from "@playwright/test";
 import { abis, getDeployment, readRound, type Address } from "@float/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { installInjectedWallet, isRpc, useTestKey } from "../fixtures";
-import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, ownRow, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { addToPool, as, d, dev, finish, gas, giveBalance, HOUSE, joinAs, noFalseClaims, onLocalChain, openRound, panelOf, PAYER, pc, seatHouse, shot, tab, visitor } from "../local";
+import { openAdd } from "../pages/add";
+import { go, signedIn } from "../pages/entry";
+import { openRoundDetails, openRoundPage } from "../pages/round";
+import { openHistory, openWallet } from "../pages/wallet";
 import { expect, test } from "../fixtures";
 
 const origin = isRpc;
@@ -26,6 +30,7 @@ async function silence(page: Page, about: string[]) {
   return () => void (on = false);
 }
 
+const show = async (page: Page) => (await openWallet(page), await page.getByTestId("show-balance").click());
 test.describe("hardening", () => {
   onLocalChain();
 
@@ -35,7 +40,7 @@ test.describe("hardening", () => {
     await visitor(page, useTestKey, key);
     const handle = (await pc.readContract({ address: d.shares, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [privateKeyToAccount(key).address] })) as string;
     const answer = await silence(page, [handle]);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     await expect(page.locator(".balance").getByRole("alert")).toContainText("Zama's network did not open your balance.", { timeout: 120_000 });
     await alive(page);
     answer();
@@ -83,7 +88,8 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("added")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("action-error")).toHaveCount(0);
     expect(await nonce(me.address)).toBe(4); // dollars, approve, make private, join: nothing twice
-    await expect(ownRow(page)).toContainText("Your 100.00 in");
+    await openRoundDetails(page, (await openRound()).id);
+    await expect(page.getByTestId("own-pending")).toContainText("Your 100.00 in");
     await finish(page);
   });
 
@@ -93,7 +99,8 @@ test.describe("hardening", () => {
     const asked = await installInjectedWallet(page, key);
     asked.declines = true;
     await page.goto("/#/app");
-    await page.getByTestId("show-balance").click();
+    await signedIn(page, privateKeyToAccount(key).address);
+    await show(page);
     await expect(page.locator(".balance").getByRole("alert")).toContainText("You declined the signature that opens your own amounts.");
     const once = asked.signatures;
     await page.waitForTimeout(10_000);
@@ -109,7 +116,7 @@ test.describe("hardening", () => {
     await giveBalance(privateKeyToAccount(key), 100n);
     await page.addInitScript(() => sessionStorage.setItem("float.mockKeys", "clock"));
     await visitor(page, useTestKey, key);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     const alert = page.locator(".balance").getByRole("alert");
     await expect(alert).toContainText("Your computer's clock is fast, so Zama's network refuses to open your amounts. Set the clock to automatic time, then try again.");
     await tab(page, "pay");
@@ -124,20 +131,27 @@ test.describe("hardening", () => {
   test("zero balance: nothing to pay, leave or cash out with, and the page offers the first step", async ({ page }) => {
     const me = await visitor(page);
     await expect(page.getByTestId("get-test-dollars")).toBeVisible();
-    for (const id of ["pay", "leave-all", "cash-out", "show-balance"]) await expect(page.getByTestId(id)).toHaveCount(0);
+    // Nor on the pages of those tasks.
+    for (const [path, id] of [["pay", "pay"], ["take-out", "leave-all"], ["cash-out", "cash-out-confirm"], ["wallet", "show-balance"]] as const) {
+      await go(page, `#/${path}`);
+      await expect(page.getByTestId("viewer")).toBeVisible();
+      await expect(page.getByTestId(id), path).toHaveCount(0);
+    }
     // A pool balance that has gone to zero: the forms stay, and refuse in words.
     await seatHouse();
     await addToPool(page, "100.00");
     await finish(page);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
     await seatHouse();
     await tab(page, "leave");
     await page.getByTestId("leave-all").click();
     await expect(page.getByTestId("leaving")).toBeVisible();
     await finish(page);
+    await openWallet(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("0.00 U");
     const before = await nonce(me.address);
+    await tab(page, "leave");
     await expect(page.getByTestId("leave-all")).toBeDisabled();
     await tab(page, "pay");
     await page.getByTestId("pay-to").fill(dev(5).address);
@@ -154,7 +168,7 @@ test.describe("hardening", () => {
     const { id } = await openRound();
     // Nothing is answered about the two net handles, which exist only once the round is closed: any request that reads
     // the access control or a decryption for them fails, so the page stops between closing and settling.
-    await page.getByTestId("finish-round").first().waitFor();
+    await openRoundPage(page, id);
     let on = true;
     let nets: string[] = [];
     await page.route(origin, async (route) => {
@@ -165,20 +179,20 @@ test.describe("hardening", () => {
       }
       return on && nets.some((h) => body.includes(h)) ? route.abort() : route.continue();
     });
-    await page.getByTestId("finish-round").first().click();
+    await page.getByTestId("close-round").click();
     await expect(page.getByTestId("pending-state").filter({ hasText: "Working out the difference" })).toBeVisible();
     expect((await readRound(pc, d, id)).state).toBe("closed");
     const sent = await nonce(me.address);
     await page.reload();
     on = false;
-    const button = panelOf(page, id).getByTestId("finish-round");
-    await expect(button).toHaveText("Finish this round");
+    const button = page.getByTestId("finish-round");
+    await expect(button).toBeVisible();
     await button.click();
     await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
-    await expect(panelOf(page, id).getByTestId("finish-round")).toHaveCount(0);
+    await expect(button).toHaveCount(0);
     expect(await nonce(me.address), "settle and three claims, no second close").toBe(sent + 4);
     expect((await openRound()).id).toBe(id + 1);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
   });
 
@@ -192,11 +206,12 @@ test.describe("hardening", () => {
     await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("10");
     await page.getByTestId("pay").dblclick();
-    await expect(page.getByTestId("sent-amount")).toContainText("Sent 10.00 U");
+    await expect(page.getByTestId("sent-amount")).toContainText(/^You paid .+ 10\.00U$/);
     await page.waitForTimeout(2_000);
     expect(await nonce(address)).toBe(before + 1);
+    await openHistory(page);
     await expect(page.getByTestId("my-payments").locator("li")).toHaveCount(1);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("90.00 U");
   });
 
@@ -205,7 +220,7 @@ test.describe("hardening", () => {
     const { address } = privateKeyToAccount(key);
     await giveBalance(privateKeyToAccount(key), 100n);
     await visitor(page, useTestKey, key);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
     const before = await nonce(address);
     await page.route(origin, (route) => route.abort());
@@ -218,7 +233,7 @@ test.describe("hardening", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     expect(await nonce(address)).toBe(before);
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("sent-amount")).toContainText("Sent 10.00 U");
+    await expect(page.getByTestId("sent-amount")).toContainText(/^You paid .+ 10\.00U$/);
     await expect(page.getByTestId("action-error")).toHaveCount(0);
   });
 
@@ -282,18 +297,22 @@ test.describe("hardening", () => {
     await addToPool(page, "12.00");
     const { id } = await openRound();
     await (await as(PAYER)).close();
+    await openRoundDetails(page, id);
     const round = panelOf(page, id);
     await expect(round.getByTestId("round-state")).toHaveText("closed");
+    await openAdd(page);
     const now = page.locator('.rail [aria-current="step"]');
     await expect(now).toContainText("Finish the round");
     await expect(page.getByTestId("nothing-to-finish")).toHaveCount(0);
-    await expect(round.getByTestId("rescue-round"), "not before the deadline").toHaveCount(0);
+    await openRoundPage(page, id);
+    await expect(page.getByTestId("rescue-round"), "not before the deadline").toHaveCount(0);
     await pc.request({ method: "evm_increaseTime", params: [3_700] } as never);
     await pc.request({ method: "evm_mine", params: [] } as never);
-    await expect(round.getByTestId("rescue-round")).toHaveText("Rescue this round");
-    await round.getByTestId("rescue-round").click();
+    await expect(page.getByTestId("rescue-round")).toHaveText("Rescue this round");
+    await page.getByTestId("rescue-round").click();
     await expect(round.getByTestId("round-state")).toHaveText("rescued");
-    await page.getByTestId("show-balance").click();
+    await openHistory(page);
+    await show(page);
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("1000.00");
     expect(await Promise.all(HOUSE.map(held)), "the house wallets have their 60 and 40 back").toEqual([house[0]! + 60_000_000n, house[1]! + 40_000_000n]);
     expect((await readRound(pc, d, id)).rescued).toBe(true);
@@ -301,6 +320,7 @@ test.describe("hardening", () => {
     expect(me.address).toBeTruthy();
     // The three steps: nothing to finish in that round, also after a reload and with the next round ready for one more.
     const backAtJoining = async () => {
+      await openAdd(page);
       await expect(page.getByTestId("nothing-to-finish")).toHaveText(`Round ${id} was rescued: nothing is left to finish in it.`);
       await expect(now).toContainText("Join a round");
     };
@@ -327,7 +347,7 @@ test.describe("hardening", () => {
     await expect(note).toContainText("The short-delay demo deployment");
     await expect(note).toContainText("a rescue deadline of two minutes instead of one hour");
     await expect(page.getByTestId("rescue-demo-badge")).toBeVisible();
-    await page.getByTestId("limits-link").click();
+    await go(page, "#/limits"); // the hash alone: ?pool stays
     await expect(page.getByTestId("if-fails")).toContainText("After two minutes anyone can rescue the round");
     await page.goBack();
     const id = Number(await pc.readContract({ address: demo.pool, abi: abis.pool, functionName: "currentRound" }));
@@ -338,7 +358,8 @@ test.describe("hardening", () => {
     const before = await Promise.all(others.map(held));
     await addToPool(page, "12.00");
     await (await as(PAYER, demo)).close();
-    const round = panelOf(page, id);
+    await go(page, `#/round/${id}`); // the hash alone: ?pool stays
+    const round = page.getByTestId("round-page");
     await expect(round.getByTestId("round-state")).toHaveText("closed");
     await expect(round.getByTestId("rescue-round"), "not before the deadline").toHaveCount(0);
     await pc.request({ method: "evm_increaseTime", params: [125] } as never);
@@ -349,11 +370,12 @@ test.describe("hardening", () => {
     const after = await readRound(pc, demo, id);
     expect(after.rescued).toBe(true);
     expect(after.deadline! - after.closedAt!).toBe(120);
-    await page.getByTestId("show-balance").click();
+    await show(page);
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("1000.00");
     expect(await Promise.all(others.map(held)), "the other two have their 60 and 40 back").toEqual([before[0]! + 60_000_000n, before[1]! + 40_000_000n]);
     // The main pool is another pool: nothing of this one shows there.
     await note.getByRole("link", { name: "Go to the main pool" }).click();
+    await openAdd(page);
     await expect(page.getByTestId("signer-address")).toHaveText(me.address);
     await expect(note).toHaveCount(0);
     await expect(page.getByTestId("rescue-demo-badge")).toHaveCount(0);

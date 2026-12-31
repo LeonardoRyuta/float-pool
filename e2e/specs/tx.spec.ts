@@ -1,4 +1,6 @@
 // /tx/:hash, what a block explorer shows of one transaction.
+import { openRoundDetails } from "../pages/round";
+import { openWallet } from "../pages/wallet";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -52,6 +54,7 @@ test.describe("tx of a payment", () => {
     const key = generatePrivateKey();
     await (await as(PAYER)).pay(privateKeyToAccount(key).address, 25n * DOLLAR);
     await visitor(page, useTestKey, key);
+    await openWallet(page);
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer. Worth now: 25.00 U");
     await page.locator(".received").getByRole("button").click();
@@ -59,12 +62,13 @@ test.describe("tx of a payment", () => {
     await expect(card(page).getByTestId("sealed-amount")).toHaveAttribute("data-state", "sealed");
     await closeCard(page);
     // The round was closed and settled by the keeper stand-in, not from this page.
+    await openRoundDetails(page, (await openRound()).id - 1);
     await page.getByRole("button", { name: /Sent to Venus/ }).click();
     await expect(card(page).getByTestId("explorer-venus-row")).toContainText("Venus: 200.00 U supplied");
     await closeCard(page);
     // Technical details: Zama's (mock) access control list is asked live.
     const settled = panelOf(page, (await openRound()).id - 1);
-    await settled.locator("details.technical summary").click();
+    await expect(settled.locator("details.technical")).toHaveAttribute("open", ""); // the page of the details has it open
     await expect(page.getByTestId("seal-proof")).toContainText(/Join total 0x.*not publicly decryptable, readable only by the pool contract/);
     await expect(page.getByTestId("seal-proof")).toContainText("checked on chain at");
     await expect(settled.getByTestId("totals-note")).toContainText("that member can make that side's total public; it shows their own amount");

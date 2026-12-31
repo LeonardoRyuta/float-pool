@@ -6,6 +6,7 @@ import { createWalletClient, http, parseAbi, toHex } from "viem";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, RPC, test } from "../fixtures";
 import { addToPool, advance, as, d, dev, emptyRound, joinAs, onLocalChain, openRound, panelOf, PAYER, pc, shot, visitor } from "../local";
+import { openAdd } from "../pages/add";
 import { lookOutside } from "../pages/outside";
 import { openRoundDetails, openRoundPage, roundPage as says } from "../pages/round";
 
@@ -31,11 +32,10 @@ async function namesNoCause(page: Page) {
 }
 /** A second time: the dollars are there already. */
 async function addToPoolAgain(page: Page, amount: string) {
-  await page.goto("/#/app");
-  await page.getByTestId("tab-add").click();
+  await openAdd(page);
   await page.getByTestId("add-to-pool-amount").fill(amount);
   await page.getByTestId("add-to-pool").click();
-  await expect(page.getByTestId("own-pending").filter({ hasText: `Your ${amount} in` })).toBeVisible();
+  await expect(page.getByTestId("added")).toContainText(`Your ${amount} `);
 }
 async function onlooker(page: Page, baseURL: string | undefined) {
   const context = await page.context().browser()!.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1366, height: 768 } });
@@ -302,7 +302,6 @@ test.describe("states", () => {
     await expect(other.getByTestId("other-round").filter({ hasText: `Round ${id},` }), "nothing waits in it").toHaveCount(0);
     await expect(other.getByTestId("no-company")).toHaveCount(0);
     await page.goto("about:blank");
-    await page.goto("/#/app");
     await openRoundPage(page);
     await expect(says(page)).toContainText(`Round ${open} is closed. Next: try to finish it.`);
     await button(page).click();

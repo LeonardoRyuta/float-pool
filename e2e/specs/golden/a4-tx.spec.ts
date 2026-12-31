@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { formatDollars, readMember, readRoundTxs, txUrl } from "@float/core";
 import { encodeAbiParameters, parseAbi, parseEventLogs } from "viem";
 import { LOCAL } from "../../fixtures";
+import { openRoundDetails } from "../../pages/round";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";
 import { chain, expect, pool, ROOT, roundPanel, SLOW, test } from "../../stage";
@@ -16,6 +17,7 @@ test.describe("golden path", () => {
     const g = await golden.at("netted");
     const id = g.rounds.netted;
     const ana = await g.open("ana");
+    await openRoundDetails(ana, id);
     const round = roundPanel(ana, id);
     const settleTx = (await readRoundTxs(chain, pool(), id)).settleTx!;
     await readCard(ana, round.getByRole("button", { name: /^Sent to Venus/ }));
@@ -41,7 +43,7 @@ test.describe("golden path", () => {
     for (const amount of [80n, 80_000_000n, 80n * 10n ** 18n])
       expect(input, `Ben's amount as ${amount}`).not.toContain(encodeAbiParameters([{ type: "uint256" }], [amount]).slice(2));
 
-    await round.locator("details.technical summary").click();
+    await expect(round.locator("details.technical")).toHaveAttribute("open", ""); // the page of the details has it open
     const proof = round.getByTestId("seal-proof");
     await expect(proof).toContainText(/Join total 0x\S+: not publicly decryptable, readable only by the pool contract/, SLOW);
     await expect(proof).toContainText(/Exit total 0x\S+: not publicly decryptable, readable only by the pool contract/);
