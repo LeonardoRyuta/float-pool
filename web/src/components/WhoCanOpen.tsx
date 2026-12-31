@@ -50,8 +50,10 @@ function verdict({ data }: Access, i: number, { payment }: Amount) {
 
 // In private mode no address leads to BscScan from here: any of them may be the visitor's own, and a visit would show BscScan
 // that address beside the internet address the mode hides.
-const Address = ({ of }: { of: Address }) =>
-  LOCAL || PRIVATE ? <code>{short(of)}</code> : <a href={addressUrl(of)} target="_blank" rel="noreferrer"><code>{short(of)}</code></a>;
+const Address = ({ of, full }: { of: Address; full?: boolean }) => {
+  const code = <code>{full ? of : short(of)}</code>;
+  return LOCAL || PRIVATE ? code : <a href={addressUrl(of)} target="_blank" rel="noreferrer">{code}</a>;
+};
 
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString("en-GB");
 
@@ -85,7 +87,8 @@ function Typed({ amount, address }: { amount: Amount; address: Address }) {
   const { yes, letIn } = verdict(access, 0, amount);
   return (
     <div className="who-typed" data-testid="who-typed">
-      <p>{label && <strong>{label.label}</strong>} <Address of={address} /></p>
+      {/* All 42 characters, so that it can be read back: the field shows only part of it. */}
+      <p>{label && <strong>{label.label}</strong>} <Address of={address} full /></p>
       <p><Answer large said={said(access, yes, same(address, amount.payment.token))} /></p>
       {access.data && <p className="hint">{letIn ? `${letIn} Asked` : `${yes ? "On the list" : "Not on the list"} for this amount`} at {clock(access.data.at)}, block {access.data.block}.</p>}
       <Missing access={access} />
@@ -177,7 +180,7 @@ function Panel({ hash, payment, block, close }: { hash: string; payment: SealedP
           </li>
         </ul>
         <Missing access={access} />
-        {guests.length > 0 && <p className="hint" data-testid="who-guest-keys">The key of {guests.join(" and ")} is published, so anyone can use it to open this amount.</p>}
+        {guests.length > 0 && <p className="hint" data-testid="who-guest-keys">The {guests.length > 1 ? "keys" : "key"} of {guests.join(" and ")} {guests.length > 1 ? "are" : "is"} published, so anyone can use {guests.length > 1 ? "them" : "it"} to open this amount.</p>}
         <More title="The contract that holds it, and the others we asked about">
           <ul className="ui-rows">{rows.slice(sidesAsked)}</ul>
           {data && <p className="hint" data-testid="who-meaning">A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.</p>}

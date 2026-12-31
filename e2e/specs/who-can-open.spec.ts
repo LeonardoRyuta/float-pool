@@ -18,6 +18,22 @@ const everyAnswer = (page: Page) => page.getByTestId("who-panel").getByTestId("w
 
 const MEANING = "A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.";
 
+/** The links that would show BscScan an address, anywhere in the page itself. The foot's three lead to our contracts. */
+const addressLinks = (page: Page) => page.locator('main a[href*="/address/"]');
+
+/** "X paid Y" on one line, inside its heading: only "sealed" may stand below it. */
+async function oneLine(page: Page, what: string) {
+  const said = card(page).locator("h1 .said");
+  await expect(said).toBeVisible();
+  expect(await said.evaluate((e) => [new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size, Math.max(0, Math.ceil(e.getBoundingClientRect().right - e.closest("h1")!.getBoundingClientRect().right))]), what).toEqual([1, 0]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what}: sideways`).toBeLessThanOrEqual(0);
+}
+
+const SIZES = [[1920, 1080], [1440, 900], [390, 844]] as const;
+const guest = (n: number) => ({ label: `Guest ${n}`, role: "shared guest wallet" });
+/** Names that these tests give to wallets, as a staged recording does. */
+const stage = (page: Page, labels: object) => page.addInitScript((c) => sessionStorage.setItem("float.cast", c), JSON.stringify({ labels, disclosed: {} }));
+
 /** Home, two clicks. */
 async function openPanel(page: Page, path = "/#/") {
   await page.goto(path);
@@ -94,7 +110,7 @@ test.describe("who can open this, on BSC testnet", () => {
     await ask(` ${stranger} `);
     const typed = page.getByTestId("who-typed");
     await expect(typed.getByTestId("who-answer")).toHaveText("no");
-    await expect(typed).toContainText(SHORT(stranger));
+    await expect(typed).toContainText(stranger); // all of it, so that it can be read back
     await expect(typed).toContainText(/Not on the list for this amount at \d\d:\d\d:\d\d, block \d+\./);
     await expect(page.getByTestId("who-wrong")).toHaveCount(0);
     await expect(page.getByTestId("ours-label")).toHaveText("Wallets with a name are ours (test wallets).");
@@ -158,6 +174,22 @@ test.describe("who can open this, on BSC testnet", () => {
     expect(await page.getByTestId("who-read").innerText()).toBe(read);
   });
 
+  test("a payment between two guest wallets: names stay whole, and the opened page is one screen", async ({ page }) => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.goto("about:blank");
+      await page.goto("/#/tx/0xc9e4a8c8a1c777b6eaaea805aaecd3b9c073501e2d9d7508f39bcac6407bbf26");
+      await expect(card(page).getByRole("heading", { level: 1 })).toHaveText("Guest 1 paid Guest 2 sealed");
+      await oneLine(page, `${width}`);
+      await page.getByTestId("who-can-open").click();
+      await expect(said(page, "Guest 2")).toHaveText("yes");
+      await expect(page.getByTestId("who-guest-keys")).toHaveText("The keys of Guest 1 and Guest 2 are published, so anyone can use them to open this amount.");
+      await oneLine(page, `${width}, opened`);
+      if (width === 1920) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), "one screen").toBeLessThanOrEqual(0);
+      await page.screenshot({ path: test.info().outputPath(`guest-${width}.png`), fullPage: true });
+    }
+  });
+
   test("no such button on a public payment, a join or a settlement", async ({ page }) => {
     await page.goto("/#/");
     await page.getByTestId("plain-card").getByRole("button", { name: "What the explorer shows" }).click();
@@ -190,20 +222,34 @@ test.describe("who can open this, on BSC testnet", () => {
     expect(asked.some((b) => b.includes(stranger.slice(2).toLowerCase()))).toBe(true);
     // Any of these addresses may be the visitor's own: none of them leads to BscScan in this mode.
     await expect(page.getByTestId("who-panel").locator("a")).toHaveCount(0);
+    await expect(addressLinks(page)).toHaveCount(0);
     expect(direct).toEqual([]);
   });
 
-  test("private mode: the visitor's own line on the outsider's page does not lead to BscScan", async ({ page }) => {
+  test("private mode: no address on the outsider's page leads to BscScan, signed in or not", async ({ browser, page }) => {
+    const open = async (p: Page, path: string) => {
+      await p.goto(path);
+      await p.getByTestId("worked-out-fold").locator(":scope > summary").click();
+      await expect(p.getByTestId("worked-out").locator(".about li").first()).toBeAttached({ timeout: 90_000 });
+      await expect(p.locator(".outside-wallets li").first()).toBeVisible({ timeout: 90_000 });
+    };
     await standInMixnet(page);
+    await open(page, "/?route=nym#/outside");
+    await expect(addressLinks(page)).toHaveCount(0);
+    // The visitor's own wallet: marked as before, and not linked either.
     const key = generatePrivateKey();
     const own = privateKeyToAccount(key).address;
     await useTestKey(page, key);
-    await page.goto("/?route=nym#/outside");
-    await page.getByTestId("worked-out-fold").locator(":scope > summary").click();
+    await page.goto("about:blank");
+    await open(page, "/?route=nym#/outside");
     const line = page.getByTestId("worked-out").locator(".about li", { has: page.locator(".tag-you") });
     await expect(line).toContainText(SHORT(own), { timeout: 90_000 });
-    await expect(line.locator("a")).toHaveCount(0);
-    await expect(page.locator(`a[href*="${own}" i]`)).toHaveCount(0);
+    await expect(addressLinks(page)).toHaveCount(0);
+    // Without private mode the addresses are links, as before.
+    const direct = await browser.newPage({ baseURL: new URL(page.url()).origin });
+    await open(direct, "/#/outside");
+    expect(await addressLinks(direct).count()).toBeGreaterThan(0);
+    await direct.close();
   });
 
   test("it fits: 1366 and 390 px without sideways scroll, and nothing under the face cam", async ({ page }) => {
@@ -267,6 +313,55 @@ test.describe("who can open this, on the mock chain", () => {
     await others(page).click();
     await expect(said(page, "Pool balance contract")).toBeVisible();
     await expect(said(page, "Pool balance contract")).toHaveText("on the list");
+  });
+
+  test("a payment between guests or unnamed wallets: who paid whom stays on one line, and with the answers open it is one screen", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const payee = privateKeyToAccount(generatePrivateKey()).address;
+    const { hash } = await (await as(PAYER)).pay(payee, 25n * DOLLAR);
+    const casts = [
+      ["guests", { [PAYER.address]: guest(1), [payee]: guest(2) }, "The keys of Guest 1 and Guest 2 are published, so anyone can use them to open this amount."],
+      ["one guest", { [PAYER.address]: guest(1) }, "The key of Guest 1 is published, so anyone can use it to open this amount."],
+      ["unnamed", {}, null],
+    ] as const;
+    for (const [name, labels, keys] of casts) {
+      const view = await page.context().newPage();
+      await stage(view, labels);
+      for (const [width, height] of SIZES) {
+        await view.setViewportSize({ width, height });
+        await view.goto("about:blank");
+        await view.goto(`/#/tx/${hash}`);
+        await oneLine(view, `${name}, ${width}`);
+        await view.getByTestId("who-can-open").click();
+        await expect(view.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no");
+        if (keys) await expect(view.getByTestId("who-guest-keys")).toHaveText(keys);
+        const stranger = privateKeyToAccount(generatePrivateKey()).address;
+        await view.getByTestId("who-address").fill(stranger);
+        await view.getByTestId("who-ask").click();
+        await expect(view.getByTestId("who-typed").getByTestId("who-answer")).toHaveText("no");
+        await expect(view.getByTestId("who-typed")).toContainText(stranger);
+        await oneLine(view, `${name}, ${width}, opened`);
+        if (width === 1920) {
+          expect(await view.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${name}: one screen`).toBeLessThanOrEqual(0);
+          expect(await inCorner(view)).toEqual([]);
+        }
+        await view.screenshot({ path: test.info().outputPath(`${name.replace(" ", "-")}-${width}.png`), fullPage: true });
+      }
+      await view.close();
+    }
+  });
+
+  test("with no node, the page of a transaction says so and can ask again", async ({ page }) => {
+    await giveBalance(PAYER, 100n);
+    const { hash } = await (await as(PAYER)).pay(privateKeyToAccount(generatePrivateKey()).address, 25n * DOLLAR);
+    await page.route(isRpc, (route) => route.abort());
+    await page.goto(`/#/tx/${hash}`);
+    const lost = page.getByTestId("explorer-no-answer");
+    await expect(lost).toHaveText("The RPC did not answer. Ask again", { timeout: 90_000 });
+    await expect(card(page)).not.toContainText(/card/i);
+    await page.unroute(isRpc);
+    await lost.getByRole("button", { name: "Ask again" }).click();
+    await expect(card(page).getByRole("heading", { level: 1 })).toContainText("sealed");
   });
 
   test("a signed-in wallet changes nothing on the page of a transaction", async ({ page }) => {

@@ -1,8 +1,8 @@
 /* The answers on the left, a stranger's question on the right: all of it on one screen. */
-.who-can-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-10); margin-top: var(--space-2); }
+.who-can-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-10); }
 .who-lead, .who-typed { display: grid; gap: var(--space-2); }
 .who-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; }
-.who-can-open .ui-rows > li { flex-wrap: nowrap; }
+.who-can-open .ui-rows > li { flex-wrap: nowrap; padding: var(--space-2) 0; }
 .who-can-open .ui-rows b { font-size: var(--size-row); white-space: nowrap; }
 .who-can-open .ui-note { display: block; }
 .who-can-open .who-typed b.ui-answer-large { font-size: var(--size-figure); }

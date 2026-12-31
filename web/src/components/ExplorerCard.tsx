@@ -66,14 +66,15 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
       </div>
       {!d && <p>There is no Float pool on this chain to read the transaction against yet.</p>}
       {card.isFetching && !card.data && <Pending step="Reading the receipt from the chain" />}
-      {card.isError && <p><NoAnswer who="The RPC" /> Close the card and open it again.</p>}
+      {card.isError && <p data-testid="explorer-no-answer"><NoAnswer who="The RPC" /> <button type="button" className="quiet" onClick={() => void card.refetch()}>Ask again</button></p>}
       {card.data === null && <p>This node no longer serves a receipt for that transaction.</p>}
       {card.data && (
         <>
           {paid ? (
             <div className="rows paid">
               <div className="row">
-                <Sentence>{plain(paid.from)} paid {plain(paid.to)} <Sealed size="figure" /></Sentence>
+                {/* Who paid whom stays on one line: only "sealed" may go below it. Two addresses are set smaller, or they would not fit. */}
+                <Sentence><span className={[paid.from, paid.to].some((n) => n.startsWith("0x")) ? "said said-long" : "said"}>{plain(paid.from)} paid {plain(paid.to)}</span> <Sealed size="figure" /></Sentence>
               </div>
             </div>
           ) : (
@@ -83,7 +84,7 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
             <Handle value={payment?.handle} label />
             {!fixture && <TxLine hash={hash} block={card.data.block} linkTestId="explorer-open-bscscan" />}
           </div>
-          {guests.map((g) => <p key={g!.label}>{plain(g!.label)}: its key is published.</p>)}
+          {guests.length > 0 && <div className="guest-keys">{guests.map((g) => <p key={g!.label}>{plain(g!.label)}: its key is published.</p>)}</div>}
           {payment && !fixture && <WhoCanOpen start={who} hash={hash} payment={payment} block={card.data.block} />}
           {internal.length > 0 && (
             <>
