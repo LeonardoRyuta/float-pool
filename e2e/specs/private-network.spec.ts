@@ -367,7 +367,10 @@ test.describe("private network", () => {
     await page.getByTestId("wallet-throwaway").click();
     await expect(note).toContainText("Not here yet: what this wallet can do");
     await expect(note, "what is on the page already is not named").not.toContainText(/who joined|earlier rounds/);
+    await page.evaluate(() => void (location.hash = "#/add")); // the page that puts money in offers nothing yet
+    await expect(page.locator("main")).toBeVisible();
     await expect(page.getByTestId("get-test-dollars")).toHaveCount(0);
+    await expect(page.getByTestId("add-to-pool")).toHaveCount(0);
     await answers(true);
     await expect(page.getByTestId("get-test-dollars")).toBeVisible(SLOW); // on the page that puts money in, where the way in leads
     await expect(note).toHaveCount(0, SLOW);

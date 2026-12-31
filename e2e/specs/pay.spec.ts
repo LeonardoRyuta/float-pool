@@ -315,7 +315,7 @@ test.describe("pay", () => {
       // The next visitor gets the same wallet, which this one has left in the round: the same first screen, nothing about an
       // earlier visitor's round on it, and the button to finish it on the page of the round.
       const { context, later } = await visit();
-      await onFirstScreen("a guest whom an earlier visitor left in the round", { sealed: later.locator("main").getByTestId("sealed-amount").first(), Pay: later.getByTestId("pay") }, later);
+      await onFirstScreen("a guest whom an earlier visitor left in the round", { sealed: later.locator("main").getByTestId("sealed-amount").first(), "Show my balance": later.getByTestId("show-balance"), Pay: later.getByTestId("pay") }, later);
       await noRoundFirst(later);
       await payAndSeeWho(later, "a guest whom an earlier visitor left in the round");
       await openRoundPage(later);

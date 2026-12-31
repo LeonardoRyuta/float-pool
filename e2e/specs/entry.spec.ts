@@ -1,16 +1,18 @@
 // /app: the ways to choose a wallet, and the length of the page.
-import { abis } from "@float/core";
+import { readFileSync } from "node:fs";
+import { abis, getDeployment } from "@float/core";
 import type { Page } from "@playwright/test";
-import { encodeFunctionResult, toFunctionSelector } from "viem";
+import { createPublicClient, encodeFunctionResult, http, toFunctionSelector } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { cornerAfterScrolling, sidewaysScroll } from "../pages/frame";
-import { expect, installInjectedWallet, isRpc, LOCAL, test, useTestKey } from "../fixtures";
+import { expect, installInjectedWallet, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { addToPool, advance, as, finish, giveBalance, joinAs, onLocalChain, openRound, PAYER, seatHouse, shot, tab, visitor } from "../local";
 import { openAdd } from "../pages/add";
 import { standInForNym } from "../pages/network";
 import { go, inUse, signedIn } from "../pages/entry";
 import { openRoundDetails } from "../pages/round";
 import { openPosition, openWallet } from "../pages/wallet";
+import { viewer } from "../pages/frame";
 
 /** The page's length once it has been the same for a second: what is read from the chain comes in piece by piece. */
 const screens = (page: Page) => page.evaluate(async () => {
@@ -291,13 +293,30 @@ test.describe("entry on the testnet", () => {
     await expect(page.getByTestId("replay-story")).toBeVisible();
   });
 
-  test("on a full screen no address and no seal of a round is smaller than 18 px", async ({ page }) => {
+  test("on a full screen no address and no seal is smaller than 18 px, on a visitor's pages and a member's", async ({ page }) => {
+    test.setTimeout(600_000);
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto("/#/outside");
-    await expect(page.locator("main .seal").first()).toBeVisible({ timeout: 60_000 });
-    const small = await page.locator("main code, main .seal, main .seal-face").evaluateAll((all) =>
-      all.filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < 18).map((e) => `${e.className || e.tagName}: ${getComputedStyle(e).fontSize}`));
-    expect(small).toEqual([]);
+    const d = getDeployment("main", 97);
+    const current = Number(await createPublicClient({ transport: http(RPC) }).readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" }));
+    const [guest] = JSON.parse(readFileSync(new URL("../../web/public/guest-wallets.json", import.meta.url), "utf8")) as { address: string }[];
+    const measured: Record<string, number> = {};
+    const measure = async (name: string, url: string) => {
+      await page.goto(url);
+      await expect(page.locator("main")).toBeVisible();
+      await page.waitForTimeout(2_000); // the first reads
+      await screens(page);
+      const sizes = await page.locator("main code, main .seal, main .seal-face").evaluateAll((all) =>
+        all.filter((e) => e.checkVisibility()).map((e) => ({ what: e.className || e.tagName, size: parseFloat(getComputedStyle(e).fontSize) })));
+      expect(sizes.filter((x) => x.size < 18), name).toEqual([]);
+      measured[name] = sizes.length;
+    };
+    for (const path of ["outside", `round/${current - 1}`, `round/${current - 1}/details`]) await measure(path, `/#/${path}`);
+    await page.goto(`/?guest=${guest!.address}&paid=1#/app`);
+    await expect(viewer(page)).not.toHaveText("No wallet", { timeout: 60_000 });
+    for (const path of ["received", "pay", "add", "wallet", "round", `round/${current - 1}/details`, "take-out", "cash-out"])
+      await measure(`${path}, a member`, `/?guest=${guest!.address}&paid=1#/${path}`);
+    console.log(`      addresses and seals measured: ${JSON.stringify(measured)}`);
+    for (const name of ["outside", `round/${current - 1}/details`, "wallet, a member"]) expect(measured[name], name).toBeGreaterThan(0);
   });
 });
 

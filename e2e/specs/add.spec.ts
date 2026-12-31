@@ -3,8 +3,8 @@ import { abis } from "@float/core";
 import type { Page } from "@playwright/test";
 import { type AbiFunction, toFunctionSelector } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, isRpc, test, useTestKey } from "../fixtures";
-import { addToPool, emptyRound, finish, gas, giveBalance, noFalseClaims, onLocalChain, openRound, pc, seatHouse, shot, tab, visitor } from "../local";
+import { expect, installInjectedWallet, isRpc, test, useTestKey } from "../fixtures";
+import { addToPool, dev, emptyRound, finish, gas, giveBalance, noFalseClaims, onLocalChain, openRound, pc, seatHouse, shot, tab, visitor } from "../local";
 import { go } from "../pages/entry";
 import { openRoundDetails } from "../pages/round";
 
@@ -57,6 +57,8 @@ test.describe("add", () => {
     // This one has no pool balance, so nothing to pay with: it opens on joining, and that begins with test dollars.
     await page.getByTestId("get-test-dollars").click();
     await expect(page.getByTestId("first-step")).toHaveText("Start here: join the open round with 100. Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back.");
+    await go(page, "#/pay"); // and nothing to pay with yet
+    await expect(page.locator("main").getByRole("link", { name: "Add to the pool" })).toBeVisible();
     await expect(page.getByTestId("pay")).toHaveCount(0);
     await addToPool(page, "100.00");
     await expect(page.getByTestId("added")).toContainText("this guest wallet is ours and we hand its key to visitors, so anyone with it can open the amount");
@@ -192,6 +194,66 @@ test.describe("add: what was sent", () => {
     await expect(page.locator("main")).toContainText("A transaction is waiting for a block.");
     await page.getByRole("button", { name: "Disconnect" }).click();
     expect(await keptOf(page)).toEqual([]);
+    await emptyRound();
+  });
+
+  for (const [path, amount, send, said] of [
+    ["add", "add-to-pool-amount", "add-to-pool", "A transaction is waiting for a block."],
+    ["pay", "pay-amount", "pay", /[Ww]aiting for a block|No confirmation|not been read/],
+  ] as const)
+    test(`after Disconnect the same wallet finds the form on /${path}, not the transaction it waited for before a reload`, async ({ page }) => {
+      const key = generatePrivateKey();
+      await giveBalance(privateKeyToAccount(key), 100n);
+      await visitor(page, async (p, k) => void (await p.addInitScript((own) => sessionStorage.setItem("float.throwaway", own), k)), key);
+      await go(page, `#/${path}`);
+      await hold(page, () => true);
+      if (path === "pay") await page.getByTestId("pay-to").fill(dev(5).address);
+      await page.getByTestId(amount).fill("10");
+      await page.getByTestId(send).click();
+      await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block", { timeout: 60_000 });
+      await page.reload();
+      await expect(page.locator("main")).toContainText(said);
+      await expect(page.getByTestId(send)).toHaveCount(0);
+      await page.getByRole("button", { name: "Disconnect" }).click();
+      await page.getByTestId("wallet-throwaway").click(); // the same one, in the same tab, the page not loaded again
+      await go(page, `#/${path}`);
+      await expect(page.getByTestId(send)).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator("main")).not.toContainText(said);
+      await emptyRound();
+    });
+
+  test("a join whose answer is lost: the amount is not left one press away", async ({ page }) => {
+    await member(page);
+    await page.route(isRpc, async (route) => {
+      if (route.request().postDataJSON()?.method !== "eth_sendRawTransaction") return route.continue();
+      await route.fetch(); // the node has it, the page hears nothing
+      await route.abort();
+    });
+    await page.getByTestId("add-to-pool-amount").fill("21");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.locator("main")).toContainText("may have gone through", { timeout: 60_000 });
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("");
+    await expect(page.getByTestId("add-to-pool")).toBeDisabled();
+    await emptyRound();
+  });
+
+  test("declined after a first step was sent: the amount stays, and one more press does the rest", async ({ page }) => {
+    const key = generatePrivateKey();
+    await gas(privateKeyToAccount(key).address);
+    await seatHouse();
+    const asked = await installInjectedWallet(page, key);
+    await page.goto("/#/add");
+    await page.getByTestId("get-test-dollars").click(); // one
+    await expect(page.getByTestId("add-to-pool")).toBeVisible();
+    asked.refusesAfter = 2; // the first of the join's steps is accepted, the next declined
+    await page.getByTestId("add-to-pool-amount").fill("55");
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.locator("main")).toContainText("You declined it in your wallet. This step was not sent.", { timeout: 60_000 });
+    await expect(page.getByTestId("add-to-pool-amount")).toHaveValue("55");
+    asked.refusesAfter = Infinity;
+    await page.getByTestId("add-to-pool").click();
+    await expect(page.getByTestId("added")).toContainText("55.00", { timeout: 60_000 });
+    expect(asked.transactions, "the faucet, approve, wrap, join: none twice").toBe(4);
     await emptyRound();
   });
 });

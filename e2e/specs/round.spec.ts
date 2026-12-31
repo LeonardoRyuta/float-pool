@@ -185,7 +185,8 @@ test.describe("round", () => {
     for (const who of HOUSE) await (await as(who)).leave(20n * DOLLAR);
     await tab(page, "leave");
     await page.getByTestId("leave-all").click();
-    await expect(page.getByTestId("leaving")).toHaveText("You are in the round, sealed. Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.");
+    await expect(page.locator("main h1")).toHaveText("You are in the round, sealed.");
+    await expect(page.getByTestId("leaving")).toHaveText("Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.");
     const exits = await openRound();
     await finish(page);
     await openRoundDetails(page, exits.id);
@@ -236,7 +237,6 @@ test.describe("round", () => {
     await page.getByTestId("close-round").click();
     const error = roundPage(page).getByTestId("action-error");
     await expect(error).toBeVisible();
-    await error.scrollIntoViewIfNeeded();
     await expect(error).toBeInViewport({ ratio: 1 });
     refuse = false;
     await page.getByTestId("close-round").click();
@@ -313,6 +313,7 @@ test.describe("round", () => {
     await expect(phone.getByTestId("leaving")).toBeVisible();
     await openRoundPage(phone);
     await expect(ownRow(phone)).toContainText("80.00");
+    await expect(phone.getByTestId("member-row").filter({ has: phone.getByTestId("own-pending") }).getByTestId("moving")).toHaveText("taking out");
     await page.bringToFront();
     await addToPool(page, "200.00");
     await finish(page);
