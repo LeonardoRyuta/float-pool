@@ -1,7 +1,9 @@
 // Which chain the app reads, and its one public client.
 import { allDeployments, freshHttp, registerDeployments, WEB_RPCS_97, type ChainId, type Deployment, type Purpose } from "@float/core";
-import { createPublicClient, http, type PublicClient } from "viem";
+import { focusManager } from "@tanstack/react-query";
+import { createPublicClient, http, type PublicClient, type Transport } from "viem";
 import { bscTestnet, hardhat } from "viem/chains";
+import { calm } from "./calm";
 import { PRIVATE } from "./route";
 
 export const CHAIN_ID: ChainId = import.meta.env.VITE_FLOAT_CHAIN === "local" ? 31337 : 97;
@@ -23,7 +25,12 @@ export const chain = { ...(LOCAL ? hardhat : bscTestnet), rpcUrls: { default: { 
 /** How often the page reads the chain again. Through the mixnet a read takes a second or more and they queue. */
 export const EVERY = LOCAL ? 1500 : PRIVATE ? 30_000 : 6000;
 /** One transport for every client of the page, so a read never answers from before a transaction the page has seen. */
-export const transport = LOCAL ? http(RPC_URL) : freshHttp(RPC_URLS);
+const direct: Transport = LOCAL ? http(RPC_URL) : freshHttp(RPC_URLS);
+/** While an action runs the regular reads rest (`holdRegularReads`), so what is asked then is the action's own. */
+export const transport: Transport = !PRIVATE ? direct : (options) => {
+  const inner = direct(options);
+  return { ...inner, request: calm(inner.request as never, () => !focusManager.isFocused()) as typeof inner.request };
+};
 export const pc = createPublicClient({ chain, transport, pollingInterval: LOCAL ? 200 : PRIVATE ? 3000 : 1500 }) as PublicClient;
 
 /** Venus's vU market and the U dollar on BSC testnet, for reads before a Float pool exists. */

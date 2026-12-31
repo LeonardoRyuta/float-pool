@@ -2919,3 +2919,37 @@ Tests changed, with the reason: P1-2 and `golden/a3-round` read the caption from
 R1 of the re-check: under a result of our own wallets the page says which figure it was given and which it read. All given: "300 and 80 are amounts we chose and gave to this page; it did not read them from the chain. It has checked only ...". Ben, who is the whole of one side and opened his: "80 is this wallet's own amount, read here. 300 is an amount we chose and gave to this page ...". Somebody who shares a side: "300 and 80 are made of amounts we chose. This wallet's own amount, 200, was read here; we gave the others to this page ...". "Disclosed by us" stays for the rest, and so do the details page's words. Changed for it: the sentence in `golden/a3-round`, `round.spec.ts` and `status.test.ts`.
 
 R2 of the re-check: a member who opened their own amount still sees it after the settlement. On the result it is one row (`member-row`, `own-pending`), left out where the sentence names the amount already, so that Ben's page keeps three figures; all rows did not fit one screen (78 px too long with three). On the details page it is the member's row, the others stay sealed. `/app` is as it was. New test in `round.spec.ts`; the partly read result there may have four amounts now, because a guest's round is not filmed.
+## R6: private network page
+
+Built: `/network` says On or Off, how many answers came through the mixnet since the page was loaded (the length of the page's own list of requests, without failed ones and those under way), the same for BNB Chain's node and for Zama's server, what is reached directly, and "Ask again", which sends one real `eth_blockNumber`. `/network/details` has everything that stood in the fold: what it hides, measured times, the table of hosts, and the way to turn it off.
+
+- The strip on top of every page is out of sight once the connection stands. It stays in the page with `data-phase`, which other spec files wait for. While it connects and when it stops it shows on every page, with the button that turns the mode off.
+- The fold in the wallet chooser is a link to `/network` now, `data-testid="network-choice"` as before.
+- Before an answer a server's line says "nothing asked yet", "waiting for an answer" or "no answer", never a way that was not used. A server that Zama's library asks besides these two is named in a line of its own, because the total counts it.
+- `app/missing.ts` no longer names "the rest of what can be worked out" on `/app` (it is on `/outside`), and names "earlier rounds" only while the page waits for them.
+- Tests: helper `e2e/pages/network.ts` with a stand-in for Nym's client; three new tests in `private-network.spec` (count against the requests the stand-in was given, the three states on every page, one screen and free corner). In the old ones the mode is turned off from the strip or the details page instead of the fold; one check that the chain is read again looks at the last block instead of the rate on `/app`. No test was removed.
+- The page keeps the last 2,000 requests (`route.ts`, not touched), so the count stops rising there.
+- Runs on `7c62f94`: `private-network` on BSC testnet through the real mixnet, read only, 17 passed, 1 skipped (mock only). An earlier run of it had one failure: Nym's network reported a mixing layer without nodes, and the page said "failed" as it should; the same test passed minutes later. The real run also showed that a count of two digits dropped below its line, which the stand-in had not shown; fixed, with a test. Mock chain: whole suite 148 passed, 115 skipped; `pnpm walkthrough` 8 passed; unit tests all green. `who-can-open`, `shell` and `chain-parts` on BSC testnet, read only: 24 passed, 18 skipped (mock only).
+- Not run: `member` and `private-send` (they send transactions).
+
+### R6 after QA
+
+- Turning it on: the page that is left asks no other host any more and waits for what is under way, at most 5 s (`app/leaving.ts`). A test with the site's service worker allowed holds this. Without the wait it finds requests that end about 0.5 s after the private page was asked for, and without the module also new ones to the second node.
+- A node that refuses (HTTP 429, JSON-RPC -32005): one press was some sixty requests, because viem's repeats, two addresses and the page's own repeats multiply. In private mode a read is given to each address once and viem tries it there twice; after a refusal the reads rest for 10 s (`app/calm.ts`, used in `env.ts`; `useLastBlock` does not repeat, `queries.ts`). A press is 4 requests now. Actions and transactions keep their patience, and so does the direct mode.
+- "Ask again" says "The node is at block N.", the number on the cover, or "BNB Chain's node gave no block." until a later block came. From 10 s on it says for how long there has been no answer.
+- The count is kept apart from the list of the last 2,000 requests. The Off page says what the servers see with it on. "failed" names no gateway. Failed and stopped fit one screen at 1920x1080 and 1440x900.
+- Runs on `f8436cd`: `private-network` on BSC testnet through the real mixnet, read only, 20 passed, 1 skipped (mock only); `who-can-open`, `shell` and `chain-parts` there, 24 passed, 18 skipped; whole suite on a fresh mock chain, 148 passed, 118 skipped; script tests 54 passed.
+- What is left of the switch: with `?route=nym` typed over an open page, up to two direct requests ended at most 0.46 s after the private page was asked for (node slowed by 0.4 s, four times); none began after it. Closing that needs `route.ts` or the service worker, which are frozen.
+
+### R6, second round after QA
+
+- "failed" said that only this site had been reached, also when Nym's directory had answered. It says now that the page cannot tell. Seen at a proxy: with the directory out of reach no gateway is asked for, so the sentence does not say either that gateways were tried. A test blocks everything but the directory.
+- A switch that brings no page: after eight seconds the old page gives that load up, asks what it had held back, and the button is free. It gives the load up first, so that it cannot come through while direct requests are under way again. The press stays remembered: a reload opens the private page.
+- "The last block read is N."; failed and stopped show the link to the details once, so stopped fits one screen with a third server listed; `docs/NYM.md` has QA's figures for the typed address.
+- One mistake of the round: the step that lists a third server first went into the wrong test, where it proved nothing. The picture showed it.
+
+### R6, third round after QA
+
+- The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
+- A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
+- Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.

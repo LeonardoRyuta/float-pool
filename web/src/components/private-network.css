@@ -1,6 +1,18 @@
 .network { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--size-foot); }
 .network-stopped { padding-inline: 14px; background: var(--badge); color: var(--badge-ink); }
 .network .spinner { display: inline-block; margin-right: 8px; vertical-align: -2px; }
+.network .buttons > .network-ask { flex-basis: 100%; }
+.network-now { display: grid; gap: var(--space-6); padding: var(--space-5) 0; }
+.network-now .ui-note { font-size: var(--size-body); }
+/* Name, way and count on one line, the host below: a row keeps its height and its places while the count grows. */
+.network-now .ui-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
+.network-now .ui-rows .ui-label { display: contents; }
+.network-now .ui-rows .ui-note { grid-row: 2; grid-column: 1 / -1; }
+.network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 1; grid-column: 2; margin: 0; }
+.network-now .ui-rows > li:has(.ui-label) > :last-child { grid-row: 1; grid-column: 3; text-align: right; }
+.network-now .ui-rows .ui-row { min-width: 3ch; }
+.network-count { display: flex; align-items: center; gap: var(--space-7); font-size: var(--size-lead); font-weight: 600; }
+.network-count > span { max-width: 17em; }
 .network .fold { border: 0; padding: 0; }
 .network-page { display: grid; gap: 14px; padding-bottom: 28px; }
 .network-ask { display: grid; gap: 8px; padding: 12px 16px; border: 2px solid var(--line); background: var(--badge); color: var(--badge-ink); }
@@ -8,3 +20,10 @@
 .network-hosts caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
 .network-hosts :is(th, td) { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 @media (max-width: 700px) { .network-hosts :is(th, td) { padding-right: 8px; } }
+@media (max-width: 700px) {
+  .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 3; grid-column: 1 / -1; }
+}
+/* Stopped, with the box about it (ChainDown) on top as well: closer together, so all of it stays on one screen. */
+:has(> .network-stopped):has(.chain-down) .network-now { --size-total: clamp(46px, 4.4vw, 84px); gap: var(--space-2); padding: var(--space-1) 0; }
+:has(> .network-stopped):has(.chain-down) .network-now .ui-rows > li { row-gap: 0; padding: var(--space-1) 0; }
+:has(> .network-stopped):has(.chain-down) .network-count > span { max-width: none; }
