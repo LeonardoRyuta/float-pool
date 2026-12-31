@@ -69,7 +69,7 @@
   .story { gap: 0; }
   .replay .buttons { gap: var(--space-1) var(--space-5); }
   .run-list a { line-height: 1.2; }
-  .run-details { font-size: 1em; }
+  .run-details { font-size: inherit; }
   .replay-steps { gap: 0; }
   .replay-step { gap: var(--space-1); padding: var(--space-2) 0; }
   .step-head { gap: 0 var(--space-2); }
