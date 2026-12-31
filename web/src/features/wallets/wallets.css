@@ -1,4 +1,33 @@
-.wallets { display: grid; gap: 14px; }
-.wallets li { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 8px 20px; align-items: center; }
-.wallets p { color: var(--soft); font-size: var(--size-foot); }
-@media (max-width: 900px) { .wallets li { grid-template-columns: minmax(0, 1fr); } }
+/* The ways in: one line and one button. */
+.wallets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.ui-rows.ways { max-width: none; gap: 0; }
+.ways > li { align-items: center; flex-wrap: nowrap; }
+.ways p { min-width: 0; }
+.ways .button { flex: none; min-width: 14em; }
+@media (max-width: 900px) {
+  .wallets { gap: var(--space-3); }
+  .ways > li { flex-wrap: wrap; }
+}
+/* Before a wallet is chosen, the note that no round can be finished stays small: the three rows fit the same screen. */
+.you:has(> .wallets) > :is([data-testid="no-company"], [data-testid="out-of-gas"]) { padding: 0; font-size: var(--size-foot); line-height: 1.35; }
+.you:has(> .wallets) > [data-testid="no-company"] h2 { font-size: var(--size-lead); }
+/* The way in is one screen. */
+@media (min-width: 901px) {
+  .you:has(> .wallets > .ui-sentence) { --size-foot: clamp(16px, 1.0417vw, 20px); gap: var(--space-2); padding: 0; line-height: 1.35; }
+  .you > .wallets:has(> .ui-sentence) { gap: var(--space-2); }
+  .wallets:has(> .ui-sentence) .ways > li { padding-block: var(--space-3); }
+  .wallets:has(> .ui-sentence) .ways p { max-width: 30em; }
+  .wallets:has(> .ui-sentence) > p { font-size: var(--size-foot); }
+  /* With a note above them the rows are closer together. */
+  .frame-main .you > :not(:first-child).wallets .ui-sentence { padding-top: var(--space-2); }
+  .wallets:not(:first-child):has(> .ui-sentence) .ways > li { padding-block: var(--space-1); line-height: 1.25; }
+  .wallets:not(:first-child):has(> .ui-sentence) .button { padding-block: .45em .5em; }
+}
+/* With nothing above it the rows start below the camera's corner, and use the whole width. */
+.you > .wallets:first-child:has(> .ui-sentence) { --size-sentence: clamp(29px, 3.3334vw, 64px); }
+.you > .wallets:first-child > .ways + .fold { border-top: 0; }
+@media (min-width: 1441px) {
+  .frame-main > main > .you:has(> .wallets:first-child > .ui-sentence), .you > .wallets:first-child:has(> .ui-sentence) ~ .limits-line { max-width: none; }
+  .you > .wallets:first-child:has(> .ui-sentence) { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
+  .you > .wallets:first-child:has(> .ui-sentence) > .ui-rows { margin-top: var(--space-4); width: calc(97vw - var(--cover-width) - var(--cover-gap)); }
+}

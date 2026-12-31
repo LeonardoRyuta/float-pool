@@ -6,8 +6,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 import type { Page, Request } from "@playwright/test";
-import { LOGS_RPC_97 } from "@float/core";
-import { toFunctionSelector } from "viem";
+import { abis, getDeployment, LOGS_RPC_97 } from "@float/core";
+import { createPublicClient, http, toFunctionSelector } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { directRow } from "../mask";
@@ -36,6 +36,11 @@ function contacts(page: Page, only = false) {
   });
   page.on("websocket", (s) => sockets.push(new URL(s.url()).host));
   return { hosts, sockets };
+}
+/** The round before the open one: what the line about the first answers names is about the last two, and this one has members. */
+async function previousRound() {
+  const d = getDeployment("main", 97);
+  return Number(await createPublicClient({ transport: http(RPC) }).readContract({ address: d.pool, abi: abis.pool, functionName: "currentRound" })) - 1;
 }
 const rpcs = (hosts: Map<string, number>) => [...hosts.keys()].filter((h) => isRpc(new URL(`https://${h}`)) || h.endsWith("zama.org"));
 /** Keeps the browser's own fetch where only this test can find it, as a careless library would. */
@@ -323,7 +328,7 @@ test.describe("private network", () => {
     expect(stop, "longest stop of the page, in ms").toBeLessThan(2_000);
   });
 
-  test("while the first answers are on their way, the app page says that more will appear, and stops when they are in", async ({ page, context }) => {
+  test("while the first answers are on their way, the page of a round says that more will appear, and stops when they are in", async ({ page, context }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
     // The stand-in again. This one passes the page's reads on to the chain's node, by way of this test, while the page lets it.
     await page.exposeFunction("askNode", async (url: string, body: string) => (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body })).text());
@@ -341,9 +346,9 @@ test.describe("private network", () => {
       }));
     const answers = (on: boolean) => page.evaluate((v) => void ((window as any).answers = v), on);
     const note = page.getByTestId("still-reading");
-    await page.goto("/?route=nym#/app");
+    await page.goto(`/?route=nym#/round/${await previousRound()}/details`);
     await expect(strip(page)).toHaveAttribute("data-phase", "ready");
-    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. Not here yet: the rounds, who joined or left, where each round stands, earlier rounds and how long rounds take\.$/);
+    await expect(note).toHaveText(/^Still reading through the mixnet: [1-9]\d* s\. Not here yet: the rounds, who joined or left, where each round stands and earlier rounds\.$/); // how long rounds take is asked for once a round is read
     await expect(page.locator(".outside-wallets")).toHaveCount(0);
     await answers(true);
     await expect(note).toHaveCount(0, SLOW);
@@ -358,12 +363,16 @@ test.describe("private network", () => {
     await answers(false);
     await page.waitForTimeout(3_000);
     await expect(note).toHaveCount(0);
+    await page.evaluate(() => void (location.hash = "#/app"));
     await page.getByTestId("wallet-throwaway").click();
     await expect(note).toContainText("Not here yet: what this wallet can do");
     await expect(note, "what is on the page already is not named").not.toContainText(/who joined|earlier rounds/);
-    await expect(page.getByTestId("tab-add")).toHaveCount(0);
+    await page.evaluate(() => void (location.hash = "#/add")); // the page that puts money in offers nothing yet
+    await expect(page.locator("main")).toBeVisible();
+    await expect(page.getByTestId("get-test-dollars")).toHaveCount(0);
+    await expect(page.getByTestId("add-to-pool")).toHaveCount(0);
     await answers(true);
-    await expect(page.getByTestId("tab-add")).toBeVisible(SLOW);
+    await expect(page.getByTestId("get-test-dollars")).toBeVisible(SLOW); // on the page that puts money in, where the way in leads
     await expect(note).toHaveCount(0, SLOW);
     // The default mode never says it, however long a read takes.
     const direct = await context.browser()!.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: "block" });
@@ -401,13 +410,13 @@ test.describe("private network", () => {
             return new Response(await window.askNode(String(url), body), { headers: { "content-type": "application/json" } });
           };`,
       }));
-    await page.goto("/?route=nym#/app");
+    await page.goto(`/?route=nym#/round/${await previousRound()}/details`);
     // Every text of the line while a round's status is on the page, from the first one on.
     await page.evaluate(() => {
       const seen = ((window as any).lines = new Set<string>());
       new MutationObserver(() => {
         const line = document.querySelector("[data-testid=still-reading]")?.textContent?.split("Not here yet: ")[1];
-        if (line && document.querySelector(".round [data-testid=round-status]")) seen.add(line);
+        if (line && document.querySelector(".round [data-testid=round-state]")) seen.add(line);
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     const rows = page.getByTestId("member-row");
@@ -1031,6 +1040,8 @@ test.describe("private network", () => {
 
     // A guest wallet opens its balance: that asks Zama's relayer. A signature, no transaction.
     await page.getByTestId("wallet-guest").click();
+    await expect(page).toHaveURL(/#\/(pay|add)$/, SLOW);
+    await page.evaluate(() => void (location.hash = "#/wallet"));
     await page.getByTestId("show-balance").click(SLOW);
     await expect(page.getByTestId("bal-total")).toBeVisible(SLOW);
     await expect(page.getByTestId("received-reading")).toHaveCount(0, SLOW);

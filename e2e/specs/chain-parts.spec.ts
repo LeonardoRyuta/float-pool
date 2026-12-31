@@ -60,8 +60,11 @@ async function lastTxOf(address: Address): Promise<Hash> {
 }
 /** Polls for the receipt that get no answer. */
 const HELD = 12;
-/** What a payment asked the node before it had a list of steps (ecf33c7), counted in the way of the test below. */
-const BEFORE = { receipts: HELD + 2, transactions: 1, estimates: 1, sent: 1 };
+/**
+ * What a payment asked the node before it had a list of steps (ecf33c7), counted in the way of the test below. Since the panel
+ * of /app is gone the payment is made on /pay, whose "You paid" reads the receipt once more, for the block and the handle.
+ */
+const BEFORE = { receipts: HELD + 3, transactions: 1, estimates: 1, sent: 1 };
 const nonce = (address: Address) => pc.getTransactionCount({ address });
 
 test.describe("on-chain parts", () => {
@@ -232,8 +235,8 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(list).toHaveText([/^Checking your pool balance\s*done$/, /^Encrypted on your device\s*done$/, new RegExp(`^Sent\\s*${hash.slice(0, 6)}…${hash.slice(-4)}\\s*$`)]);
     await expect(list.nth(2).getByRole("link")).toHaveAttribute("href", `#/tx/${hash}`);
     await expect(page.getByTestId("pending-state")).toHaveText("Waiting for a block");
-    await expect(page.locator(".progress"), "no block before the receipt").not.toContainText(/block \d/);
-    await expect(page.locator(".progress .handle"), "the browser's own handle is not the chain's").toHaveCount(0);
+    await expect(page.getByTestId("pay-steps"), "no block before the receipt").not.toContainText(/block \d/);
+    await expect(page.getByTestId("pay-steps").locator(".handle"), "the browser's own handle is not the chain's").toHaveCount(0);
     await noMoney(page);
     await shot(page, "steps-waiting");
     const block = Number((await pc.getTransactionReceipt({ hash: hash })).blockNumber);
@@ -271,14 +274,14 @@ test.describe("on-chain parts on the local chain", () => {
     const { wallet } = await payer(page, true);
     wallet.declines = true;
     await page.getByTestId("show-balance").click();
-    await expect(page.locator(".balance").getByRole("alert")).toContainText("You declined the signature that opens your own amounts.");
-    await expect(page.locator("#balance").getByTestId("sealed-amount").first()).toBeVisible();
+    await expect(page.getByTestId("not-opened")).toContainText("You declined the signature that opens your own amounts.");
+    await expect(page.locator("main").getByTestId("sealed-amount").first()).toBeVisible();
     await expect(page.getByTestId("bal-pool")).toHaveCount(0);
   });
 
   test("declined in the wallet after a first step was sent: that one keeps its hash and block, and the rest is offered", async ({ page }) => {
     const { me, wallet } = await payer(page, true);
-    await page.getByTestId("cash-out").click();
+    await page.evaluate(() => void (location.hash = "#/cash-out"));
     await page.getByRole("button", { name: "Show my balance" }).first().click();
     await page.getByTestId("cash-out-amount").fill("30");
     await expect(page.getByTestId("cash-out-confirm")).toBeEnabled({ timeout: 60_000 });
@@ -338,8 +341,8 @@ test.describe("on-chain parts on the local chain", () => {
     const n = Number((await pc.getTransactionReceipt({ hash })).blockNumber).toLocaleString("en-US");
     await expect(page.getByTestId("tx-line")).toContainText(`block ${n}`, { timeout: 60_000 });
     await expect(page.getByTestId("pending-state")).toHaveCount(0);
-    await expect(steps(page).last()).toHaveText(new RegExp(`^In a block\\s*block ${n}\\s*$`));
-    await expect(page.locator(".progress"), "it did go through").not.toContainText(/may have gone through|No confirmation/);
+    await expect(page.locator("main .ui-warn")).toHaveText(`It is in block ${n}. Its amount was not read.`);
+    await expect(page.locator("main"), "it did go through").not.toContainText(/may have gone through|No confirmation/);
   });
 
   test("a receipt that comes late and says failed: the step is called failed, and nothing goes on saying that it may have gone through", async ({ page }) => {

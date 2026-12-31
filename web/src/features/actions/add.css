@@ -1,0 +1,23 @@
+/* The page that puts money in: the amount and its button side by side, and what there is to know below them. */
+.ui-form.add-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3) var(--space-6); }
+.add-form > .ui-wide { grid-column: 1 / -1; }
+.add-form .amount-input input { font-size: var(--size-row); }
+@media (max-width: 900px) {
+  .ui-form.add-form { grid-template-columns: minmax(0, 1fr); }
+  .add-form .amount-input input { font-size: var(--size-lead); }
+}
+.add-form > .ui-wide:empty { display: none; }
+/* What came of it is what the page says now. */
+.actions > .done { padding: var(--space-3) 0; border-top: calc(2.5 * var(--rule)) solid var(--ink); font-size: var(--size-lead); line-height: 1.3; font-weight: 700; }
+@media (min-width: 901px) {
+  .add-form { --size-row: clamp(28px, 2.2917vw, 44px); }
+  /* Three transactions in one list, and still one screen. */
+  .frame-main:has(.add-form :is(.progress, .ui-warn), .actions > .done) .page-title { padding-bottom: var(--space-3); }
+  .you:has(.add-form :is(.progress, .ui-warn), .actions > .done) { gap: var(--space-2); padding: 0; }
+  .you:has(.add-form :is(.progress, .ui-warn), .actions > .done) .actions { gap: var(--space-1); }
+  .ui-form.add-form:is(:has(.progress, .ui-warn), :has(~ .done)) { gap: var(--space-2) var(--space-6); padding-top: var(--space-2); }
+  .add-form .progress { gap: var(--space-2); }
+  .add-form .ui-steps > li:nth-child(n) { min-height: 0; padding: calc(var(--space-1) / 2) 0; font-size: var(--size-body); line-height: 1.2; }
+  .add-form:has(.progress) { --size-row: clamp(24px, 1.6667vw, 32px); }
+  .frame:has(.add-form .progress, .actions > .done) .frame-foot { padding-block: var(--space-2); }
+}

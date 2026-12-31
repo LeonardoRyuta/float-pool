@@ -3,6 +3,7 @@ main:has(> .task-said) { display: grid; justify-items: start; gap: var(--space-5
 /* "Guest 2 10.00" must not break into "Guest" and "2 10.00". */
 .task-who { white-space: nowrap; }
 .task-worth { display: inline-block; }
+@media (max-width: 900px) { .task-worth { display: block; } }
 main:has(> .task-said) > * { width: 100%; }
 .task-lead { font-size: var(--size-lead); font-weight: 600; }
 .task-list { display: grid; gap: var(--space-2); }
@@ -12,6 +13,7 @@ main:has(> .task-said) > * { width: 100%; }
 .frame-main > main > .pay-form ~ p { max-width: 1240px; font-size: var(--size-note); }
 main:has(> .task-said) > .fold { max-width: none; }
 main:has(> .pay-form) { gap: var(--space-4); }
+main:has(> .pay-form):has(> .task-said .seal-large) { gap: var(--space-3); }
 /* Stopped: first the steps, then the form that is ready again, all on one screen. */
 .pay-form > .ui-wide:has(> .progress) { order: -1; }
 .pay-form:has(> .ui-wide > .progress) { border-top: 0; padding-top: 0; }
@@ -22,6 +24,11 @@ main:has(> .pay-form) { gap: var(--space-4); }
 .pay-form > .ui-wide { grid-column: 1 / -1; }
 .pay-form .amount-input input { font-size: var(--size-row); }
 .pay-form label code { line-height: 1; }
+/* Stopped with the balance still sealed: one button more. */
+@media (min-width: 901px) {
+  main:has(> .pay-form > .ui-wide > .progress):has(> .task-said .seal-large) { --size-figure: 3.4vw; gap: var(--space-2); }
+  main:has(> .pay-form > .ui-wide > .progress) > .buttons .button { padding-block: .5em; font-size: var(--size-body); }
+}
 /* A phone shows only part of an address in the field, and has no pointer to rest on the short one. */
 .pay-address { display: none; }
 .pay-form #pay-to { text-overflow: ellipsis; }

@@ -3,7 +3,9 @@ import { abis, readRound } from "@float/core";
 import { LEAVING_NEEDS } from "../../../web/src/app/copy";
 import { LOCAL } from "../../fixtures";
 import { noFalseClaims, tab } from "../../local";
+import { go } from "../../pages/entry";
 import { openRoundPage } from "../../pages/round";
+import { openWallet } from "../../pages/wallet";
 import { picture } from "../../pictures";
 import { chain, expect, openBalance, pool, SLOW, test } from "../../stage";
 import { goldenBeat, notChecked } from "./beat";
@@ -37,8 +39,9 @@ test.describe("golden path", () => {
     await expect(held).toHaveCount(0, SLOW);
     await expect.poll(async () => (await readRound(chain, pool(), Number(open))).members.length, SLOW).toBe(0);
     await dee.goto("/#/app");
+    await openWallet(dee);
     await expect(dee.getByTestId("bal-pool")).toHaveText(`${before.toFixed(2)} U`, SLOW);
-    await dee.getByTestId("limits-link").click();
+    await go(dee, "#/limits"); // the link to it stands on the way in (A9)
     await expect(dee.getByTestId("limits-panel")).toContainText("whoever controls two seats in a round of three can work out the third amount, and on this site two house wallets are ours");
     await noFalseClaims(dee);
     await dee.goBack();

@@ -1,12 +1,3 @@
-/* The one thing to do next. Its headline and button stay in view while the page scrolls (next.tsx), its sentence does not.
-   The strip that stays is 72 px high at most. */
-.next { display: grid; gap: 6px; padding: 8px 16px; border: var(--rule) solid var(--seal); }
-.next-strip { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 4px 20px; }
-.next-strip .button { flex: none; padding: 9px 20px; }
-.next-headline { flex: 1; }
-.next-detail { margin-top: 6px; font-size: var(--size-foot); line-height: 1.4; }
-.next-stays { position: fixed; top: 0; z-index: 3; max-height: 72px; padding: 8px 16px; background: var(--paper); border: var(--rule) solid var(--seal); }
-.next-stays .next-headline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; }
 
 .state { border: 2px solid currentColor; padding: 0 8px; font-weight: 700; font-size: var(--size-foot); }
 .state-open { color: var(--seal); } .state-closed { color: var(--warn); } .state-settled { color: var(--earn); }
@@ -22,7 +13,7 @@
 .round-settled .lines .net strong { font-size: var(--size-lead); }
 
 .house { display: grid; gap: 4px; color: var(--soft); font-size: var(--size-foot); }
-.house .fold, .round-says .fold, .next .fold { border: 0; padding: 0; }
+.house .fold, .round-says .fold { border: 0; padding: 0; }
 .round-says { display: grid; gap: 4px; }
 .held { display: grid; gap: 12px; justify-items: start; background: var(--warn-paper); padding: 16px 18px; }
 .round-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
@@ -40,12 +31,13 @@
 .delta th, .delta td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-top: 1px solid var(--line); }
 .delta th { width: 34%; font-weight: 600; }
 @media (max-width: 900px) {
-  .next, .next-stays { padding-inline: 10px; }
-  .next-strip { gap: 4px 12px; font-size: var(--size-foot); }
-  .next-strip .button { padding: 9px 12px; font-size: var(--size-foot); }
   .member { grid-template-columns: minmax(0, 1fr) auto; }
   .amount { justify-content: flex-start; }
   .stepper { grid-template-columns: 1fr; }
+  /* The name of a project above what it does: beside it there is no room for either. */
+  .delta :is(tr, th, td) { display: block; width: auto; }
+  .delta th { padding: 6px 0 0; }
+  .delta td { padding: 0 0 6px; border-top: 0; }
   .stepper li { border-top: 0; border-left: 5px solid var(--line); padding: 0 0 0 10px; }
 }
 
@@ -67,6 +59,7 @@
   .round-top:has(+ .ui-wide, + .ui-sum) { min-height: 232px; align-content: end; }
   .frame-main .round-top:has(> p) .ui-sentence:not(:has(.ui-figure, .seal-large)) { padding-top: 0; } /* the text under it holds the corner's height */
   .round-page > .ui-sum { max-width: none; }
+  .round-top:has(+ .ui-sum) { align-content: start; } /* a settled round's headline stands as high for everybody */
   /* Four members, and still one screen. */
   .round-page:has(> .ui-rows > li:nth-child(4)) { --size-row: 2.3959vw; gap: var(--space-4); }
   .round-page:has(> .ui-rows > li:nth-child(4)) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-4)); }
@@ -106,9 +99,44 @@
   .round-page .round-own:has(> .seal + button) { display: grid; justify-items: end; gap: var(--space-1); } /* "Show mine" under the seal: beside it the name has no room */
   .round-page { gap: var(--space-4); }
   .round-line + .ui-rows { margin-top: calc(-1 * var(--space-4)); }
-  .round-page .ui-rows > li:has(.ui-aside) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .round-page .ui-rows > li:has(.ui-aside) .ui-aside { grid-row: 2; grid-column: 1; margin: 0; }
-  .round-page .ui-rows > li:has(.ui-aside) > :last-child { grid-row: 1 / 3; grid-column: 2; }
+  /* The name and what it does on the left, the seal and its handle on the right. */
+  .round-page .ui-rows > li:has(.ui-aside) { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .round-page .ui-rows > li:has(.ui-aside) > .ui-label { grid-row: 1 / 3; }
+  .round-page .ui-rows > li:has(.ui-aside) > .ui-aside { grid-row: 2; grid-column: 2; margin: 0; text-align: right; }
+  .round-page .ui-rows > li:has(.ui-aside) > :last-child { grid-row: 1; grid-column: 2; justify-self: end; }
+  .round-page:has(> .progress > .warn) { gap: var(--space-2); }
+  .round-page:has(> .progress > .warn) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-2)); }
+  .round-page:has(> .progress > .warn) .ui-rows > li { min-height: 0; padding-block: var(--space-1); }
+  /* The message comes right under the button, before what the button would do: a first screen has no room for both above it. */
+  .round-page:has(> .progress > .warn) > .buttons { display: contents; }
+  .round-page:has(> .progress > .warn) > .buttons > .button { justify-self: start; width: auto; }
+  .round-page:has(> .progress > .warn) > .buttons > .beside, .round-page:has(> .progress > .warn) > .progress ~ * { order: 1; }
+  .round-page:has(> .progress > .warn) .seal-large { --size-figure: 40px; }
 }
+/* Three members with one's own amount sealed, and a closed round with what to do about it: one screen as well. */
+@media (min-width: 901px) {
+  .round-page:has(.round-own > .seal + button) .seal-large { --size-figure: 6.6vw; margin-block: var(--space-1); }
+  .round-page:has(> .round-top > p):not(:has(> .ui-sum)) { gap: var(--space-3); }
+  .round-page:has(> .round-top > p):not(:has(> .ui-sum)) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-3)); }
+  .round-page:has(> .round-top > p):not(:has(> .ui-sum)) > .round-top { row-gap: 0; line-height: 1.35; }
+}
+/* With the note about test BNB below it the page scrolls, so nothing on it goes to the right of x = 1,440. */
+@media (min-width: 1441px) { .round-page:has(> [data-testid="out-of-gas"]) > .ui-wide { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); } }
+/* Something went wrong: that and the button it is about stay on the first screen. */
+@media (min-width: 901px) { .round-page:has(> .progress > .warn) { --size-figure: 6.25vw; --size-row: 2.2917vw; gap: var(--space-2); } .round-page:has(> .progress > .warn) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-2)); } .round-page > .progress:has(> .warn), .frame-main .round-page > .progress > .warn { max-width: none; } }
 /* On a smaller window there is no camera, and the page has more to hold. */
 @media (min-width: 901px) and (max-width: 1440px) { .frame-main .round-page > .round-top .ui-sentence { padding-top: var(--space-5); } }
+/* The wallet is on another network: that stands above the round, which takes less room under it. */
+@media (min-width: 901px) {
+  .frame-main .elsewhere + main > .round-page { --size-row: 2.0834vw; --size-sentence: 2.3959vw; gap: var(--space-2); }
+  .elsewhere + main > .round-page > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-2)); }
+  .elsewhere:has(+ main > .round-page) { gap: var(--space-3); padding-bottom: var(--space-3); margin-bottom: var(--space-3); }
+  .elsewhere + main > .round-page .ui-rows > li { padding-block: var(--space-1); }
+  /* A closed round says how it goes on, and then what went wrong as well. */
+  .frame-main .round-page:has(> .round-top > p):has(> .progress > .warn) { --size-sentence: 2.3959vw; }
+  .frame-main .round-page:has(> .round-top > p):has(> .progress > .warn) .ui-rows > li { min-height: 0; padding-block: var(--space-1); }
+}
+/* The comparison: the names take the room they need, and the sentences the rest. */
+@media (min-width: 901px) { .delta th { width: 1%; white-space: nowrap; } .delta :is(th, td) { padding-block: var(--space-1); line-height: 1.3; } }
+/* One's own amount did not open: the line that says so takes its room from the seal. */
+@media (min-width: 901px) { .round-page:has(> .round-top [role="alert"]):has(.round-own > .seal + button) .seal-large { --size-figure: 5.2vw; } }

@@ -1,7 +1,6 @@
-// Private dollars become public ones: what that shows is said before the press. What the form checks and sends is here once,
-// for /cash-out (CashOutTask) and for the panel of /app (CashOut, which goes with that page).
+// Private dollars become public ones: what that shows is said before the press. (/cash-out).
 import { formatDollars, type Address, type Deployment, type Hash } from "@float/core";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { paths } from "../../app/paths";
 import { usePublicFacts } from "../../app/queries";
@@ -10,14 +9,14 @@ import { Reading } from "../../components/Reading";
 import { Button, Handle, Money, More, Row, Rows, Sealed } from "../../ui";
 import { ShowBalance } from "../balance/lead";
 import { Asks, AsksToShow } from "./asks";
-import { askForFigures, useFigures, useHandles } from "./figures";
+import { useFigures, useHandles } from "./figures";
 import { useForms } from "./forms";
 import { useRecord } from "./member";
 import { cashOut, fit, parseDollars } from "./money";
 import { Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
-import { AmountField, Move, Progress } from "./parts";
+import { AmountField, Progress } from "./parts";
 import { usePress } from "./press";
-import { RevealWarning, useRevealRisk, type Warning } from "./reveal";
+import { useRevealRisk, type Warning } from "./reveal";
 import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
 import { finished, tracked, Unfinished, useUnread } from "./unfinished";
 
@@ -228,48 +227,4 @@ export function CashOutTask({ d, me }: Me) {
   if (!forms) return <><Said>Cash out</Said><p><Reading /></p></>;
   if (!forms.hasDollars) return <><Said>Cash out</Said><p className="buttons"><Link className="button" to={paths.takeOut}>Leave the pool</Link></p></>;
   return <Form d={d} me={me} balance={forms.balance} opening={wanted && !failed && forms.balance === undefined} />;
-}
-
-/** The form in the panel of /app, with its result below it. */
-export function CashOut({ d, me, balance }: { d: Deployment; me: Address; balance?: bigint }) {
-  const busy = !!useTask();
-  const earlier = !!useRecord(d.pool, me).unfinished && !busy; // its button is above the forms
-  const f = useCashOut({ d, me }, balance, earlier);
-  const result = useResult("cash-out");
-  const read = useRef<number | null>(null); // a new amount puts the last result away
-  const done = result?.units && result.at !== read.current ? formatDollars(BigInt(result.units)) : null;
-  const { wanted, failed } = useFigures();
-  const change = (value: string) => {
-    f.change(value);
-    if (value) read.current = result?.at ?? null;
-  };
-
-  return (
-    <Move title="Cash out" onSubmit={() => {}}>
-      <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={change} describedBy="cash-out-says" />
-      {!wanted && (
-        <>
-          <p className="hint">{CHECKED}</p>
-          <AsksToShow />
-          <button type="button" className="button" onClick={() => askForFigures(me)}>Show my balance</button>
-        </>
-      )}
-      {f.tooMuch && <p className="warn" role="alert" data-testid="cash-out-refused">{f.tooMuch}</p>}
-      {f.units && !f.tooMuch && (
-        <p id="cash-out-says" className="warn" data-testid="cash-out-warning">Anyone will see {formatDollars(f.units)} U arrive at your address.</p>
-      )}
-      {f.flagged && <RevealWarning risks={f.risks!} onUse={(part) => change(asTyped(part))} />}
-      {wanted && <Asks tx={2} opens={["dollars"]} />}
-      <p className="buttons">
-        <button {...f.press} className="button secondary" data-testid="cash-out-confirm" disabled={f.off}>
-          {confirmSays(f, wanted && !failed)}
-        </button>
-      </p>
-      {earlier && <p className="hint" data-testid="finish-first">Finish the earlier one first: its button is at the top of this box.</p>}
-      {f.armed && <p className="warn">{ARMED}</p>}
-      <Progress of="cash-out" />
-      {done && <p className="done" data-testid="cashed-out">{done} U arrived at your address, in public.</p>}
-      <p className="hint">Private dollars become public dollars in your wallet. {ADDS_UP}</p>
-    </Move>
-  );
 }

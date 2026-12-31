@@ -86,8 +86,10 @@
 .seal-open { border: var(--rule) solid var(--ink); white-space: normal; padding: .1em .6em; }
 .seal-decrypting svg { animation: seal-opens .8s ease-in-out infinite alternate; }
 .seal-large { font-size: var(--size-figure); padding-inline: 1.05em; }
-.seal-large.seal-decrypting { padding-inline: .5em; }
 .seal-decrypting { padding-bottom: .2em; }
+/* The longer word takes the place of "sealed" as it is, as wide and as high: beside it is the camera's corner, on a phone the
+   edge of the screen, and what stands under it does not move. */
+.seal-large.seal-decrypting { --size-opening: calc(.74 * var(--size-figure)); font-size: var(--size-opening); padding: .4em .5em .32em; }
 .seal-row { font-size: var(--size-row); }
 @keyframes seal-opens { to { transform: skewX(-1.5deg) scaleY(.93); } }
 @media (max-width: 900px) {

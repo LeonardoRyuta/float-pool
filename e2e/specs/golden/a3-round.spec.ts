@@ -1,7 +1,7 @@
 // Beat A3 of the demo script, through the real page. How to run it: ./beat.ts.
 import { readRound } from "@float/core";
 import { LOCAL } from "../../fixtures";
-import { disclose, openRoundPage, roundPage } from "../../pages/round";
+import { disclose, openRoundDetails, openRoundPage, roundPage } from "../../pages/round";
 import { card, closeCard } from "../../pages/tx";
 import { picture } from "../../pictures";
 import { chain, expect, nettedRound, pool, recordEncryption, recordSettlement, roundPanel, SLOW, test } from "../../stage";
@@ -17,6 +17,7 @@ test.describe("golden path", () => {
     const g = await golden.at("paid");
     const id = g.rounds.netted;
     const [ana, ben] = [await g.open("ana"), await g.open("ben", true)];
+    await openRoundDetails(ana, id);
     await expect(roundPanel(ana, id).getByTestId("round-members")).toContainText("2 of 3 members");
     const pressed = Date.now();
     await nettedRound(g, ana, ben);
@@ -63,6 +64,7 @@ test.describe("golden path", () => {
     await picture(ana, "A3", "round-page", "The page of the round: in, out, and what Venus saw", [roundPage(ana).locator(".ui-sum")]);
 
     const stranger = await g.stranger();
+    await openRoundDetails(stranger, id);
     await expect(roundPanel(stranger, id).getByTestId("round-net")).toContainText("Net 220.00 U into Venus", SLOW);
     await stranger.waitForTimeout(LOCAL ? 3_000 : 15_000);
     await expect(stranger.getByTestId("moved-vs-seen")).toHaveCount(0);

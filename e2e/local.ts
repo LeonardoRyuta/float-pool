@@ -9,7 +9,9 @@ import { createPublicClient, createWalletClient, http, parseEther, toHex, type A
 import { generatePrivateKey, mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, LOCAL, RPC, test, useTestKey } from "./fixtures";
+import { go, signedIn } from "./pages/entry";
 import { roundPanel as panelOf } from "./pages/round";
+import { openHistory } from "./pages/wallet";
 
 export const pc = createPublicClient({ chain: hardhat, transport: http(RPC), pollingInterval: 100 }) as PublicClient;
 export const dev = (i: number) => mnemonicToAccount("test test test test test test test test test test test junk", { addressIndex: i });
@@ -98,7 +100,7 @@ export async function visitor(page: Page, signIn: (page: Page, key: Hex) => Prom
   );
   await signIn(page, key);
   await page.goto("/#/app");
-  await expect(page.getByTestId("signer-address")).toHaveText(account.address);
+  await signedIn(page, account.address);
   return account;
 }
 
@@ -108,14 +110,10 @@ export const shot = async (page: Page, name: string, target?: Locator) => {
   else await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 };
 
-/** One form is open at a time. */
-export const tab = (page: Page, name: "add" | "pay" | "leave") => page.getByTestId(`tab-${name}`).click();
-/** The list of what this browser sent is folded away. */
-export async function openHistory(page: Page) {
-  const fold = page.getByTestId("history");
-  await expect(fold).toBeVisible();
-  if (!(await fold.evaluate((e) => (e as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
-}
+const PAGE_OF = { add: "#/add", pay: "#/pay", leave: "#/take-out" } as const;
+/** The page with that form, without loading the app again. */
+export const tab = (page: Page, name: keyof typeof PAGE_OF) => go(page, PAGE_OF[name]);
+export { openHistory };
 
 export async function addToPool(page: Page, amount: string) {
   await tab(page, "add");
@@ -126,15 +124,16 @@ export async function addToPool(page: Page, amount: string) {
   }
   await page.getByTestId("add-to-pool-amount").fill(amount);
   await page.getByTestId("add-to-pool").click();
-  await expect(ownRow(page)).toContainText(`Your ${amount} in`);
+  await expect(page.getByTestId("added")).toContainText(`Your ${amount} `);
 }
 
-/** Your amount in the round that is open or waiting; an earlier settled round may be on screen below it. */
-export const ownRow = (page: Page) => page.locator(".round").first().getByTestId("own-pending");
-/** Presses the button that finishes the open round, on /app or on the round's own page ("Close the round"), and waits until the round is settled and everyone in it is paid. */
+/** Your own amount on the page of a round. */
+export const ownRow = (page: Page) => page.getByTestId("round-page").getByTestId("own-pending");
+/** On the page of the open round, presses the button that closes it, and waits until it is settled and everyone in it is paid. */
 export async function finish(page: Page) {
   const { id } = await openRound();
-  await page.getByTestId("finish-round").or(page.locator('.round-page [data-testid="close-round"]')).first().click();
+  await go(page, `#/round/${id}`);
+  await page.locator('.round-page [data-testid="close-round"]').click();
   await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
   await expect(page.getByTestId("finish-round")).toHaveCount(0);
   await expect(page.getByTestId("pending-state")).toHaveCount(0);

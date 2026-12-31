@@ -1,5 +1,4 @@
-// Leave the pool: in a round, sealed, or alone and in public. What the form checks and sends is here once, for /take-out
-// (TakeOutTask) and for the panel of /app (Leave, which goes with that page).
+// Leave the pool: in a round, sealed, or alone and in public (/take-out).
 import { formatDollars, type Hash } from "@float/core";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -14,7 +13,7 @@ import { useForms } from "./forms";
 import { useRecord } from "./member";
 import { fit, leave, parseDollars } from "./money";
 import { Back, LeftInPublic, Line, MovedNothing, movedNothing, Running, Said, Unread, usePutAway, type Me } from "./out";
-import { AmountField, Move, Progress } from "./parts";
+import { AmountField, Progress } from "./parts";
 import { usePress } from "./press";
 import { LeaveInPublic } from "./reveal";
 import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
@@ -118,22 +117,4 @@ export function TakeOutTask({ d, me }: Me) {
   if (!forms) return <><Said>Leave the pool</Said><p><Reading /></p></>;
   if (!forms.hasPool) return <><Said>Leave the pool</Said><p className="buttons"><Link className="button" to={paths.add}>Add to the pool</Link></p></>;
   return <Form worth={forms.worth} />;
-}
-
-/** The form in the panel of /app. */
-export function Leave({ worth, waiting }: { worth?: bigint; waiting: boolean }) {
-  const f = useLeave(worth);
-  const done = useResult("leave");
-  return (
-    <Move title="Leave the pool" onSubmit={() => {}}>
-      <AmountField id="leave-amount" label="Amount, or leave empty for everything" value={f.text} placeholder="everything" onChange={f.setText} />
-      {f.tooMuch && <p className="warn" role="alert" data-testid="leave-refused">{f.tooMuch}</p>}
-      <Asks tx={1} opens={["shares", "pool"]} />
-      <button {...f.press} className="button secondary" data-testid="leave-all" disabled={f.busy || f.blocked}>Leave the pool</button>
-      <Progress of="leave" />
-      {done && waiting && <p className="done" data-testid="leaving">You are in the round, sealed. {JOINED}</p>}
-      <p className="hint">{ALONE} {LEAVING_NEEDS}</p>
-      <LeaveInPublic quiet amount={f.units} disabled={f.blocked} />
-    </Move>
-  );
 }

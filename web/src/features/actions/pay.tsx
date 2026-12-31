@@ -1,11 +1,9 @@
-// Pay someone out of the pool balance. It needs no round. What the form checks and sends is here once, for /pay (PayForm,
-// usePayment) and for the panel of /app (Pay, which goes with that page).
+// Pay someone out of the pool balance. It needs no round. The form of /pay (PayForm) and where its payment stands (usePayment).
 import { formatDollars, type Address, type Deployment, type Hash } from "@float/core";
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useReducer, useState, type FocusEvent } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
-import { useOpenCard } from "../../app/card";
 import { useCast, useSeen } from "../../app/cast";
-import { captureMode, CHAIN_ID } from "../../app/env";
+import { CHAIN_ID } from "../../app/env";
 import { useTxBlock } from "../../app/queries";
 import { useSigner } from "../../app/signer";
 import { short } from "../../components/Who";
@@ -14,7 +12,7 @@ import { Asks, AsksToShow } from "./asks";
 import { useHandles } from "./figures";
 import { useRecord, type Payment } from "./member";
 import { fit, parseDollars, pay } from "./money";
-import { AmountField, Move, Progress } from "./parts";
+import { AmountField, Progress } from "./parts";
 import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
 
 /** Our name for a wallet, without the number of its cast, or its short address. Said on a page, it counts as a wallet on it. */
@@ -33,6 +31,7 @@ export type Asked = { to: Address; units: bigint; text: string; link?: Address; 
 /** What the form begins with after a press. */
 export type Again = { to?: Address; text: string };
 const asked = new Map<Address, Asked>();
+addEventListener("float:forgot", () => asked.clear()); // Disconnect (app/signer.tsx)
 
 /** A payment that was sent and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. No amount. */
 const waitingKey = (me: Address) => `float.paying.${CHAIN_ID}.${me}`.toLowerCase();
@@ -166,63 +165,5 @@ export function PayForm({ d, me, worth, start, to, again, why }: { d: Deployment
       <p>One transaction. It moves cvU, the pool's sealed share token. The fee is paid in test BNB.</p>
       {signer?.kind === "injected" && <More title="What your wallet will ask"><Asks tx={1} opens={["shares"]} /><AsksToShow /></More>}
     </>
-  );
-}
-
-/** The form in the panel of /app, with its result below it. */
-export function Pay({ d, me, worth, start, to: given }: { d: Deployment; me: Address; worth?: bigint; start: boolean; to?: Address }) {
-  const { to, setTo, text, setText, nextGuest, badAddress, tooMuch, busy, ready, who, submit } = useForm({ d, me, worth, start, to: given });
-  const openCard = useOpenCard();
-  const cast = useCast();
-  const { guestTab } = useSigner();
-  const { payments } = useRecord(d.pool, me);
-  const sent = useResult("pay")?.hash;
-  const last = payments.find((p) => p.hash === sent);
-  const paid = last && !busy && last.moved !== "0" ? last : undefined;
-  const askWho = !!paid && !captureMode(); // the recording has an order of clicks of its own
-  // The result makes the form longer. Once for each payment, so that nothing pulls the page back later.
-  const whoButton = useRef<HTMLButtonElement>(null);
-  const shownFor = useRef<Hash | undefined>(sent); // a payment from before this form was opened is not brought into view
-  useEffect(() => {
-    if (!askWho || shownFor.current === sent) return;
-    shownFor.current = sent;
-    whoButton.current?.scrollIntoView({ block: "nearest" });
-  }, [askWho, sent]);
-  const name = who && cast.labels[who]?.label;
-
-  return (
-    <Move
-      title="Pay someone"
-      onSubmit={() => void submit()}
-    >
-      {start && !sent && (
-        <p className="hint" data-testid="pay-first">Paying needs no round. Your pool balance is opened first; if it holds too little, nothing is sent.</p>
-      )}
-      <label className="field">
-        <span>To{name && `: ${name}`}</span>
-        <input data-testid="pay-to" value={to} placeholder="0x…" autoComplete="off" spellCheck={false} onChange={(e) => setTo(e.target.value)} />
-      </label>
-      {nextGuest && to.trim() !== nextGuest && (
-        <button type="button" className="quiet" data-testid="pay-another-guest" onClick={() => setTo(nextGuest)}>Pay another guest wallet</button>
-      )}
-      <AmountField id="pay-amount" label="Amount" value={text} onChange={setText} />
-      {badAddress && <p className="warn" role="alert">{badAddress}</p>}
-      {tooMuch && <p className="warn" role="alert" data-testid="pay-refused">{tooMuch}</p>}
-      <Asks tx={1} opens={["shares"]} />
-      <button className={`button ${askWho ? "secondary" : ""}`} data-testid="pay" disabled={!ready || busy}>Pay</button>
-      <Progress of="pay" />
-      {paid && (
-        <p className="done">
-          <span data-testid="sent-amount">
-            {paid.moved ? `Sent ${formatDollars(BigInt(paid.moved))} U` : "Payment sent"} to {cast.labels[paid.to]?.label ?? short(paid.to)}
-          </span>.{" "}
-          {!paid.moved && "Its amount could not be read back yet: check it in your payments below. "}
-          The amount is sealed on the explorer.{" "}
-          <button type="button" className="quiet" onClick={() => openCard(paid.hash)}>What the explorer shows</button>
-          {guestTab(paid.to) && <>{" "}<a href={guestTab(paid.to)} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a></>}
-        </p>
-      )}
-      {askWho && <button ref={whoButton} type="button" className="button paid-who" data-testid="paid-who" onClick={() => openCard(paid!.hash, true)}>Who can open this?</button>}
-    </Move>
   );
 }

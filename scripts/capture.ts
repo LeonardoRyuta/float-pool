@@ -202,11 +202,14 @@ async function to(page: any, url: string): Promise<void> {
   await page.evaluate((hash: string) => (location.hash = hash), url);
 }
 
-/** Opens the sealed balance if the page asks for a press first. Off camera only. */
+/** Opens the sealed balance if the page asks for a press first, and waits until the wallet's own figure stands there and nothing is being opened any more. Off camera only. */
 async function openBalance(page: any): Promise<void> {
   const show = page.getByTestId("show-balance").first();
   await show.or(page.locator("[data-money]").first()).or(page.getByTestId("received-amount")).first().waitFor();
   if (await show.isVisible()) await show.click();
+  await page.locator('main [data-money="mine"]').first().waitFor();
+  for (const busy of ['[data-state="decrypting"]', '[data-testid="being-opened"]'])
+    await until("nothing is being opened any more", async () => (await page.locator(`main ${busy}`).count()) === 0);
 }
 
 /** The pointer takes about a second to its target and rests half a second. */
@@ -449,6 +452,7 @@ async function record(): Promise<void> {
     doing = 6;
     await to(ben, PAGE.cashOut);
     await ben.getByTestId("cash-out-amount").waitFor();
+    await wait("Ben's private dollars being opened", () => openBalance(ben));
     let part = "";
     await shot(6, ben, async (t) => {
       await t.at(2);

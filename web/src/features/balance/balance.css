@@ -10,6 +10,7 @@
 .updating { font-size: var(--size-lead); font-weight: 650; }
 .earned { font-size: var(--size-lead); color: var(--earn); }
 .received { font-size: var(--size-lead); }
+.received b { white-space: nowrap; }
 .was-paid .received { font-size: var(--size-row); font-weight: 650; line-height: 1.25; }
 .can-do { display: grid; gap: 6px; }
 .can-do ul { display: grid; gap: 4px; }
@@ -19,4 +20,9 @@
 @media (max-width: 900px) {
   .balance.balance-row { gap: 6px 12px; padding-block: 6px; }
   .balance-row h2, .balance-row .balance-line .figure { font-size: var(--size-body); }
+}
+/* On its own page the sealed balance is the first thing to see. */
+@media (min-width: 901px) {
+  .balance.balance-row { gap: var(--space-3) var(--space-6); padding-block: var(--space-4); }
+  .balance-row .balance-line .figure { font-size: var(--size-sentence); }
 }

@@ -4,6 +4,11 @@ import { expect, isRpc, test, useTestKey } from "../fixtures";
 import {
   addToPool, advance, as, d, dev, DOLLAR, emptyRound, giveBalance, joinAs, onLocalChain, openHistory, openRound, panelOf, pc, seatHouse, shot, tab, visitor,
 } from "../local";
+import { openAdd } from "../pages/add";
+import { go } from "../pages/entry";
+import { openRoundDetails } from "../pages/round";
+import { openBalance } from "../pages/cash-out";
+import { openWallet } from "../pages/wallet";
 import type { Page } from "@playwright/test";
 import { getAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -36,10 +41,11 @@ test.describe("confirmed amounts", () => {
     await page.getByTestId("pay-amount").fill("80");
     await justBefore(page, async () => (await as(account)).pay(dev(6).address, 90n * DOLLAR));
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("action-error")).toContainText("Nothing moved. The transaction went through, but it moved zero. This happens when the wallet holds less than the amount.");
+    await expect(page.locator("main")).toContainText("Nothing moved."); // the page's headline, then why
+    await expect(page.getByTestId("action-error")).toContainText("The transaction went through, but it moved zero. This happens when the wallet holds less than the amount.");
     await expect(page.getByTestId("sent-amount")).toHaveCount(0);
     await expect(page.getByTestId("tx-line")).toContainText(/Transaction 0x\w{4}…\w{4} block [\d,]+/);
-    await expect(page.locator("main")).not.toContainText(/Sent 80|Paid 80|80\.00 U to/);
+    await expect(page.locator("main")).not.toContainText(/Sent 80|Paid 80|80\.00 U to|You paid .*80\.00/);
     await openHistory(page);
     await expect(page.getByTestId("activity-row").first()).toContainText("Payment that moved nothing");
     await shot(page, "nothing-moved");
@@ -48,9 +54,12 @@ test.describe("confirmed amounts", () => {
 
     // And one that does move: the figure is the chain's. A payment whose amount was never read back says so, and can be checked.
     await page.unrouteAll({ behavior: "wait" });
+    await tab(page, "pay");
+    await page.getByTestId("back-to-form").click(); // the page still says how the last one ended
+    await page.getByTestId("pay-to").fill(dev(5).address);
     await page.getByTestId("pay-amount").fill("7");
     await page.getByTestId("pay").click();
-    await expect(page.getByTestId("sent-amount")).toContainText("Sent 7.00 U to");
+    await expect(page.getByTestId("sent-amount")).toHaveText(/^You paid .+ 7\.00U$/);
     const { payments } = await record(page, me.address);
     await record(page, me.address, JSON.stringify({ payments: payments.map(({ moved: _, ...p }: { moved?: string }) => p) }));
     await page.reload();
@@ -77,12 +86,15 @@ test.describe("confirmed amounts", () => {
     await expect(page.locator("main")).not.toContainText("Your 300.00");
 
     await page.unrouteAll({ behavior: "wait" });
-    await page.getByTestId("cash-out").click();
+    await go(page, "#/cash-out");
+    await page.getByTestId("show-balance").click(); // the page checks a cash-out against your own balance
     await page.getByTestId("cash-out-amount").fill("150");
     await justBefore(page, async () => (await as(account)).cashOutRequest(100n * DOLLAR));
-    await expect(page.getByTestId("cash-out-warning")).toContainText("150.00 U");
+    await expect(page.getByTestId("cash-out-warning")).toHaveText("Anyone will see this amount arrive at your address.");
+    await expect(page.getByTestId("cash-out-amount")).toHaveValue("150");
     await page.getByTestId("cash-out-confirm").click();
-    await expect(page.getByTestId("action-error")).toContainText("Nothing moved.");
+    await expect(page.locator("main h1")).toHaveText("Nothing moved."); // the headline of /cash-out says it
+    await expect(page.getByTestId("action-error")).toContainText("The transaction went through, but it moved zero.");
     await expect(page.getByTestId("cashed-out")).toHaveCount(0);
     await expect(page.getByTestId("unfinished")).toHaveCount(0);
     await emptyRound();
@@ -95,16 +107,21 @@ test.describe("confirmed amounts", () => {
     const me = await visitor(page, useTestKey, key);
     const { sent } = await (await as(account)).cashOutRequest(30n * DOLLAR);
     await record(page, me.address, JSON.stringify({ unfinished: { kind: "cashOut", tx: sent.hash, dollarUnits: String(30n * DOLLAR) } }));
+    await go(page, "#/cash-out");
     await page.reload();
     await expect(page.getByTestId("unfinished")).toContainText("Your cash-out is not finished: you asked for 30.00 U.");
-    await page.getByTestId("cash-out").click();
-    await page.getByTestId("cash-out-amount").fill("20");
-    await expect(page.getByTestId("finish-first")).toBeVisible();
-    await expect(page.getByTestId("cash-out-confirm")).toBeDisabled();
+    // No second one: the page of an unfinished cash-out has no form at all.
+    await expect(page.getByTestId("cash-out-amount")).toHaveCount(0);
+    await expect(page.getByTestId("cash-out-confirm")).toHaveCount(0);
     await page.getByTestId("finish-exit").click();
-    await expect(page.getByTestId("bal-public-dollars")).toHaveText("30.00");
     await expect(page.getByTestId("unfinished")).toHaveCount(0);
+    const back = page.getByTestId("back-to-form");
+    await back.click();
+    await openBalance(page);
+    await page.getByTestId("cash-out-amount").fill("20");
     await expect(page.getByTestId("cash-out-confirm")).toBeEnabled();
+    await openWallet(page);
+    await expect(page.getByTestId("bal-public-dollars")).toHaveText("30.00");
   });
 
   test("a round that was never settled stays on the page after newer ones, until it is rescued", async ({ page }) => {
@@ -123,15 +140,26 @@ test.describe("confirmed amounts", () => {
       for (const i of [7, 8, 9]) await other.claim(now, dev(i).address);
     }
     expect((await openRound()).id).toBe(id + 3);
+    await openRoundDetails(page, id);
     await page.reload();
-    const old = panelOf(page, id);
-    await expect(old.getByTestId("round-state")).toHaveText("closed");
+    await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("closed");
     await advance(3_700);
-    await expect(page.getByTestId("next-finish")).toHaveText(`Rescue round ${id}`, { timeout: 60_000 });
+    // Every other page says that it waits for a press, and leads to it.
+    await openAdd(page);
+    await expect(page.getByTestId("round-reminder")).toContainText(`${id}`, { timeout: 60_000 });
+    await page.getByTestId("round-reminder").getByRole("link", { name: "See the round" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
+    await expect(page.getByTestId("rescue-round")).toHaveText("Rescue this round");
     await shot(page, "stuck-round");
-    await page.getByTestId("next-finish").click();
-    await expect(page.getByTestId("next-step")).toHaveCount(0, { timeout: 60_000 });
-    await expect(old).toHaveCount(0);
+    await page.getByTestId("rescue-round").click();
+    await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("rescued", { timeout: 60_000 });
+    // Nothing of it is left to press, and no page asks for it any more.
+    await go(page, "#/round");
+    await expect(page.getByTestId("round-id")).not.toHaveText(`Round ${id}`);
+    await expect(page.locator(`[data-testid="other-round"]`, { hasText: `Round ${id},` })).toHaveCount(0);
+    await openAdd(page);
+    await expect(page.getByTestId("round-reminder")).toHaveCount(0);
+    await openWallet(page);
     await page.getByTestId("show-balance").click();
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("1000.00");
   });

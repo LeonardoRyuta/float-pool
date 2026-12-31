@@ -339,7 +339,7 @@ export function statusOf(f: Facts): Status {
 
 /** Beside the filled-in join of a guest: where the open round is, and what comes of it. `status`: as somebody not in the round reads it. */
 export function joinNote(status: Status, first: boolean): { lead: string; text: string } {
-  if (status.phase === "ready") return { lead: status.headline, text: `${status.detail} You can join it first, or press "Finish this round" on its card below.` };
+  if (status.phase === "ready") return { lead: status.headline, text: `${status.detail} You can join it first.` };
   return { lead: `${first ? "Start here: join" : "Join"} the open round with 100.`, text: `Any other amount will do as well. ${status.detail}` };
 }
 
