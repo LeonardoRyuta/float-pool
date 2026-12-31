@@ -24,7 +24,7 @@ You can check the row about payments yourself, without a wallet: open the page o
 
 What those answers do not cover: what can be worked out from public figures (next section); other wallets that the payer or the payee lets read, because the panel knows only the addresses it asked about; and who holds a key. We hold the keys of our test wallets, Ana and Ben among them, and the guest keys are published. The contract is on the list so that it can compute with the amount; it has no key to open it with, and Zama's library does not let a contract open an amount by asking for itself (`isUserDecryptable` in `FHE.sol`). An address you type goes to the BSC node the page asks, like every read.
 
-You can check the row about totals yourself: the page "Technical details" of each round (`#/round/47/details`, say) asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
+You can check the row about totals yourself: the details page of each round (`#/round/47/details`, say; a link under the round, "Receipts and sealed totals" once it is settled, leads to it) asks Zama's access control contract, at that moment, who may read the two totals (`readSealProof` in [`acl.ts`](../packages/core/src/acl.ts)).
 
 ### A second reader
 

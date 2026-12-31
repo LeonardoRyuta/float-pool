@@ -67,7 +67,7 @@ More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 "Sealed" is about reading, not about arithmetic: from public figures and what they know, people can [work some amounts out](docs/PRIVACY.md#what-can-be-worked-out).
 
-**What our own wallets can work out.** We hold the keys of the keeper, of two house wallets of the guest wallets and of every named test wallet, so we can open whatever those hold, send or receive. Where every other seat of a round is ours, as when both house wallets sit beside one visitor, we can work out that visitor's amount from the net.
+**What our own wallets can work out.** We hold the keys of the keeper, of two house wallets, of the guest wallets and of every named test wallet, so we can open whatever those hold, send or receive. Where every other seat of a round is ours, as when both house wallets sit beside one visitor, we can work out that visitor's amount from the net.
 
 <a id="what-is-new"></a>
 
@@ -106,9 +106,9 @@ Netting under encryption is not our invention, and neither is a confidential vau
 ### Try it in two minutes
 
 1. **Watch:** [the replay](https://leonardoryuta.github.io/float-pool/#/replay) compares our recorded transactions on the chain with this repository's files. No wallet needed.
-2. **Pay someone:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet", a test wallet of ours. If it has a pool balance, the page Pay opens, with another guest wallet and 10 U filled in. Press "Pay", then "Who can open this?". Our script ran this once on the live site, on 29 December 2026, on the pages before the redesign, between two guest wallets of ours: Guest 1 sent 10 U ([transaction](https://testnet.bscscan.com/tx/0xc9e4a8c8a1c777b6eaaea805aaecd3b9c073501e2d9d7508f39bcac6407bbf26)) and Guest 2 opened it ([record](evidence/guest-pay/guest-pay-20261229.json)).
-3. **Join, and try to finish the round.** Follow "Add to the pool", type 100 and press "Add". Then open Round in the menu. A round can close with three members, our house wallets included. "Close the round" sends the close from your wallet, and the page then asks for the settlement and the payouts too. Whether it settles depends on Zama's network, on Venus and on the wallet's test BNB; a guest wallet may hold too little. By our [recorded gas](evidence/runs/guest-01.json), paying takes 0.65 million, joining 1.16, closing 0.54, settling 1.25 and each of three payouts 0.48: about 0.0005 test BNB at 0.1 gwei (a sum from receipts, not a run). If unsettled, see step 5 of [How it works](#how-it-works).
-4. **Look at it as you, and as an outsider.** "Show my balance" on the page Pay opens your balance. "How this works", at the foot of every page, leads to "What an outsider sees". Cash out is in the menu.
+2. **Pay someone:** open [the app](https://leonardoryuta.github.io/float-pool/#/app) and press "Use a guest wallet", a test wallet of ours. If it has a pool balance, the page Pay opens, with another guest wallet and 10 U filled in; if it has none, "Add to the pool" opens, and you go on at step 3 there. Press "Pay", then "Who can open this?": it opens the payment as an outsider sees it, without the menu. Our script ran this once on the live site, on 29 December 2026, on the pages before the redesign, between two guest wallets of ours: Guest 1 sent 10 U ([transaction](https://testnet.bscscan.com/tx/0xc9e4a8c8a1c777b6eaaea805aaecd3b9c073501e2d9d7508f39bcac6407bbf26)) and Guest 2 opened it ([record](evidence/guest-pay/guest-pay-20261229.json)).
+3. **Join, and try to finish the round.** Press "Close" to go back to your page, choose Round in the menu and press "Put money in" (the page `#/add`). If the page offers "Get test dollars", press that first. Enter 100, press "Add" and choose Round in the menu again. A round can close with three members, our house wallets included. "Close the round" sends the close from your wallet, and the page then asks for the settlement and the payouts too. Whether it settles depends on Zama's network, on Venus and on the wallet's test BNB; a guest wallet may hold too little. By our [recorded gas](evidence/runs/guest-01.json), paying takes 0.65 million, joining 1.16, closing 0.54, settling 1.25 and each of three payouts 0.48: about 0.0005 test BNB at 0.1 gwei (a sum from receipts, not a run). If unsettled, see step 5 of [How it works](#how-it-works).
+4. **Look at it as you, and as an outsider.** Choose Pay in the menu and press "Show my balance". Cash out is in the menu too. Last, "How this works", at the foot of the page, has the link "What an outsider sees". That page has no menu: press "Float" to come back to yours.
 
 **Our keeper is not always on.** It closes and settles rounds and seats the two house wallets. We switched it off on 27 December 2026; it is planned to run from 13 January 2027 through judging, to about 22 January, and otherwise only in test sessions. While it is off, nobody of ours seats the house in a new round. [Its Actions page](https://github.com/LeonardoRyuta/float-pool/actions/workflows/keeper.yml) shows whether it runs now, and [docs/OPERATIONS.md](docs/OPERATIONS.md#what-is-running-and-when-it-stops) what it does.
 
@@ -191,12 +191,12 @@ pnpm install --frozen-lockfile
 pnpm build && pnpm preview
 ```
 
-It opens on http://localhost:4173/. We followed these lines from a new clone on 31 December 2026, on Windows with Node 22.17 and pnpm 10.21: the install took 3 min 52 s with the packages already in pnpm's local store, the build 37 s, and the site read BSC testnet. With an empty store: not measured.
+It opens on http://localhost:4173/. We followed these lines from a new clone on 31 December 2026, on Windows with Node 22.17 and pnpm 10.21: the install took 3 min 52 s with the packages already in pnpm's local store, the build 37 s, and the site read BSC testnet. With an empty store, another install that day took 14 min 57 s. The build prints warnings about "use client"; they do not stop it.
 
 Contract addresses, tests, a local chain: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## How it was made
 
-All code was written since 25 December 2026, inside the event window. The first spike and simulation came before this repository and were imported into it. AI agents wrote the code, tests and text and committed them, under the direction of a human, who chose the idea and approves what is published, and with that human's GitHub identity. [AI_USAGE.md](AI_USAGE.md) lists each import and the work by package.
+All code was written since 25 December 2026, inside the event window. The first spike and simulation came before this repository and were imported into it. AI agents wrote the code, tests and text and committed them, under the direction of a human, who chose the idea, and with that human's GitHub identity. Agents also decided on wording and on merges. [AI_USAGE.md](AI_USAGE.md) lists each import and the work by package.
 
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists third-party licenses; [the copy on the site](https://leonardoryuta.github.io/float-pool/THIRD_PARTY_NOTICES.md) adds their full texts. Float is MIT licensed, see [LICENSE](LICENSE).

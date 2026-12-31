@@ -1,6 +1,6 @@
 # AI usage
 
-AI agents wrote the code, tests, documentation and text in this repository under the direction of a human, who chose the idea and approves what is published.
+AI agents wrote the code, tests, documentation and text in this repository under the direction of a human, who chose the idea. The agents also decided on details without asking each time, wording and merges among them.
 
 AI agents also wrote and made the commits: they did so under the owner's direction and with the owner's GitHub identity, so an author's name on a commit here does not mean that a person typed the change. The agents also reviewed and tested each other's work; "QA" and "review" in this repository mean AI agents unless a sentence says otherwise. The owner asked for no attribution lines ("Co-Authored-By", "Generated with") in commit messages, and `tools/check-commits.mjs` rejects them; this file is where the use of AI is disclosed. AI agents drafted the submission text and the video script too.
 
