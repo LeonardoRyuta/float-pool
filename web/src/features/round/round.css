@@ -116,6 +116,8 @@
   .round-page:has(> .round-top > p):not(:has(> .ui-sum)) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-3)); }
   .round-page:has(> .round-top > p):not(:has(> .ui-sum)) > .round-top { row-gap: 0; line-height: 1.35; }
 }
+/* With the note about test BNB below it the page scrolls, so nothing on it goes to the right of x = 1,440. */
+@media (min-width: 1441px) { .round-page:has(> [data-testid="out-of-gas"]) > .ui-wide { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); } }
 /* Something went wrong: that and the button it is about stay on the first screen. */
 @media (min-width: 901px) { .round-page:has(> .progress > .warn) { --size-figure: 6.25vw; gap: var(--space-3); } .round-page:has(> .progress > .warn) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-3)); } .round-page > .progress:has(> .warn), .frame-main .round-page > .progress > .warn { max-width: none; } }
 /* On a smaller window there is no camera, and the page has more to hold. */
