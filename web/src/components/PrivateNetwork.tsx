@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Flow } from "@float/core";
 import { REPO, RPC_URL } from "../app/env";
-import { leaveBy } from "../app/leaving";
+import { leaveBy, useLeaving } from "../app/leaving";
 import { paths } from "../app/paths";
 import { useLastBlock } from "../app/queries";
 import { chooseRoute, PRIVATE, PRIVATE_POSSIBLE, useRouteState } from "../app/route";
@@ -274,12 +274,8 @@ function On() {
 
 function Off() {
   const busy = !!useTask();
-  const [turning, setTurning] = useState(false);
-  const turnOn = async () => {
-    setTurning(true);
-    await leaveBy(() => chooseRoute("nym"));
-    setTurning(false);
-  };
+  const leaving = useLeaving();
+  const turning = leaving === "asking" || leaving === "loading";
   return (
     <>
       <Sentence>Private network is <span className="ui-inline-figure">Off</span></Sentence>
@@ -290,9 +286,12 @@ function Off() {
         Turn it on before you choose a wallet. What a wallet has asked for over the direct connection has already shown your internet address
         to the nodes and to the relayer. This tab then stays private until you turn it off in it, and new tabs of this browser start private.
       </p>
-      <p>
-        <Button main data-testid="network-on" disabled={busy || turning} onClick={() => void turnOn()}>Turn it on and reload</Button>
-        {turning ? " Waiting for the requests already on their way." : busy && BUSY}
+      <p role="status">
+        <Button main data-testid="network-on" disabled={busy || turning} onClick={() => void leaveBy(() => chooseRoute("nym"))}>Turn it on and reload</Button>
+        {leaving === "asking" ? " Waiting for the requests already on their way."
+          : leaving === "loading" ? " Loading the private page."
+          : busy ? BUSY
+          : leaving === "missed" && " The private page did not load. Private network is Off."}
       </p>
     </>
   );

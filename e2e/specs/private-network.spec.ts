@@ -547,7 +547,8 @@ test.describe("private network", () => {
     await expect(page.getByTestId("network-zama")).toHaveText("2,100");
     expect((await flowsOf(page)).length).toBeLessThanOrEqual(2_000);
     await expect.poll(async () => { const c = await counts(page); return c.total - c.node; }).toBe(2_100);
-    await expect.poll(async () => (await counts(page)).total).toBe(nym.given.filter((g) => g.answered).length);
+    // The page's own reads go on, so both numbers are read anew in each look.
+    await expect.poll(async () => (await counts(page)).total - nym.given.filter((g) => g.answered).length).toBe(0);
     await page.getByTestId("network-more").click();
     await expect(page.getByTestId("network-hosts").locator("caption")).toContainText("The last 2,000 requests");
   });
@@ -600,10 +601,11 @@ test.describe("private network", () => {
 
   test("a switch that does not go through: the page reads on and can be asked again, and no late load follows", async ({ page, baseURL }) => {
     test.skip(LOCAL, "the mock chain cannot be reached through the mixnet");
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const asked: number[] = [];
     page.on("request", (r) => void (isRpc(new URL(r.url())) && asked.push(Date.now())));
     const button = page.getByTestId("network-on");
+    const missed = "The private page did not load. Private network is Off.";
     // The server answers without a page and the member goes on to another one; or it answers far too late.
     for (const mood of ["no page", "late"]) {
       await page.goto("about:blank");
@@ -622,10 +624,10 @@ test.describe("private network", () => {
       if (mood === "no page") await page.evaluate(() => void setTimeout(() => (location.hash = "#/round"), 6_000));
       await button.click({ noWaitAfter: true });
       await expect.poll(() => went, "it goes").toBeGreaterThan(0);
-      await page.waitForTimeout(12_000);
+      await page.waitForTimeout(24_000);
       const after = asked.filter((at) => at > went).map((at) => at - went);
       expect(after.length, `${mood}: it reads on`).toBeGreaterThan(0);
-      expect(after[0], `${mood}: ms without a request`).toBeGreaterThan(7_500);
+      expect(after[0], `${mood}: ms without a request`).toBeGreaterThan(19_500);
       answer();
       await page.waitForTimeout(3_000);
       expect(page.url(), `${mood}: still the direct page`).toBe(new URL(mood === "no page" ? "/#/round" : "/#/network", baseURL).href);
@@ -635,15 +637,26 @@ test.describe("private network", () => {
       if (mood === "no page") await expect.poll(() => page.locator("main").innerText().then((t) => t.length)).toBeGreaterThan(100);
       await page.evaluate(() => void (location.hash = "#/network"));
       await expect(button).toBeEnabled();
-      await expect(page.locator("main")).not.toContainText("Waiting for the requests");
+      await expect(button.locator("..")).toContainText(missed);
+      await expect(page.locator("main")).not.toContainText(/Waiting for the requests|Loading the private page/);
+      await shot(page, "network-off-missed");
       await page.unrouteAll({ behavior: "ignoreErrors" });
       // The press is remembered, so a reload would open the private page. Here the next round starts direct.
       await page.evaluate(() => { sessionStorage.setItem("float.route", "direct"); localStorage.removeItem("float.route"); });
     }
-    // The next press goes through.
+    // The next press goes through, also over a slow connection: the page waits for it, and says so.
     await page.route(`https://${DIRECTORY}/**`, () => {});
-    await button.click();
-    await expect(page.locator("main h1")).toHaveText("Private network is On");
+    await page.route(/route=nym/, async (route) => {
+      await new Promise((later) => setTimeout(later, 14_000));
+      await route.continue().catch(() => {});
+    });
+    await page.evaluate(() => {
+      const main = document.querySelector("main")!;
+      new MutationObserver(() => main.innerText.includes("Loading the private page.") && sessionStorage.setItem("said", "yes")).observe(main, { subtree: true, childList: true, characterData: true });
+    });
+    await button.click({ noWaitAfter: true });
+    await expect(page.locator("main h1")).toHaveText("Private network is On", { timeout: 40_000 });
+    expect(await page.evaluate(() => sessionStorage.getItem("said"))).toBe("yes");
   });
 
   test("Nym's directory answers and no gateway does: the page does not say that it reached neither", async ({ browser, baseURL }) => {
@@ -698,6 +711,18 @@ test.describe("private network", () => {
       expect(await cornerAfterScrolling(page)).toEqual([]);
       await shot(page, `network-${phase}`);
     };
+    // Later the box about the lost connection comes on top of it.
+    const withBox = async (name: string) => {
+      await expect(page.getByTestId("chain-down")).toBeVisible({ timeout: 120_000 });
+      for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        const [high, count] = await page.evaluate(() => [document.documentElement.scrollHeight / innerHeight, parseFloat(getComputedStyle(document.querySelector('[data-testid="network-total"]')!).fontSize)]);
+        expect.soft(high, `${name} with the box, ${width}: screens`).toBeLessThanOrEqual(1);
+        if (width === 1920) expect(count, "the main figure").toBeGreaterThanOrEqual(72);
+      }
+      expect(await cornerAfterScrolling(page)).toEqual([]);
+      await shot(page, `network-${name}-box`);
+    };
     let cut = () => {};
     const held = new Promise<void>((done) => (cut = done));
     await page.route(`https://${DIRECTORY}/**`, (route) => held.then(() => route.abort()).catch(() => {}));
@@ -712,6 +737,7 @@ test.describe("private network", () => {
     cut();
     await expect(strip(page)).toHaveAttribute("data-phase", "failed", SLOW);
     await everywhere("failed", /There is no connection to the Nym mixnet/);
+    await withBox("failed");
     await expect(page.getByTestId("network-direct-hosts")).toContainText(CANNOT_TELL);
     await nothing();
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -728,6 +754,9 @@ test.describe("private network", () => {
     await expect(strip(page)).toHaveAttribute("data-phase", "silent");
     await everywhere("silent", /has stopped passing this page's requests on/);
     await expect(page.getByTestId("network-others")).toBeVisible();
+    nym.mood = "fail";
+    await withBox("silent");
+    nym.mood = "answer";
     // Once it stands, the way to turn it off is on the details page, and it asks first.
     await page.reload();
     await expect(strip(page)).toHaveAttribute("data-phase", "ready");

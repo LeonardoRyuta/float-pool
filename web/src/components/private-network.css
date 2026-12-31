@@ -23,3 +23,7 @@
 @media (max-width: 700px) {
   .network-now .ui-rows > li:has(.ui-label) > .ui-aside { grid-row: 3; grid-column: 1 / -1; }
 }
+/* Stopped, with the box about it (ChainDown) on top as well: closer together, so all of it stays on one screen. */
+:has(> .network-stopped):has(.chain-down) .network-now { --size-total: clamp(46px, 4.4vw, 84px); gap: var(--space-2); padding: var(--space-1) 0; }
+:has(> .network-stopped):has(.chain-down) .network-now .ui-rows > li { row-gap: 0; padding: var(--space-1) 0; }
+:has(> .network-stopped):has(.chain-down) .network-count > span { max-width: none; }
