@@ -65,7 +65,9 @@ export function AmountField(p: { id: string; label: string; value: string; onCha
         <span aria-hidden="true">U</span>
       </span>
       {p.value.trim() !== "" && !parseDollars(p.value) && (
-        <small className="amount-hint" role="alert" data-testid="amount-hint">Type an amount above zero, such as 25 or 25.50: digits only, at most two decimals, no commas.</small>
+        <small className="amount-hint" role="alert" data-testid="amount-hint">
+          {/^\s*\d{10,}(\.\d{1,2})?\s*$/.test(p.value) ? "This field takes at most nine digits before the point." : "Type an amount above zero, such as 25 or 25.50: digits only, at most two decimals, no commas."}
+        </small>
       )}
     </label>
   );

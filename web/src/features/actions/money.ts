@@ -26,7 +26,7 @@ async function roundOf(d: Deployment, hash: Hash): Promise<number> {
 
 /** Shown as the reason an action failed. The transaction itself succeeded, so it is in the list of transactions. */
 const nothingMoved = (more = "") =>
-  new Error(`Nothing moved. The transaction went through, but this wallet no longer held that much by then: it was used somewhere else a moment before${more}`);
+  new Error(`Nothing moved. The transaction went through, but it moved zero. This happens when the wallet holds less than the amount${more}`);
 
 /**
  * What the pool really holds for this member in a round, and what this one transaction moved. A private transfer above the
