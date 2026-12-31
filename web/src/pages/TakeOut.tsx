@@ -1,13 +1,14 @@
-import { Leave } from "../features/actions/take-out";
+import { shownDeployment } from "../app/env";
+import { useSigner } from "../app/signer";
+import { TakeOutTask } from "../features/actions/take-out";
 import { Page } from "../ui";
-import { WithForms, WithWallet } from "./WithWallet";
+import { WithWallet } from "./WithWallet";
+import "./pay.css";
+import "./out.css";
 
 export function TakeOutPage() {
-  return (
-    <Page title="Leave the pool">
-      <WithWallet>
-        <WithForms needs="hasPool">{({ worth, waiting }) => <Leave worth={worth} waiting={waiting} />}</WithForms>
-      </WithWallet>
-    </Page>
-  );
+  const { signer } = useSigner();
+  const d = shownDeployment();
+  if (!signer || !d) return <Page title="Leave the pool"><WithWallet>{null}</WithWallet></Page>;
+  return <Page><TakeOutTask key={signer.address} d={d} me={signer.address} /></Page>;
 }

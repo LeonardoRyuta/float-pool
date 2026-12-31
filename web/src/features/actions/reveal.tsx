@@ -1,5 +1,5 @@
 // Money leaving the private side in public: say who will see what, and stop a member from giving a payment away.
-import { formatDollars, revealRisk, sharesToDollars, type RevealRisk } from "@float/core";
+import { formatDollars, revealRisk, sharesToDollars, type Hash, type RevealRisk } from "@float/core";
 import { useEffect, useState } from "react";
 import { shownDeployment } from "../../app/env";
 import { usePool, usePublicFacts } from "../../app/queries";
@@ -9,19 +9,28 @@ import { askForFigures, useFigures } from "./figures";
 import { useRecord } from "./member";
 import { leaveInPublic } from "./money";
 import { Progress } from "./parts";
+import { usePress } from "./press";
 import { useRun, useTask } from "./session";
+import { tracked } from "./unfinished";
+
+/** What core finds, or that part of the check could not be made: a read that fails never means fewer warnings. */
+export type Warning = Omit<RevealRisk, "kind"> & { kind: RevealRisk["kind"] | "unreadPayment" };
+const UNREAD = {
+  private: "This page could not read your last payment, so it cannot tell what this cash-out would show.",
+  public: "This page could not read your last payment, so it cannot tell what leaving in public would show.",
+};
 
 /** `null` while the figures the check needs are still being decrypted. */
-export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): RevealRisk[] | null {
+export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): Warning[] | null {
   const { signer } = useSigner();
   const d = shownDeployment();
   const facts = usePublicFacts(d, signer?.address).data;
   const rate = usePool(d).data?.exchangeRate;
-  const { figures, received, complete } = useFigures();
+  const { figures, received, complete, handles } = useFigures();
   const mine = useRecord(d?.pool, signer?.address);
   if (!amount) return [];
   if (!complete || !figures || !facts || !rate) return null;
-  return revealRisk({
+  const risks: Warning[] = revealRisk({
     amountDollarUnits: amount,
     privateDollarUnits: from === "private" ? figures.privateDollarUnits : sharesToDollars(figures.shareUnits, rate),
     madePrivate: facts.madePrivate,
@@ -30,18 +39,25 @@ export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | 
     lastExitDollarUnits: from !== "round" && mine.lastExit ? BigInt(mine.lastExit) : undefined,
     lastJoinDollarUnits: mine.lastJoin ? BigInt(mine.lastJoin) : undefined,
   });
+  // Complete, payments arrived, and still nothing to compare with: the newest could not be read.
+  if (!handles?.received || received !== undefined) return risks;
+  // No smaller amount is offered either: it could be the very payment that was not read.
+  const unread: Warning = { kind: "unreadPayment", message: UNREAD[from === "private" ? "private" : "public"] };
+  return [...risks.map(({ suggestDollarUnits: _, ...r }) => r), unread];
 }
 
-export function RevealWarning({ risks, onUse }: { risks: RevealRisk[]; onUse?(dollarUnits: bigint): void }) {
+export function RevealWarning({ risks, onUse }: { risks: Warning[]; onUse?(dollarUnits: bigint): void }) {
   const part = risks[0]?.suggestDollarUnits;
   if (!risks.length) return null;
   return (
     <div className="reveal" role="alert" data-testid="reveal-warning">
       {risks.map((r) => <p key={r.kind}>{r.message}</p>)}
-      <p>
-        Take out part instead.{" "}
-        {part && onUse && <button type="button" className="quiet" onClick={() => onUse(part)}>Use {formatDollars(part)}</button>}
-      </p>
+      {risks.some((r) => r.kind !== "unreadPayment") && (
+        <p>
+          Take out part instead.{" "}
+          {part && onUse && <button type="button" className="quiet" onClick={() => onUse(part)}>Use {formatDollars(part)}</button>}
+        </p>
+      )}
     </div>
   );
 }
@@ -68,6 +84,19 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
   useEffect(() => {
     if (asking && signer) askForFigures(signer.address);
   }, [asking, signer]);
+  const off = !!task || earlier || risks === null;
+  const confirm = usePress(asking && !off ? `${amount}|${risks!.map((r) => r.kind)}` : null, async () => {
+    const left = await run(ID, "Reading your pool balance", async (s) => {
+      let hash: Hash | undefined;
+      const session = tracked(s, (sent) => (hash = sent));
+      await leaveInPublic({ ...session, exit: { ...session.exit, redeem: async () => {
+        const out = await session.exit.redeem();
+        s.result({ units: String(out.dollarUnits), hash });
+        return out;
+      } } }, amount, fromRound);
+    });
+    if (left) setAsking(false);
+  });
 
   return (
     <div className="leave-public">
@@ -87,12 +116,7 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
           {risks && <RevealWarning risks={risks} />}
           <Asks tx={fromRound === undefined ? 3 : 4} opens={fromRound === undefined ? ["shares"] : ["shares", "pool"]} />
           <p className="buttons">
-            <button
-              type="button" className="button secondary" data-testid="leave-public-confirm" disabled={!!task || earlier || risks === null}
-              onClick={async () => {
-                if (await run(ID, "Reading your pool balance", (s) => leaveInPublic(s, amount, fromRound))) setAsking(false);
-              }}
-            >
+            <button {...confirm} className="button secondary" data-testid="leave-public-confirm" disabled={off}>
               {risks === null ? "Reading your balance…" : risks.length ? "Show it anyway and leave" : "Yes, leave in public"}
             </button>
             <button type="button" className="quiet" disabled={!!task} onClick={() => setAsking(false)}>Not now</button>

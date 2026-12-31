@@ -137,7 +137,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
   useSeen(member ? who.kind !== "own" : undefined);
   // These pages have the box with the button themselves.
   const hasRound = pathname === paths.app || pathname.startsWith(paths.round);
-  const hasCashOut = pathname === paths.app || pathname === paths.cashOut;
+  const hasCashOut = pathname === paths.app || pathname === paths.cashOut || pathname === paths.takeOut;
   return (
     <div className={`frame ${outsider ? "frame-outsider" : ""} ${cover ? `frame-${cover}` : ""}`} data-viewer={who.kind}>
       <header className="topbar">

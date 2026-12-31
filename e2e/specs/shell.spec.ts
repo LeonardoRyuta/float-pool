@@ -128,9 +128,9 @@ test.describe("shell", () => {
   });
 
   test("a link opens the next page at its top", async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto("/");
-    const link = page.getByTestId("live-numbers").getByRole("link");
+    await page.setViewportSize({ width: 1366, height: 500 }); // short, so that the link is below the first screen
+    await page.goto("/#/how");
+    const link = page.getByTestId("how-wrong").getByRole("link");
     await link.scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await link.click();
@@ -154,6 +154,8 @@ test.describe("shell", () => {
   test("the chain does not answer: the page says so", async ({ page }) => {
     await page.route(isRpc, (route) => route.abort());
     await page.goto("/");
+    await expect(page.getByTestId("chain-down")).toBeVisible({ timeout: 15_000 });
+    await page.goto("/#/how");
     await expect(page.getByTestId("chain-silent").first()).toBeVisible({ timeout: 15_000 });
     await page.goto("/#/app"); // the way in: said above the choice of a wallet
     await expect(page.getByTestId("chain-down")).toBeVisible({ timeout: 15_000 });
@@ -357,7 +359,7 @@ test.describe("shell on the testnet", () => {
     const first = new URL(WEB_RPCS_97[0]!).origin;
     let refused = 0;
     await page.route((url) => url.origin === first, (route) => (refused++, route.abort()));
-    await page.goto("/");
+    await page.goto("/#/how");
     await expect(page.getByTestId("live-numbers")).toContainText(/\d+\.\d{2}% a year.*\d+\.\d{2} U/, { timeout: 60_000 });
     await page.goto("/#/round");
     await expect(page.getByTestId("round-id").first()).toBeVisible({ timeout: 60_000 });
