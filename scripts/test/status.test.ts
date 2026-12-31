@@ -87,7 +87,7 @@ test("the form for joining says of a round what its card says, and calls a join 
   for (const first of [true, false]) {
     const { lead, text } = note(3, first);
     assert.equal(lead, "Round 47 can close.");
-    assert.equal(text, 'It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below.');
+    assert.equal(text, 'It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first.');
   }
 });
 

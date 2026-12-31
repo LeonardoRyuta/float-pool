@@ -499,10 +499,10 @@ From which this browser has sent nothing, and which nobody has left in the open 
 |---|---|---|
 | Open, below the minimum | yes | **Join the open round with 100.** Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back. |
 | Open, below the minimum | no | **Start here: join the open round with 100.** Any other amount will do as well. One more member and it can close. Once it closes, nobody can take their part back. |
-| Open, minimum reached | yes | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
-| Open, minimum reached | no | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
-| Open, minimum reached at least 40 min ago, both house wallets and another in it | yes | **Round 46 can close.** It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
-| Open, minimum reached at least 40 min ago, both house wallets and another in it | no | **Round 46 can close.** It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first, or press "Finish this round" on its card below. |
+| Open, minimum reached | yes | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. You can join it first. |
+| Open, minimum reached | no | **Round 46 can close.** It has 3 members, so it can close, and anyone can do it. Once it closes, nobody can take their part back. You can join it first. |
+| Open, minimum reached at least 40 min ago, both house wallets and another in it | yes | **Round 46 can close.** It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first. |
+| Open, minimum reached at least 40 min ago, both house wallets and another in it | no | **Round 46 can close.** It has 3 members, and nobody has closed it for 40 min. Anyone can. Once it closes, nobody can take their part back. You can join it first. |
 
 Why it is true: the words about the round are those of its row above. `join()` takes anyone into the open round, and `close()` has no owner; the button is on the card of every round that can close, for whoever has a wallet.
 
