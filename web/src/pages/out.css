@@ -14,7 +14,10 @@ main:has(> .leave-public .warn) { gap: var(--space-3); --size-figure: clamp(56px
 @media (min-width: 901px) {
   main:has(> .task-said .seal-large):has(> .out-form) { gap: var(--space-4); --size-figure: 6.25vw; }
   .task-said:has(.seal-large) ~ .out-form:not(:has(.ui-warn, .task-lead, .ui-wrong)) { grid-template-columns: minmax(0, 720px) auto; align-items: end; }
+  .task-said:has(.seal-large) ~ .out-form:not(:has(.ui-warn, .task-lead, .ui-wrong)) .button { min-height: calc(var(--size-row) * 2.04 + 8px); } /* as high as the field */
 }
+/* The warning keeps its distance from the field and from the buttons. */
+.out-form > [role="alert"]:has(.ui-warn) { margin-block: var(--space-2); }
 /* A form that warns has the most to say. */
 main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px, 7vw, 134px); }
 /* The comma stays with its figure, on the figure's line. */
