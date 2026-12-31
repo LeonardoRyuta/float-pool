@@ -22,10 +22,12 @@ function Details({ id }: { id: number }) {
 
 export function RoundDetailsPage() {
   const id = useRoundId();
+  // What the line names is about the last two rounds: beside an older one it would name parts that are on the page.
+  const current = usePool(shownDeployment()).data?.currentRound;
   return (
     <Page cover="slim" title="Round">
       <div className="you">
-        <StillReading />
+        {(!current || !id || id >= current - 1) && <StillReading />}
         <p><Link to={id ? roundPath(id) : paths.round} data-testid="round-back">See the round</Link></p>
         {id && <Details id={id} />}
         <p><Link to={paths.outside}>What an outsider sees</Link></p>
