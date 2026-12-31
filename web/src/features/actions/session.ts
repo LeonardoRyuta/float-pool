@@ -3,7 +3,7 @@
 import { actions, publicExit, type Address, type Deployment, type Hash, type ZamaClient } from "@float/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-import { BaseError, ContractFunctionRevertedError, HttpRequestError, InsufficientFundsError, TimeoutError, UserRejectedRequestError, WaitForTransactionReceiptTimeoutError } from "viem";
+import { BaseError, ContractFunctionRevertedError, HttpRequestError, InsufficientFundsError, RpcError, TimeoutError, TransactionExecutionError, UserRejectedRequestError, WaitForTransactionReceiptTimeoutError } from "viem";
 import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
 import { holdRegularReads, PRIVATE } from "../../app/route";
 import { useSigner, type Signer } from "../../app/signer";
@@ -212,6 +212,8 @@ export function explain(error: unknown, sending = false): string {
     // Nodes word it differently, and viem knows only some of the wordings.
     const poor = (e: unknown) => e instanceof InsufficientFundsError || /(insufficient|enough) funds/i.test(`${(e as Error)?.message} ${(e as BaseError)?.details}`);
     if (error.walk(poor)) return "This wallet does not have enough test BNB for the fee. This step was not sent. Send it a little test BNB and try again.";
+    // The node answered the sending itself with an error of no known kind. It may have taken the transaction all the same.
+    if (sending && error.walk((e) => e instanceof TransactionExecutionError && e.cause instanceof RpcError)) return `No confirmation of the last step came from ${CHAIN_NAME}. ${after}`;
     const revert = error.walk((e) => e instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const known = revert && REVERTS[revert.data?.errorName ?? ""];
     // A bare revert of the token below (two tabs spending the same dollars, say) has no name; its bytes help nobody.

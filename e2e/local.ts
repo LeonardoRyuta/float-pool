@@ -131,10 +131,10 @@ export async function addToPool(page: Page, amount: string) {
 
 /** Your amount in the round that is open or waiting; an earlier settled round may be on screen below it. */
 export const ownRow = (page: Page) => page.locator(".round").first().getByTestId("own-pending");
-/** Presses "Finish this round" and waits until the round is settled and everyone in it is paid. */
+/** Presses the button that finishes the open round, on /app or on the round's own page ("Close the round"), and waits until the round is settled and everyone in it is paid. */
 export async function finish(page: Page) {
   const { id } = await openRound();
-  await page.getByTestId("finish-round").first().click();
+  await page.getByTestId("finish-round").or(page.locator('.round-page [data-testid="close-round"]')).first().click();
   await expect(panelOf(page, id).getByTestId("round-state")).toHaveText("settled");
   await expect(page.getByTestId("finish-round")).toHaveCount(0);
   await expect(page.getByTestId("pending-state")).toHaveCount(0);
