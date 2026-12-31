@@ -2842,3 +2842,4 @@ Built: the page of a payment says "Ana paid Ben", sealed, with the ciphertext ha
 - The typed address is written out in full under the field. Two guests: "The keys of ... are published, so anyone can use them to open this amount."
 - In private mode no address on `/outside` or in the page of `/tx` leads to BscScan. The transaction's link and the foot's three contract links stay, and the foot says that they open outside the mixnet.
 - A payment's page without a node says "The RPC did not answer." with "Ask again"; no card is spoken of.
+- "Close" of a payment stands beside the handle now: on its own height-less line, "sealed" covered it on Ana to Ben at 1920. The layout test holds the two apart at 1920, 1440 and 390.
