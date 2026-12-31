@@ -2,6 +2,19 @@
 .out-form { display: grid; justify-items: start; gap: var(--space-4); }
 .out-form > .field { width: 100%; max-width: 720px; }
 .out-form .amount-input input { font-size: var(--size-row); }
+.out-form .amount-input input { padding-block: .4em .44em; }
+/* The notes under the form belong to it, and use the width it has. */
+/* Leaving in public, said before it is pressed. */
+.leave-public { display: grid; gap: var(--space-3); }
+.frame-main > main > .leave-public { max-width: 1240px; }
+main:has(> .leave-public .warn) { gap: var(--space-3); --size-figure: clamp(56px, 5.6vw, 108px); }
+.out-form ~ p { margin-top: calc(-1 * var(--space-2)); }
+.frame-main > main > .out-form ~ p { max-width: 1240px; font-size: var(--size-note); }
+/* A form that warns has the most to say. */
+main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px, 7vw, 134px); }
+/* The comma stays with its figure, on the figure's line. */
+.said-figure { display: block; white-space: nowrap; }
+.said-figure .ui-figure { display: inline; }
 .out-figure { white-space: nowrap; }
 .out-wait { font-size: var(--size-row); font-weight: 600; white-space: nowrap; }
 .split .ui-label > :first-child { font-size: var(--size-row); font-weight: 750; }

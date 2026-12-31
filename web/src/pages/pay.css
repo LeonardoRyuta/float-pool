@@ -10,6 +10,14 @@ main:has(> .task-said) > * { width: 100%; }
 /* The notes under the form belong to it, and stand below the camera's corner like the form. */
 .pay-form ~ p { margin-top: calc(-1 * var(--space-2)); }
 .frame-main > main > .pay-form ~ p { max-width: 1240px; font-size: var(--size-note); }
+main:has(> .task-said) > .fold { max-width: none; }
+main:has(> .pay-form) { gap: var(--space-4); }
+/* Stopped: first the steps, then the form that is ready again, all on one screen. */
+.pay-form > .ui-wide:has(> .progress) { order: -1; }
+.pay-form:has(> .ui-wide > .progress) { border-top: 0; padding-top: 0; }
+.pay-form > .ui-wide > .progress { padding-bottom: var(--space-4); border-bottom: calc(2.5 * var(--rule)) solid var(--ink); gap: var(--space-2); }
+.pay-form > .ui-wide > .progress > .ui-steps > li { min-height: 0; padding: var(--space-1) 0; font-size: var(--size-body); }
+@media (min-width: 901px) { main:has(> .pay-form > .ui-wide > .progress) { --size-figure: 4.6vw; gap: var(--space-3); } .frame:has(.pay-form > .ui-wide > .progress) .frame-foot { padding-block: var(--space-4) var(--space-3); } }
 .pay-form .field input { padding-block: .4em .44em; }
 .pay-form > .ui-wide { grid-column: 1 / -1; }
 .pay-form .amount-input input { font-size: var(--size-row); }
@@ -18,7 +26,7 @@ main:has(> .task-said) > * { width: 100%; }
 .pay-address { display: none; }
 .pay-form #pay-to { text-overflow: ellipsis; }
 /* The camera's corner ends at y = 300: what stands under the sentence begins below it, so it may use the whole width. */
-@media (min-width: 1441px) { .task-said { min-height: 232px; } }
+@media (min-width: 1441px) { .task-said { min-height: 232px; } .frame-main main:has(> .ui-warn) > .task-said .ui-sentence { padding-top: var(--space-9); } main:has(> .ui-warn) > .task-said { min-height: 0; } }
 @media (max-width: 900px) {
   main:has(> .task-said) { gap: var(--space-4); }
   .pay-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

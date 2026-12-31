@@ -5,6 +5,7 @@
 .frame-main > *, .frame-main > main > * { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
 .frame-main > main, .frame-main > main > .ui-wide { max-width: none; }
 .progress { display: grid; gap: var(--space-3); width: 100%; }
+.elsewhere > p:first-child { font-size: var(--size-lead); font-weight: 600; max-width: 34em; }
 .elsewhere { display: grid; justify-items: start; gap: var(--space-5); padding: 0 0 var(--space-6); margin-bottom: var(--space-6); border-bottom: calc(2.5 * var(--rule)) solid var(--ink); }
 .ui-money { font-family: var(--font-display); font-weight: 750; line-height: 1.08; letter-spacing: -.03em; white-space: nowrap; }
 .ui-mine { color: var(--mine); }
@@ -51,8 +52,13 @@
 /* Steps with what each one left behind: a hash, a block. */
 .ui-steps { margin: 0; }
 .ui-steps > li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--space-10); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--line); font-size: var(--size-lead); }
+/* Stopped: a message and a button follow. */
+.progress > .ui-steps:has(~ .warn) > li { min-height: 0; padding: var(--space-2) 0; }
+/* Two transactions in one list, and still one screen. */
+.ui-steps:has(> li:nth-child(6)) > li:nth-child(n) { min-height: 0; padding: var(--space-1) 0; }
 .ui-steps > li[aria-current="step"] { font-weight: 800; }
 .ui-steps > li[aria-current="step"]::after { content: ""; flex: none; width: 6em; height: 1.1em; background: var(--accent); transform-origin: left; animation: ui-ink 2.4s infinite; }
+.ui-steps > li { overflow-wrap: normal; }
 .ui-steps code { white-space: nowrap; }
 .ui-steps > .ui-next { color: var(--ink-soft); }
 .ui-steps > :is(.ui-failed, .ui-declined) { color: var(--wrong); font-weight: 750; }
@@ -71,7 +77,7 @@
 .ui-answer-soft { font-family: var(--font-display); font-size: var(--size-lead); font-weight: 550; letter-spacing: -.01em; color: var(--ink-soft); }
 .ui-answer-large.ui-answer-soft { font-size: var(--size-sentence); font-weight: 600; }
 .ui-warn { color: var(--warn); background: var(--warn-paper); padding: var(--space-3) var(--space-4); font-weight: 600; }
-.ui-wrong { color: var(--wrong); font-weight: 650; }
+.ui-wrong, .progress > .ui-steps:has(.ui-failed, .ui-declined) ~ .warn { color: var(--wrong); font-weight: 650; }
 
 /* A sealed amount: the entry is inked over. The word is real text on top of the ink. */
 .seal { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; padding: .16em .72em .08em; white-space: nowrap; line-height: 1.12; }
