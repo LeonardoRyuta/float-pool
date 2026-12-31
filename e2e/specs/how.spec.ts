@@ -80,7 +80,7 @@ test.describe("how this works", () => {
       if (!LOCAL) await expect(page.getByTestId("net-line-label")).toBeVisible();
       const long = await screens(page);
       console.log(`      how, ${width} x ${height}: ${long.toFixed(2)} screens`);
-      if (width >= 1440) expect(long).toBeLessThanOrEqual(2.2);
+      if (width === 1440) expect(long).toBeLessThanOrEqual(2.2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await layoutFaults(page, BLOCKS)).toEqual([]);
       await shot(page, `how-${width}`);

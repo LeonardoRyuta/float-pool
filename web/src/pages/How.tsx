@@ -120,12 +120,14 @@ export function HowPage() {
             any address you type. A contract on the list can compute with the amount but has no key to open it. The list does not say
             what can be worked out from public figures.
           </p>
+          <More title="A round's amounts, and value by value">
           <p>
             In a round's result only the net is read from the chain. The amounts in and out are a member's own read, or amounts we chose
             and gave to the page. "Worth now" on a received payment is today's worth of the pool shares that arrived, not the amount
             that was sent.
           </p>
-          <More title="Value by value"><DecryptTable /></More>
+          <DecryptTable />
+          </More>
         </section>
 
         <section data-testid="how-wrong">
@@ -138,10 +140,14 @@ export function HowPage() {
           <h2>Private network</h2>
           <p>
             Off by default. With it on, the chain's nodes and Zama's relayer see the address of a Nym exit instead of yours. They still see
-            which wallet asks for what. Typing <code>?route=nym</code> over an open direct page does not wait: requests of that page can
-            still end afterwards, and they can carry the address of a wallet in use. So use the button, or type the address into a new tab.
-            No round has been closed or settled through the mixnet yet.
+            which wallet asks for what. No round has been closed or settled through the mixnet yet.
           </p>
+          <More title="If you type the address yourself">
+            <p>
+              Typing <code>?route=nym</code> over an open direct page does not wait: requests of that page can still end afterwards, and
+              they can carry the address of a wallet in use. So use the button, or type the address into a new tab.
+            </p>
+          </More>
           <p className="how-links">
             <Link to={paths.network}>Turn it on, or see where it stands</Link>
             <Link to={paths.networkDetails}>What this hides, what it does not, and where this page's requests went</Link>
