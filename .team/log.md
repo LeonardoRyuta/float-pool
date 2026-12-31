@@ -2856,3 +2856,9 @@ Built: `/network` says On or Off, how many answers came through the mixnet since
 - A switch that brings no page: after eight seconds the old page gives that load up, asks what it had held back, and the button is free. It gives the load up first, so that it cannot come through while direct requests are under way again. The press stays remembered: a reload opens the private page.
 - "The last block read is N."; failed and stopped show the link to the details once, so stopped fits one screen with a third server listed; `docs/NYM.md` has QA's figures for the typed address.
 - One mistake of the round: the step that lists a third server first went into the wrong test, where it proved nothing. The picture showed it.
+
+### R6, third round after QA
+
+- The test of the count past 2,000 failed now and then: it read the expected number once and then waited for the page to equal it, while the page's own reads went on. It reads both in each look now. The count was right.
+- A switch that brings no page is given up after twenty seconds instead of eight, for slow connections. The page says "Loading the private page." while it waits and "The private page did not load. Private network is Off." after that, also to a member who was on another page meanwhile. Once the private page begins to arrive the old one is gone and cannot give it up; a test has it arrive after 14 s.
+- Failed and stopped fit one screen also with the box about the lost connection on top, stopped with a third server listed too: closer together in that case, main figure 84 px.
