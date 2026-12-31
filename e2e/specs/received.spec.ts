@@ -7,6 +7,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { as, d, DOLLAR, giveBalance, HOUSE, onLocalChain, PAYER, pc, shot, visitor } from "../local";
+import { expectNoAmount } from "../pages/amounts";
 import { inCorner, menu, sidewaysScroll, viewer } from "../pages/frame";
 import { said } from "../pages/pay";
 import { openReceived, received } from "../pages/received";
@@ -37,7 +38,7 @@ test.describe("received", () => {
     await menu(page).getByRole("link", { name: "Received" }).click();
     await expect(viewer(page)).toHaveText("Ben");
     await expect(said(page), "before he asks").toHaveText("Received: sealed");
-    await expect(page.locator("main")).not.toContainText(/80|in the pool/i);
+    await expectNoAmount(page.locator("main"), /80|in the pool/i);
     await page.getByTestId("show-balance").click();
     await expect(received(page)).toHaveText("Received from Ana. Worth now: 80.00U");
     await expect(page.getByTestId("received-earning")).toHaveText("In the pool, on Venus.");
