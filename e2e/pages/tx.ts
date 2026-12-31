@@ -12,3 +12,5 @@ export async function readCard(page: Page, open: Locator, patience?: { timeout: 
   await open.click();
   await expect(card(page).locator(".rows .row").first()).toBeVisible(patience);
 }
+/** The line that opens what else was asked: the contract that holds the amount, and others. */
+export const others = (page: Page) => page.getByText("The contract that holds it, and the others we asked about");

@@ -1,16 +1,15 @@
-.who-can-open { display: grid; gap: 14px; margin-top: 14px; }
-.who-can-open table { width: 100%; border-collapse: collapse; }
-.who-can-open caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
-.who-can-open th { text-align: left; font-weight: 400; padding: 7px 12px 7px 0; }
-.who-can-open th span { color: var(--soft); font-size: var(--size-foot); }
-.who-can-open td { text-align: right; white-space: nowrap; vertical-align: top; padding: 7px 0; }
-.who-can-open tr { border-top: 1px solid var(--line); }
-.who-can-open .hint { margin-top: 6px; }
+/* The answers on the left, a stranger's question on the right: all of it on one screen. */
+.who-can-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-10); }
+.who-lead, .who-typed { display: grid; gap: var(--space-2); }
+.who-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; }
+.who-can-open .ui-rows > li { flex-wrap: nowrap; padding: var(--space-2) 0; }
+.who-can-open .ui-rows b { font-size: var(--size-row); white-space: nowrap; }
+.who-can-open .ui-note { display: block; }
+.who-can-open .who-typed b.ui-answer-large { font-size: var(--size-figure); }
+.who-can-open .fold-body { display: grid; gap: var(--space-3); }
 .who-can-open code { overflow-wrap: anywhere; }
-.may-yes { color: var(--earn); }
-.may-unknown { color: var(--soft); }
-.who-ask { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.who-ask { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
 .who-ask .field { flex: 1 1 220px; }
 .who-ask > :is(p, div) { flex: 1 0 100%; }
 .who-ask .who-wrong { color: var(--warn); }
-.who-line { display: flex; justify-content: space-between; gap: 12px; }
+@media (max-width: 900px) { .who-can-open { grid-template-columns: minmax(0, 1fr); } }

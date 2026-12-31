@@ -1,4 +1,6 @@
-.outsider { display: grid; gap: 20px; padding-bottom: 28px; }
+/* What anyone can read beside what nobody outside can; the rest a click away, below both. */
+.outsider { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: var(--space-5) var(--space-10); padding-bottom: var(--space-7); }
+.outsider > .outside-more { grid-column: 1 / -1; }
 .outsider section { display: grid; gap: 10px; }
 .outsider h3 { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .outside-wallets { display: grid; gap: 8px; }

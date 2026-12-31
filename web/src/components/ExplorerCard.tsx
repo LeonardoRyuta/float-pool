@@ -2,9 +2,11 @@
 import { explainTx, type CardRow } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { getAddress } from "viem";
 import { fixtureDeployment } from "../app/card";
-import { useCast, useSeen } from "../app/cast";
+import { GUEST_ROLE, useCast, useSeen } from "../app/cast";
 import { LOCAL, shownDeployment, pc } from "../app/env";
+import { Handle, Quiet, Sealed, Sentence, TxLine } from "../ui";
 import { Pending } from "./Pending";
 import { NoAnswer } from "./Reading";
 import { SealedAmount } from "./SealedAmount";
@@ -29,6 +31,9 @@ function Row({ row }: { row: CardRow }) {
   );
 }
 
+/** Our label without the number of the cast, as on a cover. */
+const plain = (name: string) => name.replace(/ \(test cast \d+\)$/, "");
+
 /** `who`: with "Who can open this?" already open. */
 export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?: boolean; onClose(): void }) {
   const cast = useCast();
@@ -49,20 +54,42 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
   // Wallets without a label appear as a short address.
   useSeen(names.some((n) => n.startsWith("0x")) ? false : names.some((n) => Object.values(labels).includes(n)) || undefined);
 
+  const payment = card.data?.payment;
+  const paid = payment && rows.find((r) => r.role === "payment");
+  const guests = payment ? [...new Set([payment.from, payment.to])].map((a) => cast.labels[getAddress(a)]).filter((i) => i?.role === GUEST_ROLE) : [];
+
   return (
     <section className="explorer" data-testid="explorer-card">
-      <div className="card-head">
-        <h1>{card.data?.title ?? "What the explorer shows"}</h1>
-        <button className="quiet" onClick={onClose}>Close</button>
-      </div>
+      {/* A payment's heading is its sentence, which fills the line: its "Close" stands below, beside the handle, where nothing can cover it. */}
+      {!paid && (
+        <div className="card-head">
+          <h1>{card.data?.title ?? "What the explorer shows"}</h1>
+          <Quiet onClick={onClose}>Close</Quiet>
+        </div>
+      )}
       {!d && <p>There is no Float pool on this chain to read the transaction against yet.</p>}
       {card.isFetching && !card.data && <Pending step="Reading the receipt from the chain" />}
-      {card.isError && <p><NoAnswer who="The RPC" /> Close the card and open it again.</p>}
+      {card.isError && <p data-testid="explorer-no-answer"><NoAnswer who="The RPC" /> <button type="button" className="quiet" onClick={() => void card.refetch()}>Ask again</button></p>}
       {card.data === null && <p>This node no longer serves a receipt for that transaction.</p>}
       {card.data && (
         <>
-          <ul className="rows">{main.map((r, i) => <Row key={i} row={r} />)}</ul>
-          {card.data.payment && !fixture && <WhoCanOpen start={who} hash={hash} payment={card.data.payment} block={card.data.block} />}
+          {paid ? (
+            <div className="rows paid">
+              <div className="row">
+                {/* Who paid whom stays on one line: only "sealed" may go below it. Two addresses are set smaller, or they would not fit. */}
+                <Sentence><span className={[paid.from, paid.to].some((n) => n.startsWith("0x")) ? "said said-long" : "said"}>{plain(paid.from)} paid {plain(paid.to)}</span> <Sealed size="figure" /></Sentence>
+              </div>
+            </div>
+          ) : (
+            <ul className="rows">{main.map((r, i) => <Row key={i} row={r} />)}</ul>
+          )}
+          <div className="facts">
+            <Handle value={payment?.handle} label />
+            {paid && <Quiet onClick={onClose}>Close</Quiet>}
+            {!fixture && <TxLine hash={hash} block={card.data.block} linkTestId="explorer-open-bscscan" />}
+          </div>
+          {guests.length > 0 && <div className="guest-keys">{guests.map((g) => <p key={g!.label}>{plain(g!.label)}: its key is published.</p>)}</div>}
+          {payment && !fixture && <WhoCanOpen start={who} hash={hash} payment={payment} block={card.data.block} />}
           {internal.length > 0 && (
             <>
               <button className="quiet" data-testid="explorer-internal" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -73,17 +100,11 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
           )}
           <p className="card-foot">
             {fixture
-              ? "Test fixture: a simulated settlement supplied by the test harness, not a real transaction."
+              ? `Test fixture: a simulated settlement supplied by the test harness, not a real transaction. Block ${card.data.block}.`
               : LOCAL
                 ? "Built from the receipt on the local mock chain. There is no block explorer for it."
-                : "Built from the real transaction's receipt."}{" "}
-            <span>Block {card.data.block}.</span>
+                : "Built from the real transaction's receipt."}
           </p>
-          {!LOCAL && !fixture && (
-            <a className="button secondary" data-testid="explorer-open-bscscan" href={card.data.url} target="_blank" rel="noreferrer">
-              Open on BscScan
-            </a>
-          )}
         </>
       )}
     </section>

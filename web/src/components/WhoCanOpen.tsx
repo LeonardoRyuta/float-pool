@@ -4,12 +4,14 @@
 // @fhevm/solidity also refuses a contract that asks for itself), so the contract that holds the amount never gets a "yes".
 import { addressUrl, NodeBehind, readAccessList, type Address, type SealedPayment } from "@float/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getAddress, isAddress } from "viem";
 import fixedWallets from "../../../evidence/wallets.json";
 import localHouse from "../../../tools/local-house.json";
 import { bundledRuns, GUEST_ROLE, useCast, useSeen } from "../app/cast";
 import { LOCAL, pc, shownDeployment } from "../app/env";
+import { PRIVATE } from "../app/route";
+import { Answer, Button, More } from "../ui";
 import { NoAnswer, Reading } from "./Reading";
 import { short } from "./Who";
 import "./who-can-open.css";
@@ -46,16 +48,19 @@ function verdict({ data }: Access, i: number, { payment }: Amount) {
   return { yes: data.allowed[i] || by.length > 0, letIn: sides.length ? `Not on the list itself: ${sides.join(" and ")} ${sides.length > 1 ? "let" : "lets"} it read.` : "" };
 }
 
-const Address = ({ of }: { of: Address }) =>
-  LOCAL ? <code>{short(of)}</code> : <a href={addressUrl(of)} target="_blank" rel="noreferrer"><code>{short(of)}</code></a>;
+// In private mode no address leads to BscScan from here: any of them may be the visitor's own, and a visit would show BscScan
+// that address beside the internet address the mode hides.
+const Address = ({ of, full }: { of: Address; full?: boolean }) => {
+  const code = <code>{full ? of : short(of)}</code>;
+  return LOCAL || PRIVATE ? code : <a href={addressUrl(of)} target="_blank" rel="noreferrer">{code}</a>;
+};
 
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString("en-GB");
 
-/** `holder`: the contract that holds the amount. */
-function Answer({ access, yes, holder }: { access: Access; yes: boolean | undefined; holder?: boolean }) {
-  const missing = !access.isError ? "…" : access.error instanceof NodeBehind ? "not read yet" : "no answer";
-  const said = yes === undefined ? missing : !yes ? "no" : holder ? "on the list" : "yes";
-  return <b className={`may may-${said === "yes" || said === "no" ? said : "unknown"}`} data-testid="who-answer">{said}</b>;
+/** What the chain said. `holder`: the contract that holds the amount. */
+function said(access: Access, yes: boolean | undefined, holder?: boolean) {
+  if (yes === undefined) return !access.isError ? "…" : access.error instanceof NodeBehind ? "not read yet" : "no answer";
+  return !yes ? "no" : holder ? "on the list" : "yes";
 }
 
 /** What stands under the answers while there are none. */
@@ -81,11 +86,10 @@ function Typed({ amount, address }: { amount: Amount; address: Address }) {
   useSeen(Boolean(label));
   const { yes, letIn } = verdict(access, 0, amount);
   return (
-    <div data-testid="who-typed">
-      <p className="who-line">
-        <span>{label && <strong>{label.label}</strong>} <Address of={address} /></span>
-        <Answer access={access} yes={yes} holder={same(address, amount.payment.token)} />
-      </p>
+    <div className="who-typed" data-testid="who-typed">
+      {/* All 42 characters, so that it can be read back: the field shows only part of it. */}
+      <p>{label && <strong>{label.label}</strong>} <Address of={address} full /></p>
+      <p><Answer large said={said(access, yes, same(address, amount.payment.token))} /></p>
       {access.data && <p className="hint">{letIn ? `${letIn} Asked` : `${yes ? "On the list" : "Not on the list"} for this amount`} at {clock(access.data.at)}, block {access.data.block}.</p>}
       <Missing access={access} />
     </div>
@@ -111,14 +115,14 @@ function AskAny({ amount }: { amount: Amount }) {
         Ask about any other address
         <input data-testid="who-address" value={text} onChange={(e) => setText(e.target.value)} placeholder="0x…" autoComplete="off" spellCheck={false} aria-invalid={!!wrong} />
       </label>
-      <button className="button secondary" data-testid="who-ask">Ask</button>
+      <Button main type="submit" data-testid="who-ask">Ask</Button>
       {wrong && <p className="who-wrong" role="alert" data-testid="who-wrong">{wrong}</p>}
       {asked && <Typed key={asked} amount={amount} address={asked} />}
     </form>
   );
 }
 
-function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment; block: number }) {
+function Panel({ hash, payment, block, close }: { hash: string; payment: SealedPayment; block: number; close(): void }) {
   const { labels } = useCast();
   const { handle, token, from, to } = payment;
   const party = (a: string) => same(a, from) || same(a, to);
@@ -148,53 +152,61 @@ function Panel({ hash, payment, block }: { hash: string; payment: SealedPayment;
   const sides = [from, ...(same(from, to) ? [] : [to])].filter((_, i) => data?.allowed[i]).map((a) => labels[getAddress(a)]).filter((i) => !!i);
   const names = (guest: boolean) => sides.filter((i) => (i.role === GUEST_ROLE) === guest).map((i) => i.label);
   const [guests, ours] = [names(true), names(false)];
-  let keys: ReactNode = null;
-  if (guests.length) keys = <>The key of {guests.join(" and ")} is published, so anyone can use it to open this amount. </>;
-  if (ours.length) keys = <>{keys}We hold the {ours.length > 1 ? "keys" : "key"} of {ours.join(" and ")}: {ours.length > 1 ? "test wallets" : "a test wallet"} of ours. </>;
+
+  const rows = asked.map((a, i) => {
+    const { yes, letIn } = verdict(access, i, amount);
+    return (
+      <li key={`${a.address}-${a.what}`} data-testid="who-row" data-address={a.address}>
+        <span className="ui-label">
+          <span>{a.name ? <strong>{a.name}</strong> : <Address of={a.address} />}</span>
+          <span className="ui-note">{a.name && <Address of={a.address} />} {a.what && <span>{a.what}</span>} {letIn && <span>{letIn}</span>}</span>
+        </span>
+        <Answer said={said(access, yes, same(a.address, token))} />
+      </li>
+    );
+  });
+  const sidesAsked = same(from, to) ? 1 : 2;
 
   return (
     <div className="who-can-open" data-testid="who-panel">
-      <div ref={end}>
-        <table>
-          <caption>Who is on {LIST} for this amount</caption>
-          <tbody>
-            {asked.map((a, i) => {
-              const { yes, letIn } = verdict(access, i, amount);
-              return (
-                <tr key={a.address} data-testid="who-row" data-address={a.address}>
-                  <th scope="row">{a.name && <strong>{a.name}</strong>} <Address of={a.address} /> {a.what && <span>{a.what}</span>} {letIn && <span>{letIn}</span>}</th>
-                  <td><Answer access={access} yes={yes} holder={same(a.address, token)} /></td>
-                </tr>
-              );
-            })}
-            <tr data-testid="who-anyone">
-              <th scope="row"><strong>Anyone</strong> <span>publicly decryptable</span></th>
-              <td><Answer access={access} yes={data?.publiclyDecryptable} /></td>
-            </tr>
-          </tbody>
-        </table>
+      <div className="who-lead" ref={end}>
+        <h2><button type="button" className="who-title" data-testid="who-can-open" aria-expanded onClick={close}>Who can open this?</button></h2>
+        <p className="hint" data-testid="who-list-name">Who is on {LIST} for this amount</p>
+        <ul className="ui-rows">
+          {rows.slice(0, sidesAsked)}
+          <li data-testid="who-anyone">
+            <span className="ui-label"><span><strong>Anyone</strong></span><span className="ui-note">publicly decryptable</span></span>
+            <Answer said={said(access, data?.publiclyDecryptable)} />
+          </li>
+        </ul>
         <Missing access={access} />
-        {data && <p className="hint" data-testid="who-meaning">A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.</p>}
-        {data && (
-          <p className="hint" data-testid="who-read">
-            Read from the chain at {clock(data.at)}, block {data.block}. Contract asked: <Address of={data.acl} />. The amount's handle: <code title={handle}>{short(handle)}</code>.
+        {guests.length > 0 && <p className="hint" data-testid="who-guest-keys">The {guests.length > 1 ? "keys" : "key"} of {guests.join(" and ")} {guests.length > 1 ? "are" : "is"} published, so anyone can use {guests.length > 1 ? "them" : "it"} to open this amount.</p>}
+        <More title="The contract that holds it, and the others we asked about">
+          <ul className="ui-rows">{rows.slice(sidesAsked)}</ul>
+          {data && <p className="hint" data-testid="who-meaning">A wallet on the list can ask Zama's key network to open the amount for it, with its key. A contract on the list can compute with it, but has no key to open it with.</p>}
+          {data && (
+            <p className="hint" data-testid="who-read">
+              Read from the chain at {clock(data.at)}, block {data.block}. Contract asked: <Address of={data.acl} />. The amount's handle: <code title={handle}>{handle}</code>.
+            </p>
+          )}
+          <p className="hint">
+            {ours.length > 0 && <>We hold the {ours.length > 1 ? "keys" : "key"} of {ours.join(" and ")}: {ours.length > 1 ? "test wallets" : "a test wallet"} of ours. </>}
+            Either side can let other wallets read for it; this panel knows only the ones it asked about. The list does not say what can be worked out from public figures.
           </p>
-        )}
+        </More>
       </div>
       <AskAny amount={amount} />
-      <p className="hint">
-        {keys}Either side can let other wallets read for it; this panel knows only the ones it asked about. The list does not say what can be worked out from public figures.
-      </p>
     </div>
   );
 }
 
 export function WhoCanOpen({ hash, payment, block, start = false }: { start?: boolean; hash: string; payment: SealedPayment; block: number }) {
   const [open, setOpen] = useState(start);
-  return (
-    <>
-      <button className="button secondary" data-testid="who-can-open" aria-expanded={open} onClick={() => setOpen(!open)}>Who can open this?</button>
-      {open && <Panel hash={hash} payment={payment} block={block} />}
-    </>
-  );
+  if (!open)
+    return (
+      <p className="buttons">
+        <Button main data-testid="who-can-open" aria-expanded={false} onClick={() => setOpen(true)}>Who can open this?</Button>
+      </p>
+    );
+  return <Panel hash={hash} payment={payment} block={block} close={() => setOpen(false)} />;
 }

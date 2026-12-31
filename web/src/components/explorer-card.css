@@ -6,6 +6,16 @@
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
 .row-venus { display: block; margin-bottom: 10px; border-top: var(--rule) solid var(--ink); }
 .venus-line { font-family: var(--font-display); font-size: var(--size-figure); font-weight: 800; line-height: 1.1; color: var(--public); }
+/* A payment is one row, and it is the page's sentence. */
+.rows.paid .row { display: block; padding: 0; border: 0; }
+.rows.paid .said { white-space: nowrap; }
+.rows.paid .said-long { font-size: var(--size-row); }
+.rows.paid .seal { line-height: 1.1; }
+@media (max-width: 900px) { .rows.paid .said-long { font-size: var(--size-body); } }
+.guest-keys { display: flex; flex-wrap: wrap; gap: 0 var(--space-8); margin-bottom: var(--space-3); }
+.guest-keys p { margin: 0; }
+.explorer .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-8); margin: var(--space-2) 0; }
+.explorer .facts > button.quiet { margin-left: auto; padding: 0; }
 .rows-internal, .card-foot { font-size: var(--size-foot); color: var(--soft); }
-.card-foot { margin: 14px 0; }
+.card-foot { margin: var(--space-2) 0; }
 @media (max-width: 900px) { .venus-line { font-size: var(--size-row); } }

@@ -6,6 +6,8 @@ import { expect } from "../fixtures";
 export async function openOutside(page: Page) {
   await page.evaluate(() => void (location.hash = "#/outside"));
   await expect(page.getByTestId("outsider-panel")).toBeVisible();
+  const worked = page.getByTestId("worked-out-fold"); // what can be worked out is a click away
+  if (!(await worked.evaluate((e) => (e as HTMLDetailsElement).open))) await worked.locator(":scope > summary").click();
 }
 /** A look from outside, then back to where the page was. */
 export async function lookOutside(page: Page, look: () => Promise<unknown>) {

@@ -4,16 +4,40 @@ import {
 } from "@float/core";
 import { useQueries } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { castOnCamera, useCast } from "../../app/cast";
+import { castOnCamera, GUEST_ROLE, useCast, useLabel } from "../../app/cast";
 import { LOCAL, pc, shownDeployment } from "../../app/env";
 import { usePool, useRecentRounds } from "../../app/queries";
+import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
 import { SealedAmount } from "../../components/SealedAmount";
 import { Fold } from "../../components/Fold";
-import { Who } from "../../components/Who";
+import { short, Who } from "../../components/Who";
 import { EVERY, houseOf, useRoundKinds } from "../actions/figures";
 import { useOlder } from "../round/facts";
 import "./safety.css";
+
+/**
+ * A wallet on the outsider's page. In private mode no address leads to BscScan, which would see it beside the internet
+ * address the mode hides: any of them may be the visitor's own, whether or not that wallet is signed in now.
+ */
+export function OutsideWho({ address, you, member = true }: { address: Address; you?: boolean; member?: boolean }) {
+  const info = useLabel(address);
+  return (
+    <span className="who">
+      {PRIVATE ? (
+        <>
+          {info && <strong>{info.label}</strong>}
+          <code>{short(address)}</code>
+          {you && <span className="tag tag-you">you</span>}
+          {(info || member) && <span className="tag">{info?.team ?? (info ? "ours" : "member")}</span>}
+        </>
+      ) : (
+        <Who address={address} you={you} member={member} />
+      )}
+      {info?.role === GUEST_ROLE && <span className="tag">its key is published</span>}
+    </span>
+  );
+}
 
 /**
  * Everything these wallets turned public: cashed-out private dollars, and pool balance taken out alone. The second is
@@ -86,7 +110,7 @@ export function WorkedOut() {
     return {
       first: you || (lines.length > 0 && onPage.some((r) => isIn(who, r))),
       known: lines.length > 0,
-      row: <li key={who}><Who address={who} you={you} member={rounds.some((r) => isIn(who, r))} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
+      row: <li key={who}><OutsideWho address={who} you={you} member={rounds.some((r) => isIn(who, r))} />{lines.length ? lines : <span>nothing yet.</span>}</li>,
     };
   });
   const rest = camera ? [] : rows.filter((r) => !r.first); // on camera "nothing yet" is said in full
