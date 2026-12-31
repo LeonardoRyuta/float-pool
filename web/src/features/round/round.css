@@ -34,6 +34,10 @@
   .member { grid-template-columns: minmax(0, 1fr) auto; }
   .amount { justify-content: flex-start; }
   .stepper { grid-template-columns: 1fr; }
+  /* The name of a project above what it does: beside it there is no room for either. */
+  .delta :is(tr, th, td) { display: block; width: auto; }
+  .delta th { padding: 6px 0 0; }
+  .delta td { padding: 0 0 6px; border-top: 0; }
   .stepper li { border-top: 0; border-left: 5px solid var(--line); padding: 0 0 0 10px; }
 }
 
@@ -55,6 +59,7 @@
   .round-top:has(+ .ui-wide, + .ui-sum) { min-height: 232px; align-content: end; }
   .frame-main .round-top:has(> p) .ui-sentence:not(:has(.ui-figure, .seal-large)) { padding-top: 0; } /* the text under it holds the corner's height */
   .round-page > .ui-sum { max-width: none; }
+  .round-top:has(+ .ui-sum) { align-content: start; } /* a settled round's headline stands as high for everybody */
   /* Four members, and still one screen. */
   .round-page:has(> .ui-rows > li:nth-child(4)) { --size-row: 2.3959vw; gap: var(--space-4); }
   .round-page:has(> .ui-rows > li:nth-child(4)) > .round-line + .ui-rows { margin-top: calc(-1 * var(--space-4)); }
