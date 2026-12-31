@@ -10,6 +10,7 @@
 .who-lead > .fold { border-top: 0; padding-top: 0; }
 .who-can-open .fold-body { display: grid; gap: var(--space-3); }
 .who-can-open code { overflow-wrap: anywhere; }
+.who-typed > p:first-child code { letter-spacing: -.04em; }
 .who-ask { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
 .who-ask .button { padding-inline: .9em; }
 .who-ask .field { flex: 1 1 220px; }

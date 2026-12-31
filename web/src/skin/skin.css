@@ -102,7 +102,7 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
 .field input:focus-visible { outline: 0; border-color: var(--accent); }
 .field input[aria-invalid="true"] { border-color: var(--wrong); }
 .field input:disabled { background: transparent; border: 4px dashed var(--line); color: var(--ink-soft); opacity: 1; }
-.field input.is-address { font: 400 clamp(17px, 1.25vw, 24px)/1.2 var(--font-mono); letter-spacing: -.09em; padding: 1.02em .4em; }
+.field input.is-address { font: 400 clamp(17px, 1.25vw, 24px)/1.2 var(--font-mono); letter-spacing: -.1em; padding: 1.02em .4em; }
 .amount-input { display: flex; align-items: center; gap: var(--space-2); }
 .amount-input input { font-size: var(--size-row); }
 
@@ -116,7 +116,7 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   --size-body: clamp(17px, 1.25vw, 24px); --size-lead: clamp(18px, 1.5vw, 29px); --size-row: clamp(23px, 1.9vw, 36px); --size-sentence: clamp(25px, 2.9vw, 56px); --size-figure: clamp(38px, 3.75vw, 72px); --size-total: clamp(52px, 6.25vw, 120px);
   font-size: var(--size-body);
 }
-.frame .frame-main .limits-page { --size-body: clamp(16px, 1.11vw, 21px); }
+.frame .frame-main .limits-page { --size-body: clamp(16px, 1.11vw, 18px); }
 .signer [data-testid="signer-address"] { font-family: var(--font-mono); letter-spacing: -.06em; }
 :is(.you, .home, .reader-page) .button { padding: .6em 1.1em .66em; }
 :is(.you, .home, .reader-page) .field input { padding: .32em .5em .36em; }
@@ -156,7 +156,7 @@ button.quiet:disabled { color: var(--ink-soft); text-decoration: none; cursor: d
   .field input, .field input:disabled { border-width: 3px; }
   .field input.is-address { font-size: 14.5px; }
   /* The old pages again: the balance and the button to pay share the first screen of a phone. */
-  .signer [data-testid="signer-address"] { letter-spacing: -.1em; }
+  .signer [data-testid="signer-address"] { letter-spacing: -.115em; } /* where a letter's width is rounded up to 10 px, 42 of them still fit */
   .frame .you { gap: 4px; padding-top: 0; line-height: 1.28; }
   .frame .you :is(.panel, .move) { padding-top: 6px; gap: 6px; }
   :is(.you, .home, .reader-page) .field input { padding-block: .2em .24em; }
