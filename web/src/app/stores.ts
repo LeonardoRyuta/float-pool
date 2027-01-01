@@ -29,23 +29,40 @@ export function useActivity(who: Address | undefined): Activity[] {
 }
 
 export type OwnPending = { joinDollarUnits: bigint; exitShareUnits: bigint };
-const own = new Map<string, OwnPending>();
+const own = new Map<string, OwnPending & { of?: string }>();
+window.addEventListener("float:forgot", () => (own.clear(), changed())); // Disconnect (signer.tsx)
 const ownKey = (pool: Address, round: number, who: Address) => `${pool}:${round}:${who}`.toLowerCase();
 const roundKey = (pool: Address, round: number) => `float.own.${CHAIN_ID}.${pool}:${round}`.toLowerCase();
-type Kept = Record<string, { join: string; exitShares: string }>;
+type Kept = Record<string, { join: string; exitShares: string; of?: string }>;
 const parseKept = (raw: string | null) => JSON.parse(raw ?? "{}") as Kept;
 
-/** `value`: what the wallet decrypted, never what was typed. Kept in this browser, so a settled round can be summed up. */
-export function setOwnPending(pool: Address, round: number, who: Address, value: OwnPending | null) {
+/** `value`: what the wallet decrypted, never what was typed. `of`: the sealed amounts it was opened from (`handlesOf` in queries.ts). Kept in this browser, so a settled round can be summed up. */
+export function setOwnPending(pool: Address, round: number, who: Address, value: OwnPending | null, of?: string) {
   const kept = parseKept(localStorage.getItem(roundKey(pool, round)));
   if (value) {
-    own.set(ownKey(pool, round, who), value);
-    kept[who.toLowerCase()] = { join: String(value.joinDollarUnits), exitShares: String(value.exitShareUnits) };
+    own.set(ownKey(pool, round, who), { ...value, of });
+    kept[who.toLowerCase()] = { join: String(value.joinDollarUnits), exitShares: String(value.exitShareUnits), ...(of && { of }) };
   } else {
     own.delete(ownKey(pool, round, who));
     delete kept[who.toLowerCase()];
   }
   localStorage.setItem(roundKey(pool, round), JSON.stringify(kept));
+  changed();
+}
+/** What waits there now, seen twice because a node may be behind: the amounts opened from something else are another tab's past. */
+const other = new Map<string, string>();
+export function checkOwnPending(pool: Address, round: number, who: Address, now: string) {
+  const at = ownKey(pool, round, who);
+  const opened = own.get(at)?.of;
+  if (!opened || opened === now) return void other.delete(at);
+  if (other.get(at) !== now) return void other.set(at, now);
+  other.delete(at);
+  own.delete(at);
+  const kept = parseKept(localStorage.getItem(roundKey(pool, round)));
+  if (kept[who.toLowerCase()]?.of === opened) {
+    delete kept[who.toLowerCase()];
+    localStorage.setItem(roundKey(pool, round), JSON.stringify(kept));
+  }
   changed();
 }
 export const ownPending = (pool: Address, round: number, who: Address) => own.get(ownKey(pool, round, who));

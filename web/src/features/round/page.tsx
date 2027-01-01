@@ -6,7 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { GUEST_ROLE, useCast, useLabel } from "../../app/cast";
 import { captureMode, pc } from "../../app/env";
 import { paths, roundPath } from "../../app/paths";
-import { useMember, usePendingHandles, usePool, useRest, useRound, useRoundTxs, type PendingHandles } from "../../app/queries";
+import { handlesOf, useMember, usePendingHandles, usePool, useRest, useRound, useRoundTxs, type PendingHandles } from "../../app/queries";
 import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
 import { setOwnPending, useOwnPending, type OwnPending } from "../../app/stores";
@@ -53,7 +53,8 @@ function useOwn(d: Deployment, round: RoundView, me: Address | undefined) {
     setState("decrypting");
     setWhy("");
     try {
-      setOwnPending(d.pool, round.id, me!, await (await getActions())!.pendingAmounts(round.id));
+      const of = await handlesOf(d, round.id, me!);
+      setOwnPending(d.pool, round.id, me!, await (await getActions())!.pendingAmounts(round.id), of);
     } catch (error) {
       setWhy(whyNotOpened(error, "your amount"));
     }

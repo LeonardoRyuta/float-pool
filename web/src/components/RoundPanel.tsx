@@ -4,7 +4,7 @@ import { formatDollars, readMember, readRoundTxs, sharesToDollars, venusNet, typ
 import { useEffect, useRef, useState } from "react";
 import { useOpenCard } from "../app/card";
 import { LOCAL, pc } from "../app/env";
-import { useMember, useRoundTxs } from "../app/queries";
+import { handlesOf, useMember, useRoundTxs } from "../app/queries";
 import { PRIVATE } from "../app/route";
 import { useSigner } from "../app/signer";
 import { setOwnPending, useOwnPending } from "../app/stores";
@@ -59,7 +59,8 @@ function MemberRow({ d, round, member, exchangeRate, reading }: { d: Deployment;
     setState("decrypting");
     try {
       const a = await getActions();
-      setOwnPending(d.pool, round.id, member, await a!.pendingAmounts(round.id));
+      const of = await handlesOf(d, round.id, member);
+      setOwnPending(d.pool, round.id, member, await a!.pendingAmounts(round.id), of);
       setState("sealed");
     } catch (error) {
       setWhy(whyNotOpened(error, "your amount"));
