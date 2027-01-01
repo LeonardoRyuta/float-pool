@@ -199,7 +199,7 @@ test.describe("add: what was sent", () => {
 
   for (const [path, amount, send, said] of [
     ["add", "add-to-pool-amount", "add-to-pool", "A transaction was not seen in a block so far."],
-    ["pay", "pay-amount", "pay", /[Ww]aiting for a block|No confirmation|not been read/],
+    ["pay", "pay-amount", "pay", /not seen in a block|No confirmation|not been read/],
   ] as const)
     test(`after Disconnect the same wallet finds the form on /${path}, not the transaction it waited for before a reload`, async ({ page }) => {
       const key = generatePrivateKey();
