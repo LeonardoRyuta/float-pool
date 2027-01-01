@@ -19,9 +19,9 @@ import { Asks, AsksToAdd } from "./asks";
 import { houseOf, useFigures } from "./figures";
 import { WRAP, type Forms } from "./forms";
 import { addToPool, parseDollars } from "./money";
-import { AmountField, Move, Progress } from "./parts";
+import { AmountField, Move, Progress, SentBefore } from "./parts";
 import { usePress } from "./press";
-import { explain, failedInBlock, useResult, useRun, useTask, useTrail } from "./session";
+import { explain, failedInBlock, mayHaveGone, useResult, useRun, useTask, useTrail } from "./session";
 import "./add.css";
 
 /** A transaction that was sent from this form and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. The hash, no amount. */
@@ -76,13 +76,14 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
     let declined = false;
     const joined = await run("add", doing, async (s) => {
       s.onSent((hash) => {
-        sent = true;
+        sent = !!hash;
+        if (!hash) return forget(me);
         sentBy.set(waitingKey(me), hash);
         sessionStorage.setItem(waitingKey(me), hash);
       });
       const { arrived, round } = await addToPool(s, units).catch((error: unknown) => {
         const why = explain(error, s.sending());
-        [lost, declined] = [why.includes("may have gone through"), why.startsWith("You declined")];
+        [lost, declined] = [s.sending() && mayHaveGone(error), why.startsWith("You declined")];
         throw error;
       });
       forget(me); // every receipt is read
@@ -125,7 +126,7 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
           </p>
         )}
         <div className="ui-wide"><AsksToAdd d={d} me={me} wraps={first || (figures ? !!units && units > figures.privateDollarUnits : undefined)} /></div>
-        <div className="ui-wide"><Progress of="add" /></div>
+        <div className="ui-wide"><SentBefore of={["add"]} /><Progress of="add" /></div>
       </form>
       {done && waits && (
         <p className="done" data-testid="added">
@@ -205,6 +206,9 @@ export function Faucet({ needed }: { needed: boolean }) {
   );
 }
 
+/** Wallets whose join was sent from the filled-in form: the amount is not put there a second time. */
+const sentOnce = new Set<Address>();
+
 /** What puts money in: the faucet while there is nothing to put in, then the form. */
 export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollars, addFirst, moreDollars } }: { forms: Forms }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -219,11 +223,11 @@ export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollar
   }, [answered, me]);
   if (hash && !answered) {
     sentBy.set(waitingKey(me), hash);
-    return <Sent key={hash} d={d} hash={hash} live={last?.hash === hash} back={() => (forget(me), redraw())} />;
+    return <Sent key={hash} d={d} hash={hash} live={last?.hash === hash} back={() => (forget(me), sentOnce.add(me), redraw())} />;
   }
   return (
     <>
-      {!needsDollars && <Add d={d} me={me} primary={addFirst} start={start && !seated} canPay={hasPool} />}
+      {!needsDollars && <Add d={d} me={me} primary={addFirst} start={start && !seated && !sentOnce.has(me)} canPay={hasPool} />}
       {needsDollars ? <Faucet needed /> : moreDollars && <Fold title="More test dollars"><Faucet needed={false} /></Fold>}
     </>
   );

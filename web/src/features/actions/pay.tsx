@@ -14,7 +14,7 @@ import { useRecord, type Payment } from "./member";
 import { fit, parseDollars, pay } from "./money";
 import { AmountField, Progress } from "./parts";
 import { usePress } from "./press";
-import { explain, useResult, useRun, useTask, useTaskError, useTrail } from "./session";
+import { mayHaveGone, useResult, useRun, useTask, useTaskError, useTrail } from "./session";
 
 /** Our name for a wallet, without the number of its cast, or its short address. Said on a page, it counts as a wallet on it. */
 export function useNameOf(who: Address | undefined): { name: string; known: boolean } {
@@ -70,7 +70,7 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
   const who = isAddress(address) ? getAddress(address) : undefined;
   const twice = !!who && sessionStorage.getItem(lostKey(me)) === who;
   const [armed, setArmed] = useState<string | null>(null);
-  const shows = ready && !busy ? `${address}|${amount}|${twice}` : null;
+  const shows = ready && !busy ? `${address}|${text}|${twice}` : null; // not the amount: of a whole balance it moves with the interest
   const confirmed = !!shows && armed === shows;
   const press = usePress(shows && `${shows}|${confirmed}`, () => void send());
   async function send() {
@@ -83,17 +83,25 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
     forget(me);
     // Two units short of everything: the core library rounds a payment up to the next share unit.
     const value = amount === worth ? amount - 2n : amount;
+    const earlier = sessionStorage.getItem(lostKey(me));
     const through = await run("pay", "Checking your pool balance", (s) => {
+      // Written down before it is handed over: a page loaded again in between must know whom it may have paid.
+      s.onAsk((how) => {
+        // Once this one has a hash, its reader has decided about an earlier one to the same person.
+        const left = how === "asked" ? payee : how === "sent" && earlier === payee ? null : earlier;
+        if (left) sessionStorage.setItem(lostKey(me), left);
+        else sessionStorage.removeItem(lostKey(me));
+      });
       s.onSent((hash) => {
-        ask.hash = hash;
-        if (twice) sessionStorage.removeItem(lostKey(me)); // its reader has decided, and this one has a hash
+        ask.hash = hash ?? undefined;
+        if (!hash) return forget(me);
         sessionStorage.setItem(waitingKey(me), JSON.stringify({ hash, to: payee }));
       });
       return pay(s, payee, value, (hash) => {
         forget(me); // its receipt is read
         s.result({ hash, to: payee, units: String(value) });
       }).catch((error: unknown) => {
-        if (!ask.hash && explain(error, s.sending()).includes("last step may have gone through")) {
+        if (!ask.hash && s.sending() && mayHaveGone(error)) {
           ask.lost = true;
           sessionStorage.setItem(lostKey(me), payee);
         }

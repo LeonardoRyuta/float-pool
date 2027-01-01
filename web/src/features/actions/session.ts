@@ -4,7 +4,7 @@ import { actions, publicExit, type Address, type Deployment, type Hash, type Zam
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { BaseError, ContractFunctionRevertedError, HttpRequestError, InsufficientFundsError, RpcError, TimeoutError, TransactionExecutionError, UserRejectedRequestError, WaitForTransactionReceiptTimeoutError } from "viem";
-import { CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
+import { CHAIN_ID, CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
 import { holdRegularReads, PRIVATE } from "../../app/route";
 import { useSigner, type Signer } from "../../app/signer";
 import { recordActivity } from "../../app/stores";
@@ -35,6 +35,25 @@ const changed = () => listeners.forEach((f) => f());
 /** The wait for the input proof on chain 97, as measured in the browser (evidence/timings.md). The local mock is instant, so it promises nothing. */
 const ENCRYPT_USUAL = LOCAL ? undefined : PRIVATE ? "half a minute to a minute through the mixnet" : "about 15 s";
 
+/**
+ * That something was handed over whose answer this page has not read, for this tab: set before the wallet or the node is asked,
+ * so that a page loaded again in between still knows. Which action, no amount.
+ */
+const askedKey = (me: Address, key: string) => `float.asked.${CHAIN_ID}.${me}:${key}`.toLowerCase();
+/** True when an earlier run of this action may have gone through and nothing said so yet. */
+export function useSentBefore(key: string): boolean {
+  const { signer } = useSigner();
+  return useSyncExternalStore(subscribe, () => task?.key !== key && !!signer && !!sessionStorage.getItem(askedKey(signer.address, key)) && !errors.get(`${signer.address}:${key}`)?.includes(MAYBE));
+}
+
+/** Disconnect (app/signer.tsx): what these runs did and the amounts in it. `forgets` tells a run that is still on. */
+let forgets = 0;
+addEventListener("float:forgot", () => {
+  forgets++;
+  for (const kept of [errors, results, trails]) kept.clear();
+  changed();
+});
+
 const ENCRYPTING = "Encrypting on your device";
 const WAITING = "Waiting for a block";
 /** Only a browser wallet asks its owner; the others sign at once. */
@@ -50,6 +69,13 @@ export const failedInBlock = (block: number) => `This transaction is in block ${
 class FailedOnChain extends Error {
   constructor(block: number) {
     super(failedInBlock(block));
+  }
+}
+
+/** The owner cancelled it in the wallet, or sent something else in its place. */
+class Replaced extends Error {
+  constructor() {
+    super("Your wallet sent another transaction in place of this one, so this step did not go through.");
   }
 }
 
@@ -72,8 +98,10 @@ export type Session = {
   record(hash: Hash, title: string, detail?: string): void;
   /** What there is to say about this run. Shown when it has ended, also if a later step failed. */
   result(r: Omit<Result, "key" | "at">): void;
-  /** Called with the hash of every transaction from now on, before its receipt is there. */
-  onSent(f: ((hash: Hash) => void) | undefined): void;
+  /** Called with the hash of every transaction from now on, before its receipt is there; with the new one when it was sped up in the wallet, and with `null` when another took its place. */
+  onSent(f: ((hash: Hash | null) => void) | undefined): void;
+  /** Called before every transaction is handed over, and when it is known whether it was sent. Without a second call nobody knows. */
+  onAsk(f: (how: "asked" | "sent" | "unsent") => void): void;
   /** True from the moment the wallet was first asked to send something. */
   sending(): boolean;
 };
@@ -129,12 +157,21 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     },
   };
   let sending = false;
-  let onSent: ((hash: Hash) => void) | undefined;
+  let onSent: ((hash: Hash | null) => void) | undefined;
+  let onAsk: Parameters<Session["onAsk"]>[0] = () => {};
+  /** Sped up in the wallet: the same transaction under another hash. The core goes on with the one it was given. */
+  const renamed = new Map<Hash, Hash>();
+  const nameOf = (hash: Hash) => renamed.get(hash) ?? hash;
   const writeContract = (async (call: Parameters<Signer["walletClient"]["writeContract"]>[0]) => {
     sending = true;
     begin(send);
-    const hash = await signer.walletClient.writeContract(call);
+    onAsk("asked");
+    const hash = await signer.walletClient.writeContract(call).catch((error: unknown) => {
+      if (!mayHaveGone(error)) onAsk("unsent");
+      throw error;
+    });
     onSent?.(hash);
+    onAsk("sent");
     trace((t) => ({ sentAt: Date.now(), steps: [...settled(t.steps, send), { text: "Sent", state: "done", hash }, { text: WAITING, state: "now", hash }] }));
     return hash;
   }) as Signer["walletClient"]["writeContract"];
@@ -142,22 +179,46 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
   const waitForTransactionReceipt = (async (args: Parameters<typeof pc.waitForTransactionReceipt>[0]) => {
     const before = now;
     if (before.step && isSending(before.step)) say(WAITING);
-    const receipt = await pc.waitForTransactionReceipt(args);
+    let hash = args.hash;
+    let reason: string | undefined;
+    const receipt = await pc.waitForTransactionReceipt({ ...args, onReplaced: (by) => void (reason = by.reason) });
+    if (reason && receipt.transactionHash !== hash) {
+      if (reason !== "repriced") {
+        onSent?.(null);
+        trace((t) => ({ ...t, steps: t.steps.filter((s) => s.hash !== hash) }));
+        throw new Replaced();
+      }
+      const [was, now] = [hash, receipt.transactionHash];
+      renamed.set(was, (hash = now));
+      onSent?.(now);
+      trace((t) => ({ ...t, steps: t.steps.map((s) => (s.hash === was ? { ...s, hash: now } : s)) }));
+    }
     const block = Number(receipt.blockNumber);
     const failed = receipt.status !== "success";
-    trace((t) => ({ ...t, steps: t.steps.map((s) => (s.state === "now" && s.hash === args.hash ? { text: "In a block", state: failed ? "failed" : "done", block, ...(failed && { hash: args.hash }) } : s)) }));
+    trace((t) => ({ ...t, steps: t.steps.map((s) => (s.state === "now" && s.hash === hash ? { text: "In a block", state: failed ? "failed" : "done", block, ...(failed && { hash }) } : s)) }));
     if (failed) throw new FailedOnChain(block);
     if (now.step === WAITING) say(before.step!, before.usual);
     return receipt;
   }) as typeof pc.waitForTransactionReceipt;
-  const context = { pc: { ...pc, waitForTransactionReceipt }, wc: { ...signer.walletClient, writeContract }, zama, d };
+  const getTransactionReceipt = ((args) => pc.getTransactionReceipt({ hash: nameOf(args.hash) })) as typeof pc.getTransactionReceipt;
+  /** What the core hands back, with the hash that is on the chain. */
+  const named = <T,>(x: T): T => {
+    if (Array.isArray(x)) return x.map(named) as T;
+    if (!renamed.size || !x || typeof x !== "object") return x;
+    const { hash, sent } = x as { hash?: Hash; sent?: unknown };
+    return { ...x, ...(hash && { hash: nameOf(hash) }), ...(sent !== undefined && { sent: named(sent) }) };
+  };
+  const withNames = <T extends object>(api: T): T =>
+    Object.fromEntries(Object.entries(api).map(([name, f]) => [name, async (...args: unknown[]) => named(await f(...args))])) as T;
+  const context = { pc: { ...pc, waitForTransactionReceipt, getTransactionReceipt }, wc: { ...signer.walletClient, writeContract }, zama, d };
   return {
     d, me, zama, step, result,
     patience: (ms) => (patience = ms),
     onSent: (f) => (onSent = f),
+    onAsk: (f) => (onAsk = f),
     sending: () => sending,
-    a: actions(context),
-    exit: publicExit(context),
+    a: withNames(actions(context)),
+    exit: withNames(publicExit(context)),
     phase: (phase) => show({ phase }),
     at: (id, step) => show({ round: { id, step, at: Date.now() } }),
     record: (hash, title, detail) => recordActivity(me, { hash, title, detail }),
@@ -191,6 +252,10 @@ const CLOCK = "Your computer's clock is fast, so Zama's network refuses to open 
 export const whyNotOpened = (error: unknown, what: string) =>
   isClockFast(error) ? CLOCK : isDeclined(error) ? "You declined the signature that opens your own amounts." : `Zama's network did not open ${what}.`;
 
+const MAYBE = "The last step may have gone through";
+/** A failure after which nobody here knows whether the last step was sent. */
+export const mayHaveGone = (error: unknown) => explain(error, true).includes(MAYBE);
+
 const DECLINED = "You declined it in your wallet. This step was not sent.";
 
 /**
@@ -199,9 +264,9 @@ const DECLINED = "You declined it in your wallet. This step was not sent.";
  */
 export function explain(error: unknown, sending = false): string {
   const after = sending
-    ? "The last step may have gone through all the same. Check your balance and the list of transactions before you try again."
+    ? `${MAYBE} all the same. Check your balance and the list of transactions before you try again.`
     : "Nothing was sent and your money has not moved. Try again in a moment.";
-  if (error instanceof FailedOnChain) return error.message;
+  if (error instanceof FailedOnChain || error instanceof Replaced) return error.message;
   if (isClockFast(error)) return `${CLOCK} ${sending ? "A step before it may have gone through: check the list of transactions." : "Nothing was sent."}`;
   if (isOffline(error)) return `This page lost its connection to ${CHAIN_NAME}. ${after}`;
   if (caused(error, (e) => e instanceof WaitForTransactionReceiptTimeoutError)) return `No confirmation of the last step came from ${CHAIN_NAME}. ${after}`;
@@ -256,8 +321,14 @@ export function useRun() {
       };
       let session: Session | undefined;
       let result: Result | undefined;
+      const [asked, when] = [askedKey(signer.address, key), forgets];
+      const earlier = sessionStorage.getItem(asked);
       try {
         session = await openSession(signer, d, show, (r) => (result = { ...r, key, at: Date.now() }), trace);
+        session.onAsk((how) => {
+          if (how === "asked" || (how === "unsent" && earlier)) sessionStorage.setItem(asked, "1");
+          else sessionStorage.removeItem(asked);
+        });
         session.step(first);
         await work(session);
         close((s) => (s.hash ? [s] : settled([s], sendingStep(signer))));
@@ -273,6 +344,7 @@ export function useRun() {
         return false;
       } finally {
         if (result) results.set(errorKey, result);
+        if (forgets !== when) for (const kept of [errors, results, trails]) kept.delete(errorKey); // disconnected while it ran
         task = null;
         holdRegularReads(false);
         changed();

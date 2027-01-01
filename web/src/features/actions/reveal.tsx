@@ -10,7 +10,7 @@ import { useRecord } from "./member";
 import { leaveInPublic } from "./money";
 import { Progress } from "./parts";
 import { usePress } from "./press";
-import { useRun, useTask } from "./session";
+import { mayHaveGone, useRun, useTask } from "./session";
 import { tracked } from "./unfinished";
 
 /** What core finds, or that part of the check could not be made: a read that fails never means fewer warnings. */
@@ -77,10 +77,10 @@ export function RevealWarning({ risks, onUse }: { risks: Warning[]; onUse?(dolla
 const ID = "leave-public";
 
 /**
- * "Leave now, in public": no round and no other member. `amount` is what will become public (null: everything), or the
- * amount waiting in the open round `fromRound`.
+ * "Leave now, in public": no round and no other member. `amount` is what will become public, null while nothing is chosen,
+ * or the amount waiting in the open round `fromRound`, null while it is sealed.
  */
-export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: bigint | null; fromRound?: number; disabled?: boolean; quiet?: boolean }) {
+export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: bigint | "all" | null; fromRound?: number; disabled?: boolean; quiet?: boolean }) {
   const run = useRun();
   const task = useTask();
   const { signer } = useSigner();
@@ -89,31 +89,36 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
   const { figures, wanted } = useFigures();
   const [asking, setAsking] = useState(false);
   const earlier = !!useRecord(d?.pool, signer?.address).unfinished && !task;
-  const all = figures && rate ? sharesToDollars(figures.shareUnits, rate) : null;
-  const shown = fromRound === undefined ? (amount ?? all) : amount;
+  const whole = figures && rate ? sharesToDollars(figures.shareUnits, rate) : null;
+  const shown = amount === "all" ? whole : amount;
   const risks = useRevealRisk(asking ? shown : null, fromRound === undefined ? "pool" : "round");
   useEffect(() => {
     if (asking && signer) askForFigures(signer.address);
   }, [asking, signer]);
-  const off = !!task || earlier || risks === null;
+  const nothing = fromRound === undefined && !amount;
+  const off = !!task || earlier || risks === null || !!disabled || nothing;
   const confirm = usePress(asking && !off ? `${amount}|${risks!.map((r) => r.kind)}` : null, async () => {
+    let lost = false;
     const left = await run(ID, "Reading your pool balance", async (s) => {
-      let hash: Hash | undefined;
+      let hash: Hash | null = null;
       const session = tracked(s, (sent) => (hash = sent));
       await leaveInPublic({ ...session, exit: { ...session.exit, redeem: async () => {
         const out = await session.exit.redeem();
-        s.result({ units: String(out.dollarUnits), hash });
+        s.result({ units: String(out.dollarUnits), hash: hash ?? undefined });
         return out;
-      } } }, amount, fromRound);
+      } } }, fromRound === undefined ? { dollarUnits: amount! } : { fromRound }).catch((error: unknown) => {
+        lost = s.sending() && mayHaveGone(error);
+        throw error;
+      });
     });
-    if (left) setAsking(false);
+    if (left || lost) setAsking(false); // what may have gone through is not one press away from being sent again
   });
 
   return (
     <div className="leave-public">
       {!asking ? (
         <>
-          <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || !!task || earlier} onClick={() => setAsking(true)}>
+          <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="leave-public" disabled={disabled || nothing || !!task || earlier} onClick={() => setAsking(true)}>
             Leave now, in public
           </button>
           {!wanted && <AsksToShow />}

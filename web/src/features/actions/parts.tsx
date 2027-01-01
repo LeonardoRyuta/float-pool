@@ -3,7 +3,7 @@ import { Pending } from "../../components/Pending";
 import { useTxBlock } from "../../app/queries";
 import { Block, Steps, TxHash, TxLine } from "../../ui/parts";
 import { parseDollars } from "./money";
-import { failedInBlock, shows, useTask, useTaskError, useTrail, type Trail, type TrailStep } from "./session";
+import { failedInBlock, shows, useSentBefore, useTask, useTaskError, useTrail, type Trail, type TrailStep } from "./session";
 import "./actions.css";
 
 const LEFT = (s: TrailStep) => (s.hash || s.block !== undefined) && <>{s.hash && <TxHash hash={s.hash} />} {s.block !== undefined && <Block n={s.block} />}</>;
@@ -30,6 +30,12 @@ export function Progress({ of }: { of: string }) {
     return <div className="progress"><Steps reported={steps} now={<>{now}{task.usual && <small> (usually {task.usual})</small>}</>} /></div>;
   }
   return error ? <Stopped listed={listed} trail={trail} error={error} /> : null;
+}
+
+/** Beside a form: an earlier press on it was handed over, and the page was loaded again, or left, before it heard what became of it. */
+export function SentBefore({ of }: { of: [string, string?] }) {
+  const [first, second] = [useSentBefore(of[0]), useSentBefore(of[1] ?? of[0])];
+  return first || second ? <p className="warn" role="alert" data-testid="sent-before">A transaction sent from this form earlier may have gone through: this page got no answer. Look at your balance first.</p> : null;
 }
 
 function Stopped({ listed, trail, error }: { listed: boolean; trail?: Trail; error: string }) {

@@ -14,7 +14,7 @@ import { useForms } from "./forms";
 import { useRecord } from "./member";
 import { cashOut, fit, parseDollars } from "./money";
 import { AlreadyDone, Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
-import { AmountField, Progress } from "./parts";
+import { AmountField, Progress, SentBefore } from "./parts";
 import { usePress } from "./press";
 import { useRevealRisk, type Warning } from "./reveal";
 import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
@@ -22,6 +22,7 @@ import { finished, tracked, Unfinished, useUnread } from "./unfinished";
 
 /** What the last press asked for and which balance it started from, by wallet. In memory, like the results. */
 const asked = new Map<Address, { units: bigint; before?: Hash }>();
+addEventListener("float:forgot", () => asked.clear()); // Disconnect (app/signer.tsx)
 
 function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
   const run = useRun();
@@ -47,7 +48,7 @@ function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
     const arrived = await run("cash-out", "Checking your private dollars", async (s) => {
       let hash: Hash | undefined;
       try {
-        const moved = await cashOut(tracked(s, (h) => (hash = h)), units);
+        const moved = await cashOut(tracked(s, (h) => (hash = h ?? undefined)), units);
         s.result({ units: moved === null ? undefined : String(moved), hash });
       } finally {
         sent = s.sending();
@@ -142,6 +143,7 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         </p>
         {f.armed && <p className="ui-warn" role="status">{ARMED}</p>}
       </form>
+      <SentBefore of={["cash-out"]} />
       <Progress of="cash-out" />
       <p>Two transactions. The second one writes the amount on chain.</p>
       <More title="More about cashing out">

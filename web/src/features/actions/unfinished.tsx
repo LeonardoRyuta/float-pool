@@ -28,10 +28,10 @@ export function keepSent(me: Address, sent: Sent | null) {
 }
 
 /** The session, with the hash of each transaction that takes money out kept from the moment it is sent until its receipt is read. */
-export function tracked(s: Session, seen?: (hash: Hash) => void): Session {
+export function tracked(s: Session, seen?: (hash: Hash | null) => void): Session {
   const watch = async <T,>(what: Sent["what"], last: boolean, send: () => Promise<T>) => {
     s.onSent((hash) => {
-      keepSent(s.me, { hash, what, last });
+      keepSent(s.me, hash && { hash, what, last });
       seen?.(hash);
     });
     try {
@@ -84,7 +84,7 @@ export function Unfinished({ d, me }: { d: Deployment; me: Address }) {
     finished.set(me, unfinished!.kind);
     void run("unfinished", "Picking it up", async (s) => {
       let hash: Hash | undefined;
-      const moved = await finishUnfinished(tracked(s, (sent) => (hash = sent)));
+      const moved = await finishUnfinished(tracked(s, (sent) => (hash = sent ?? undefined)));
       s.result({ units: moved === null ? undefined : String(moved), hash });
     });
   });
