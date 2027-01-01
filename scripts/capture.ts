@@ -202,12 +202,12 @@ async function to(page: any, url: string): Promise<void> {
   await page.evaluate((hash: string) => (location.hash = hash), url);
 }
 
-/** Opens the sealed balance if the page asks for a press first, and waits until the wallet's own figure stands there and nothing is being opened any more. Off camera only. */
+/** Opens the sealed balance if the page asks for a press first, and waits until the wallet's own figure stands there, or that not all of a payment is in the pool any more, and nothing is being opened any more. Off camera only. */
 async function openBalance(page: any): Promise<void> {
   const show = page.getByTestId("show-balance").first();
   await show.or(page.locator("[data-money]").first()).or(page.getByTestId("received-amount")).first().waitFor();
   if (await show.isVisible()) await show.click();
-  await page.locator('main [data-money="mine"]').first().waitFor();
+  await page.locator('main [data-money="mine"]').or(page.getByTestId("received-left")).first().waitFor();
   for (const busy of ['[data-state="decrypting"]', '[data-testid="being-opened"]'])
     await until("nothing is being opened any more", async () => (await page.locator(`main ${busy}`).count()) === 0);
 }

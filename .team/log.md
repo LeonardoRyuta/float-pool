@@ -3091,6 +3091,7 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 ### R12, faults seen on the pictures of the release candidate
 
 - "Worth now" stands only while all of what arrived is still in the pool, counted in shares. After that the wallet page and `/received` say "Not all of it is in the pool any more." and no amount.
+- Film, shot 8: Ben has cashed out by then, so `/received` has no figure of his. The capture takes the sentence above as the sign that the amounts were opened; without that it waited five minutes and failed.
 - `/received`: who, "Worth now:" and the figure stand under each other at every width.
 - A settled round: "Venus saw" with "went in", "came out" or "nothing went in or out".
 - `/add`: the button is filled and stands beside the field, as on Pay.
