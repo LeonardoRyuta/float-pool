@@ -129,6 +129,40 @@ test.describe("one transaction for one confirmation", () => {
     await expect(risk).toHaveCount(0);
   });
 
+  test("Pay: everybody whose payment got no answer is remembered, in every tab, and forgotten once a payment to them went through", async ({ page, context }) => {
+    const key = generatePrivateKey();
+    const me = privateKeyToAccount(key);
+    await giveBalance(me, 100n);
+    await visitor(page, useTestKey, key);
+    await go(page, "#/pay");
+    const lose = await loseAnswers(page);
+    const [a, b] = [dev(6).address, dev(7).address];
+    const fill = async (p: Page, to: string) => (await p.getByTestId("pay-to").fill(to), await p.getByTestId("pay-amount").fill("3"));
+    for (const to of [a, b]) {
+      await fill(page, to);
+      await page.getByTestId("pay").click();
+      await expect(page.getByTestId("action-error")).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByTestId("pay-twice")).toBeVisible();
+    }
+    lose.on = false;
+    const other = await context.newPage();
+    await visitor(other, useTestKey, key);
+    await go(other, "#/pay");
+    for (const p of [page, other])
+      for (const to of [a, b]) {
+        await fill(p, to);
+        await expect(p.getByTestId("pay"), to).toHaveText("Pay anyway");
+      }
+    // Paid again on purpose, in the other tab: no question is left about that one, in either tab. The other stays.
+    await other.getByTestId("pay").click();
+    await expect(other.getByTestId("pay")).toHaveText("Yes, pay again");
+    await other.getByTestId("pay").click();
+    await expect(other.getByTestId("sent-amount")).toContainText("You paid", { timeout: 90_000 });
+    await expect(page.getByTestId("pay")).toHaveText("Pay");
+    await fill(page, a);
+    await expect(page.getByTestId("pay")).toHaveText("Pay anyway");
+  });
+
   test("Put money in: held Enter, Enter twice and a double click join once; Enter in the field sends nothing", async ({ page }) => {
     const key = generatePrivateKey();
     const me = privateKeyToAccount(key);

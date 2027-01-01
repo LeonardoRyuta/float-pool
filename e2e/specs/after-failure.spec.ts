@@ -184,7 +184,7 @@ test.describe("after a failure", () => {
       await page.getByTestId(button).click();
       await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
       // Written down before the answer, not in the last moment of the page: a tab that crashes has none.
-      expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => /^float\.(lost|asked)\./.test(key)))).not.toEqual([]);
+      expect(await page.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)].filter((key) => /^float\.(lost|asked)\./.test(key)))).not.toEqual([]);
       await page.reload();
       line.on = false;
       await prepare(page);

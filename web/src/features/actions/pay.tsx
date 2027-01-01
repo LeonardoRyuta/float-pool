@@ -1,6 +1,6 @@
 // Pay someone out of the pool balance. It needs no round. The form of /pay (PayForm) and where its payment stands (usePayment).
 import { formatDollars, type Address, type Deployment, type Hash } from "@float/core";
-import { useEffect, useLayoutEffect, useReducer, useState, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore, type FocusEvent } from "react";
 import { getAddress, isAddress, zeroAddress } from "viem";
 import { useCast, useSeen } from "../../app/cast";
 import { CHAIN_ID } from "../../app/env";
@@ -37,8 +37,20 @@ addEventListener("float:forgot", () => asked.clear()); // Disconnect (app/signer
 /** A payment that was sent and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. No amount. */
 const waitingKey = (me: Address) => `float.paying.${CHAIN_ID}.${me}`.toLowerCase();
 const forget = (me: Address) => sessionStorage.removeItem(waitingKey(me));
-/** Whom the last payment was for whose sending got no answer: it may have gone through, and nobody here has its hash. For this tab, without the amount. */
+/** Everybody a payment was for whose sending got no answer: it may have gone through, and nobody here has its hash. For every tab of this browser, as the list of payments is, and without the amount. */
 const lostKey = (me: Address) => `float.lost.${CHAIN_ID}.${me}`.toLowerCase();
+const lostTo = (me: Address) => new Set((localStorage.getItem(lostKey(me)) ?? "").split(",").filter(Boolean) as Address[]);
+const otherTabs = (redraw: () => void) => {
+  addEventListener("storage", redraw);
+  return () => removeEventListener("storage", redraw);
+};
+function setLost(me: Address, payee: Address, on: boolean) {
+  const all = lostTo(me); // read again each time: another tab may have added one
+  if (on) all.add(payee);
+  else all.delete(payee);
+  if (all.size) localStorage.setItem(lostKey(me), [...all].join());
+  else localStorage.removeItem(lostKey(me));
+}
 function askedBy(me: Address): Asked | undefined {
   const kept = !asked.has(me) && sessionStorage.getItem(waitingKey(me));
   if (kept) asked.set(me, { ...(JSON.parse(kept) as { hash: Hash; to: Address }), units: 0n, text: "", reloaded: true });
@@ -68,7 +80,8 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
   const tooMuch = amount && worth !== undefined && amount > worth && `Your pool balance is ${formatDollars(worth)}. Nothing was sent.`;
   const ready = !!amount && !tooMuch && !!address && !badAddress;
   const who = isAddress(address) ? getAddress(address) : undefined;
-  const twice = !!who && sessionStorage.getItem(lostKey(me)) === who;
+  useSyncExternalStore(otherTabs, () => localStorage.getItem(lostKey(me)));
+  const twice = !!who && lostTo(me).has(who);
   const [armed, setArmed] = useState<string | null>(null);
   const shows = ready && !busy ? `${address}|${text}|${twice}` : null; // not the amount: of a whole balance it moves with the interest
   const confirmed = !!shows && armed === shows;
@@ -83,14 +96,12 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
     forget(me);
     // Two units short of everything: the core library rounds a payment up to the next share unit.
     const value = amount === worth ? amount - 2n : amount;
-    const earlier = sessionStorage.getItem(lostKey(me));
+    const earlier = lostTo(me).has(payee);
     const through = await run("pay", "Checking your pool balance", (s) => {
       // Written down before it is handed over: a page loaded again in between must know whom it may have paid.
       s.onAsk((how) => {
         // Once this one has a hash, its reader has decided about an earlier one to the same person.
-        const left = how === "asked" ? payee : how === "sent" && earlier === payee ? null : earlier;
-        if (left) sessionStorage.setItem(lostKey(me), left);
-        else sessionStorage.removeItem(lostKey(me));
+        setLost(me, payee, how === "asked" || (how === "unsent" && earlier));
       });
       s.onSent((hash) => {
         ask.hash = hash ?? undefined;
@@ -102,8 +113,7 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
         s.result({ hash, to: payee, units: String(value) });
       }).catch((error: unknown) => {
         if (!ask.hash && s.sending() && mayHaveGone(error)) {
-          ask.lost = true;
-          sessionStorage.setItem(lostKey(me), payee);
+          ask.lost = true; // and stays written down
         }
         throw error;
       });
