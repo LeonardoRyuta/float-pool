@@ -82,8 +82,10 @@ test.describe("add", () => {
     await page.getByTestId("add-to-pool-amount").fill("1000");
     await expect(page.getByTestId("add-refused")).toContainText("Joining with all of it would show anyone your amount");
     await expect(page.getByTestId("add-to-pool")).toBeDisabled();
+    await besideTheField(page, "refused");
     await page.getByTestId("add-to-pool-amount").fill("250");
     await expect(page.getByTestId("large-amount-warning")).toBeVisible();
+    await besideTheField(page, "ready");
     await addToPool(page, "100.00");
     await expect(page.getByTestId("large-amount-warning")).toHaveCount(0);
     await expect(page.getByTestId("added")).toContainText("Your 100.00 is hidden from outsiders. We run the house wallets in this round");
@@ -113,6 +115,18 @@ async function hold(page: Page, held: (hash: string) => boolean) {
 }
 const sentBy = (who: `0x${string}`) => pc.getTransactionCount({ address: who });
 /** What this tab keeps about a transaction that has no receipt yet. */
+/** As on Pay: the filled button stands beside the field, and its foot is the field's. */
+async function besideTheField(page: Page, name: string) {
+  for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    const button = page.getByTestId("add-to-pool");
+    await expect(button).not.toHaveClass(/secondary/);
+    const [a, b] = [(await page.getByTestId("add-to-pool-amount").boundingBox())!, (await button.boundingBox())!];
+    expect(Math.abs(a.y + a.height - b.y - b.height), `${width}: one foot`).toBeLessThanOrEqual(1);
+    expect(b.x - a.x - a.width, `${width}: beside it`).toBeLessThanOrEqual(90);
+    await shot(page, `add-${name}-${width}`);
+  }
+}
 const keptOf = (page: Page) => page.evaluate(() => Object.entries(sessionStorage).filter(([k]) => k.startsWith("float.adding.")).map(([, v]) => v as string));
 
 test.describe("add: what was sent", () => {

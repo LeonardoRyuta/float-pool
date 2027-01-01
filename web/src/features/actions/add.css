@@ -1,5 +1,5 @@
 /* The page that puts money in: the amount and its button side by side, and what there is to know below them. */
-.ui-form.add-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3) var(--space-6); }
+.ui-form.add-form { display: grid; grid-template-columns: minmax(0, 720px) auto minmax(0, 1fr); align-items: end; gap: var(--space-3) var(--space-6); }
 .add-form > .ui-wide { grid-column: 1 / -1; }
 .add-form .amount-input input { font-size: var(--size-row); }
 @media (max-width: 900px) {
