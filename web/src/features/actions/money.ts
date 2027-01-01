@@ -155,13 +155,22 @@ export async function takeBack(s: Session, round: number) {
 async function firstStep(s: Session, u: Pick<Unfinished, "kind" | "dollarUnits">, title: string, request: () => Promise<{ sent: { hash: Hash }; requestId: Hash }>) {
   // The page remembers one, and a second would push the first out of sight.
   if (readRecord(s.d.pool, s.me).unfinished) throw new Error("there is an earlier cash-out or exit that is not finished: finish it first");
-  s.onSent((tx) => updateRecord(s.d.pool, s.me, () => ({ unfinished: tx ? { ...u, tx } : undefined })));
+  let nonce = await pc.getTransactionCount({ address: s.me, blockTag: "pending" }).catch(() => undefined);
+  s.onSent((tx) => {
+    updateRecord(s.d.pool, s.me, () => ({ unfinished: tx ? { ...u, tx, nonce } : undefined }));
+    // The wallet chose it, and another tab may have sent something in between: what the node says counts.
+    if (tx)
+      void pc.getTransaction({ hash: tx }).then((sent) => {
+        nonce = sent.nonce;
+        updateRecord(s.d.pool, s.me, ({ unfinished }) => (unfinished?.tx === tx ? { unfinished: { ...unfinished, nonce } } : {}));
+      }, () => {});
+  });
   const { sent, requestId } = await request().catch((error: unknown) => {
     if (chainRefused(error)) updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined })); // there is nothing to finish
     throw error;
   });
   s.onSent(undefined);
-  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, tx: sent.hash, requestId } }));
+  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, tx: sent.hash, nonce, requestId } }));
   s.record(sent.hash, title);
 }
 
@@ -212,6 +221,16 @@ async function requestOf(s: Session, u: Unfinished, other?: Hash): Promise<Hash>
     return new Error(why);
   };
   s.step("Looking for the first step on the chain");
+  const what = u.kind === "cashOut" ? "cash-out" : "exit in public";
+  if (other && other !== u.tx) {
+    // Another one of this wallet, an older one that is finished say, would make the page forget the one it waits for.
+    const sent = await pc.getTransaction({ hash: other }).catch((error: unknown) => {
+      if (error instanceof TransactionNotFoundError) throw new Error("This page does not find that transaction on the chain. Nothing was sent");
+      throw error;
+    });
+    if (u.nonce === undefined) throw new Error(`This page did not note the number of the first step, so it cannot tell whether that transaction took its place. Nothing was sent`);
+    if (!isAddressEqual(sent.from, s.me) || sent.nonce !== u.nonce) throw new Error(`That transaction did not take the place of the first step of this ${what}. Nothing was sent`);
+  }
   const receipt = await pc.waitForTransactionReceipt({ hash: other ?? u.tx!, timeout: 60_000 }).catch(async (error) => {
     const lost = await pc.getTransaction({ hash: other ?? u.tx! }).then(() => false, (e) => e instanceof TransactionNotFoundError);
     if (!lost) throw error;
@@ -221,7 +240,6 @@ async function requestOf(s: Session, u: Unfinished, other?: Hash): Promise<Hash>
   });
   const token = u.kind === "cashOut" ? s.d.dollars : s.d.shares;
   const event = parseEventLogs({ abi: abis.wrapper, eventName: "UnwrapRequested", logs: receipt.logs }).find((e) => isAddressEqual(e.address, token));
-  const what = u.kind === "cashOut" ? "cash-out" : "exit in public";
   // A mistyped hash must not make the page forget the right one.
   if (other && (receipt.status !== "success" || !event || !isAddressEqual(event.args.receiver, s.me))) throw new Error(`That transaction is not the first step of a ${what} by this wallet. Nothing was sent`);
   if (receipt.status !== "success" || !event) throw forget(`The chain refused the first step of your ${what}, so nothing moved. You can start again`);

@@ -467,26 +467,31 @@ test.describe("after a failure", () => {
     const { me } = await member(page);
     await joinAs(me, 20n);
     const back = await (await as(me)).withdrawPending();
+    const older = await (await as(me)).cashOutRequest(5n * DOLLAR); // and finished
+    await (await as(me)).cashOutFinalize(older.requestId);
     await go(page, "#/cash-out");
     await openBalance(page);
     await page.getByTestId("cash-out-amount").fill("10");
     const before = await nonce(me);
-    const hide = await unknown(page);
+    // The wallet gives a hash, and the chain never has a transaction under it: another one has its number.
+    const swallowed = await answer(page, "eth_sendRawTransaction", () => ({ result: `0x${"ab".repeat(32)}` }));
     await send(page, "cash-out-confirm");
-    await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
-    await expect(page.getByTestId("since-sent")).toBeVisible(SLOW);
+    await expect(page.getByTestId("since-sent").or(page.getByTestId("pending-state")).first()).toContainText(/since it was sent|Waiting for a block/, SLOW);
     await page.reload();
     await lookFor(page);
     await expect(page.getByTestId("action-error")).toContainText("with that one this page can go on", SLOW);
-    hide.on = false;
+    swallowed.on = false;
     const { sent } = await (await as(me)).cashOutRequest(10n * DOLLAR);
     const field = page.getByTestId("other-hash");
     await field.fill("0x12");
     await expect(page.getByTestId("finish-exit")).toBeDisabled();
-    await field.fill(back.hash);
-    await page.getByTestId("finish-exit").click(SLOW);
-    await expect(page.getByTestId("action-error")).toHaveText("That transaction is not the first step of a cash-out by this wallet. Nothing was sent.", SLOW);
-    await expect(page.getByTestId("finish-exit")).toBeVisible();
+    expect((await pc.getTransaction({ hash: sent.hash })).nonce).toBe(before);
+    for (const wrong of [back.hash, older.sent.hash]) {
+      await field.fill(wrong);
+      await page.getByTestId("finish-exit").click(SLOW);
+      await expect(page.getByTestId("action-error")).toHaveText("That transaction did not take the place of the first step of this cash-out. Nothing was sent.", SLOW);
+      await expect(page.getByTestId("unfinished"), "the one that waits is not forgotten").toContainText("you asked for 10.00 U");
+    }
     await field.fill(sent.hash);
     await page.getByTestId("finish-exit").click(SLOW);
     await expect(page.getByTestId("cashed-out")).toContainText("10.00", SLOW);
