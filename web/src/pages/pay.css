@@ -29,6 +29,8 @@ main:has(> .pay-form):has(> .task-said .seal-large) { gap: var(--space-3); }
   main:has(> .pay-form > .ui-wide > .progress):has(> .task-said .seal-large) { --size-figure: 3.4vw; gap: var(--space-2); }
   main:has(> .pay-form > .ui-wide > .progress) > .buttons .button { padding-block: .5em; font-size: var(--size-body); }
 }
+/* "This one pays twice" takes its two lines from the seal. */
+@media (min-width: 901px) { main:has(> .pay-form > .ui-warn):has(> .task-said .seal-large) { --size-figure: 4.4vw; } }
 /* A phone shows only part of an address in the field, and has no pointer to rest on the short one. */
 .pay-address { display: none; }
 .pay-form #pay-to { text-overflow: ellipsis; }

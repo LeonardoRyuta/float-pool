@@ -1,18 +1,18 @@
 
 .state { border: 2px solid currentColor; padding: 0 8px; font-weight: 700; font-size: var(--size-foot); }
-.state-open { color: var(--seal); } .state-closed { color: var(--warn); } .state-settled { color: var(--earn); }
+.state-open { color: var(--accent); } .state-closed { color: var(--warn); } .state-settled { color: var(--ink); }
 .round-empty { padding-block: 12px; }
 .member { display: grid; grid-template-columns: minmax(9em, 1.4fr) minmax(4.5em, .8fr) fit-content(50%) auto; gap: 6px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
-.did { color: var(--soft); }
+.did { color: var(--ink-soft); }
 .amount { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-end; }
 .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: var(--size-foot); }
-.stepper li { border-top: 5px solid var(--line); padding-top: 6px; color: var(--soft); }
-.stepper li.done { border-color: var(--earn); color: var(--ink); }
-.stepper li.now { border-color: var(--seal); color: var(--ink); font-weight: 700; }
+.stepper li { border-top: 5px solid var(--line); padding-top: 6px; color: var(--ink-soft); }
+.stepper li.done { border-color: var(--ink); color: var(--ink); }
+.stepper li.now { border-color: var(--accent); color: var(--ink); font-weight: 700; }
 .lines li { padding: 2px 0; }
 .round-settled .lines .net strong { font-size: var(--size-lead); }
 
-.house { display: grid; gap: 4px; color: var(--soft); font-size: var(--size-foot); }
+.house { display: grid; gap: 4px; color: var(--ink-soft); font-size: var(--size-foot); }
 .house .fold, .round-says .fold { border: 0; padding: 0; }
 .round-says { display: grid; gap: 4px; }
 .held { display: grid; gap: 12px; justify-items: start; background: var(--warn-paper); padding: 16px 18px; }
@@ -23,7 +23,7 @@
 .moved-line b { font-weight: 850; }
 .moved-net { color: var(--public); }
 .moved .disclosed { margin-top: 6px; }
-.technical > summary { cursor: pointer; font-weight: 600; color: var(--seal); }
+.technical > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .technical[open] { display: grid; gap: 14px; }
 .technical ul { display: grid; gap: 4px; }
 .delta { border-collapse: collapse; width: 100%; font-size: var(--size-foot); margin: 14px 0; }
@@ -52,7 +52,7 @@
 .round-page .ui-rows .ui-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); }
 .round-own { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
 .round-page .buttons > .beside { flex: 1 1 20em; }
-.round-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); font-size: var(--size-foot); }
+.round-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--size-note); }
 .round-links button.quiet { font-size: inherit; padding: 0; }
 /* Rows that go on to the right of x = 1,440 have to begin below the corner of the camera. */
 @media (min-width: 1441px) {
@@ -87,6 +87,10 @@
   .round-page > .buttons + p.progress, .round-page > .ui-sum ~ .tx-line + .round-line { grid-column: 2; }
   .round-page:has(> .ui-rows > li:nth-child(4)) .seal-large { --size-figure: 6.25vw; margin-block: var(--space-1); }
   .round-page:has(> .ui-sum):has(> .buttons) { --size-total: 6.4vw; row-gap: var(--space-2); }
+  /* A browser wallet says beside the button how often it will ask. */
+  .round-page:has(> .ui-sum) > .buttons:has(+ .hint) { grid-column: 1; width: auto; }
+  .round-page:has(> .ui-sum) > .buttons + .hint { grid-column: 2; max-width: none; }
+  .round-page:has(> .ui-sum):has(> .buttons + .hint) { row-gap: var(--space-1); }
   .round-page:has(> .ui-sum):not(:has(> .buttons, > .ui-sum ~ .ui-rows)) { row-gap: var(--space-4); }
   .round-page:has(> .ui-rows:not(.ui-sum) ~ p.progress) { row-gap: var(--space-3); }
   .round-page:has(> .ui-rows:not(.ui-sum) ~ p.progress) > .round-top { row-gap: var(--space-1); }
@@ -112,6 +116,8 @@
   .round-page:has(> .progress > .warn) > .buttons > .button { justify-self: start; width: auto; }
   .round-page:has(> .progress > .warn) > .buttons > .beside, .round-page:has(> .progress > .warn) > .progress ~ * { order: 1; }
   .round-page:has(> .progress > .warn) .seal-large { --size-figure: 40px; }
+  /* A closed round says at its top how it goes on. Pressed and refused, what went wrong comes before the members. */
+  .round-page:has(> .round-top > p):has(> .progress > .warn) > .ui-rows:not(.ui-sum) { order: 1; }
 }
 /* Three members with one's own amount sealed, and a closed round with what to do about it: one screen as well. */
 @media (min-width: 901px) {

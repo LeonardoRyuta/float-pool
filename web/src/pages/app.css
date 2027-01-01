@@ -1,12 +1,12 @@
 /* A column of today's parts, on /app and on the pages made of them. */
 .you { display: grid; gap: 12px; padding: 12px 0 20px; grid-template-columns: minmax(0, 1fr); }
 .you > .panel:first-child { border-top: 0; padding-top: 0; }
-.limits-line { font-size: var(--size-foot); color: var(--soft); max-width: 85ch; }
-.live-rate { color: var(--soft); font-size: var(--size-foot); }
+.limits-line { font-size: var(--size-foot); color: var(--ink-soft); max-width: 85ch; }
+.live-rate { color: var(--ink-soft); font-size: var(--size-foot); }
 .rail { display: grid; grid-template-columns: auto auto auto; gap: 8px; font-size: var(--size-foot); }
-.rail li { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 4px solid var(--line); color: var(--soft); }
-.rail li.now { border-color: var(--seal); color: var(--ink); font-weight: 700; }
-.rail li.done { border-color: var(--earn); color: var(--earn); }
+.rail li { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 4px solid var(--line); color: var(--ink-soft); }
+.rail li.now { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.rail li.done { border-color: var(--ink); color: var(--ink); }
 .num { font-weight: 850; white-space: nowrap; }
 .phone { display: none; }
 .activity li { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; border-top: 1px solid var(--line); padding: 6px 0; }

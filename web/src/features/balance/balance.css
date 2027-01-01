@@ -8,7 +8,7 @@
 .balance-row > :not(h2, .balance-line) { flex-basis: 100%; }
 .stale { opacity: .35; }
 .updating { font-size: var(--size-lead); font-weight: 650; }
-.earned { font-size: var(--size-lead); color: var(--earn); }
+.earned { font-size: var(--size-lead); color: var(--ink); }
 .received { font-size: var(--size-lead); }
 .received b { white-space: nowrap; }
 .was-paid .received { font-size: var(--size-row); font-weight: 650; line-height: 1.25; }

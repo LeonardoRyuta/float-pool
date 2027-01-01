@@ -3,9 +3,13 @@ import { openRoundDetails } from "../pages/round";
 import { openWallet } from "../pages/wallet";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { abis } from "@float/core";
+import { createWalletClient, http } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
-import { as, DOLLAR, giveBalance, onLocalChain, openRound, panelOf, PAYER, shot, visitor } from "../local";
+import { hardhat } from "viem/chains";
+import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
+import { as, d, DOLLAR, giveBalance, onLocalChain, openRound, panelOf, PAYER, pc, shot, visitor } from "../local";
+import { inCorner } from "../pages/frame";
 import { card, closeCard } from "../pages/tx";
 
 const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
@@ -48,6 +52,18 @@ test.describe("tx", () => {
 
 test.describe("tx of a payment", () => {
   onLocalChain();
+
+  test("a transaction that is no payment: its page leaves the camera's corner empty as well", async ({ page }) => {
+    const address = privateKeyToAccount(generatePrivateKey()).address;
+    const wallet = createWalletClient({ account: PAYER, chain: hardhat, transport: http(RPC) });
+    const hash = await wallet.writeContract({ address: d.underlying, abi: abis.erc20, functionName: "approve", args: [address, 1n] });
+    await pc.waitForTransactionReceipt({ hash });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto(`/#/tx/${hash}`);
+    await expect(page.locator(".card-foot")).toHaveText("Built from the receipt on the local mock chain. There is no block explorer for it.");
+    expect(await inCorner(page)).toEqual([]);
+    await shot(page, "tx-no-payment");
+  });
 
   test("found tx: a payment and a settlement this wallet did not send", async ({ page }) => {
     await giveBalance(PAYER, 100n);

@@ -1,12 +1,12 @@
 /* /replay only. Colours and type come from the app's variables. */
 .replay { padding: 20px 0 40px; display: grid; gap: 18px; align-content: start; max-width: 1100px; grid-template-columns: minmax(0, 1fr); }
-.replay h4 { font-size: var(--size-foot); color: var(--soft); margin: 0; }
-.fixture-banner { position: sticky; top: 0; z-index: 4; background: var(--badge); color: var(--badge-ink); border: 3px solid var(--warn); padding: 12px 18px; font-weight: 750; }
+.replay h4 { font-size: var(--size-foot); color: var(--ink-soft); margin: 0; }
+.fixture-banner { position: sticky; top: 0; z-index: 4; background: var(--warn-paper); color: var(--warn); border: 3px solid var(--warn); padding: 12px 18px; font-weight: 750; }
 .fixture-tag { display: block; font-size: var(--size-foot); font-weight: 750; color: var(--warn); }
 .run-list { display: flex; flex-wrap: wrap; gap: 10px; }
 .run-list a { border: 2px solid var(--line); padding: 8px 14px; text-decoration: none; }
-.run-list a[aria-current="page"] { border-color: var(--seal); font-weight: 700; }
-.run-result { font-size: var(--size-sentence); line-height: 1.15; font-weight: 800; color: var(--earn); }
+.run-list a[aria-current="page"] { border-color: var(--accent); font-weight: 700; }
+.run-result { font-size: var(--size-sentence); line-height: 1.15; font-weight: 800; color: var(--ink); }
 .run-story { font-size: var(--size-lead); max-width: 60ch; }
 .runs { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
 .story { display: grid; gap: 14px; }
@@ -22,9 +22,9 @@
 .step-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; }
 .step-columns > div { display: grid; gap: 4px; align-content: start; }
 .step-note { color: var(--warn); }
-.mark-pass { color: var(--earn); font-weight: 650; }
+.mark-pass { color: var(--ink); font-weight: 650; }
 .mark-fail { color: var(--wrong); font-weight: 750; }
-.mark-skip, .mark-off { color: var(--soft); }
+.mark-skip, .mark-off { color: var(--ink-soft); }
 .replay-card { width: 100%; border-top: 1px solid var(--line); padding: 12px 0; display: grid; gap: 8px; }
 .replay-card .venus-line { font-size: var(--size-figure); }
 .toggle { display: flex; gap: 10px; align-items: center; font-weight: 650; }
@@ -34,7 +34,7 @@
   .step-columns { grid-template-columns: minmax(0, 1fr); }
   .replay-card .venus-line { font-size: var(--size-row); }
 }
-.run-details { display: block; font-size: var(--size-foot); color: var(--soft); }
+.run-details { display: block; font-size: var(--size-foot); color: var(--ink-soft); }
 /* The list of runs is a ledger: a line for each, what it shows and when it was. */
 .run-list { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); border-top: calc(2.5 * var(--rule)) solid var(--ink); }
 .run-list a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-5); border: 0; border-bottom: var(--rule) solid var(--line); padding: var(--space-1) 0; }

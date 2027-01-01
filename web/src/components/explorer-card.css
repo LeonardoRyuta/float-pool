@@ -15,11 +15,12 @@
 .guest-keys p { margin: 0; }
 .explorer .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-6); margin: var(--space-2) 0 0; }
 .explorer .facts > button.quiet { margin-left: auto; padding: 0; }
-.rows-internal, .card-foot { font-size: var(--size-foot); color: var(--soft); }
+.rows-internal { font-size: var(--size-foot); color: var(--ink-soft); }
+.card-foot { font-size: var(--size-note); color: var(--ink-soft); }
 .card-foot { margin: var(--space-2) 0; }
 @media (max-width: 900px) { .venus-line { font-size: var(--size-row); } }
 /* Below the camera's corner on a wide screen, so the transaction and its link stay on one line. */
-@media (min-width: 1441px) { .explorer .facts > .tx-line, .explorer > .card-foot { margin-right: -350px; } .rows.paid .said-long { --size-row: 2.3438vw; } }
+@media (min-width: 1441px) { .explorer .facts > .tx-line, .explorer > .rows.paid ~ .card-foot { margin-right: -350px; } .rows.paid .said-long { --size-row: 2.3438vw; } }
 /* Until the receipt is read, and for a transaction that is no payment, "Close" stands in the first line: left of the corner. */
 @media (min-width: 1441px) { .frame-main > main > .explorer > .card-head { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); } }
 /* The published keys of guest wallets take room: with the answers open, "sealed" is then small, on a line of its own. */

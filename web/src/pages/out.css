@@ -19,7 +19,7 @@ main:has(> .leave-public .warn) { gap: var(--space-3); --size-figure: clamp(56px
 /* The warning keeps its distance from the field and from the buttons. */
 .out-form > [role="alert"]:has(.ui-warn) { margin-block: var(--space-2); }
 /* A form that warns has the most to say. */
-main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px, 7vw, 134px); }
+main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px, 6.6vw, 127px); }
 /* Asked once more. */
 @media (min-width: 901px) { main:has(> .out-form > [role="status"]) { --size-figure: 5.8vw; } main:has(> .out-form > [role="status"]) .out-form { gap: var(--space-3); } main:has(> .out-form > [role="status"]) .out-form > [role="alert"] { margin: 0; } main:has(> .out-form > [role="status"]) .out-form > .ui-warn { padding-block: var(--space-2); } }
 /* A line about the round above it. */
