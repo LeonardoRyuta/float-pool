@@ -4,19 +4,19 @@ import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { txPath } from "./paths";
 
-/** Where the page of a transaction was opened from, for its button "Close". `back`: by a press, so one step back leads there. */
-export type CameFrom = { from: string; back?: boolean };
+/** The page of a transaction was opened by a press on another page, so one step back leads there, and it has a button "Close". */
+export const cameFrom = { back: true };
 
 export function useOpenCard(): (hash: Hash, who?: boolean) => void {
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
-  return useCallback((hash, who) => void navigate(txPath(hash, who), { state: { from: pathname + search, back: true } satisfies CameFrom }), [navigate, pathname, search]);
+  return useCallback((hash, who) => void navigate(txPath(hash, who), { state: cameFrom }), [navigate]);
 }
 
-export function useCloseCard(): () => void {
+/** Undefined for whoever came by a link: nothing was open before it. */
+export function useCloseCard(): (() => void) | undefined {
   const navigate = useNavigate();
-  const came = useLocation().state as CameFrom | null;
-  return () => void (came?.back ? navigate(-1) : navigate(came?.from ?? "/", { replace: true }));
+  const came = useLocation().state as Partial<typeof cameFrom> | null;
+  return came?.back ? () => void navigate(-1) : undefined;
 }
 
 /** Set only by the e2e harness, which replays a simulated settlement receipt. The card says so when it is used. */

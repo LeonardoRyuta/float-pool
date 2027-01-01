@@ -2,6 +2,7 @@
 import { formatDollars, txUrl, type Hash } from "@float/core";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { cameFrom } from "../app/card";
 import { LOCAL } from "../app/env";
 import { txPath } from "../app/paths";
 import { short } from "../components/Who";
@@ -82,7 +83,7 @@ export function Steps({ reported, next = [], now, seconds }: { reported: (string
 
 export const Block = ({ n }: { n: number }) => <code>block {n.toLocaleString("en-US")}</code>;
 /** Leads to our own page about the transaction. */
-export const TxHash = ({ hash }: { hash: Hash }) => <Link to={txPath(hash)} title={hash}><code>{short(hash)}</code></Link>;
+export const TxHash = ({ hash }: { hash: Hash }) => <Link to={txPath(hash)} state={cameFrom} title={hash}><code>{short(hash)}</code></Link>;
 
 /** The name of a sealed amount on the chain. Nothing for one that is not there or stands for zero. `label`: says what it is. */
 export function Handle({ value, label }: { value?: Hash; label?: boolean }) {

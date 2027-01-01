@@ -8,7 +8,7 @@ import { expect, isRpc, LOCAL, RPC, test, useTestKey } from "../fixtures";
 import { as, DOLLAR, gas, giveBalance, HOUSE, onLocalChain, openRound, PAYER, pc, visitor } from "../local";
 import { inCorner, viewer } from "../pages/frame";
 import { openPayment } from "../pages/home";
-import { card, closeCard, others } from "../pages/tx";
+import { card, others } from "../pages/tx";
 import { pool } from "../stage";
 
 const SHORT = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -25,6 +25,8 @@ const addressLinks = (page: Page) => page.locator('main a[href*="/address/"]');
 /** "Close" is not covered by "sealed", and a click would reach it. */
 async function closeIsFree(page: Page, what: string) {
   const close = card(page).getByRole("button", { name: "Close", exact: true });
+  // Whoever came by a link has nothing to go back to.
+  if (!(await page.evaluate(() => history.state?.usr?.back))) return void (await expect(close, what).toHaveCount(0));
   const [a, b] = [(await card(page).locator("h1 .seal").boundingBox())!, (await close.boundingBox())!];
   expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${what}: "sealed" and "Close" apart`).toBe(true);
   await close.click({ trial: true }); // fails when something else would take the click
@@ -457,13 +459,12 @@ test.describe("who can open this, on the mock chain", () => {
     await page.getByTestId("who-address").press("Enter");
     await expect(page.getByTestId("who-typed").getByTestId("who-answer")).toHaveText("no");
 
-    // The button after a payment leads here: the panel is open already, and closing the card forgets that.
+    // The button after a payment leads here: the panel is open already. Opened by its address, there is nothing to close it to.
     await page.goto("about:blank");
     await page.goto(`/#/app?tx=${hash}&who=1`);
     await expect(answer(payee)).toHaveText("yes");
     await expect(card(page).getByTestId("who-can-open")).toHaveAttribute("aria-expanded", "true");
-    await closeCard(page);
-    await expect(page).toHaveURL(/#\/app$/);
+    await expect(card(page).getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
   });
 
   test("somebody whom a side lets read gets yes and by whom, and no again after the stop", async ({ page }) => {

@@ -22,7 +22,6 @@ import { Selftest } from "../pages/Selftest";
 import { TakeOutPage } from "../pages/TakeOut";
 import { TxPage } from "../pages/Tx";
 import { WalletPage } from "../pages/Wallet";
-import type { CameFrom } from "./card";
 import { CastProvider } from "./cast";
 import { chain, transport } from "./env";
 import { isTxHash, paths, txPath } from "./paths";
@@ -57,7 +56,7 @@ function Pages() {
     asked.delete("who");
     const rest = asked.toString();
     const to = txPath(tx, who);
-    return <Navigate replace to={rest ? `${to}${who ? "&" : "?"}${rest}` : to} state={{ from: rest ? `${pathname}?${rest}` : pathname } satisfies CameFrom} />;
+    return <Navigate replace to={rest ? `${to}${who ? "&" : "?"}${rest}` : to} />;
   }
   return (
     <Routes>

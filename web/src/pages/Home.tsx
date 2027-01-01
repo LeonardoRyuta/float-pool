@@ -3,7 +3,7 @@
 import { type EvidenceRun, type EvidenceStep, type Hash } from "@float/core";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { CameFrom } from "../app/card";
+import { cameFrom } from "../app/card";
 import { bundledRuns, useSeen } from "../app/cast";
 import { CHOSEN_BY_US, HEADLINE, WHO_FOR } from "../app/copy";
 import { txPath } from "../app/paths";
@@ -79,7 +79,7 @@ export function Home() {
           <Link className="button" data-testid="try-it" to="/app">Try it</Link>
           <ReplayButton />
           {sealed && (
-            <Link data-testid="check-payment" to={txPath(sealed.tx, true)} state={{ from: "/", back: true } satisfies CameFrom}>Check this payment yourself</Link>
+            <Link data-testid="check-payment" to={txPath(sealed.tx, true)} state={cameFrom}>Check this payment yourself</Link>
           )}
         </p>
         <OutsideRoundLine />

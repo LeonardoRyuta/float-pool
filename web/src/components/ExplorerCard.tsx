@@ -35,7 +35,7 @@ function Row({ row }: { row: CardRow }) {
 const plain = (name: string) => name.replace(/ \(test cast \d+\)$/, "");
 
 /** `who`: with "Who can open this?" already open. */
-export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?: boolean; onClose(): void }) {
+export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?: boolean; onClose?(): void }) {
   const cast = useCast();
   const fixture = fixtureDeployment();
   const d = fixture ?? shownDeployment();
@@ -64,7 +64,7 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
       {!paid && (
         <div className="card-head">
           <h1>{card.data?.title ?? "What the explorer shows"}</h1>
-          <Quiet onClick={onClose}>Close</Quiet>
+          {onClose && <Quiet onClick={onClose}>Close</Quiet>}
         </div>
       )}
       {!d && <p>There is no Float pool on this chain to read the transaction against yet.</p>}
@@ -85,7 +85,7 @@ export function ExplorerCard({ hash, who, onClose }: { hash: `0x${string}`; who?
           )}
           <div className="facts">
             <Handle value={payment?.handle} label />
-            {paid && <Quiet onClick={onClose}>Close</Quiet>}
+            {paid && onClose && <Quiet onClick={onClose}>Close</Quiet>}
             {!fixture && <TxLine hash={hash} block={card.data.block} linkTestId="explorer-open-bscscan" />}
           </div>
           {guests.length > 0 && <div className="guest-keys">{guests.map((g) => <p key={g!.label}>{plain(g!.label)}: its key is published.</p>)}</div>}

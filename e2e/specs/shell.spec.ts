@@ -7,7 +7,7 @@ import { expect, isRpc, LOCAL, test, useTestKey } from "../fixtures";
 import { addToPool, d, finish, giveBalance, HOUSE, onLocalChain, openRound, pc, seatHouse, shot, visitor } from "../local";
 import { openRoundDetails } from "../pages/round";
 import { cornerAfterScrolling, foot, inCorner, menu, ROUTES, sidewaysScroll, viewer } from "../pages/frame";
-import { closeCard } from "../pages/tx";
+import { card } from "../pages/tx";
 
 const settle = JSON.parse(readFileSync(new URL("../../packages/core/test/fixtures/settle-receipt.json", import.meta.url), "utf8"));
 const TX = `0x${"5e".repeat(32)}`;
@@ -232,11 +232,11 @@ test.describe("shell", () => {
     await page.goto("about:blank");
     await page.goto("/?route=nym#/app");
     await expect.poll(() => page.evaluate(() => location.search + location.hash)).toBe("?route=nym#/app");
-    // Closing such a receipt leads to the page it was behind, not out of the site.
+    // Nothing was open before such a link, so there is nothing to close it to.
     await page.goto("about:blank");
     await page.goto(`/#/app?tx=${TX}`);
-    await closeCard(page);
-    await expect(page).toHaveURL(/#\/app$/);
+    await expect(card(page)).toBeVisible();
+    await expect(card(page).getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
   });
 });
 

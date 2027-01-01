@@ -1082,7 +1082,8 @@ test.describe("private network", () => {
     await page.evaluate(() => void (location.hash = "#/?tx=0x8eb8f0a4c40e3553d3b37db0f138d0b88e1ebbce32fd06e6d694100e4f0c58cf"));
     await page.getByTestId("who-can-open").click(SLOW);
     await expect(page.getByTestId("who-anyone").getByTestId("who-answer")).toHaveText("no", SLOW);
-    await page.getByTestId("explorer-card").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("explorer-card").getByRole("button", { name: "Close" }), "opened by its address").toHaveCount(0);
+    await page.evaluate(() => void (location.hash = "#/"));
 
     // A commit given for the report is checked against the site's deployment, not believed.
     const commit = process.env.FLOAT_SITE_COMMIT ? await deployedCommit(baseURL!, process.env.FLOAT_SITE_COMMIT) : "not recorded";
