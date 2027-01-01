@@ -110,7 +110,7 @@ test("readAccessList: one request to the node, answers in the order asked, with 
       sent.push(params[0].to);
       const { args } = decodeFunctionData({ abi: multicall3Abi, data: params[0].data });
       const word = (v: bigint) => pad(toHex(v));
-      const answers = (args![0] as { callData: Hash }[]).map(({ callData }) => {
+      const answers = (args![0] as unknown as { callData: Hash }[]).map(({ callData }) => {
         if (callData === toFunctionSelector("getBlockNumber()")) return word(500n);
         if (callData === toFunctionSelector("getCurrentBlockTimestamp()")) return word(1_800_000_000n);
         assert.ok(callData.includes(hash(9).slice(2)));

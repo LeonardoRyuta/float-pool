@@ -82,7 +82,7 @@ test("every committed run file is valid, and none calls a wallet of ours somebod
 });
 
 test("a member who finished the round sent the close, the settlement and the payouts: the net is nobody's amount", () => {
-  for (const net of [{ netSupplyDollarUnits: "220000000" }, { netRedeemShareUnits: "5" }]) {
+  for (const net of [{ netSupplyDollarUnits: "220000000" }, { netRedeemShareUnits: "5" }] as Record<string, string>[]) {
     const finished = run();
     const by = (n: number, kind: "close" | "settle" | "claim", figures: Record<string, string>) =>
       ({ n, kind, actor: "Member 2", round: 5, at: "", expectStatus: "success" as const, public: figures, hidden: [] });

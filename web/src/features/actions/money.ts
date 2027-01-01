@@ -2,12 +2,12 @@
 import {
   abis, dollarsToShares, exchangeRate, formatDollars, sharesToDollars, type Address, type Deployment, type Hash,
 } from "@float/core";
-import { parseEventLogs, TransactionNotFoundError, zeroAddress } from "viem";
+import { isAddressEqual, parseEventLogs, TransactionNotFoundError, zeroAddress } from "viem";
 import { pc } from "../../app/env";
 import { handlesOf } from "../../app/queries";
 import { ownPending, setOwnPending, type OwnPending } from "../../app/stores";
 import { readRecord, updateRecord, type Unfinished } from "./member";
-import type { Session } from "./session";
+import { chainRefused, type Session } from "./session";
 
 /** "100" or "100.50" as dollar units; null when it is not an amount. */
 export function parseDollars(text: string): bigint | null {
@@ -156,7 +156,10 @@ async function firstStep(s: Session, u: Pick<Unfinished, "kind" | "dollarUnits">
   // The page remembers one, and a second would push the first out of sight.
   if (readRecord(s.d.pool, s.me).unfinished) throw new Error("there is an earlier cash-out or exit that is not finished: finish it first");
   s.onSent((tx) => updateRecord(s.d.pool, s.me, () => ({ unfinished: tx ? { ...u, tx } : undefined })));
-  const { sent, requestId } = await request();
+  const { sent, requestId } = await request().catch((error: unknown) => {
+    if (chainRefused(error)) updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined })); // there is nothing to finish
+    throw error;
+  });
   s.onSent(undefined);
   updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, tx: sent.hash, requestId } }));
   s.record(sent.hash, title);
@@ -170,20 +173,23 @@ export async function cashOut(s: Session, dollarUnits: bigint): Promise<bigint |
 }
 
 /**
- * Leaves without a round. `fromRound`: the amount waits in the open round, so it is taken back first. `shareUnits`: the whole
- * balance as the page has named it. What arrives after that was not named, and stays.
+ * Leaves without a round. `shareUnits`: the whole balance as the page has named it. What arrives after that was not named, and
+ * stays. `fromRound`: these units wait in the open round, so they are taken back first; when others wait there, nothing is sent.
  */
-export async function leaveInPublic(s: Session, from: { dollarUnits: bigint } | { shareUnits: bigint } | { fromRound: number }) {
-  const fromRound = "fromRound" in from ? from.fromRound : undefined;
+export async function leaveInPublic(s: Session, from: { dollarUnits: bigint } | { shareUnits: bigint; fromRound?: number }) {
+  const fromRound = "shareUnits" in from ? from.fromRound : undefined;
   const wanted = await (async () => {
     if ("dollarUnits" in from) return shareUnitsFor(s, from.dollarUnits);
-    if ("shareUnits" in from) {
+    if (fromRound === undefined) {
       const now = await shareUnitsFor(s, "all");
       if (now.balance < from.shareUnits) throw new Error("there is less in your pool balance than this page has shown: look at it again");
       if (now.balance > from.shareUnits) return { ...now, units: from.shareUnits, dollars: sharesToDollars(from.shareUnits, await exchangeRate(pc, s.d.vToken)) };
       return now;
     }
-    const pending = await s.a.pendingAmounts(from.fromRound);
+    const of = await handlesOf(s.d, fromRound, s.me);
+    const pending = await s.a.pendingAmounts(fromRound);
+    setOwnPending(s.d.pool, fromRound, s.me, pending, of);
+    if (pending.exitShareUnits !== from.shareUnits) throw new Error("there is another amount waiting in the round than this page has shown: look at it again");
     return { balance: undefined, units: pending.exitShareUnits, dollars: sharesToDollars(pending.exitShareUnits, await exchangeRate(pc, s.d.vToken)) };
   })();
   if (fromRound !== undefined) {
@@ -198,25 +204,29 @@ export async function leaveInPublic(s: Session, from: { dollarUnits: bigint } | 
   await finishUnfinished(s, true);
 }
 
-/** The request that a first step made. A reload can come before its receipt, and then only the hash is known. */
-async function requestOf(s: Session, u: Unfinished): Promise<Hash> {
+/** The request that a first step made. A reload can come before its receipt, and then only the hash is known. `other`: the one it has after its owner changed it in the wallet. */
+async function requestOf(s: Session, u: Unfinished, other?: Hash): Promise<Hash> {
   if (u.requestId) return u.requestId;
   const forget = (why: string) => {
     updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined }));
     return new Error(why);
   };
   s.step("Looking for the first step on the chain");
-  const receipt = await pc.waitForTransactionReceipt({ hash: u.tx!, timeout: 60_000 }).catch(async (error) => {
-    const lost = await pc.getTransaction({ hash: u.tx! }).then(() => false, (e) => e instanceof TransactionNotFoundError);
+  const receipt = await pc.waitForTransactionReceipt({ hash: other ?? u.tx!, timeout: 60_000 }).catch(async (error) => {
+    const lost = await pc.getTransaction({ hash: other ?? u.tx! }).then(() => false, (e) => e instanceof TransactionNotFoundError);
     if (!lost) throw error;
     // Not forgotten: sped up in the wallet, it is there under another hash, and the contract holds the amount.
     updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, notFound: true } }));
-    throw new Error("This page does not find the first step on the chain. If you changed it in your wallet, it may be there under another hash: look at your balance before you start again");
+    throw new Error("This page does not find the first step on the chain. If you changed it in your wallet, it may be there under another hash: with that one this page can go on");
   });
-  const event = parseEventLogs({ abi: abis.wrapper, eventName: "UnwrapRequested", logs: receipt.logs })[0];
-  if (receipt.status !== "success" || !event) throw forget("The chain refused the first step, so nothing moved. You can start again");
+  const token = u.kind === "cashOut" ? s.d.dollars : s.d.shares;
+  const event = parseEventLogs({ abi: abis.wrapper, eventName: "UnwrapRequested", logs: receipt.logs }).find((e) => isAddressEqual(e.address, token));
+  const what = u.kind === "cashOut" ? "cash-out" : "exit in public";
+  // A mistyped hash must not make the page forget the right one.
+  if (other && (receipt.status !== "success" || !event || !isAddressEqual(event.args.receiver, s.me))) throw new Error(`That transaction is not the first step of a ${what} by this wallet. Nothing was sent`);
+  if (receipt.status !== "success" || !event) throw forget(`The chain refused the first step of your ${what}, so nothing moved. You can start again`);
   const requestId = event.args.unwrapRequestId;
-  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, requestId, notFound: undefined } }));
+  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, tx: other ?? u.tx, requestId, notFound: undefined } }));
   return requestId;
 }
 
@@ -225,11 +235,11 @@ async function requestOf(s: Session, u: Unfinished): Promise<Hash> {
  * certain. A late node may not know the request yet, and taking its word would call the cash-out done. Returns what
  * arrived in public, or null when somebody else had finished it.
  */
-export async function finishUnfinished(s: Session, fresh = false): Promise<bigint | null> {
+export async function finishUnfinished(s: Session, fresh = false, other?: Hash): Promise<bigint | null> {
   const u = readRecord(s.d.pool, s.me).unfinished;
   if (!u) return null;
   const done = () => updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined }));
-  const requestId = await requestOf(s, u);
+  const requestId = await requestOf(s, u, other);
   const token = u.kind === "cashOut" ? s.d.dollars : s.d.shares;
   const waiting = fresh || (await pc.readContract({ address: token, abi: abis.wrapper, functionName: "unwrapRequester", args: [requestId] })) !== zeroAddress;
   s.phase(`Step 2 of ${u.kind === "cashOut" ? 2 : 3}`);

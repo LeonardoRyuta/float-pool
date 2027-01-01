@@ -36,20 +36,37 @@ const changed = () => listeners.forEach((f) => f());
 const ENCRYPT_USUAL = LOCAL ? undefined : PRIVATE ? "half a minute to a minute through the mixnet" : "about 15 s";
 
 /**
- * That something was handed over whose receipt this page has not read, for this tab: set before the wallet or the node is asked,
- * so that a page loaded again in between still knows. Which action, no amount. "2": one before it is as unknown.
+ * That something was handed over whose receipt this page has not read, for every tab of this browser: set before the wallet or
+ * the node is asked, so that a page loaded again in between still knows. Which action, no amount. "2": one before it is as unknown.
  */
 const askedKey = (me: Address, key: string) => `float.asked.${CHAIN_ID}.${me}:${key}`.toLowerCase();
 /** True when an earlier run of this action may have gone through and nothing said so yet. */
 export function useSentBefore(key: string): boolean {
   const { signer } = useSigner();
-  return useSyncExternalStore(subscribe, () => task?.key !== key && !!signer && !!sessionStorage.getItem(askedKey(signer.address, key)));
+  return useSyncExternalStore(subscribe, () => task?.key !== key && !!signer && !!localStorage.getItem(askedKey(signer.address, key)));
 }
-/** A receipt that no run waited for any more, `failed` or not, or, without one, that there is none to be had. */
-export function settle(me: Address, key: string, failed: boolean | undefined) {
+addEventListener("storage", changed); // another tab wrote it
+/** The transactions whose receipts have been counted below, or by the run that sent them, for this tab. */
+const READ = "float.read";
+function firstRead(hash: Hash): boolean {
+  const all = (sessionStorage.getItem(READ) ?? "").split(",");
+  if (all.includes(hash)) return false;
+  sessionStorage.setItem(READ, [...all.slice(-20), hash].join());
+  return true;
+}
+/** How one that was asked for has ended is known after all, whichever way. It says nothing about one before it. `hash`: each counts once. */
+export function settle(me: Address, key: string, hash?: Hash) {
+  if (hash && !firstRead(hash)) return;
   const at = askedKey(me, key);
-  if (failed === undefined || (failed && sessionStorage.getItem(at) === "2")) sessionStorage.setItem(at, "1");
-  else sessionStorage.removeItem(at);
+  if (localStorage.getItem(at) === "2") localStorage.setItem(at, "1");
+  else localStorage.removeItem(at);
+  changed();
+}
+/** Its reader has given up waiting to know, and does not want to hear of looking for it either. */
+export function doubt(me: Address, key: string) {
+  const at = askedKey(me, key);
+  errors.delete(`${me}:unfinished`);
+  if (!localStorage.getItem(at)) localStorage.setItem(at, "1");
   changed();
 }
 
@@ -78,6 +95,8 @@ class FailedOnChain extends Error {
     super(failedInBlock(block));
   }
 }
+
+export const chainRefused = (error: unknown) => error instanceof FailedOnChain;
 
 /** The owner cancelled it in the wallet, or sent something else in its place. */
 class Replaced extends Error {
@@ -111,6 +130,8 @@ export type Session = {
   onAsk(f: (how: "asked" | "through" | "not") => void): void;
   /** True from the moment the wallet was first asked to send something. */
   sending(): boolean;
+  /** Of what was handed over: whether nobody here knows how the last one ended, and whether one is in a block. */
+  known(): { open: boolean; through: boolean };
 };
 
 export async function openSession(signer: Signer, d: Deployment, show: (t: Partial<Task>) => void = () => {}, result: Session["result"] = () => {}, trace: (change: (t: Trail) => Trail) => void = () => {}): Promise<Session> {
@@ -164,8 +185,14 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     },
   };
   let sending = false;
+  const known = { open: false, through: false };
   let onSent: ((hash: Hash | null) => void) | undefined;
-  let onAsk: Parameters<Session["onAsk"]>[0] = () => {};
+  let asker: Parameters<Session["onAsk"]>[0] = () => {};
+  const onAsk: typeof asker = (how) => {
+    known.open = how === "asked";
+    known.through ||= how === "through";
+    asker(how);
+  };
   /** Sped up in the wallet: the same transaction under another hash. The core goes on with the one it was given. */
   const renamed = new Map<Hash, Hash>();
   const nameOf = (hash: Hash) => renamed.get(hash) ?? hash;
@@ -202,6 +229,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     }
     const block = Number(receipt.blockNumber);
     const failed = receipt.status !== "success";
+    firstRead(hash);
     onAsk(failed ? "not" : "through");
     trace((t) => ({ ...t, steps: t.steps.map((s) => (s.state === "now" && s.hash === hash ? { text: "In a block", state: failed ? "failed" : "done", block, ...(failed && { hash }) } : s)) }));
     if (failed) throw new FailedOnChain(block);
@@ -223,8 +251,9 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     d, me, zama, step, result,
     patience: (ms) => (patience = ms),
     onSent: (f) => (onSent = f),
-    onAsk: (f) => (onAsk = f),
+    onAsk: (f) => (asker = f),
     sending: () => sending,
+    known: () => known,
     a: withNames(actions(context)),
     exit: withNames(publicExit(context)),
     phase: (phase) => show({ phase }),
@@ -265,18 +294,20 @@ const MAYBE = "The last step may have gone through";
 export const saysMaybe = (error?: string) => !!error?.includes(MAYBE);
 export const mayHaveGone = (error: unknown) => explain(error, true).includes(MAYBE);
 
+const BEFORE = "What was sent before it is in a block.";
 const DECLINED = "You declined it in your wallet. This step was not sent.";
 
 /**
  * `sending`: a transaction had been handed over before the failure. Then nobody here knows whether it arrived, and
- * repeating a payment that did would pay twice.
+ * repeating a payment that did would pay twice. `through`: what was handed over before is in a block.
  */
-export function explain(error: unknown, sending = false): string {
+export function explain(error: unknown, sending = false, through = false): string {
   const after = sending
     ? `${MAYBE} all the same. Check your balance and the list of transactions before you try again.`
+    : through ? `${BEFORE} Check your balance and the list of transactions before you try again.`
     : "Nothing was sent and your money has not moved. Try again in a moment.";
   if (error instanceof FailedOnChain || error instanceof Replaced) return error.message;
-  if (isClockFast(error)) return `${CLOCK} ${sending ? "A step before it may have gone through: check the list of transactions." : "Nothing was sent."}`;
+  if (isClockFast(error)) return `${CLOCK} ${through ? BEFORE : "Nothing was sent."}`;
   if (isOffline(error)) return `This page lost its connection to ${CHAIN_NAME}. ${after}`;
   if (caused(error, (e) => e instanceof WaitForTransactionReceiptTimeoutError)) return `No confirmation of the last step came from ${CHAIN_NAME}. ${after}`;
   if (caused(error, (e) => e.name === "SigningRejectedError")) return DECLINED;
@@ -292,15 +323,15 @@ export function explain(error: unknown, sending = false): string {
     const known = revert && REVERTS[revert.data?.errorName ?? ""];
     // A bare revert of the token below (two tabs spending the same dollars, say) has no name; its bytes help nobody.
     if (revert && !known && !revert.reason)
-      return `The contract refused this step, so it moved nothing. ${sending ? "Steps before it may have gone through. " : ""}This wallet may have acted in another tab or window: look at your balance, then try again.`;
+      return `The contract refused this step, so it moved nothing. ${through ? `${BEFORE} ` : ""}This wallet may have acted in another tab or window: look at your balance, then try again.`;
     const said = `${known || error.shortMessage.split("\n")[0]}`.replace(/\.?$/, ".");
     // Such as "nonce too low": the node may have the transaction already, or this wallet sent another one just before.
-    return sending && !revert ? `${said} ${after}` : said;
+    return (sending || through) && !revert ? `${said} ${after}` : said;
   }
   const text = (error instanceof Error ? error.message : String(error)).split("\n")[0]!;
   // The core library checks amounts against the decrypted balance before it sends.
   const refused = /^(cannot|join less|there is|there are|fewer)/.test(text);
-  return `${text[0]?.toUpperCase()}${text.slice(1)}`.replace(/\.?$/, ".") + (refused ? " Nothing was sent." : "");
+  return `${text[0]?.toUpperCase()}${text.slice(1)}`.replace(/\.?$/, ".") + (refused && !through ? " Nothing was sent." : "");
 }
 
 /** `await run("pay", "Checking…", async (s) => …)`: true when it went through. Refuses while something else is running. */
@@ -313,6 +344,7 @@ export function useRun() {
       if (!signer || !d || task) return false;
       const errorKey = `${signer.address}:${key}`;
       errors.delete(errorKey);
+      errors.delete(`${signer.address}:unfinished`); // the end of an earlier one, said until something else begins
       results.delete(errorKey);
       const trace = (change: (t: Trail) => Trail) => {
         trails.set(errorKey, change(trails.get(errorKey) ?? { steps: [] }));
@@ -331,14 +363,14 @@ export function useRun() {
       let session: Session | undefined;
       let result: Result | undefined;
       const [asked, when] = [askedKey(signer.address, key), forgets];
-      let earlier = sessionStorage.getItem(asked);
+      let earlier = localStorage.getItem(asked);
       try {
         session = await openSession(signer, d, show, (r) => (result = { ...r, key, at: Date.now() }), trace);
         session.onAsk((how) => {
           if (how === "through") earlier = null; // whoever sent this one had decided about that
-          if (how === "asked") sessionStorage.setItem(asked, earlier ? "2" : "1");
-          else if (earlier) sessionStorage.setItem(asked, earlier);
-          else sessionStorage.removeItem(asked);
+          if (how === "asked") localStorage.setItem(asked, earlier ? "2" : "1");
+          else if (earlier) localStorage.setItem(asked, earlier);
+          else localStorage.removeItem(asked);
         });
         session.step(first);
         await work(session);
@@ -350,7 +382,7 @@ export function useRun() {
         return true;
       } catch (error) {
         console.warn(`${key} failed`, error);
-        errors.set(errorKey, explain(error, session?.sending()));
+        errors.set(errorKey, explain(error, session?.known().open, session?.known().through));
         close((s) => (s.hash ? [s] : isDeclined(error) ? [{ ...s, state: "declined" }] : []));
         return false;
       } finally {

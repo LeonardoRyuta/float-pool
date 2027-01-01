@@ -81,7 +81,7 @@ const ID = "leave-public";
  * or the amount waiting in the open round `fromRound`, null while it is sealed: then `own` opens it. Nothing is sent before the
  * page has named the figure and what it gives away. `onLost`: something may have gone through.
  */
-export function LeaveInPublic({ amount, fromRound, own, disabled, quiet, onLost }: { amount: bigint | "all" | null; fromRound?: number; own?: { open(): void; why: string }; disabled?: boolean; quiet?: boolean; onLost?(): void }) {
+export function LeaveInPublic({ amount, fromRound, own, disabled, quiet, onLost }: { amount: bigint | "all" | null; fromRound?: number; own?: { open(): void; why: string; amounts?: { exitShareUnits: bigint } | null }; disabled?: boolean; quiet?: boolean; onLost?(): void }) {
   const run = useRun();
   const task = useTask();
   const { signer } = useSigner();
@@ -115,7 +115,7 @@ export function LeaveInPublic({ amount, fromRound, own, disabled, quiet, onLost 
         const out = await session.exit.redeem();
         s.result({ units: String(out.dollarUnits), hash: hash ?? undefined });
         return out;
-      } } }, fromRound !== undefined ? { fromRound } : amount === "all" ? { shareUnits: figures!.shareUnits } : { dollarUnits: amount! }).catch((error: unknown) => {
+      } } }, fromRound !== undefined ? { fromRound, shareUnits: own!.amounts!.exitShareUnits } : amount === "all" ? { shareUnits: figures!.shareUnits } : { dollarUnits: amount! }).catch((error: unknown) => {
         lost = s.sending() && mayHaveGone(error);
         throw error;
       });

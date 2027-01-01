@@ -1,7 +1,7 @@
 /* /cash-out and /take-out: what these two add to the spacing of pay.css. */
 .out-form { display: grid; justify-items: start; gap: var(--space-4); }
 .with-choice { position: relative; width: 100%; max-width: 720px; }
-/* What chooses an amount and what sends it never share a place: the first has the end of the label's line (on a wide page "Use 30.00" stands behind the field), the second a size that its words do not change. */
+/* What chooses an amount and what sends it never share a place: the first has the end of the label's line (where there is room right of the field, "Use 30.00" stands there), the second a size that its words do not change. */
 .with-choice > :is(.quiet, .button) { position: absolute; top: 0; right: 0; line-height: 1; padding-block: 0; }
 .with-choice > .button { padding: .2em .6em; font-size: var(--size-body); transform: translateY(-.35em); }
 .sends { width: 100%; }
@@ -9,7 +9,7 @@
 .beside > .sends > .button { min-width: min(100%, 420px); }
 .leave-public > .asked { width: 100%; }
 .leave-public > .asked > .quiet { min-width: 300px; }
-@media (min-width: 901px) { .with-choice > .button { inset: auto auto 0 calc(100% + var(--space-4)); transform: none; white-space: nowrap; font-size: var(--size-lead); min-height: calc(var(--size-row) * 2.04 + 8px); padding-inline: 1.2em; } }
+@media (min-width: 1440px) { .with-choice > .button { inset: auto auto 0 calc(100% + var(--space-4)); transform: none; white-space: nowrap; font-size: var(--size-lead); min-height: calc(var(--size-row) * 2.04 + 8px); padding-inline: 1.2em; } }
 .out-form .amount-input input { font-size: var(--size-row); }
 .out-form .amount-input input { padding-block: .4em .44em; }
 /* The notes under the form belong to it, and use the width it has. */
@@ -22,6 +22,7 @@ main:has(> .leave-public .warn) { gap: var(--space-3); --size-figure: clamp(56px
 /* Sealed there is one more button: on /cash-out the field and its own share a line, as on Pay. */
 @media (min-width: 901px) {
   main:has(> .task-said .seal-large):has(> .out-form) { gap: var(--space-4); --size-figure: 6.25vw; }
+  main:has(> .task-said .seal-large):has(> .out-form:not(.beside)) { gap: var(--space-3); --size-figure: 5.6vw; } /* /take-out has one line and one button more */
   .task-said:has(.seal-large) ~ .out-form.beside:not(:has(.ui-warn, .task-lead, .ui-wrong)) { grid-template-columns: minmax(0, 720px) auto; align-items: end; }
   .task-said:has(.seal-large) ~ .out-form.beside:not(:has(.ui-warn, .task-lead, .ui-wrong)) .button { min-height: calc(var(--size-row) * 2.04 + 8px); } /* as high as the field */
 }
@@ -54,3 +55,4 @@ main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px,
   main:has(> .task-lead):has(.ui-steps > li:nth-child(6)) { gap: var(--space-3); --size-figure: 6.6vw; }
   .frame-main > main:has(.ui-steps > li:nth-child(6)) > .task-lead { max-width: none; }
 }
+@media (max-width: 360px) { .leave-public > .asked { flex-wrap: wrap; } .leave-public > .asked > .button { flex: 1 0 100%; } } /* side by side there is no room for both */

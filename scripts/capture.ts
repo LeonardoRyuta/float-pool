@@ -32,7 +32,7 @@ const SHOTS: Record<number, { title: string; seconds: number }> = {
   5: { title: "300 in, 80 out, Venus saw 220", seconds: 16 },
   6: { title: "Ben's cash-out and its warning", seconds: 15 },
   7: { title: "What arrived in public, what stays sealed", seconds: 6 },
-  8: { title: "The private network page", seconds: 32 },
+  8: { title: "The private network page", seconds: 20 },
   9: { title: "Check the payment yourself", seconds: 25 },
 };
 /** These only read, so they can be recorded again after the take. */
@@ -417,11 +417,11 @@ async function record(): Promise<void> {
     await openBalance(ana);
     await ana.getByTestId("pay-to").waitFor();
     await shot(1, ana, async (t) => {
-      await t.at(13);
+      await t.at(6);
       await glide(ana, ana.getByTestId("pay-amount"));
       await ana.getByTestId("pay-amount").focus();
       await ana.getByTestId("pay-amount").pressSequentially(String(AMOUNTS.pay), { delay: 400 });
-      await t.at(17);
+      await t.at(10);
       await press(ana, ana.getByTestId("pay"));
       await aside(ana);
     });
@@ -548,9 +548,7 @@ async function record(): Promise<void> {
     else await again.waitFor();
     await shot(8, hidden, async (t) => {
       if (LOCAL) return t.note("the local mock build has no private mode: this is a picture of the page, not of the mixnet");
-      await t.at(9);
-      await press(hidden, again);
-      await t.at(20);
+      await t.at(11);
       await press(hidden, again);
     });
     await hidden.context().close();

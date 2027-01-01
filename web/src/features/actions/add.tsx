@@ -165,8 +165,8 @@ function Sent({ d, hash, live, back }: { d: Deployment; hash: Hash; live: boolea
   useEffect(() => {
     if (!late) return;
     sessionStorage.removeItem(waitingKey(me)); // its receipt is read
-    settle(me, "add", late.failed);
-  }, [late, me]);
+    settle(me, "add", hash);
+  }, [late, me, hash]);
   const say = !late ? "A transaction was not seen in a block so far." : failed ? "The transaction failed." : round ? `Your join is in round ${round}.` : "Your transaction is in a block.";
   const block = late?.block.toLocaleString("en-US");
   return (
@@ -225,7 +225,7 @@ export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollar
   const late = useTxBlock(put && !answered ? hash : undefined);
   useEffect(() => {
     if (answered || late) forget(me);
-    if (late) settle(me, "add", late.failed);
+    if (late) settle(me, "add", hash);
   }, [answered, late?.block, me]);
   const back = (seen: boolean) => {
     if (seen) forget(me);
