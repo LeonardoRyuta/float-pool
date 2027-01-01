@@ -222,8 +222,8 @@ async function letGo(page: any): Promise<void> {
 
 /** The same on camera, once something was pressed: it must not stand on a line that is read then. */
 async function aside(page: any): Promise<void> {
-  await page.waitForTimeout(400);
-  await travel(page, REST);
+  await page.waitForTimeout(200);
+  await travel(page, REST, 20);
 }
 
 /** The pointer takes about a second to its target and rests half a second. A target below the window is scrolled to first, as a person would. */
@@ -241,9 +241,8 @@ async function glide(page: any, locator: any): Promise<void> {
   await page.waitForTimeout(500);
 }
 
-async function travel(page: any, aim: { x: number; y: number }): Promise<void> {
+async function travel(page: any, aim: { x: number; y: number }, steps = 40): Promise<void> {
   const from = pointers.get(page) ?? REST;
-  const steps = 40;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     const ease = t * t * (3 - 2 * t);

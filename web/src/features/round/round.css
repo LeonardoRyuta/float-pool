@@ -56,6 +56,7 @@
 .round-links button.quiet { font-size: inherit; padding: 0; }
 /* Rows that go on to the right of x = 1,440 have to begin below the corner of the camera. */
 @media (min-width: 1441px) {
+  .round-own { flex-wrap: nowrap; white-space: nowrap; }
   .round-top:has(+ .ui-wide, + .ui-sum) { min-height: 232px; align-content: end; }
   .frame-main .round-top:has(> p) .ui-sentence:not(:has(.ui-figure, .seal-large)) { padding-top: 0; } /* the text under it holds the corner's height */
   .round-page > .ui-sum { max-width: none; }
