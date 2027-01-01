@@ -58,6 +58,7 @@ test.describe("cash out", () => {
     await expect(page.getByTestId("member-row").filter({ has: page.getByTestId("own-pending") }).getByTestId("moving")).toHaveText("taking out");
     await finish(page);
     await openWallet(page);
+    await expect(page.getByTestId("received-amount"), "taken out").toHaveText("Received from Payer. Not all of it is in the pool any more.");
     await expect(page.getByTestId("bal-private-dollars")).toHaveText("80.00");
 
     await openCashOut(page);

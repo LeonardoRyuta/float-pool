@@ -47,12 +47,19 @@ test.describe("received", () => {
     await expect(page.getByTestId("tx-line").getByRole("link").first()).toHaveAttribute("href", `#/tx/${hash}`);
     await expect(page.locator("[data-money]:visible")).toHaveCount(1);
     await expect(page.locator("main .button:not(.secondary):visible")).toHaveText(["Take it out"]);
-    for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    for (const [width, height] of [[2560, 1440], [1440, 900], [1024, 768], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
+      // One under the other: who, "Worth now:", the figure.
+      const [line, worth, figure] = await Promise.all(["main h1", ".task-worth", ".task-worth [data-money]"].map(async (it) => (await page.locator(it).boundingBox())!));
+      const who = (await page.locator(".task-who").boundingBox())!;
+      expect(worth!.y, `${width}: under the name`).toBeGreaterThanOrEqual(who.y + who.height / 2);
+      expect(Math.abs(worth!.x - line!.x), `${width}: one left edge`).toBeLessThanOrEqual(1);
+      expect(figure!.y, `${width}: under "Worth now:"`).toBeGreaterThan(worth!.y + 10);
+      await shot(page, `received-${width}`);
+      if (width === 1024) continue;
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `one screen at ${width}`).toBeLessThanOrEqual(0);
     }
     expect(await inCorner(page)).toEqual([]);
-    await shot(page, "received-1920");
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     await shot(page, "received-390");
@@ -61,15 +68,21 @@ test.describe("received", () => {
     await (await as(ben)).pay(PAYER.address, 75n * DOLLAR);
     await expect(page.getByTestId("received-earning")).toHaveCount(0);
     await expect(page.getByTestId("paid-can-do")).toHaveCount(0);
-    await expect(received(page)).toHaveText("Received from Ana. Worth now: 80.00U");
+    await expect(received(page), "no worth of what is not there").toHaveText("Received from Ana.");
+    await expect(page.getByTestId("received-left")).toHaveText("Not all of it is in the pool any more.");
     await expect(page.getByTestId("take-it-out")).toBeVisible();
     await page.waitForTimeout(6_000); // the new balance has been read by now
     await expect(page.getByTestId("received-earning")).toHaveCount(0);
     await shot(page, "received-partly-left");
+    // A second payment: now that one is the last, and it is there.
+    await (await as(ana)).pay(ben.address, 5n * DOLLAR);
+    await expect(received(page)).toHaveText("Received from Ana. Worth now: 5.00U");
+    await expect(page.getByTestId("received-left")).toHaveCount(0);
     // The rest taken out.
     await (await as(ben)).leave("all");
     await expect(page.getByTestId("received-earning")).toHaveCount(0);
-    await expect(received(page)).toHaveText("Received from Ana. Worth now: 80.00U");
+    await expect(received(page)).toHaveText("Received from Ana.");
+    await expect(page.getByTestId("received-left")).toBeVisible();
     await expect(page.getByTestId("take-it-out")).toHaveCount(0);
   });
 
