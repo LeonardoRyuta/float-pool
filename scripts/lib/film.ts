@@ -537,6 +537,26 @@ export function shotFile(recording: string, length: number, out: string): number
   return seconds(out);
 }
 
+/** How far apart the lightest and the darkest point of an empty corner may be: the noise of the encoder on one plain colour. */
+const PLAIN = 12;
+/**
+ * The frames of a finished shot, as seconds from its start, in which the rectangle is not one plain colour. Every frame that is
+ * kept is looked at. What lies within 8 px of the edges is left to the look into the page: letters just outside blur that far.
+ */
+export function cornerOf(file: string, face: { x: number; y: number; width: number; height: number }): number[] {
+  const crop = `crop=${face.width - 8}:${face.height - 8}:${face.x + 8}:${face.y}`;
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vf", `${crop},signalstats,metadata=mode=print:file=-`, "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`the corner of ${file} could not be looked at: ${(r.stderr ?? "").trim().slice(-600)}`);
+  const frames = r.stdout.split(/^frame:/m).slice(1);
+  if (!frames.length) throw new Error(`${file} has no frame to look at`);
+  const read = (frame: string, name: string) => Number(new RegExp(`signalstats\\.${name}=([\\d.]+)`).exec(frame)?.[1]);
+  return frames.flatMap((frame) => {
+    const wide = ["Y", "U", "V"].map((c) => read(frame, `${c}MAX`) - read(frame, `${c}MIN`));
+    if (wide.some(Number.isNaN)) throw new Error(`${file}: a frame without its values`);
+    return wide.some((w) => w > PLAIN) ? [Number(/pts_time:([\d.]+)/.exec(frame)?.[1])] : [];
+  });
+}
+
 /** The film: the shots in order, each without its spare seconds, with plain cuts. */
 export function joinShots(shots: { file: string; length: number }[], out: string): number {
   ffmpeg([

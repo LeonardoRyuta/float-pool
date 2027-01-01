@@ -18,7 +18,7 @@ import { rpcUrls, setting } from "@float/core/node";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { args, DRY, env, fail, finish, LOCAL, outPath, reason, ROOT, say, shown, start, zamaOf } from "./lib/common.js";
 import {
-  addressesOf, AMOUNTS, check, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE, takeLateness,
+  addressesOf, AMOUNTS, check, cornerOf, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE, takeLateness,
   type Ctx, type Film, type Member,
 } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
@@ -42,8 +42,8 @@ const CASH_OUT = [6, 7];
 
 /**
  * How the script finds things on the pages: the routes of plan/REDESIGN.md, section 2, and the test ids that the redesign
- * keeps on the same elements (rule 6). TO CONFIRM AT R10, when the new pages exist: every entry here, and the two buttons
- * found by their words ("Use …" of the warning, "Ask again" of the private network page).
+ * keeps on the same elements (rule 6). Two buttons are found by their words: "Use …" of the warning, and "Ask again" of the
+ * private network page.
  */
 const PAGE = {
   pay: (to: Address) => `/pay?to=${to}`,
@@ -212,10 +212,23 @@ async function openBalance(page: any): Promise<void> {
     await until("nothing is being opened any more", async () => (await page.locator(`main ${busy}`).count()) === 0);
 }
 
-/** The pointer takes about a second to its target and rests half a second. */
+const inWindow = (box: { x: number; y: number; width: number; height: number }) => box.y >= 0 && box.y + box.height <= DESK.height && box.x >= 0 && box.x + box.width <= DESK.width;
+
+/** The pointer goes back to where it began, off camera: what it pressed last may have become a figure. */
+async function letGo(page: any): Promise<void> {
+  await page.mouse.move(REST.x, REST.y);
+  pointers.set(page, REST);
+}
+
+/** The pointer takes about a second to its target and rests half a second. A target below the window is scrolled to first, as a person would. */
 async function glide(page: any, locator: any): Promise<void> {
   await locator.waitFor();
+  if (!inWindow(await locator.boundingBox())) {
+    await locator.evaluate((e: any) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
+    await page.waitForTimeout(900);
+  }
   const box = await locator.boundingBox();
+  if (!inWindow(box)) throw new Error(`${locator} is outside the window, so the pointer cannot be seen to press it`);
   const from = pointers.get(page) ?? REST;
   const aim = { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
   const steps = 40;
@@ -235,16 +248,25 @@ async function press(page: any, locator: any): Promise<void> {
 }
 
 /**
- * What is drawn where the face cam goes: any text, field, button or picture that reaches into the rectangle. It runs in the
- * page as text: tsx adds a helper to named functions, which the page does not have.
+ * What is drawn where the face cam goes: any text, field, button, link, picture, icon, or box with a ground or a border of its
+ * own that reaches into the rectangle. It runs in the page as text: tsx adds a helper to named functions, which the page does
+ * not have. The page looks about thirty times a second, so that what fails can be named; that no frame is missed is checked in
+ * the finished file (cornerOf in lib/film.ts).
  */
-const CORNER = `(() => {
+const CORNER = `() => {
   const face = ${JSON.stringify(FACE)};
-  const hits = (r) => r.width > 0 && r.height > 0 && r.right > face.x && r.left < face.x + face.width && r.bottom > face.y && r.top < face.y + face.height;
+  const hits = (r) => r.width > 0 && r.height > 0 && r.right > face.x + .5 && r.left < face.x + face.width && r.bottom > face.y && r.top < face.y + face.height;
+  const seen = (colour) => !/^transparent$|^rgba\\(.*, 0\\)$|\\/ 0\\)$/.test(colour);
   const out = [];
   for (const el of document.body.querySelectorAll("*")) {
     if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
-    if (/^(INPUT|BUTTON|SELECT|TEXTAREA|IMG|CANVAS|VIDEO)$/.test(el.tagName) && hits(el.getBoundingClientRect())) out.push(el.tagName.toLowerCase());
+    const r = el.getBoundingClientRect();
+    if (hits(r)) {
+      const s = getComputedStyle(el);
+      if (el.matches("input, button, select, textarea, img, canvas, video, iframe, svg, hr, a")) out.push(el.tagName.toLowerCase());
+      // The frame and the root hold the ground of the whole page: that is not a box.
+      else if (!el.matches("#root, .frame") && !el.closest("svg") && (seen(s.backgroundColor) || s.backgroundImage !== "none")) out.push("a box: " + el.tagName.toLowerCase());
+    }
     for (const node of el.childNodes) {
       if (node.nodeType !== 3 || !node.textContent.trim()) continue;
       const range = document.createRange();
@@ -253,8 +275,21 @@ const CORNER = `(() => {
     }
   }
   return [...new Set(out)];
+}`;
+/** Begins to look, and says from then on what was ever there and how many seconds into the shot. */
+const WATCH = `(() => {
+  const look = ${CORNER};
+  const from = performance.now();
+  const w = (window.filmCorner = { looks: 0, hits: [], on: true });
+  const tick = () => {
+    if (!w.on) return;
+    for (const what of look()) if (!w.hits.some((h) => h.what === what)) w.hits.push({ what, at: (performance.now() - from) / 1000 });
+    w.looks++;
+    setTimeout(tick, 30);
+  };
+  tick();
 })()`;
-const inCorner = (page: any): Promise<string[]> => page.evaluate(CORNER);
+const WATCHED = `(() => { const w = window.filmCorner; w.on = false; for (const what of (${CORNER})()) if (!w.hits.some((h) => h.what === what)) w.hits.push({ what, at: -1 }); return w; })()`;
 
 // ---------------------------------------------------------------- one shot
 
@@ -263,6 +298,8 @@ const kept = new Map<number, Shot>((only ? (earlier?.shots ?? []) : []).map((s) 
 const measured: Record<string, string> = {};
 /** The shots this run recorded or failed at. */
 const ran: Shot[] = [];
+/** The shots of this run, in order. */
+const wanted = Object.keys(SHOTS).map(Number).filter((n) => !only || only.includes(n));
 /** The shot being made ready or recorded, for the note when something throws. */
 let doing = 0;
 let payment = (only && earlier?.payment) || "";
@@ -281,9 +318,6 @@ function save(): void {
   renameSync(temp, SHOTS_FILE);
 }
 
-/** How often the webcam corner is looked at while a shot records. */
-const LOOK_MS = 250;
-
 type Cues = {
   /** Holds until `s` seconds into the shot proper (after the spare seconds). Returns at once when that has passed. */
   at(s: number): Promise<void>;
@@ -301,51 +335,45 @@ async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = asy
   const now = () => (Date.now() - t0) / 1000;
   const until = (s: number) => page.waitForTimeout(Math.max(0, s - now()) * 1000);
   // The corner is looked at all the way through: something drawn there for a moment is in the film all the same.
-  let covered = "";
-  const found = (what: string[]) => {
-    if (what.length && !covered) covered = `drawn where the face cam goes at ${now().toFixed(1)} s: ${what.join(" | ")}`;
-  };
-  let filming = true;
-  const watch = (async () => {
-    while (filming) {
-      await inCorner(page).then(found, () => {}); // a page between two renders is looked at again at once
-      await env.sleep(LOOK_MS);
-    }
-  })();
+  let watched: { looks: number; hits: { what: string; at: number }[] };
   try {
+    await page.evaluate(WATCH);
     await page.waitForTimeout(SPARE * 1000);
     await play({ at: (s) => until(SPARE + s), note: (text) => (notes.push(text), say(`  shot ${n}: ${text}`)) });
     if (LOCAL && Number(process.env.FLOAT_FILM_FAIL_SHOT) === n) throw new Error("a failure staged by a test (FLOAT_FILM_FAIL_SHOT)");
     // Its planned length and the spare seconds; longer when an action was slow, so the spare after it stays.
     await until(Math.max(planned + 2 * SPARE, now() + SPARE));
-    filming = false;
-    await watch;
-    found(await inCorner(page));
+    watched = await page.evaluate(WATCHED); // gone when the page was loaded again meanwhile, and then the shot fails
   } catch (error) {
-    filming = false;
-    await watch;
     await page.screenshot({ path: join(OUT, `shot-${n}-failed.png`) }).catch(() => {});
     throw new Error(`shot ${n} (${title}): ${reason(error)}`);
   }
   const length = Number(now().toFixed(1));
   await page.screencast.stop();
-  if (covered) notes.push(covered);
   if (length > planned + 2 * SPARE + 1) notes.push(`ran ${(length - planned - 2 * SPARE).toFixed(1)} s over its ${planned} s`);
   await page.screenshot({ path: join(OUT, `shot-${n}.png`) });
   const file = `shot-${n}.mp4`;
   shotFile(recording, length, join(WORK, file));
   renameSync(join(WORK, file), join(OUT, file));
+  const { hits } = watched;
+  const drawn = cornerOf(join(OUT, file), FACE);
+  const covered = hits.length
+    ? `drawn where the face cam goes at ${(hits[0]!.at < 0 ? length : hits[0]!.at).toFixed(1)} s: ${hits.map((h) => h.what).join(" | ")}`
+    : drawn.length ? `drawn where the face cam goes in ${drawn.length} frame(s) of ${file}, from ${drawn[0]!.toFixed(2)} s on` : "";
+  if (covered) notes.push(covered);
   // A shot with something in the corner fails, but the run goes on: stopping between two presses would lose the take.
   const done: Shot = { shot: n, title, planned, length, file, recordedAt: new Date().toISOString(), cornerFree: !covered, ...(covered && { failed: true }), notes };
   kept.set(n, done);
   ran.push(done);
   save();
   say(`shot ${n} recorded: ${length} s${covered ? `, FAILED: ${covered}` : ""}`);
+  doing = wanted.find((m) => m > n) ?? 0; // what goes wrong off camera from here on is missing for the next one
 }
 
 /** Something slow that happens between shots, off camera. Its time is written down, not shown. */
 async function wait<T>(what: string, work: () => Promise<T>): Promise<T> {
   const from = Date.now();
+  if (LOCAL && Number(process.env.FLOAT_FILM_FAIL_WAIT) === doing) throw new Error(`${what}: a failure staged by a test (FLOAT_FILM_FAIL_WAIT)`);
   const result = await work();
   measured[what] = `${((Date.now() - from) / 1000).toFixed(1)} s`;
   say(`  off camera, ${what}: ${measured[what]}`);
@@ -440,6 +468,7 @@ async function record(): Promise<void> {
     doing = 5;
     await to(ben, PAGE.round(take.round));
     for (const figure of ["300", "80", "220"]) await ben.locator("main").getByText(new RegExp(`\\b${figure}(\\.00)?\\b`)).first().waitFor();
+    await letGo(ben);
     await shot(5, ben);
   }
 
@@ -484,6 +513,7 @@ async function record(): Promise<void> {
       const near = new RegExp(`\\b(${rest.replace(".", "\\.")}|${(Number(rest) - 0.01).toFixed(2).replace(".", "\\.")})\\b`);
       await until(`${rest} left, opened`, async () => (await main.getByText(near).count()) >= (rest === part ? 2 : 1));
     });
+    await letGo(ben);
     await shot(7, ben);
   }
   await ben.context().close();

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { disclosedKey, type Address } from "@float/core";
-import { ffmpeg, judgeRound, joinShots, lateness, seconds, shortfalls, shotFile, stagingData, takesLeft, type Balances } from "../lib/film.js";
+import { cornerOf, ffmpeg, judgeRound, joinShots, lateness, seconds, shortfalls, shotFile, stagingData, takesLeft, type Balances } from "../lib/film.js";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const at = (n: number) => `0x${String(n).repeat(40)}` as Address;
@@ -60,6 +60,23 @@ test("a shot keeps its size and its length, and the cut leaves out the 3 spare s
   const cut = join(dir, "cut.mp4");
   assert.ok(Math.abs(joinShots(files, cut) - 4) < 0.1);
   assert.ok(Math.abs(seconds(cut) - 4) < 0.1);
+});
+
+test("every frame of a shot is looked at: a word, or a thin line, in the corner for one frame is found, and what stands beside it is not", { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 }, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "float-corner-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const face = { x: 1440, y: 0, width: 480, height: 300 };
+  const clip = (name: string, draw: string) => {
+    const [raw, out] = [join(dir, `${name}.webm`), join(dir, `${name}.mp4`)];
+    // The page's own ground, and dark letters right beside the rectangle and right under it.
+    ffmpeg(["-f", "lavfi", "-i", "color=c=0xd9e5f0:s=1920x1080:r=25:d=2", "-vf", `drawbox=x=1300:y=40:w=140:h=90:color=0x3a0a16:t=fill,drawbox=x=1500:y=300:w=300:h=60:color=0x3a0a16:t=fill${draw}`, "-c:v", "libvpx", "-b:v", "8M", raw]);
+    shotFile(raw, 2, out);
+    return cornerOf(out, face);
+  };
+  assert.deepEqual(clip("empty", ""), []);
+  const flash = clip("flash", ",drawbox=x=1800:y=60:w=30:h=30:color=0x3a0a16:t=fill:enable='eq(n,20)'");
+  assert.ok(flash.length >= 1 && flash.length <= 3 && Math.abs(flash[0]! - 0.8) < 0.05, `found at ${flash}`);
+  assert.equal(clip("line", ",drawbox=x=1600:y=200:w=250:h=3:color=0x93aec6:t=fill").length, 50, "a pale rule, in every frame");
 });
 
 /** An RPC that says it is `chainId` and writes down every method asked of it. */
