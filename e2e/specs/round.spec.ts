@@ -582,10 +582,10 @@ test.describe("the page of a round", () => {
 
     // Every frame from the press on: the headline does not go back to before it, and the step is never squeezed.
     await page.evaluate(() => {
-      const seen = ((window as any).seen = [] as { headline: string; width?: number; beside: boolean; h: number }[]);
+      const seen = ((window as any).seen = [] as { headline: string; says: string; width?: number; beside: boolean; h: number }[]);
       const look = () => {
         const step = document.querySelector<HTMLElement>(".round-page .progress");
-        const now = { headline: document.querySelector("h1")?.textContent ?? "", width: step?.offsetWidth, beside: !!step && !!document.querySelector(".round-page .beside"), h: document.documentElement.scrollHeight };
+        const now = { headline: document.querySelector("h1")?.textContent ?? "", says: `${document.querySelector(".round-top p")?.textContent} ${step?.textContent}`, width: step?.offsetWidth, beside: !!step && !!document.querySelector(".round-page .beside"), h: document.documentElement.scrollHeight };
         if (JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now);
         requestAnimationFrame(look);
       };
@@ -595,10 +595,11 @@ test.describe("the page of a round", () => {
     await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
     await expect(main.getByTestId("round-headline")).toHaveText(new RegExp(`^Round ${id} is settled`));
     await expect(main.getByTestId("round-headline")).toContainText("paid out");
-    const seen = (await page.evaluate(() => (window as any).seen)) as { headline: string; width?: number; beside: boolean; h: number }[];
+    const seen = (await page.evaluate(() => (window as any).seen)) as { headline: string; says: string; width?: number; beside: boolean; h: number }[];
     const said = seen.map((s) => s.headline).filter((h, i, all) => h !== all[i - 1]);
     expect(said.filter((h) => h.startsWith("You are taking out")), said.join(" | ")).toHaveLength(1);
     expect(said.filter((h) => h.startsWith("This page is finishing")), said.join(" | ")).toHaveLength(1);
+    expect(seen.filter((s) => s.says.includes("closing it now") && /Paying out|difference/.test(s.says)), "not closing it any more once it pays out").toEqual([]);
     expect(seen.filter((s) => s.beside || (s.width !== undefined && s.width < 400)), "the step has room, and stands alone beside the button").toEqual([]);
     expect(Math.max(...seen.map((s) => s.h)), "one screen all the way").toBeLessThanOrEqual(1080);
     const sum = main.locator(".ui-sum > li");

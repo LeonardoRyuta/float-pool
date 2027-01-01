@@ -183,7 +183,8 @@ export function statusOf(f: Facts): Status {
   // The steps of a run are ahead of the round as it was last read, for some seconds: then only what both bear out.
   const GOES_ON = "The round is closed now, and this page goes on.";
   const WENT_ON = "its run has read that the round is no longer open, and goes on";
-  const working = f.own?.step === "closing" || f.own?.step === "paying";
+  const closing = f.own?.step === "closing";
+  const working = closing || f.own?.step === "paying";
   // The page cannot read whether the keeper runs, nor why a round waits: Venus may refuse, or Zama's network be silent. So it
   // says how long, and not to wait. Never that the keeper is on or off, and no reason or date. While the time is not read
   // yet it says nothing about the keeper, so that no sentence about it is replaced by another a moment later.
@@ -212,7 +213,7 @@ export function statusOf(f: Facts): Status {
         ...base, phase, busy: !!f.own,
         headline: f.own ? `This page is finishing round ${id}.` : mine ? `You are in round ${id}. Next: finish it.` : `Round ${id} can close.`,
         detail: f.own
-          ? (working ? "It is closing it now." : GOES_ON)
+          ? (closing ? "It is closing it now." : GOES_ON)
           : join(
               can,
               FINAL, // in view, because a close cannot be undone
@@ -229,7 +230,7 @@ export function statusOf(f: Facts): Status {
         action: act("finish"),
         net: "Nothing is decrypted until the round closes.",
         outside: "open, nothing decrypted",
-        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(f.own ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !f.own ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block`)] : []), ...(readyKeeper && !f.own ? [chain("a member is not a house wallet, and our keeper closes no round without one"), "not observable: whether the keeper runs, or why nobody has closed the round; so neither is said"] : []), ...(f.own ? [page(working ? "it has started close()" : WENT_ON)] : [])],
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(f.own ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !f.own ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block`)] : []), ...(readyKeeper && !f.own ? [chain("a member is not a house wallet, and our keeper closes no round without one"), "not observable: whether the keeper runs, or why nobody has closed the round; so neither is said"] : []), ...(f.own ? [page(closing ? "it has started close()" : WENT_ON)] : [])],
       };
     case "closed": {
       if (f.own)

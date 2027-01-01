@@ -237,6 +237,15 @@ Net line: "Nothing is decrypted until the round closes.". Outsider's column: "op
 | no wallet | either | **This page is finishing round 46.** The round is closed now, and this page goes on. | none (greyed: at work) | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; this page: its run has read that the round is no longer open, and goes on |
 | in the round; wallet, not in the round; came to see a payment | either | **This page is finishing round 46.** The round is closed now, and this page goes on. | Close the round (greyed: at work) | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; this page: its run has read that the round is no longer open, and goes on |
 
+## Read as open, and this page's run is paying out already
+
+Net line: "Nothing is decrypted until the round closes.". Outsider's column: "open, nothing decrypted". Steps done: 0 of 4, then "Open", no spinner.
+
+| Who looks | Lately | Sentence | Button | Why it is true |
+|---|---|---|---|---|
+| no wallet | either | **This page is finishing round 46.** The round is closed now, and this page goes on. | none (greyed: at work) | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; this page: its run has read that the round is no longer open, and goes on |
+| in the round; wallet, not in the round; came to see a payment | either | **This page is finishing round 46.** The round is closed now, and this page goes on. | Close the round (greyed: at work) | chain: rounds(id).state is 0 and it has at least minMembers; close() has no owner; this page: its run has read that the round is no longer open, and goes on |
+
 ## Read as closed, and this page's run is paying out already
 
 Net line: "Net: not on the chain when this page last read the round.". Outsider's column: "closed, not settled yet". Steps done: 2 of 4, then "Finishing it", with a spinner.

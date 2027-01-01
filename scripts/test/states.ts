@@ -32,6 +32,7 @@ export const STATES: State[] = [
   { key: "closed-40min", title: "Closed 40 min ago, not settled", facts: { ...closed, since: 2_400 }, asked: ["nobody has asked for the net", "our keeper does not run", "our keeper runs, and Venus refuses the settlement", "our keeper runs, and Zama's network does not answer"] },
   { key: "closed-40min-house", title: "Closed 40 min ago, not settled, both house wallets in it", facts: { ...closed, since: 2_400, house: true } },
   { key: "gone-on", title: "Read as open, and this page's run has gone past the close already", facts: { state: "open", members: 3, own: { step: "asking", seconds: 2 } } },
+  { key: "gone-far", title: "Read as open, and this page's run is paying out already", facts: { state: "open", members: 3, own: { step: "paying", seconds: 2 } } },
   { key: "gone-on-paying", title: "Read as closed, and this page's run is paying out already", facts: { ...closed, own: { step: "paying", seconds: 2 } } },
   { key: "asking", title: "Closed, this page has asked for the net", facts: { ...closed, own: { step: "asking", seconds: 8 }, usual: 18 } },
   { key: "asking-long", title: `Closed, this page has asked and has had no answer for ${SLOW_S} s`, facts: { ...closed, own: { step: "asking", seconds: 130 }, usual: 18 } },
