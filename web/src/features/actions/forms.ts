@@ -5,6 +5,7 @@ import { shownDeployment } from "../../app/env";
 import { usePool, usePublicFacts, useRound } from "../../app/queries";
 import { useSigner, type Signer } from "../../app/signer";
 import { useActivity } from "../../app/stores";
+import { useCompany, useReplayFirst } from "../round/company";
 import { isZero, useFigures } from "./figures";
 
 export const WRAP = 1_000_000_000n; // every wallet makes the same 1,000 private, so that amount says nothing about the join
@@ -23,6 +24,8 @@ export type Forms = {
   /** Nothing made private yet, so adding to the pool starts at the faucet. */
   needsDollars: boolean;
   moreDollars: boolean;
+  /** A join would only wait now, or an older round is to be finished before it: adding is not the main thing to do. */
+  addLater: boolean;
   /** This wallet is in the open round. */
   waiting: boolean;
   /** The pool balance and the private dollars, once opened and current. */
@@ -38,6 +41,8 @@ export function useForms(): Forms | null {
   const pool = usePool(d).data;
   const { handles, figures, updating } = useFigures();
   const round = useRound(d, pool?.currentRound).data;
+  const replayFirst = useReplayFirst(d);
+  const company = useCompany(d);
   const sent = useActivity(signer?.address).length;
   const begun = useRef<{ me: Address; start: boolean; seated: boolean } | null>(null); // decided once: a form must not change under a result
   if (!d || !signer || !facts || !handles) return null;
@@ -57,6 +62,7 @@ export function useForms(): Forms | null {
     // Someone who was only ever paid may never need the faucet.
     needsDollars: facts.publicDollars < WRAP && facts.madePrivate === 0n,
     moreDollars: facts.publicDollars < WRAP && signer.kind !== "guest",
+    addLater: replayFirst || (!!company?.unfinished && company.state !== "enough"),
     // While a newer balance is being decrypted the old figure must not refuse anything.
     worth: figures && rate && !updating ? sharesToDollars(figures.shareUnits, rate) : undefined,
     balance: figures && !updating ? figures.privateDollarUnits : undefined,

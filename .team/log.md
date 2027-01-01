@@ -3094,7 +3094,7 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - Film, shot 8: Ben has cashed out by then, so `/received` has no figure of his. The capture takes the sentence above as the sign that the amounts were opened; without that it waited five minutes and failed.
 - `/received`: who, "Worth now:" and the figure stand under each other at every width.
 - A settled round: "Venus saw" with "went in", "came out" or "nothing went in or out".
-- `/add`: the button is filled and stands beside the field, as on Pay.
+- `/add`: the button is filled and stands beside the field, as on Pay. It is outlined only while the page says that a join would only wait, or an older round is to be finished before it; then the other thing is the main one.
 - "Finish it" with another hash: it is taken only if this wallet sent it under the number (nonce) of the first step that waits. Otherwise the page says so and goes on waiting for its own.
 - The page of a transaction has "Close" only when it was opened from another page of the site.
 - Smaller: the wallet page has the wide cover, the narrow cover's line has room above "Float", `/outside` is one screen at 1440 x 900, no double lines on a phone's `/how`.

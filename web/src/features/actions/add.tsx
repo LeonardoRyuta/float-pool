@@ -36,7 +36,7 @@ function forget(me: Address) {
 }
 
 /** `start`: a visitor who has just taken a guest wallet, so the form comes filled in. */
-export function Add({ d, me, start, canPay }: { d: Deployment; me: Address; start: boolean; canPay: boolean }) {
+export function Add({ d, me, later, start, canPay }: { d: Deployment; me: Address; later: boolean; start: boolean; canPay: boolean }) {
   const run = useRun();
   const busy = !!useTask();
   const cast = useCast();
@@ -106,7 +106,7 @@ export function Add({ d, me, start, canPay }: { d: Deployment; me: Address; star
           </p>
         )}
         <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={(value) => (setText(value), calm())} />
-        <Button main {...press} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>{armed ? "Yes, add" : "Add"}</Button>
+        <Button main={!later} {...press} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>{armed ? "Yes, add" : "Add"}</Button>
         {first ? (
           <p className="ui-wide">1,000 is made private first, and that figure is public.</p>
         ) : (
@@ -213,7 +213,7 @@ const sentOnce = new Set<Address>();
 const unseen = new Set<Hash>();
 
 /** What puts money in: the faucet while there is nothing to put in, then the form. */
-export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollars, moreDollars } }: { forms: Forms }) {
+export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollars, addLater, moreDollars } }: { forms: Forms }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const running = useTask()?.key === "add";
   const trail = useTrail("add");
@@ -239,7 +239,7 @@ export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollar
   }
   return (
     <>
-      {!needsDollars && <Add d={d} me={me} start={start && !seated && !sentOnce.has(me)} canPay={hasPool} />}
+      {!needsDollars && <Add d={d} me={me} later={addLater} start={start && !seated && !sentOnce.has(me)} canPay={hasPool} />}
       {needsDollars ? <Faucet needed /> : moreDollars && <Fold title="More test dollars"><Faucet needed={false} /></Fold>}
     </>
   );
