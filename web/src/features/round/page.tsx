@@ -20,6 +20,7 @@ import { Block } from "../../ui/parts";
 import { Asks, AsksToFinish } from "../actions/asks";
 import { askForFigures, emptySide, useFigures, useRoundKinds } from "../actions/figures";
 import { Progress } from "../actions/parts";
+import { usePress } from "../actions/press";
 import { useRun, useTask, whyNotOpened } from "../actions/session";
 import { NoCompany } from "./company";
 import { inFull, plain, useKept, useMoved, useTotalsSealed } from "./details";
@@ -183,6 +184,13 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
       if ((await s.a.canClose()).ok) return stay(), finishRound(s, round.id);
       setHeld(true);
     });
+  const payout = round.state === "settled";
+  // While we record, whoever settled the round pays everyone out in those seconds.
+  const finishable = canFinish(round, pool.minMembers, unpaid) && !(captureMode() && payout);
+  const [id, label] = round.state === "open" ? ["close-round", CLOSE] : round.rescueOpen ? ["rescue-round", "Rescue this round"] : ["finish-round", payout ? LABEL.payout : action === "retry" ? LABEL.retry : LABEL.finish];
+  const filling = phase === "filling";
+  // Another button in the same place, or the same one after a run, is not the one that was being pressed.
+  const press = usePress(task || !(filling || finishable) ? null : `${filling}|${label}`, () => (filling ? void closeOrExplain() : finish()));
 
   if (!signer) {
     if (action !== "wallet") return null;
@@ -193,28 +201,24 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
       </div>
     );
   }
-  if (phase === "filling") {
+  if (filling) {
     if (!mine) return null;
     if (held) return <Held d={d} round={round} />;
     return (
       <>
         <div className="buttons">
-          <Button data-testid="close-round" disabled={!!task} onClick={closeOrExplain}>{CLOSE}</Button>
+          <Button data-testid="close-round" {...press} disabled={!!task}>{CLOSE}</Button>
         </div>
         <TakeBack round={round} quiet />
         <Progress of={key} />
       </>
     );
   }
-  const payout = round.state === "settled";
-  // While we record, whoever settled the round pays everyone out in those seconds.
-  const finishable = canFinish(round, pool.minMembers, unpaid) && !(captureMode() && payout);
-  const [id, label] = round.state === "open" ? ["close-round", CLOSE] : round.rescueOpen ? ["rescue-round", "Rescue this round"] : ["finish-round", payout ? LABEL.payout : action === "retry" ? LABEL.retry : LABEL.finish];
   return (
     <>
       {finishable && (
         <div className={`buttons ${wide ? "ui-wide" : ""}`}>
-          <Button main={!payout} data-testid={id} disabled={!!task} onClick={finish}>{label}</Button>
+          <Button main={!payout} data-testid={id} {...press} disabled={!!task}>{label}</Button>
           {ready && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{THEN} {waited}</p>}
         </div>
       )}

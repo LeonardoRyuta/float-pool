@@ -13,6 +13,7 @@ import { Asks, AsksToFinish } from "../actions/asks";
 import { houseOf, useRoundKinds } from "../actions/figures";
 import { takeBack } from "../actions/money";
 import { Progress } from "../actions/parts";
+import { usePress } from "../actions/press";
 import { LeaveInPublic } from "../actions/reveal";
 import { useRun, useTask } from "../actions/session";
 import { useRoundStatus } from "./facts";
@@ -120,9 +121,10 @@ export function TakeBack({ round, quiet }: { round: RoundView; quiet?: boolean }
   const run = useRun();
   const task = useTask();
   const Line = quiet ? "span" : "p";
+  const press = usePress(task ? null : `${round.id}`, () => void run("take-back", "Sending", (s) => takeBack(s, round.id)));
   return (
     <Line className={quiet ? "" : "buttons"}>
-      <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
+      <button {...press} className={quiet ? "quiet" : "button secondary"} data-testid="take-back" disabled={!!task}>
         Take it back
       </button>
       <Asks tx={1} />

@@ -20,6 +20,7 @@ import { houseOf, useFigures } from "./figures";
 import { WRAP, type Forms } from "./forms";
 import { addToPool, parseDollars } from "./money";
 import { AmountField, Move, Progress } from "./parts";
+import { usePress } from "./press";
 import { explain, failedInBlock, useResult, useRun, useTask, useTrail } from "./session";
 import "./add.css";
 
@@ -66,36 +67,36 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
   const all = units && !tooMuch && figures && units >= figures.privateDollarUnits && figures.privateDollarUnits > 0n;
   const large = units && houseOf(cast).length > 0 && units > 2n * HOUSE_RANGES.joinMax;
 
+  const press = usePress(units && !tooMuch && !busy ? `${units}|${first}|${!!all}|${!!large}` : null, () => void send());
+  async function send() {
+    if (!units || tooMuch || busy) return;
+    const doing = first ? "Making 1,000 dollars private" : "Checking your private dollars";
+    let sent = false;
+    let lost = false; // no answer: it may have gone through all the same
+    let declined = false;
+    const joined = await run("add", doing, async (s) => {
+      s.onSent((hash) => {
+        sent = true;
+        sentBy.set(waitingKey(me), hash);
+        sessionStorage.setItem(waitingKey(me), hash);
+      });
+      const { arrived, round } = await addToPool(s, units).catch((error: unknown) => {
+        const why = explain(error, s.sending());
+        [lost, declined] = [why.includes("may have gone through"), why.startsWith("You declined")];
+        throw error;
+      });
+      forget(me); // every receipt is read
+      s.result({ units: arrived === null ? undefined : String(arrived), round });
+    });
+    // Once something is sent or may have been, the same amount must not be one press away. After a decline the join
+    // was not sent, so the amount stays and "Add" does the rest.
+    if (joined || lost || (sent && !declined)) setText("");
+  }
+
   return (
     <>
-      <form
-        className="ui-form ui-wide add-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!units || tooMuch || busy) return;
-          const doing = first ? "Making 1,000 dollars private" : "Checking your private dollars";
-          let sent = false;
-          let lost = false; // no answer: it may have gone through all the same
-          let declined = false;
-          const joined = await run("add", doing, async (s) => {
-            s.onSent((hash) => {
-              sent = true;
-              sentBy.set(waitingKey(me), hash);
-              sessionStorage.setItem(waitingKey(me), hash);
-            });
-            const { arrived, round } = await addToPool(s, units).catch((error: unknown) => {
-              const why = explain(error, s.sending());
-              [lost, declined] = [why.includes("may have gone through"), why.startsWith("You declined")];
-              throw error;
-            });
-            forget(me); // every receipt is read
-            s.result({ units: arrived === null ? undefined : String(arrived), round });
-          });
-          // Once something is sent or may have been, the same amount must not be one press away. After a decline the join
-          // was not sent, so the amount stays and "Add" does the rest.
-          if (joined || lost || (sent && !declined)) setText("");
-        }}
-      >
+      {/* Enter in the field sends nothing. */}
+      <form className="ui-form ui-wide add-form" onSubmit={(e) => e.preventDefault()}>
         {start && !done && note && (
           <p className="ui-wide" data-testid="first-step">
             {alone
@@ -104,7 +105,7 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
           </p>
         )}
         <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={setText} />
-        <Button main={primary} type="submit" data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add</Button>
+        <Button main={primary} {...press} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add</Button>
         {first ? (
           <p className="ui-wide">1,000 is made private first, and that figure is public.</p>
         ) : (
@@ -191,19 +192,14 @@ export function Faucet({ needed }: { needed: boolean }) {
   const run = useRun();
   const busy = !!useTask();
   const { signer } = useSigner();
+  const press = usePress(busy ? null : "dollars", () =>
+    void run("dollars", signer?.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending", async (s) =>
+      s.record((await s.a.getTestDollars()).hash, "Got test dollars", "1000.00")));
   return (
     <Move title="Get test dollars">
       <p className="hint">1,000 public dollars from the test faucet. They are worth nothing.</p>
       <Asks tx={1} />
-      <button
-        type="button" className={`button ${needed ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}
-        onClick={() =>
-          run("dollars", signer?.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending", async (s) =>
-            s.record((await s.a.getTestDollars()).hash, "Got test dollars", "1000.00"))
-        }
-      >
-        Get test dollars
-      </button>
+      <button {...press} className={`button ${needed ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}>Get test dollars</button>
       <Progress of="dollars" />
     </Move>
   );
