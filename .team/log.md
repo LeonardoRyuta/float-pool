@@ -3038,3 +3038,13 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - Correction: the check for the refused close at 390 px that S2b named was never committed. It is in `round.spec.ts` now, with one's own amount open and sealed. On a phone the message comes right under the button.
 - One screen at 1920x1080: a round after a refused press, open or closed; `/round` on the wrong network; a cash-out typed under a line about a round, and its second step. Round details are shorter.
 - `/add`, beside a join while a round can close: "..., or press "Finish this round" on its card below." is gone, because the card is not on that page. It ends "You can join it first."
+
+## R10. Integration of the redesign (branch rd10)
+
+- Sentences that said what the page cannot know: a cash-out warning says what anyone can see and what this page sees it match, not what others know; "sealed to others" is not said of a guest wallet, whose key is published; an unfinished cash-out "may not be finished" until the last step is seen; 300 "adds up amounts we chose". `docs/STATES.md` regenerated.
+- One transaction for one confirmation: `usePress` is on every button that sends (Pay, Put money in, the faucet, Close, Finish, Rescue, Take it back, and the cash-out and leave buttons that had it). Enter in a field sends nothing. When the sending of a payment got no answer, the amount is emptied, and a second payment to the same address asks once more and says that it may pay twice; the tab keeps the address for that, not the amount.
+- A signed-in wallet keeps its menu and a link back on `/outside` and `/tx`; what somebody without a wallet sees there is unchanged. "You paid" links to Add.
+- Layout: a result with payouts to come and a browser wallet (56 px over before), the refused "Finish this round" on a phone, a transaction that is no payment, the double-payment warning: each on one screen and off the corner, each with a test. Text on filmed pages is 24 px or more. The colour names from before the redesign are gone.
+- Film tools: every frame of a finished shot is checked for anything in the camera's corner; while recording the page names what stands there, icons and links too. A failure off camera marks the shot it cost. The pointer rests on empty ground.
+- New specs: `film-frames` (the nine pages, and every hash, block and handle on them against the chain), `lengths` (every page for a visitor, a guest and a member; phone width; keyboard), `send-once`, `tools` (the tests' own helpers). The two-minute wait in `round.spec` moves the clocks instead.
+- `/network` waits 25 s before it says that a press did nothing.
