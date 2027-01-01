@@ -436,7 +436,7 @@ Net line: the net and where it went. Outsider's column: the net. Steps done: 4 o
 | The same on the details page, always | a row for every member: "Your 80.00 out" for this one, "sealed" for the others | the same |
 | Settled, for whoever is not in the round or has no wallet | in and out "sealed", and the net. No word on what we published: that is on the details page, one link away | the chain publishes the net and no more |
 | Settled, every amount is known here, and they do not add up to the net | in and out stay "sealed", and "The amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them." or "With what this browser's own wallet read, the amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them." | the sums against `rounds(id)`. Two sums that are both wrong by as much cannot be told from right ones |
-| Beside "Venus saw" | "into Venus", "out of Venus"; if both nets are zero "nothing went to Venus" | `netSupply` and `netRedeem` of `rounds(id)`. An amount below half a cent is shown in full |
+| Beside "Venus saw" | "went in", "came out"; if both nets are zero "nothing went in or out" | `netSupply` and `netRedeem` of `rounds(id)`. An amount below half a cent is shown in full |
 
 ## Several rounds at once: which one comes first?
 

@@ -271,5 +271,5 @@ test("where the two sums come from: read here only what the wallet in use has op
 
 test("what the settlement did with the net: a zero one went nowhere", () => {
   const says = (dollarUnits: bigint, out = false, exact = true) => withVenus({ dollarUnits, out, exact });
-  assert.deepEqual([says(0n), says(1_001n), says(5n, true), says(0n, true, false)], ["nothing went to Venus", "into Venus", "out of Venus", "about, out of Venus"]);
+  assert.deepEqual([says(0n), says(1_001n), says(5n, true), says(0n, true, false)], ["nothing went in or out", "went in", "came out", "about, came out"]);
 });

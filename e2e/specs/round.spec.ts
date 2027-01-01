@@ -607,7 +607,7 @@ test.describe("the page of a round", () => {
     expect(seen.filter((s) => s.beside || (s.width !== undefined && s.width < 400)), "the step has room, and stands alone beside the button").toEqual([]);
     expect(Math.max(...seen.map((s) => s.h)), "one screen all the way").toBeLessThanOrEqual(1080);
     const sum = main.locator(".ui-sum > li");
-    await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw into Venus\s*220\.00$/]);
+    await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw went in\s*220\.00$/]);
     await expect(main.getByTestId("disclosed-label")).toHaveText(`80 is this wallet's own amount, read here. 300 adds up amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
     // The sentence has named Ben's own amount: no rows that say it again.
     await expect(main.getByTestId("member-row")).toHaveCount(0);
@@ -992,7 +992,7 @@ test.describe("the page of a round", () => {
     const tiny = (Number(netSupply) / 1e6).toFixed(6).replace(/0+$/, "");
     await openRoundPage(page, id);
     const net = roundPage(page).getByTestId("round-net");
-    await expect(net).toHaveText(new RegExp(`^Venus saw into Venus\\s*${tiny.replace(".", "\\.")}$`));
+    await expect(net).toHaveText(new RegExp(`^Venus saw went in\\s*${tiny.replace(".", "\\.")}$`));
     await oneScreen(page, "an even round");
     await pictures(page, "result-even");
     await openRoundDetails(page, id);
@@ -1012,7 +1012,7 @@ test.describe("the page of a round", () => {
     await expect(panelOf(page, id).locator(".stepper")).toContainText("Nothing went to Venus");
     await expect(page.locator("main")).not.toContainText(/Sent to Venus|into Venus/);
     await openRoundPage(page, id);
-    await expect(net).toHaveText(/^Venus saw nothing went to Venus\s*0\.00$/);
+    await expect(net).toHaveText(/^Venus saw nothing went in or out\s*0\.00$/);
     await pictures(page, "result-zero");
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });

@@ -149,9 +149,9 @@ function given(came: string, went: string, own: Source["own"]) {
 export const notAdding = (read: number) =>
   `${read ? "With what this browser's own wallet read, the" : "The"} amounts disclosed by us for this round do not add up to the net the chain shows, so this page does not show them.`;
 
-/** What the settlement did with the net. */
+/** What the settlement did with the net, beside "Venus saw". */
 export const withVenus = (net: { dollarUnits: bigint; out: boolean; exact: boolean }) =>
-  net.dollarUnits === 0n && !net.out ? "nothing went to Venus" : `${net.exact ? "" : "about, "}${net.out ? "out of" : "into"} Venus`;
+  net.dollarUnits === 0n && !net.out ? "nothing went in or out" : `${net.exact ? "" : "about, "}${net.out ? "came out" : "went in"}`;
 
 /** Can somebody press a button that moves this round on? */
 export const unfinished = (s: Status) => ["ready", "closed", "asking", "answered", "refused", "late", "unpaid"].includes(s.phase);
