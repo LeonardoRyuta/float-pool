@@ -3078,3 +3078,12 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - `/add` has "Back to the form" while it waits. The waiting headlines say what the page saw, and name the other hash and the balance.
 - An exit in public cannot be confirmed before its figure and its warnings are read, also from a held round, and it sends no more than the figure that was named.
 - The first step of a cash-out that is not found under its hash is not forgotten; its owner can put it aside.
+
+### R11, polish before the release
+
+- "May have gone through" is said only of a send whose answer or receipt this page has not read. A refusal in the wallet, a revert, and a first step that "Finish it" finds refused are said as such, and the form does not warn after them. Steps of the same run that are in a block are called that.
+- The mark of an unanswered send (`float.asked`) holds for every tab of the browser. A receipt counts once, and says nothing about another send.
+- `/cash-out`: "Use 30.00" stands at the end of the label's line below 1440 px, and right of the field from there on. `places.spec.ts` looks at what chooses and what sends in 65 windows from 320 to 2560.
+- The exit from a held round sends the amount its page names, or nothing.
+- A first step that was changed in the wallet can be finished with the hash it has there.
+- Film: shot 1 types at about 8 s and pays at about 12 s, shot 8 is 20 s with one "Ask again" at about 13 s.
