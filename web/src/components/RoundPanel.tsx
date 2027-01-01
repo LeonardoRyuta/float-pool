@@ -12,7 +12,7 @@ import { useFloatActions } from "../app/zama";
 import { emptySide, useRoundKinds } from "../features/actions/figures";
 import { RoundControls } from "../features/round";
 import { useRoundStatus } from "../features/round/facts";
-import { did, oneSided, withVenus } from "../features/round/status";
+import { did, oneSided } from "../features/round/status";
 import { inFull, MovedVersusSeen, TechnicalDetails, useKept } from "../features/round/details";
 import { Asks } from "../features/actions/asks";
 import { whyNotOpened } from "../features/actions/session";
@@ -149,7 +149,7 @@ function Net({ d, round }: { d: Deployment; round: RoundView }) {
   if (round.state !== "settled") return <>{status?.net}</>;
   const net = venusNet(round);
   const { dollarUnits, out, exact } = net;
-  return <><strong>Net {!exact && "about "}{inFull(dollarUnits)} U{dollarUnits === 0n && !out ? `, ${withVenus(net)}` : ` ${out ? "out of" : "into"} Venus`}</strong>: {OPENED_BY}.</>;
+  return <><strong>Net {!exact && "about "}{inFull(dollarUnits)} U{dollarUnits === 0n && !out ? ", nothing went to Venus" : ` ${out ? "out of" : "into"} Venus`}</strong>: {OPENED_BY}.</>;
 }
 
 /** What becomes of the two totals. With one side empty the net is the other side's total, and saying "sealed" would be false. */

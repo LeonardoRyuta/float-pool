@@ -155,15 +155,16 @@ export async function takeBack(s: Session, round: number) {
 async function firstStep(s: Session, u: Pick<Unfinished, "kind" | "dollarUnits">, title: string, request: () => Promise<{ sent: { hash: Hash }; requestId: Hash }>) {
   // The page remembers one, and a second would push the first out of sight.
   if (readRecord(s.d.pool, s.me).unfinished) throw new Error("there is an earlier cash-out or exit that is not finished: finish it first");
-  let nonce = await pc.getTransactionCount({ address: s.me, blockTag: "pending" }).catch(() => undefined);
+  let nonce: number | undefined;
+  /** The number the wallet sent it under. While the node does not know the transaction, it is the next one the node expects: asked for before, so that it cannot count this one. */
+  const noteNonce = async (tx: Hash) => {
+    const next = await pc.getTransactionCount({ address: s.me, blockTag: "pending" });
+    nonce = await pc.getTransaction({ hash: tx }).then((sent) => sent.nonce, (error: unknown) => (error instanceof TransactionNotFoundError ? next : undefined));
+    updateRecord(s.d.pool, s.me, ({ unfinished }) => (unfinished?.tx === tx ? { unfinished: { ...unfinished, nonce } } : {}));
+  };
   s.onSent((tx) => {
-    updateRecord(s.d.pool, s.me, () => ({ unfinished: tx ? { ...u, tx, nonce } : undefined }));
-    // The wallet chose it, and another tab may have sent something in between: what the node says counts.
-    if (tx)
-      void pc.getTransaction({ hash: tx }).then((sent) => {
-        nonce = sent.nonce;
-        updateRecord(s.d.pool, s.me, ({ unfinished }) => (unfinished?.tx === tx ? { unfinished: { ...unfinished, nonce } } : {}));
-      }, () => {});
+    updateRecord(s.d.pool, s.me, () => ({ unfinished: tx ? { ...u, tx } : undefined }));
+    if (tx) void noteNonce(tx).catch(() => {});
   });
   const { sent, requestId } = await request().catch((error: unknown) => {
     if (chainRefused(error)) updateRecord(s.d.pool, s.me, () => ({ unfinished: undefined })); // there is nothing to finish
