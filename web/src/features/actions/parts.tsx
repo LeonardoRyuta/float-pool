@@ -3,7 +3,7 @@ import { Pending } from "../../components/Pending";
 import { useTxBlock } from "../../app/queries";
 import { Block, Steps, TxHash, TxLine } from "../../ui/parts";
 import { parseDollars } from "./money";
-import { failedInBlock, shows, useSentBefore, useTask, useTaskError, useTrail, type Trail, type TrailStep } from "./session";
+import { failedInBlock, saysMaybe, shows, useSentBefore, useTask, useTaskError, useTrail, type Trail, type TrailStep } from "./session";
 import "./actions.css";
 
 const LEFT = (s: TrailStep) => (s.hash || s.block !== undefined) && <>{s.hash && <TxHash hash={s.hash} />} {s.block !== undefined && <Block n={s.block} />}</>;
@@ -33,10 +33,19 @@ export function Progress({ of }: { of: string }) {
 }
 
 /** Beside a form: an earlier press on it was handed over, and the page was loaded again, or left, before it heard what became of it. */
-export function SentBefore({ of }: { of: [string, string?] }) {
-  const [first, second] = [useSentBefore(of[0]), useSentBefore(of[1] ?? of[0])];
-  return first || second ? <p className="warn" role="alert" data-testid="sent-before">A transaction sent from this form earlier may have gone through: this page got no answer. Look at your balance first.</p> : null;
+export function SentBefore({ of, armed }: { of: [string, string?]; armed?: boolean }) {
+  const sent = [useSentBefore(of[0]), useSentBefore(of[1] ?? of[0])];
+  const said = [useTaskError(of[0]), useTaskError(of[1] ?? of[0])]; // the steps below have the same to say
+  if (!armed && !sent.some((it, i) => it && !saysMaybe(said[i]))) return null;
+  return (
+    <p className="warn" role="alert" data-testid="sent-before">
+      A transaction sent from this form earlier may have gone through: this page has not seen it in a block. If it did, this is a second one. {armed ? "Press once more to go ahead." : "Look at your balance first."}
+    </p>
+  );
 }
+
+/** While a hash has no receipt. */
+export const NotSeen = () => <p data-testid="not-seen">If you changed it in your wallet, it may be in a block under another hash. Look at your balance before you send it again.</p>;
 
 function Stopped({ listed, trail, error }: { listed: boolean; trail?: Trail; error: string }) {
   const last = trail?.steps.at(-1);

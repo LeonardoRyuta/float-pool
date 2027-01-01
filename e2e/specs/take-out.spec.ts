@@ -136,7 +136,7 @@ test.describe("the page of /take-out", () => {
     await expect.poll(() => pc.getTransactionCount({ address: me })).toBe(before + 1);
     await expect(page.getByTestId("since-sent")).toBeVisible();
     await page.reload();
-    await expect(said(page)).toHaveText("A request to leave is waiting for a block.");
+    await expect(said(page)).toHaveText("A request to leave was not seen in a block so far.");
     await expect(takeOut(page)).toHaveCount(0);
     await shot(page, "take-out-waiting");
     await page.unrouteAll();

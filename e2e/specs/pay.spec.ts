@@ -675,7 +675,7 @@ test.describe("the page that pays", () => {
       const kept = await page.evaluate(() => Object.entries(sessionStorage).filter(([k]) => k.startsWith("float.paying.")).map(([, v]) => JSON.parse(v as string)));
       expect(kept, "hash and receiver, and no amount").toEqual([{ hash, to: BEN }]);
       await page.reload();
-      await expect(said(page)).toHaveText("A payment is waiting for a block.");
+      await expect(said(page)).toHaveText("A payment was not seen in a block so far.");
       await expect(page.getByTestId("tx-line").getByRole("link").first()).toHaveAttribute("title", hash);
       await expect(page.locator("main")).toContainText("It was sent to Ben before this page was loaded again.");
       await expect(page.locator("main")).not.toContainText(/10\.00|block \d/);

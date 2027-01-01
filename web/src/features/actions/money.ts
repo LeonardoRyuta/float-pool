@@ -103,7 +103,7 @@ export async function checkPayment(s: Session, hash: Hash) {
 }
 
 /** Refuses more than the balance before anything is sent. */
-async function shareUnitsFor(s: Session, dollarUnits: bigint | "all"): Promise<{ units: bigint | "all"; dollars: bigint }> {
+async function shareUnitsFor(s: Session, dollarUnits: bigint | "all"): Promise<{ units: bigint | "all"; dollars: bigint; balance: bigint }> {
   const [handle, rate] = await Promise.all([
     pc.readContract({ address: s.d.shares, abi: abis.wrapper, functionName: "confidentialBalanceOf", args: [s.me] }),
     exchangeRate(pc, s.d.vToken),
@@ -111,10 +111,10 @@ async function shareUnitsFor(s: Session, dollarUnits: bigint | "all"): Promise<{
   const balance = await s.zama.userDecrypt(handle, s.d.shares);
   const worth = sharesToDollars(balance, rate);
   if (balance === 0n) throw new Error("there is nothing in your pool balance");
-  if (dollarUnits === "all") return { units: "all", dollars: worth };
+  if (dollarUnits === "all") return { units: "all", dollars: worth, balance };
   if (dollarUnits > worth + 5_000n) throw new Error(`cannot leave with ${formatDollars(dollarUnits)}: your pool balance is ${formatDollars(worth)}`);
   const units = dollarsToShares(dollarUnits, rate) + 1n;
-  return units >= balance ? { units: "all", dollars: worth } : { units, dollars: dollarUnits };
+  return units >= balance ? { units: "all", dollars: worth, balance } : { units, dollars: dollarUnits, balance };
 }
 
 export async function leave(s: Session, dollarUnits: bigint | "all") {
@@ -169,13 +169,22 @@ export async function cashOut(s: Session, dollarUnits: bigint): Promise<bigint |
   return finishUnfinished(s, true);
 }
 
-/** Leaves without a round. `fromRound`: the amount waits in the open round, so it is taken back first. */
-export async function leaveInPublic(s: Session, from: { dollarUnits: bigint | "all" } | { fromRound: number }) {
+/**
+ * Leaves without a round. `fromRound`: the amount waits in the open round, so it is taken back first. `shareUnits`: the whole
+ * balance as the page has named it. What arrives after that was not named, and stays.
+ */
+export async function leaveInPublic(s: Session, from: { dollarUnits: bigint } | { shareUnits: bigint } | { fromRound: number }) {
   const fromRound = "fromRound" in from ? from.fromRound : undefined;
   const wanted = await (async () => {
     if ("dollarUnits" in from) return shareUnitsFor(s, from.dollarUnits);
+    if ("shareUnits" in from) {
+      const now = await shareUnitsFor(s, "all");
+      if (now.balance < from.shareUnits) throw new Error("there is less in your pool balance than this page has shown: look at it again");
+      if (now.balance > from.shareUnits) return { ...now, units: from.shareUnits, dollars: sharesToDollars(from.shareUnits, await exchangeRate(pc, s.d.vToken)) };
+      return now;
+    }
     const pending = await s.a.pendingAmounts(from.fromRound);
-    return { units: pending.exitShareUnits, dollars: sharesToDollars(pending.exitShareUnits, await exchangeRate(pc, s.d.vToken)) };
+    return { balance: undefined, units: pending.exitShareUnits, dollars: sharesToDollars(pending.exitShareUnits, await exchangeRate(pc, s.d.vToken)) };
   })();
   if (fromRound !== undefined) {
     s.phase("First");
@@ -184,7 +193,7 @@ export async function leaveInPublic(s: Session, from: { dollarUnits: bigint | "a
   }
   s.phase("Step 1 of 3");
   s.step("Sending");
-  await firstStep(s, { kind: "publicExit", dollarUnits: String(wanted.dollars) }, "Asked to leave in public", () => s.exit.request(wanted.units));
+  await firstStep(s, { kind: "publicExit", dollarUnits: String(wanted.dollars) }, "Asked to leave in public", () => s.exit.request(wanted.units === "all" ? wanted.balance! : wanted.units));
   if (wanted.units === "all") updateRecord(s.d.pool, s.me, () => ({ joins: {} }));
   await finishUnfinished(s, true);
 }
@@ -199,12 +208,15 @@ async function requestOf(s: Session, u: Unfinished): Promise<Hash> {
   s.step("Looking for the first step on the chain");
   const receipt = await pc.waitForTransactionReceipt({ hash: u.tx!, timeout: 60_000 }).catch(async (error) => {
     const lost = await pc.getTransaction({ hash: u.tx! }).then(() => false, (e) => e instanceof TransactionNotFoundError);
-    throw lost ? forget("This page does not find the first step on the chain. If you changed it in your wallet, it may be there under another hash: look at your balance before you start again") : error;
+    if (!lost) throw error;
+    // Not forgotten: sped up in the wallet, it is there under another hash, and the contract holds the amount.
+    updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, notFound: true } }));
+    throw new Error("This page does not find the first step on the chain. If you changed it in your wallet, it may be there under another hash: look at your balance before you start again");
   });
   const event = parseEventLogs({ abi: abis.wrapper, eventName: "UnwrapRequested", logs: receipt.logs })[0];
   if (receipt.status !== "success" || !event) throw forget("The chain refused the first step, so nothing moved. You can start again");
   const requestId = event.args.unwrapRequestId;
-  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, requestId } }));
+  updateRecord(s.d.pool, s.me, () => ({ unfinished: { ...u, requestId, notFound: undefined } }));
   return requestId;
 }
 

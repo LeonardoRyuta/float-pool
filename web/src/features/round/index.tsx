@@ -7,7 +7,7 @@ import { LEAVING_NEEDS } from "../../app/copy";
 import { captureMode } from "../../app/env";
 import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
-import { useOwnPending } from "../../app/stores";
+import { useOwn } from "./own";
 import { Fold } from "../../components/Fold";
 import { Asks, AsksToFinish } from "../actions/asks";
 import { houseOf, useRoundKinds } from "../actions/figures";
@@ -87,7 +87,7 @@ export function Held({ d, round }: { d: Deployment; round: RoundView }) {
   const pool = usePool(d).data;
   const [known] = useRoundKinds(d, [round]);
   const me = signer?.address as Address | undefined;
-  const own = useOwnPending(d.pool, round.id, me ?? d.pool);
+  const own = useOwn(d, round, me);
   const only = round.members.length === 1 ? round.members[0]! : null;
   const whose = only ? (cast.labels[only] ? `${cast.labels[only]!.label}'s` : same(only, me) ? "your" : "that member's") : null;
   const mine = round.members.find((m) => same(m, me));
@@ -102,7 +102,8 @@ export function Held({ d, round }: { d: Deployment; round: RoundView }) {
       {leaving && (
         <LeaveInPublic
           fromRound={round.id}
-          amount={own && pool ? sharesToDollars(own.exitShareUnits, pool.exchangeRate) : null}
+          amount={own.amounts && pool ? sharesToDollars(own.amounts.exitShareUnits, pool.exchangeRate) : null}
+          own={own}
         />
       )}
       <p>You never need other members to get your money. With others your amount stays sealed; alone it is public. {LEAVING_NEEDS}</p>

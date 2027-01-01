@@ -1042,6 +1042,17 @@ test.describe("private network", () => {
     // A guest wallet opens its balance: that asks Zama's relayer. A signature, no transaction.
     await page.getByTestId("wallet-guest").click();
     await expect(page).toHaveURL(/#\/(pay|add)$/, SLOW);
+    // Its foot has one line more than in direct mode, and a guest's round is still one screen.
+    await page.evaluate(() => void (location.hash = "#/round"));
+    await expect(page.getByTestId("foot-mixnet")).toBeVisible(SLOW);
+    await expect(page.getByTestId("round-page").getByTestId("member-row").first()).toBeVisible(SLOW);
+    await expect(async () => {
+      for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `a guest's round at ${width}: px beyond one screen`).toBeLessThanOrEqual(1);
+      }
+    }).toPass({ timeout: 60_000 });
+    expect(await cornerAfterScrolling(page)).toEqual([]);
     await page.evaluate(() => void (location.hash = "#/wallet"));
     await page.getByTestId("show-balance").click(SLOW);
     await expect(page.getByTestId("bal-total")).toBeVisible(SLOW);

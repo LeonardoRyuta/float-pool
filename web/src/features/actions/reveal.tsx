@@ -8,9 +8,9 @@ import { Asks, AsksToShow } from "./asks";
 import { askForFigures, useFigures } from "./figures";
 import { useRecord } from "./member";
 import { leaveInPublic } from "./money";
-import { Progress } from "./parts";
+import { Progress, SentBefore } from "./parts";
 import { usePress } from "./press";
-import { mayHaveGone, useRun, useTask } from "./session";
+import { mayHaveGone, useRun, useTask, whyNotOpened } from "./session";
 import { tracked } from "./unfinished";
 
 /** What core finds, or that part of the check could not be made: a read that fails never means fewer warnings. */
@@ -31,7 +31,7 @@ const MATCHES: Record<RevealRisk["kind"], (amount: string) => string> = {
   equalsYourJoin: (amount) => `${amount} matches what you last joined with. Whoever reads it in public can guess that.`,
 };
 
-/** `null` while the figures the check needs are still being decrypted. */
+/** `null` while the figures the check needs are still being decrypted. Nothing to say about no amount: whoever means a sealed one waits for it first. */
 export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): Warning[] | null {
   const { signer } = useSigner();
   const d = shownDeployment();
@@ -78,26 +78,35 @@ const ID = "leave-public";
 
 /**
  * "Leave now, in public": no round and no other member. `amount` is what will become public, null while nothing is chosen,
- * or the amount waiting in the open round `fromRound`, null while it is sealed.
+ * or the amount waiting in the open round `fromRound`, null while it is sealed: then `own` opens it. Nothing is sent before the
+ * page has named the figure and what it gives away. `onLost`: something may have gone through.
  */
-export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: bigint | "all" | null; fromRound?: number; disabled?: boolean; quiet?: boolean }) {
+export function LeaveInPublic({ amount, fromRound, own, disabled, quiet, onLost }: { amount: bigint | "all" | null; fromRound?: number; own?: { open(): void; why: string }; disabled?: boolean; quiet?: boolean; onLost?(): void }) {
   const run = useRun();
   const task = useTask();
   const { signer } = useSigner();
   const d = shownDeployment();
   const rate = usePool(d).data?.exchangeRate;
-  const { figures, wanted } = useFigures();
+  const { figures, wanted, failed, error, retry } = useFigures();
   const [asking, setAsking] = useState(false);
   const earlier = !!useRecord(d?.pool, signer?.address).unfinished && !task;
   const whole = figures && rate ? sharesToDollars(figures.shareUnits, rate) : null;
   const shown = amount === "all" ? whole : amount;
-  const risks = useRevealRisk(asking ? shown : null, fromRound === undefined ? "pool" : "round");
+  const found = useRevealRisk(asking ? shown : null, fromRound === undefined ? "pool" : "round");
+  const risks = shown === null ? null : found;
+  const sealed = fromRound !== undefined && amount === null;
+  const why = (sealed && own?.why) || (failed && whyNotOpened(error, "your balance")) || "";
+  const open = () => {
+    if (signer) askForFigures(signer.address);
+    if (failed) retry();
+    if (sealed) own?.open();
+  };
   useEffect(() => {
-    if (asking && signer) askForFigures(signer.address);
+    if (asking) open();
   }, [asking, signer]);
   const nothing = fromRound === undefined && !amount;
   const off = !!task || earlier || risks === null || !!disabled || nothing;
-  const confirm = usePress(asking && !off ? `${amount}|${risks!.map((r) => r.kind)}` : null, async () => {
+  const confirm = usePress(asking && !off ? `${amount === "all" ? figures!.shareUnits : amount}|${risks!.map((r) => r.kind)}` : null, async () => {
     let lost = false;
     const left = await run(ID, "Reading your pool balance", async (s) => {
       let hash: Hash | null = null;
@@ -106,11 +115,12 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
         const out = await session.exit.redeem();
         s.result({ units: String(out.dollarUnits), hash: hash ?? undefined });
         return out;
-      } } }, fromRound === undefined ? { dollarUnits: amount! } : { fromRound }).catch((error: unknown) => {
+      } } }, fromRound !== undefined ? { fromRound } : amount === "all" ? { shareUnits: figures!.shareUnits } : { dollarUnits: amount! }).catch((error: unknown) => {
         lost = s.sending() && mayHaveGone(error);
         throw error;
       });
     });
+    if (lost) onLost?.();
     if (left || lost) setAsking(false); // what may have gone through is not one press away from being sent again
   });
 
@@ -126,16 +136,20 @@ export function LeaveInPublic({ amount, fromRound, disabled, quiet }: { amount: 
       ) : (
         <>
           <p className="warn" data-testid="leave-public-warning">
-            {shown ? <>Anyone will be able to read that you took out {formatDollars(shown)} U.</> : <>Anyone will be able to read the amount.</>}{" "}
+            {shown !== null ? <>Anyone will be able to read that you took out {formatDollars(shown)} U.</> : <>Anyone will be able to read the amount.</>}{" "}
             It takes {fromRound === undefined ? "three" : "four"} transactions and no other member.
           </p>
           {risks && <RevealWarning risks={risks} />}
+          {/* The form of /take-out says both above it. */}
+          {fromRound !== undefined && <SentBefore of={[ID]} />}
+          {why && fromRound !== undefined && <p className="warn" role="alert" data-testid="leave-public-unread">{why} Nothing has moved. <button type="button" className="quiet" onClick={open}>Try again</button></p>}
           <Asks tx={fromRound === undefined ? 3 : 4} opens={fromRound === undefined ? ["shares"] : ["shares", "pool"]} />
-          <p className="buttons">
-            <button {...confirm} className="button secondary" data-testid="leave-public-confirm" disabled={off}>
-              {risks === null ? "Reading your balance…" : risks.length ? "Show it anyway and leave" : "Yes, leave in public"}
-            </button>
+          {/* What stands where "Leave now, in public" stood is the way back. */}
+          <p className="buttons asked">
             <button type="button" className="quiet" disabled={!!task} onClick={() => setAsking(false)}>Not now</button>
+            <button {...confirm} className="button secondary" data-testid="leave-public-confirm" disabled={off}>
+              {risks === null ? (why ? "The amount is not open" : "Reading your balance…") : risks.length ? "Show it anyway and leave" : "Yes, leave in public"}
+            </button>
           </p>
         </>
       )}

@@ -36,14 +36,21 @@ const changed = () => listeners.forEach((f) => f());
 const ENCRYPT_USUAL = LOCAL ? undefined : PRIVATE ? "half a minute to a minute through the mixnet" : "about 15 s";
 
 /**
- * That something was handed over whose answer this page has not read, for this tab: set before the wallet or the node is asked,
- * so that a page loaded again in between still knows. Which action, no amount.
+ * That something was handed over whose receipt this page has not read, for this tab: set before the wallet or the node is asked,
+ * so that a page loaded again in between still knows. Which action, no amount. "2": one before it is as unknown.
  */
 const askedKey = (me: Address, key: string) => `float.asked.${CHAIN_ID}.${me}:${key}`.toLowerCase();
 /** True when an earlier run of this action may have gone through and nothing said so yet. */
 export function useSentBefore(key: string): boolean {
   const { signer } = useSigner();
-  return useSyncExternalStore(subscribe, () => task?.key !== key && !!signer && !!sessionStorage.getItem(askedKey(signer.address, key)) && !errors.get(`${signer.address}:${key}`)?.includes(MAYBE));
+  return useSyncExternalStore(subscribe, () => task?.key !== key && !!signer && !!sessionStorage.getItem(askedKey(signer.address, key)));
+}
+/** A receipt that no run waited for any more, `failed` or not, or, without one, that there is none to be had. */
+export function settle(me: Address, key: string, failed: boolean | undefined) {
+  const at = askedKey(me, key);
+  if (failed === undefined || (failed && sessionStorage.getItem(at) === "2")) sessionStorage.setItem(at, "1");
+  else sessionStorage.removeItem(at);
+  changed();
 }
 
 /** Disconnect (app/signer.tsx): what these runs did and the amounts in it. `forgets` tells a run that is still on. */
@@ -100,8 +107,8 @@ export type Session = {
   result(r: Omit<Result, "key" | "at">): void;
   /** Called with the hash of every transaction from now on, before its receipt is there; with the new one when it was sped up in the wallet, and with `null` when another took its place. */
   onSent(f: ((hash: Hash | null) => void) | undefined): void;
-  /** Called before every transaction is handed over, and when it is known whether it was sent. Without a second call nobody knows. */
-  onAsk(f: (how: "asked" | "sent" | "unsent") => void): void;
+  /** Called before every transaction is handed over, and when its receipt is read, or it is known that it was not sent or moved nothing. Without a second call nobody knows. */
+  onAsk(f: (how: "asked" | "through" | "not") => void): void;
   /** True from the moment the wallet was first asked to send something. */
   sending(): boolean;
 };
@@ -167,11 +174,10 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     begin(send);
     onAsk("asked");
     const hash = await signer.walletClient.writeContract(call).catch((error: unknown) => {
-      if (!mayHaveGone(error)) onAsk("unsent");
+      if (!mayHaveGone(error)) onAsk("not");
       throw error;
     });
     onSent?.(hash);
-    onAsk("sent");
     trace((t) => ({ sentAt: Date.now(), steps: [...settled(t.steps, send), { text: "Sent", state: "done", hash }, { text: WAITING, state: "now", hash }] }));
     return hash;
   }) as Signer["walletClient"]["writeContract"];
@@ -185,6 +191,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     if (reason && receipt.transactionHash !== hash) {
       if (reason !== "repriced") {
         onSent?.(null);
+        onAsk("not");
         trace((t) => ({ ...t, steps: t.steps.filter((s) => s.hash !== hash) }));
         throw new Replaced();
       }
@@ -195,6 +202,7 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     }
     const block = Number(receipt.blockNumber);
     const failed = receipt.status !== "success";
+    onAsk(failed ? "not" : "through");
     trace((t) => ({ ...t, steps: t.steps.map((s) => (s.state === "now" && s.hash === hash ? { text: "In a block", state: failed ? "failed" : "done", block, ...(failed && { hash }) } : s)) }));
     if (failed) throw new FailedOnChain(block);
     if (now.step === WAITING) say(before.step!, before.usual);
@@ -254,6 +262,7 @@ export const whyNotOpened = (error: unknown, what: string) =>
 
 const MAYBE = "The last step may have gone through";
 /** A failure after which nobody here knows whether the last step was sent. */
+export const saysMaybe = (error?: string) => !!error?.includes(MAYBE);
 export const mayHaveGone = (error: unknown) => explain(error, true).includes(MAYBE);
 
 const DECLINED = "You declined it in your wallet. This step was not sent.";
@@ -322,11 +331,13 @@ export function useRun() {
       let session: Session | undefined;
       let result: Result | undefined;
       const [asked, when] = [askedKey(signer.address, key), forgets];
-      const earlier = sessionStorage.getItem(asked);
+      let earlier = sessionStorage.getItem(asked);
       try {
         session = await openSession(signer, d, show, (r) => (result = { ...r, key, at: Date.now() }), trace);
         session.onAsk((how) => {
-          if (how === "asked" || (how === "unsent" && earlier)) sessionStorage.setItem(asked, "1");
+          if (how === "through") earlier = null; // whoever sent this one had decided about that
+          if (how === "asked") sessionStorage.setItem(asked, earlier ? "2" : "1");
+          else if (earlier) sessionStorage.setItem(asked, earlier);
           else sessionStorage.removeItem(asked);
         });
         session.step(first);

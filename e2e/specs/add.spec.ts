@@ -145,7 +145,7 @@ test.describe("add: what was sent", () => {
     await expect(page.getByTestId("step").filter({ has: page.getByRole("link") })).toHaveCount(3, { timeout: 60_000 });
     await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block");
     await page.clock.fastForward(181_000);
-    await expect(page.locator("main")).toContainText("A transaction is waiting for a block.", { timeout: 60_000 });
+    await expect(page.locator("main")).toContainText("A transaction was not seen in a block so far.", { timeout: 60_000 });
     await expect(page.getByTestId("add-to-pool")).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText(/failed|Your join is/);
     await shot(page, "add-no-confirmation");
@@ -169,7 +169,7 @@ test.describe("add: what was sent", () => {
     const kept = await keptOf(page);
     expect(kept, "one hash, nothing else").toEqual([expect.stringMatching(/^0x[0-9a-f]{64}$/)]);
     await page.reload();
-    await expect(page.locator("main")).toContainText("A transaction is waiting for a block.");
+    await expect(page.locator("main")).toContainText("A transaction was not seen in a block so far.");
     await expect(page.locator("main")).toContainText("It was sent before this page was loaded again.");
     await expect(page.getByTestId("add-to-pool")).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText("40.00");
@@ -191,14 +191,14 @@ test.describe("add: what was sent", () => {
     await page.getByTestId("add-to-pool").click();
     await expect(page.getByTestId("pending-state")).toContainText("Waiting for a block", { timeout: 60_000 });
     await page.reload();
-    await expect(page.locator("main")).toContainText("A transaction is waiting for a block.");
+    await expect(page.locator("main")).toContainText("A transaction was not seen in a block so far.");
     await page.getByRole("button", { name: "Disconnect" }).click();
     expect(await keptOf(page)).toEqual([]);
     await emptyRound();
   });
 
   for (const [path, amount, send, said] of [
-    ["add", "add-to-pool-amount", "add-to-pool", "A transaction is waiting for a block."],
+    ["add", "add-to-pool-amount", "add-to-pool", "A transaction was not seen in a block so far."],
     ["pay", "pay-amount", "pay", /[Ww]aiting for a block|No confirmation|not been read/],
   ] as const)
     test(`after Disconnect the same wallet finds the form on /${path}, not the transaction it waited for before a reload`, async ({ page }) => {

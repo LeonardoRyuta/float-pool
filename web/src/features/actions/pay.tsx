@@ -13,7 +13,7 @@ import { useHandles } from "./figures";
 import { useRecord, type Payment } from "./member";
 import { fit, parseDollars, pay } from "./money";
 import { AmountField, Progress } from "./parts";
-import { usePress } from "./press";
+import { useSecondPress } from "./press";
 import { mayHaveGone, useResult, useRun, useTask, useTaskError, useTrail } from "./session";
 
 /** Our name for a wallet, without the number of its cast, or its short address. Said on a page, it counts as a wallet on it. */
@@ -26,9 +26,10 @@ export function useNameOf(who: Address | undefined): { name: string; known: bool
 /**
  * What the last press asked for, by wallet: the page names it while it runs, and has it in the form again if nothing was
  * sent. In memory, like the results. `link`: the address that the page was opened for. `handle`: the pool balance before it.
- * `hash`: from the moment it is sent. `lost`: the sending got no answer. `over`: its end was read, and the form is wanted again.
+ * `hash`: from the moment it is sent. `lost`: the sending got no answer. `over`: the form is wanted again. `earlier`: another one
+ * to the same person was as unknown when it was sent.
  */
-export type Asked = { to: Address; units: bigint; text: string; link?: Address; handle?: Hash; hash?: Hash; lost?: boolean; over?: boolean; reloaded?: boolean };
+export type Asked = { to: Address; units: bigint; text: string; link?: Address; handle?: Hash; hash?: Hash; lost?: boolean; over?: boolean; reloaded?: boolean; earlier?: boolean };
 /** What the form begins with after a press. */
 export type Again = { to?: Address; text: string };
 const asked = new Map<Address, Asked>();
@@ -37,7 +38,7 @@ addEventListener("float:forgot", () => asked.clear()); // Disconnect (app/signer
 /** A payment that was sent and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. No amount. */
 const waitingKey = (me: Address) => `float.paying.${CHAIN_ID}.${me}`.toLowerCase();
 const forget = (me: Address) => sessionStorage.removeItem(waitingKey(me));
-/** Everybody a payment was for whose sending got no answer: it may have gone through, and nobody here has its hash. For every tab of this browser, as the list of payments is, and without the amount. */
+/** Everybody a payment was for whose receipt nobody here has read: it may have gone through. Written before it is handed over, taken away by the receipt. For every tab of this browser, as the list of payments is, and without the amount. */
 const lostKey = (me: Address) => `float.lost.${CHAIN_ID}.${me}`.toLowerCase();
 const lostTo = (me: Address) => new Set((localStorage.getItem(lostKey(me)) ?? "").split(",").filter(Boolean) as Address[]);
 const otherTabs = (redraw: () => void) => {
@@ -53,7 +54,7 @@ function setLost(me: Address, payee: Address, on: boolean) {
 }
 function askedBy(me: Address): Asked | undefined {
   const kept = !asked.has(me) && sessionStorage.getItem(waitingKey(me));
-  if (kept) asked.set(me, { ...(JSON.parse(kept) as { hash: Hash; to: Address }), units: 0n, text: "", reloaded: true });
+  if (kept) asked.set(me, { ...(JSON.parse(kept) as { hash: Hash; to: Address; earlier?: boolean }), units: 0n, text: "", reloaded: true });
   return asked.get(me);
 }
 
@@ -82,31 +83,25 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
   const who = isAddress(address) ? getAddress(address) : undefined;
   useSyncExternalStore(otherTabs, () => localStorage.getItem(lostKey(me)));
   const twice = !!who && lostTo(me).has(who);
-  const [armed, setArmed] = useState<string | null>(null);
   const shows = ready && !busy ? `${address}|${text}|${twice}` : null; // not the amount: of a whole balance it moves with the interest
-  const confirmed = !!shows && armed === shows;
-  const press = usePress(shows && `${shows}|${confirmed}`, () => void send());
+  const { press, armed, calm } = useSecondPress(shows, twice, () => void send());
   async function send() {
     if (!ready || busy) return;
-    if (twice && !confirmed) return setArmed(shows);
-    setArmed(null); // one send for one confirmation
     const payee = getAddress(address);
-    const ask: Asked = { to: payee, units: amount, text, link: given, handle };
+    const earlier = lostTo(me).has(payee);
+    const ask: Asked = { to: payee, units: amount, text, link: given, handle, earlier };
     asked.set(me, ask);
     forget(me);
     // Two units short of everything: the core library rounds a payment up to the next share unit.
     const value = amount === worth ? amount - 2n : amount;
-    const earlier = lostTo(me).has(payee);
     const through = await run("pay", "Checking your pool balance", (s) => {
       // Written down before it is handed over: a page loaded again in between must know whom it may have paid.
-      s.onAsk((how) => {
-        // Once this one has a hash, its reader has decided about an earlier one to the same person.
-        setLost(me, payee, how === "asked" || (how === "unsent" && earlier));
-      });
+      // Through: then its reader had decided about an earlier one to the same person as well.
+      s.onAsk((how) => setLost(me, payee, how === "asked" || (how === "not" && earlier)));
       s.onSent((hash) => {
         ask.hash = hash ?? undefined;
         if (!hash) return forget(me);
-        sessionStorage.setItem(waitingKey(me), JSON.stringify({ hash, to: payee }));
+        sessionStorage.setItem(waitingKey(me), JSON.stringify({ hash, to: payee, ...(earlier && { earlier }) }));
       });
       return pay(s, payee, value, (hash) => {
         forget(me); // its receipt is read
@@ -122,8 +117,8 @@ function useForm({ d, me, worth, start, to: given, again }: { d: Deployment; me:
     if (through || ask.hash || ask.lost) setText("");
   }
   // A change asks again, also one that leads back to what was confirmed.
-  const change = (set: (value: string) => void) => (value: string) => (set(value), setArmed(null));
-  return { to, setTo: change(setTo), text, setText: change(setText), nextGuest, badAddress, tooMuch, busy, ready, who, twice, armed: confirmed, press };
+  const change = (set: (value: string) => void) => (value: string) => (set(value), calm());
+  return { to, setTo: change(setTo), text, setText: change(setText), nextGuest, badAddress, tooMuch, busy, ready, who, twice, armed, press };
 }
 
 type View =
@@ -150,7 +145,8 @@ export function usePayment(d: Deployment | null, me: Address, to?: Address): Vie
   const late = useTxBlock(waits);
   useEffect(() => {
     if (late || sent?.state === "failed") forget(me);
-  }, [late, sent?.state, me]);
+    if (late && ask) setLost(me, ask.to, late.failed && !!ask.earlier); // the receipt that came after all
+  }, [late?.block, sent?.state, me, ask]);
   const view = ((): View => {
     if (!ask) return { at: "form" };
     if (running) return { at: "paying", ask };
@@ -189,8 +185,9 @@ export function PayForm({ d, me, worth, start, to, again, why }: { d: Deployment
       <form className="ui-form ui-wide pay-form" onFocus={enter(true)} onBlur={enter(false)} onSubmit={(e) => e.preventDefault()}>
         <Field id="pay-to" big label={known ? <>Pay to <code title={form.who}>{short(form.who!)}</code></> : "Pay to"} value={known && !editing ? name : form.to} onChange={form.setTo} />
         <AmountField id="pay-amount" label="Amount" value={form.text} onChange={form.setText} />
-        {form.who && <p className="ui-wide pay-address" data-testid="pay-address"><code>{form.who}</code></p>}
         <Button main {...form.press} data-testid="pay" disabled={!form.ready || form.busy}>{form.armed ? "Yes, pay again" : form.twice ? "Pay anyway" : "Pay"}</Button>
+        {/* After the button, so that the button stays where it is when somebody is chosen. */}
+        {form.who && <p className="ui-wide pay-address" data-testid="pay-address"><code>{form.who}</code></p>}
         {form.twice && (
           <p className="ui-warn ui-wide" role="alert" data-testid="pay-twice">
             An earlier payment to {name} may have gone through. If it did, this one pays twice. {form.armed ? "Press once more to go ahead. This cannot be undone." : "Look at your balance first."}

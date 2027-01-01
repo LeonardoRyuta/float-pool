@@ -15,9 +15,9 @@ import { useRecord } from "./member";
 import { cashOut, fit, parseDollars } from "./money";
 import { AlreadyDone, Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
 import { AmountField, Progress, SentBefore } from "./parts";
-import { usePress } from "./press";
+import { useSecondPress } from "./press";
 import { useRevealRisk, type Warning } from "./reveal";
-import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
+import { useResult, useRun, useSentBefore, useTask, useTaskError, useTrail } from "./session";
 import { finished, tracked, Unfinished, useUnread } from "./unfinished";
 
 /** What the last press asked for and which balance it started from, by wallet. In memory, like the results. */
@@ -29,7 +29,6 @@ function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
   const busy = !!useTask();
   const handle = useHandles(d, me)?.dollar;
   const [text, setText] = useState("");
-  const [armed, setArmed] = useState<string | null>(null);
   const typed = parseDollars(text);
   const units = typed && fit(typed, balance);
   const risks = useRevealRisk(units, "private");
@@ -37,12 +36,10 @@ function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
   const flagged = !!risks?.length && !tooMuch;
   const off = !units || !!tooMuch || !risks || busy || held;
   const shows = off ? null : `${units}|${risks.map((r) => r.kind)}`; // this exact amount, with these warnings
-  const confirmed = !!shows && armed === shows;
-  const press = usePress(shows && `${shows}|${confirmed}`, () => void send());
+  const before = useSentBefore("cash-out");
+  const { press, armed, calm } = useSecondPress(shows, flagged || before, () => void send());
   async function send() {
     if (off) return;
-    if (flagged && !confirmed) return setArmed(shows);
-    setArmed(null); // one send for one confirmation
     asked.set(me, { units, before: handle });
     let sent = false;
     const arrived = await run("cash-out", "Checking your private dollars", async (s) => {
@@ -58,15 +55,15 @@ function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
     if (arrived || sent) setText("");
   }
   return {
-    text, units, risks, tooMuch, flagged, armed: confirmed, off, press,
+    text, units, risks, tooMuch, flagged, armed, before, off, press,
     change(value: string) {
       setText(value);
-      setArmed(null);
+      calm();
     },
   };
 }
 
-const confirmSays = (f: ReturnType<typeof useCashOut>, reading: boolean) => (reading && f.units && !f.risks ? "Reading your balance…" : f.armed ? "Yes, show it and cash out" : f.flagged ? "Cash out anyway" : "Cash out");
+const confirmSays = (f: ReturnType<typeof useCashOut>, reading: boolean) => (reading && f.units && !f.risks ? "Reading your balance…" : f.armed ? (f.flagged ? "Yes, show it and cash out" : "Yes, cash out") : f.flagged ? "Cash out anyway" : "Cash out");
 const ARMED = "Press once more to go ahead. This cannot be undone.";
 const ADDS_UP = "Everything you take out is public, and it adds up.";
 const CHECKED = "What a cash-out gives away can only be checked against your own balance.";
@@ -123,8 +120,12 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         </>
       )}
       {/* Enter in the field sends nothing: the warning is there as soon as the amount is. */}
-      <form className="ui-wide out-form" onSubmit={(e) => e.preventDefault()}>
-        <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={f.change} describedBy="cash-out-says" />
+      <form className="ui-wide out-form beside" onSubmit={(e) => e.preventDefault()}>
+        {/* What chooses an amount stands beside the field, where no button that sends ever comes. */}
+        <div className="with-choice">
+          <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={f.change} describedBy="cash-out-says" />
+          {part !== undefined && <Button main data-testid="use-part" onClick={(e) => use(part, e.detail === 0)}>Use {formatDollars(part)}</Button>}
+        </div>
         {f.tooMuch && <p className="ui-wrong" role="alert" data-testid="cash-out-refused">{f.tooMuch}</p>}
         {f.flagged ? (
           <div id="cash-out-says" role="alert" data-testid="reveal-warning">
@@ -133,17 +134,16 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         ) : (
           f.units && !f.tooMuch && <p id="cash-out-says" className="task-lead" data-testid="cash-out-warning">Anyone will see this amount arrive at your address.</p>
         )}
-        <p className="buttons">
-          {part !== undefined && <Button main data-testid="use-part" onClick={(e) => use(part, e.detail === 0)}>Use {formatDollars(part)}</Button>}
+        <p className="buttons sends">
           {f.flagged ? (
             <button {...f.press} className="quiet" data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</button>
           ) : (
             <Button main={balance !== undefined} {...f.press} data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</Button>
           )}
         </p>
-        {f.armed && <p className="ui-warn" role="status">{ARMED}</p>}
+        {f.armed && f.flagged && <p className="ui-warn" role="status">{ARMED}</p>}
       </form>
-      <SentBefore of={["cash-out"]} />
+      <SentBefore of={["cash-out"]} armed={f.armed && f.before} />
       <Progress of="cash-out" />
       <p>Two transactions. The second one writes the amount on chain.</p>
       <More title="More about cashing out">

@@ -6,11 +6,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { GUEST_ROLE, useCast, useLabel } from "../../app/cast";
 import { captureMode, pc } from "../../app/env";
 import { paths, roundPath } from "../../app/paths";
-import { handlesOf, useMember, usePendingHandles, usePool, useRest, useRound, useRoundTxs, type PendingHandles } from "../../app/queries";
+import { useMember, usePendingHandles, usePool, useRest, useRound, useRoundTxs, type PendingHandles } from "../../app/queries";
 import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
-import { setOwnPending, useOwnPending, type OwnPending } from "../../app/stores";
-import { useFloatActions } from "../../app/zama";
+import type { OwnPending } from "../../app/stores";
 import { Reading } from "../../components/Reading";
 import { LookUp } from "../../components/RoundPanel";
 import { short } from "../../components/Who";
@@ -21,13 +20,14 @@ import { Asks, AsksToFinish } from "../actions/asks";
 import { askForFigures, emptySide, useFigures, useRoundKinds } from "../actions/figures";
 import { Progress } from "../actions/parts";
 import { usePress } from "../actions/press";
-import { useRun, useTask, whyNotOpened } from "../actions/session";
+import { useRun, useTask } from "../actions/session";
 import { NoCompany } from "./company";
 import { inFull, plain, useKept, useMoved, useTotalsSealed } from "./details";
 import { sits, useOlder, useRoundStatus } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
 import { OutOfGas } from "./gas";
 import { Held, RescuedNote, TakeBack } from "./index";
+import { useOwn } from "./own";
 import { canFinish, Detail, LABEL, useNext } from "./next";
 import { useLastRounds } from "./panels";
 import { CLOSE, did, FINAL, moving, notAdding, notOnChain, oneSided, PRESS, STUCK, THEN, whose, withVenus, type Status } from "./status";
@@ -43,25 +43,6 @@ function usePart(d: Deployment, round: RoundView, member: Address, pending: Pend
   return { waits, claimed: !!info?.claimed, joined: info?.joined ?? !!waits?.join, left: info?.left ?? !!waits?.exit };
 }
 
-/** This wallet's own amounts: sealed until it has opened them. */
-function useOwn(d: Deployment, round: RoundView, me: Address | undefined) {
-  const getActions = useFloatActions();
-  const amounts = useOwnPending(d.pool, round.id, me ?? d.pool);
-  const [state, setState] = useState<"sealed" | "decrypting">("sealed");
-  const [why, setWhy] = useState("");
-  const open = async () => {
-    setState("decrypting");
-    setWhy("");
-    try {
-      const of = await handlesOf(d, round.id, me!);
-      setOwnPending(d.pool, round.id, me!, await (await getActions())!.pendingAmounts(round.id), of);
-    } catch (error) {
-      setWhy(whyNotOpened(error, "your amount"));
-    }
-    setState("sealed");
-  };
-  return { amounts, state, why, open };
-}
 type Own = ReturnType<typeof useOwn>;
 
 const dollars = (own: OwnPending, pool: PoolView) => ({ join: own.joinDollarUnits, exit: sharesToDollars(own.exitShareUnits, pool.exchangeRate) });

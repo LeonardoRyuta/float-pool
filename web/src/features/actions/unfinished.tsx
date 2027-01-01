@@ -13,7 +13,8 @@ import { updateRecord, useRecord, type Unfinished as Kept } from "./member";
 import { finishUnfinished } from "./money";
 import { Progress } from "./parts";
 import { usePress } from "./press";
-import { useRun, useTask, type Session } from "./session";
+import { Quiet } from "../../ui";
+import { settle, useRun, useTask, type Session } from "./session";
 
 /** `last`: with this transaction in a block, nothing is left to send. */
 export type Sent = { hash: Hash; what: "cashOut" | "publicExit" | "leave"; last: boolean };
@@ -24,6 +25,16 @@ const keyOf = (me: Address) => `float.sent.${CHAIN_ID}.${me}`.toLowerCase();
 export function keepSent(me: Address, sent: Sent | null) {
   if (sent) sessionStorage.setItem(keyOf(me), JSON.stringify(sent));
   else sessionStorage.removeItem(keyOf(me));
+  listeners.forEach((f) => f());
+}
+
+/** The form whose transaction it is. */
+const FORM = { cashOut: "cash-out", publicExit: "leave-public", leave: "leave" } as const;
+/** Put away by its reader without a receipt: the form is back and says what may have gone through, until the receipt is read after all. */
+const unseen = new Set<Hash>();
+export function backFrom(me: Address, { hash, block }: { hash: Hash; block?: number }) {
+  if (block !== undefined) return keepSent(me, null);
+  unseen.add(hash);
   listeners.forEach((f) => f());
 }
 
@@ -57,11 +68,14 @@ export function useUnread(d: Deployment | null, me: Address | undefined): (Sent 
   const receipt = useTxBlock(task ? undefined : sent?.hash);
   // A receipt that came late says what the run could not record: the cash-out is over, or its next step is there to be taken.
   useEffect(() => {
-    if (!d || !me || !sent || sent.what === "leave" || !receipt || receipt.failed) return;
+    if (!d || !me || !sent || !receipt) return;
+    settle(me, FORM[sent.what], receipt.failed);
+    if (unseen.has(sent.hash)) keepSent(me, null);
+    if (sent.what === "leave" || receipt.failed) return;
     if (sent.last) updateRecord(d.pool, me, () => ({ unfinished: undefined }));
     else keepSent(me, null);
   }, [d, me, sent, receipt]);
-  return task || !sent ? undefined : { ...sent, ...receipt };
+  return task || !sent || unseen.has(sent.hash) ? undefined : { ...sent, ...receipt };
 }
 
 /** Which exit the box below finished, by wallet: its result is filed under one name for both kinds. */
@@ -85,9 +99,14 @@ export function Unfinished({ d, me }: { d: Deployment; me: Address }) {
     void run("unfinished", "Picking it up", async (s) => {
       let hash: Hash | undefined;
       const moved = await finishUnfinished(tracked(s, (sent) => (hash = sent ?? undefined)));
+      settle(me, FORM[unfinished!.kind], false);
       s.result({ units: moved === null ? undefined : String(moved), hash });
     });
   });
+  const putAside = () => {
+    settle(me, FORM[unfinished!.kind], undefined); // the form asks twice
+    updateRecord(d.pool, me, () => ({ unfinished: undefined }));
+  };
   if (!unfinished || (task && task.key !== "unfinished")) return null;
   return (
     <div className="unfinished" data-testid="unfinished">
@@ -97,6 +116,7 @@ export function Unfinished({ d, me }: { d: Deployment; me: Address }) {
         Finish it
       </button>
       <Progress of="unfinished" />
+      {unfinished.notFound && !task && <p><Quiet data-testid="put-aside" onClick={putAside}>Stop looking for it, and show the form</Quiet></p>}
     </div>
   );
 }

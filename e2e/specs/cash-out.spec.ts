@@ -287,7 +287,7 @@ test.describe("the page of /cash-out", () => {
     await expect.poll(() => seen, { timeout: 90_000 }).toBe(2);
     const second = await lastTxOf(me);
     await page.reload();
-    await expect(said(page)).toHaveText("A cash-out is waiting for a block.");
+    await expect(said(page)).toHaveText("A cash-out was not seen in a block so far.");
     await expect(page.getByTestId("finish-exit"), "it is not offered to send it again").toHaveCount(0);
     await expect(page.locator(`main a[title="${second}"]`)).toHaveCount(1);
     const kept = await page.evaluate(() => Object.entries(sessionStorage).find(([k]) => k.startsWith("float.sent."))![1]);
