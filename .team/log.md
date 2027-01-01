@@ -3052,3 +3052,13 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - Just after a round was finished, `/round` could open on that round again instead of the next one that waits, because the list of older rounds was read later than the round. The run now ends after both are read. CI found it.
 - Browser tests in CI: two halves side by side (`e2e/run.mjs`), each with its own mock chain and site. One run alone had reached the 25-minute stop of the job. No test was taken out.
 - Known: the private network cannot be rehearsed on the mock chain (shot 8 shows that it is not offered there); it was looked at on the testnet, reading only. The film itself needs the testnet cast and waits for its day.
+
+### R10, fixes after the code review of c6bb7b1
+
+- Take out: an empty field is no amount. Everything is asked for by its own button ("All of it"), each time, and the button that sends names what goes ("Take out 30.00 in a round", "Take out all 100.00 in a round"). Before, a declined or refused part came back as an empty field, which meant everything, with the button ready. A step that was not sent gives the typed amount back; one that was sent, or may have been, leaves the field empty. "Leave now, in public" follows the same choice.
+- What is handed to the wallet or the node is written down before the answer (`float.asked.<chain>.<wallet>:<action>`, and the payee of a payment as before), no amount: after a reload in between the form says that it may have gone through.
+- A transaction replaced in the wallet: sped up, the page goes on with the new hash; anything else in its place, the page says so and waits for nothing. After a reload in the middle the page has only the first hash and cannot tell; the sentence of an unfinished cash-out says that now.
+- Disconnect also forgets the opened figures and what the last steps did. The wait for a payment or a join goes too, on purpose: it belongs to the wallet that left.
+- An own amount in a round is kept with the sealed amounts it was opened from, and dropped when two reads in a row show others there.
+- Smaller: a browser wallet on another network is not asked to switch while another wallet is in use; a guest's late join does not fill its form again; a press on Pay is tied to what was typed, not to the interest.
+- `e2e/specs/after-failure.spec.ts`: one test for each, all failed on c6bb7b1 (two of them after the test itself was corrected).
