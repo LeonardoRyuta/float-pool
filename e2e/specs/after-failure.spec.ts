@@ -23,7 +23,7 @@ async function member(page: Page, own = false) {
   await seatHouse();
   let wallet: Awaited<ReturnType<typeof installInjectedWallet>> | undefined;
   await visitor(page, own ? async (p, k) => void (wallet = await installInjectedWallet(p, k)) : useTestKey, key);
-  return { me, wallet: wallet! };
+  return { me, key, wallet: wallet! };
 }
 /** What this wallet has asked to take out of the open round, in dollars. */
 async function asked(me: PrivateKeyAccount) {
@@ -193,6 +193,117 @@ test.describe("after a failure", () => {
       expect(await inCorner(page)).toEqual([]);
     });
 
+  /** Every form that moves money, up to the press that sends. */
+  const FORMS = {
+    "a payment": { path: "#/pay", button: "pay", guard: "pay-twice", prepare: async (page: Page) => (await page.getByTestId("pay-to").fill(dev(5).address), await page.getByTestId("pay-amount").fill("10")) },
+    "a join": { path: "#/add", button: "add-to-pool", guard: "sent-before", prepare: (page: Page) => page.getByTestId("add-to-pool-amount").fill("10") },
+    "a request to leave": { path: "#/take-out", button: "leave-all", guard: "sent-before", prepare: (page: Page) => leaveAmount(page).fill("10") },
+    "an exit in public": { path: "#/take-out", button: "leave-public-confirm", guard: "sent-before", prepare: async (page: Page) => (await leaveAmount(page).fill("10"), await page.getByTestId("leave-public").click(), void (await untilReady(page))) },
+    "a cash-out": { path: "#/cash-out", button: "cash-out-confirm", guard: "sent-before", prepare: async (page: Page) => (await openBalance(page), await page.getByTestId("cash-out-amount").fill("10")) },
+  } as const;
+  const MAYBE = /may have gone through/;
+  /** Presses what sends, twice where a warning asks for it. */
+  async function send(page: Page, button: string) {
+    const it = page.getByTestId(button);
+    await expect(it).toBeEnabled(SLOW);
+    await page.waitForTimeout(800);
+    await it.click();
+    if (button !== "cash-out-confirm") return;
+    await page.waitForTimeout(800); // long enough for a second press to count
+    if (/^Yes/.test((await it.textContent({ timeout: 500 }).catch(() => "")) ?? "")) await it.click();
+  }
+  for (const [what, { path, button, guard, prepare }] of Object.entries(FORMS)) {
+    test(`${what}, declined in the wallet: it is not said that it may have gone through`, async ({ page }) => {
+      const { me, wallet } = await member(page, true);
+      await go(page, path);
+      await prepare(page);
+      const before = await nonce(me);
+      wallet.refuses = true;
+      await send(page, button);
+      await expect(page.getByTestId("action-error")).toHaveText("You declined it in your wallet. This step was not sent.", SLOW);
+      await expect(page.locator("main")).not.toContainText(MAYBE);
+      await page.reload();
+      wallet.refuses = false;
+      await prepare(page);
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId(guard)).toHaveCount(0);
+      await expect(page.locator("main")).not.toContainText(MAYBE);
+      expect(await nonce(me)).toBe(before);
+    });
+
+    test(`${what}: marked as failed in its block, it is not said that it may have gone through; its answer lost, it is, in another tab as well`, async ({ page, context }) => {
+      const { me, key } = await member(page);
+      await go(page, path);
+      await prepare(page);
+      let on = true;
+      await page.route(isRpc, async (route) => {
+        if (!on || route.request().postDataJSON()?.method !== "eth_getTransactionReceipt") return route.fallback();
+        const reply = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...reply, result: reply.result && { ...reply.result, status: "0x0", logs: [] } } });
+      });
+      await send(page, button);
+      await expect(page.locator("main")).toContainText(/marked as failed/, SLOW);
+      await expect(page.locator("main")).not.toContainText(MAYBE);
+      await expect(page.getByTestId("finish-exit"), "there is nothing to finish").toHaveCount(0);
+      await shot(page, `reverted-${button}`);
+      await page.reload();
+      const back = page.getByTestId("back-to-form");
+      await expect(back.or(page.locator("main input")).first()).toBeVisible(SLOW);
+      await page.waitForTimeout(500);
+      if (await back.isVisible()) await back.click();
+      await prepare(page);
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId(guard)).toHaveCount(0);
+      await expect(page.locator("main")).not.toContainText(MAYBE);
+      on = false;
+      const before = await nonce(me);
+      const line = await lose(page);
+      await send(page, button);
+      await expect(page.getByTestId("action-error")).toContainText("The last step may have gone through all the same.", SLOW);
+      expect(await nonce(me)).toBe(before + 1);
+      line.on = false;
+      const other = await context.newPage();
+      await visitor(other, useTestKey, key);
+      await go(other, path);
+      await prepare(other);
+      await expect(other.getByTestId(guard)).toContainText(MAYBE);
+    });
+  }
+
+  for (const [what, says] of [["a cash-out", "cash-out"], ["an exit in public", "exit in public"]] as const)
+    test(`${what}, loaded again while its first step waits, and the chain refused it: "Finish it" says so, and the form does not say more`, async ({ page }) => {
+      const { path, button, prepare } = FORMS[what];
+      const { me } = await member(page);
+      await go(page, path);
+      await prepare(page);
+      const how = { status: "" };
+      await page.route(isRpc, async (route) => {
+        if (route.request().postDataJSON()?.method !== "eth_getTransactionReceipt") return route.fallback();
+        const reply = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...reply, result: how.status && reply.result ? { ...reply.result, status: how.status, logs: [] } : null } });
+      });
+      const before = await nonce(me);
+      await send(page, button);
+      await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
+      await expect(page.getByTestId("since-sent").or(page.getByTestId("pending-state")).first()).toContainText(/since it was sent|Waiting for a block/, SLOW);
+      await page.reload();
+      how.status = "0x0";
+      await page.getByTestId("finish-exit").click(SLOW);
+      await expect(page.getByTestId("action-error")).toHaveText(`The chain refused the first step of your ${says}, so nothing moved. You can start again.`, SLOW);
+      await expect(page.getByTestId("finish-exit")).toHaveCount(0);
+      for (const again of [false, true]) {
+        if (again) await page.reload();
+        await prepare(page);
+        await page.waitForTimeout(500);
+        await expect(page.locator("main")).not.toContainText(MAYBE);
+        if (!again) {
+          await shot(page, `first-step-refused-${button}`);
+          expect(await inCorner(page)).toEqual([]);
+        }
+      }
+      expect(await nonce(me)).toBe(before + 1);
+    });
+
   /** The node knows neither the transaction nor its receipt, as after "Speed up" in a wallet: it is there under another hash. */
   async function unknown(page: Page) {
     const hide = { on: true };
@@ -260,6 +371,35 @@ test.describe("after a failure", () => {
         }
       });
 
+  for (const what of ["a join", "a request to leave"] as const)
+    test(`${what} whose receipt comes late says nothing about a second one whose answer was lost`, async ({ page }) => {
+      const { path, button, guard, prepare } = FORMS[what];
+      const { me } = await member(page);
+      await go(page, path);
+      await prepare(page);
+      const before = await nonce(me);
+      const hide = await unknown(page);
+      await send(page, button);
+      await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
+      await expect(page.getByTestId("since-sent").or(page.getByTestId("pending-state")).first()).toContainText(/since it was sent|Waiting for a block/, SLOW);
+      await page.reload();
+      await page.getByTestId("back-to-form").click();
+      await prepare(page);
+      const line = await lose(page);
+      await send(page, button);
+      await page.waitForTimeout(800);
+      await page.getByTestId(button).click();
+      await expect.poll(() => nonce(me), SLOW).toBe(before + 2);
+      await expect(page.getByTestId("action-error")).toContainText(MAYBE, SLOW);
+      line.on = hide.on = false;
+      await page.waitForTimeout(8_000); // the first one's receipt is read
+      for (let n = 0; n < 2; n++) {
+        await page.reload();
+        await prepare(page);
+        await expect(page.getByTestId(guard)).toContainText(MAYBE);
+      }
+    });
+
   test("another tab while a payment waits for its receipt: it knows whom, and not how much", async ({ page, context }) => {
     const key = generatePrivateKey();
     const me = privateKeyToAccount(key);
@@ -321,6 +461,35 @@ test.describe("after a failure", () => {
     await page.waitForTimeout(1_500);
     expect(await nonce(me)).toBe(before + 1);
     hide.on = false;
+  });
+
+  test("the first step of a cash-out under another hash, as after a change in the wallet: with that hash it is finished", async ({ page }) => {
+    const { me } = await member(page);
+    await joinAs(me, 20n);
+    const back = await (await as(me)).withdrawPending();
+    await go(page, "#/cash-out");
+    await openBalance(page);
+    await page.getByTestId("cash-out-amount").fill("10");
+    const before = await nonce(me);
+    const hide = await unknown(page);
+    await send(page, "cash-out-confirm");
+    await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
+    await expect(page.getByTestId("since-sent")).toBeVisible(SLOW);
+    await page.reload();
+    await lookFor(page);
+    await expect(page.getByTestId("action-error")).toContainText("with that one this page can go on", SLOW);
+    hide.on = false;
+    const { sent } = await (await as(me)).cashOutRequest(10n * DOLLAR);
+    const field = page.getByTestId("other-hash");
+    await field.fill("0x12");
+    await expect(page.getByTestId("finish-exit")).toBeDisabled();
+    await field.fill(back.hash);
+    await page.getByTestId("finish-exit").click(SLOW);
+    await expect(page.getByTestId("action-error")).toHaveText("That transaction is not the first step of a cash-out by this wallet. Nothing was sent.", SLOW);
+    await expect(page.getByTestId("finish-exit")).toBeVisible();
+    await field.fill(sent.hash);
+    await page.getByTestId("finish-exit").click(SLOW);
+    await expect(page.getByTestId("cashed-out")).toContainText("10.00", SLOW);
   });
 
   test("the first step of a cash-out, found after all: it is finished", async ({ page }) => {
@@ -415,6 +584,39 @@ test.describe("after a failure", () => {
     const { said } = await untilReady(page);
     expect(said).toMatch(/you took out (100\.00|99\.99) U\./);
     await shot(page, "held-leave-public");
+  });
+
+  test("an exit in public from a held round, after the same wallet has changed what waits there: the button sends what it names, or nothing", async ({ page }) => {
+    const key = generatePrivateKey();
+    const me = privateKeyToAccount(key);
+    await giveBalance(me, 100n);
+    await emptyRound();
+    const elsewhere = await as(me);
+    const all = (await elsewhere.balances()).shareUnits;
+    await elsewhere.leave(all / 2n);
+    await visitor(page, useTestKey, key);
+    await openRoundPage(page);
+    const held = page.getByTestId("round-held");
+    if (!(await held.isVisible())) await page.getByTestId("close-round").click();
+    await held.getByTestId("leave-public").click(SLOW);
+    expect((await untilReady(page)).said).toMatch(/you took out (50\.00|49\.99) U\./);
+    // From here on the page hears nothing until it has been pressed.
+    let hear = () => {};
+    const quiet = new Promise<void>((done) => (hear = done));
+    await page.route(isRpc, async (route) => (await quiet, route.fallback()));
+    await elsewhere.withdrawPending();
+    await elsewhere.leave(all / 4n);
+    const before = await nonce(me);
+    await expect(page.getByTestId("leave-public-warning")).toContainText(/(50\.00|49\.99) U/);
+    await page.getByTestId("leave-public-confirm").click();
+    await page.waitForTimeout(300);
+    hear();
+    await expect(held.getByTestId("action-error")).toHaveText("There is another amount waiting in the round than this page has shown: look at it again. Nothing was sent.", SLOW);
+    await expect(held.getByTestId("leave-public-warning")).toContainText(/you took out (25\.00|24\.99) U\./, SLOW);
+    expect(await nonce(me)).toBe(before);
+    await page.waitForTimeout(800);
+    await held.getByTestId("leave-public-confirm").click(SLOW);
+    await expect.poll(() => nonce(me), SLOW).toBe(before + 4);
   });
 
   test('the answer to "Leave now, in public" lost: the amount is gone from the form as well', async ({ page }) => {

@@ -144,6 +144,7 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         {f.armed && f.flagged && <p className="ui-warn" role="status">{ARMED}</p>}
       </form>
       <SentBefore of={["cash-out"]} armed={f.armed && f.before} />
+      <Unfinished d={d} me={me} />
       <Progress of="cash-out" />
       <p>Two transactions. The second one writes the amount on chain.</p>
       <More title="More about cashing out">

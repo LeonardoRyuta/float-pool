@@ -70,7 +70,7 @@ const goes = ({ units, blocked, armed }: ReturnType<typeof useLeave>, worth?: bi
 const ALONE = "No need to wait for other members or us: alone it is public.";
 const JOINED = "Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.";
 
-function Form({ me, worth }: { me: Address; worth?: bigint }) {
+function Form({ d, me, worth }: Me & { worth?: bigint }) {
   const f = useLeave(me, worth);
   const { signer } = useSigner();
   return (
@@ -89,6 +89,7 @@ function Form({ me, worth }: { me: Address; worth?: bigint }) {
         </p>
       </form>
       <SentBefore of={["leave", "leave-public"]} armed={f.armed} />
+      <Unfinished d={d} me={me} />
       <Progress of="leave" />
       <p>{ALONE}</p>
       <LeaveInPublic quiet amount={f.units || null} disabled={f.blocked} onLost={() => f.change("")} />
@@ -143,5 +144,5 @@ export function TakeOutTask({ d, me }: Me) {
   }
   if (!forms) return <><Said>Leave the pool</Said><p><Reading /></p></>;
   if (!forms.hasPool) return <><Said>Leave the pool</Said><p className="buttons"><Link className="button" to={paths.add}>Add to the pool</Link></p></>;
-  return <Form me={me} worth={forms.worth} />;
+  return <Form d={d} me={me} worth={forms.worth} />;
 }
