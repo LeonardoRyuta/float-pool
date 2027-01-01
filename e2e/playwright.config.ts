@@ -5,15 +5,22 @@ const site = process.env.FLOAT_SITE_URL;
 
 const port = process.env.FLOAT_PREVIEW_PORT || "4173";
 
+// Set by run.mjs, which runs the suite as two halves at once, each with a chain and a site of its own. The second half is
+// every file that is not named here, so a new one is never left out. About as long as each other: see the run's times.
+const half = process.env.FLOAT_E2E_HALF;
+const HALF_ONE = ["round", "pay", "hardening", "send-once", "chain-parts", "cash-out", "states"].map((name) => `**/specs/${name}.spec.ts`);
+const built = process.env.FLOAT_E2E_SITE_DIR;
+
 export default defineConfig({
   testDir: "./specs",
   // Takes pictures instead of testing: `pnpm walkthrough`.
-  testIgnore: process.env.FLOAT_WALKTHROUGH_DIR ? [] : ["walkthrough.spec.ts"],
+  testIgnore: [...(process.env.FLOAT_WALKTHROUGH_DIR ? [] : ["walkthrough.spec.ts"]), ...(half === "2" ? HALF_ONE : [])],
+  ...(half === "1" && { testMatch: HALF_ONE }),
   workers: 1,
   timeout: 180_000,
   expect: { timeout: 30_000 },
   reporter: [["list"]],
-  outputDir: "../test-results",
+  outputDir: half ? `../test-results/half-${half}` : "../test-results",
   use: {
     ...devices["Desktop Chrome"],
     actionTimeout: 60_000, // a button that never comes fails here, not after the whole test's time
@@ -24,5 +31,5 @@ export default defineConfig({
   },
   webServer: site
     ? undefined
-    : { command: `pnpm --dir .. build && pnpm --dir ../web exec vite preview --port ${port} --strictPort`, url: `http://localhost:${port}`, timeout: 400_000, reuseExistingServer: false },
+    : { command: `${built ? "" : "pnpm --dir .. build && "}pnpm --dir ../web exec vite preview ${built ? `--outDir ${built} ` : ""}--port ${port} --strictPort`, url: `http://localhost:${port}`, timeout: 400_000, reuseExistingServer: false },
 });

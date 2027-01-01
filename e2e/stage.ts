@@ -50,11 +50,11 @@ export function onEitherChain() {
 // ---------------------------------------------------------------- keys and scripts
 
 /**
- * On the mock chain the keys are throwaways made here, one folder per `pnpm local`. FLOAT_KEYS_DIR is not used there on
+ * On the mock chain the keys are throwaways made here, one folder per `pnpm local` and port. FLOAT_KEYS_DIR is not used there on
  * purpose: it may hold the real testnet cast, and staging would overwrite its stage.json.
  */
 const KEYS = LOCAL
-  ? join(tmpdir(), `float-e2e-keys-${(found?.deployedAt ?? "none").replace(/\D/g, "")}`)
+  ? join(tmpdir(), `float-e2e-keys-${(found?.deployedAt ?? "none").replace(/\D/g, "")}-${new URL(RPC).port}`)
   : (process.env.FLOAT_KEYS_DIR ?? "");
 const scriptEnv = (more: Record<string, string> = {}) => ({
   ...process.env,

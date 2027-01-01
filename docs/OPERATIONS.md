@@ -142,6 +142,8 @@ pnpm --filter ./e2e exec playwright install chromium   # once
 VITE_FLOAT_CHAIN=local pnpm e2e
 ```
 
+In CI the whole suite runs as two halves at once, each with its own mock chain and site, and every line says which half it is from (`e2e/run.mjs`). `FLOAT_E2E_HALVES=1` does the same on your computer; it starts the second chain itself, on the next port.
+
 To get screenshots of the whole demo instead, with an `index.md` that says what each one shows: `pnpm walkthrough <folder>`.
 
 Tests that need BSC testnet or a recorded run are reported as skipped.
