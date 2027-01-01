@@ -74,7 +74,7 @@ export async function script(args: string[]): Promise<string> {
   const child = spawn(process.execPath, args[0]!.endsWith(".mjs") ? args : ["--import", "tsx", ...args], { cwd: ROOT, env: scriptEnv(), windowsHide: true });
   let text = "";
   for (const out of [child.stdout, child.stderr]) out.on("data", (c) => (text += c));
-  const code = await offTheClock(() => new Promise((done) => child.on("close", done)));
+  const code = await offTheClock(args.join(" "), () => new Promise((done) => child.on("close", done)));
   if (code !== 0) throw new Error(`${args.join(" ")} stopped with ${code}:\n${text.trim().slice(-1500)}`);
   return text;
 }
@@ -94,7 +94,7 @@ export async function withKeeper<T>(options: string[], work: () => Promise<T>, e
     // `work` waits for what the keeper does, so it begins once the keeper is at work.
     if (child) {
       const [keeper, from] = [child, Date.now()];
-      await offTheClock(async () => {
+      await offTheClock("the keeper of this test, before its first pass", async () => {
         while (!said.includes('"event":"pass start"')) {
           if (keeper.exitCode !== null) throw new Error(`the keeper of this test ended with ${keeper.exitCode} before its first pass`);
           await new Promise((done) => setTimeout(done, 100));

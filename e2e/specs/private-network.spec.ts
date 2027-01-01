@@ -1,5 +1,6 @@
-// Private network mode (docs/NYM.md). On the chain-97 build, read only: nothing here sends a transaction. It needs the real
-// Nym mixnet, so it is slow, and it writes the routing report of the run to test-results/routing-report.md.
+// Private network mode (docs/NYM.md). On the chain-97 build, read only: nothing here sends a transaction. Some tests put a
+// stand-in in Nym's place; the others use the real mixnet, so they are slow, and the one that sends everything through it
+// writes the routing report of the run to test-results/routing-report.md.
 // Against the public site: FLOAT_SITE_URL, and FLOAT_SITE_COMMIT=<commit that site was built from> for the report's head.
 // Leave FLOAT_KEYS_DIR unset there, so the page is as a visitor gets it.
 import { mkdirSync, writeFileSync } from "node:fs";
