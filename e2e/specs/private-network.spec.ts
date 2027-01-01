@@ -634,10 +634,10 @@ test.describe("private network", () => {
       if (mood === "no page") await page.evaluate(() => void setTimeout(() => (location.hash = "#/round"), 6_000));
       await button.click({ noWaitAfter: true });
       await expect.poll(() => went, "it goes").toBeGreaterThan(0);
-      await page.waitForTimeout(24_000);
+      await page.waitForTimeout(29_000); // it reads on after twenty-five (STILL_HERE_MS in leaving.ts)
       const after = asked.filter((at) => at > went).map((at) => at - went);
       expect(after.length, `${mood}: it reads on`).toBeGreaterThan(0);
-      expect(after[0], `${mood}: ms without a request`).toBeGreaterThan(19_500);
+      expect(after[0], `${mood}: ms without a request`).toBeGreaterThan(24_500);
       answer();
       await page.waitForTimeout(3_000);
       expect(page.url(), `${mood}: still the direct page`).toBe(new URL(mood === "no page" ? "/#/round" : "/#/network", baseURL).href);
