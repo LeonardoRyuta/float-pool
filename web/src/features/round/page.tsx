@@ -107,11 +107,14 @@ function Line({ round, pool, wide }: { round: RoundView; pool: PoolView; wide?: 
   const { labels } = useCast();
   const n = round.members.length;
   const ours = whose(round.members.filter((m) => labels[m]).length, n);
+  // While this page finishes the round, its run has read more than the last look at the round: the two must not disagree.
+  const at = useTask()?.round;
+  const state = round.state === "open" && at?.id === round.id && at.step !== "closing" ? "closed" : round.state;
   return (
     <p className={`round-line ${wide ? "ui-wide" : ""}`}>
-      <b><span data-testid="round-id">Round {round.id}</span>, <span data-testid="round-state">{round.rescued ? "rescued" : round.state}</span></b>{" "}
+      <b><span data-testid="round-id">Round {round.id}</span>, <span data-testid="round-state">{round.rescued ? "rescued" : state}</span></b>{" "}
       <span data-testid="round-members">{n} {n === 1 ? "member" : "members"}</span>{" "}
-      {round.state === "open" && <span data-testid="round-needed">{pool.minMembers} needed</span>}{" "}
+      {state === "open" && <span data-testid="round-needed">{pool.minMembers} needed</span>}{" "}
       {ours && <span data-testid="round-ours">{ours}</span>}
     </p>
   );
