@@ -4,12 +4,14 @@ import { actions, publicExit, type Address, type Deployment, type Hash, type Zam
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { BaseError, ContractFunctionRevertedError, HttpRequestError, InsufficientFundsError, RpcError, TimeoutError, TransactionExecutionError, UserRejectedRequestError, WaitForTransactionReceiptTimeoutError } from "viem";
+import { getTransaction } from "viem/actions";
 import { CHAIN_ID, CHAIN_NAME, LOCAL, shownDeployment, pc } from "../../app/env";
 import { holdRegularReads, PRIVATE } from "../../app/route";
 import { useSigner, type Signer } from "../../app/signer";
 import { recordActivity } from "../../app/stores";
 import { zamaFor } from "../../app/zama";
 import type { Own } from "../round/status";
+import { replacementOf } from "./replaced";
 
 /** `round`: the round it works on, what it does there and since when (this computer's clock). */
 export type Task = { key: string; phase?: string; step: string; usual?: string; round?: { id: number; step: Own["step"]; at: number } };
@@ -208,15 +210,27 @@ export async function openSession(signer: Signer, d: Deployment, show: (t: Parti
     trace((t) => ({ sentAt: Date.now(), steps: [...settled(t.steps, send), { text: "Sent", state: "done", hash }, { text: WAITING, state: "now", hash }] }));
     return hash;
   }) as Signer["walletClient"]["writeContract"];
-  // The action waits for this receipt anyway: no question more than before.
+  // The action waits for this receipt anyway. Beside it the page looks whether another transaction took the place of this one.
   const waitForTransactionReceipt = (async (args: Parameters<typeof pc.waitForTransactionReceipt>[0]) => {
     const before = now;
     if (before.step && isSending(before.step)) say(WAITING);
     let hash = args.hash;
-    let reason: string | undefined;
-    const receipt = await pc.waitForTransactionReceipt({ ...args, onReplaced: (by) => void (reason = by.reason) });
-    if (reason && receipt.transactionHash !== hash) {
-      if (reason !== "repriced") {
+    let over = false;
+    // The node of a browser wallet has what it sent before ours has. In private mode nothing more is asked of it.
+    const wallet = signer.kind === "injected" && !PRIVATE ? { getTransaction: (of: { hash: Hash }) => getTransaction(signer.walletClient, of) } : undefined;
+    const own = new AbortController();
+    const waiting = pc.waitForTransactionReceipt({ ...args, checkReplacement: false, signal: own.signal });
+    const found = await Promise.race([
+      waiting.then((receipt) => ({ receipt, same: true })),
+      replacementOf(pc, hash, me, () => over, wallet).then((by) => by ?? waiting.then((receipt) => ({ receipt, same: true }))),
+    ]).finally(() => {
+      over = true;
+      waiting.catch(() => {}); // stopped by us
+      own.abort();
+    });
+    const { receipt } = found;
+    if (receipt.transactionHash !== hash) {
+      if (!found.same) {
         onSent?.(null);
         onAsk("not");
         trace((t) => ({ ...t, steps: t.steps.filter((s) => s.hash !== hash) }));

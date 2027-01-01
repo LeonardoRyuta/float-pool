@@ -23,7 +23,7 @@ It protects network-level metadata only. It does not make Float or its users pri
 
 | What | Host | Way in this mode |
 |---|---|---|
-| Reads of the pool, balances, blocks, receipts | `bsc-testnet-dataseed.bnbchain.org`; on failure the next node in the list | mixnet |
+| Reads of the pool, balances, blocks, receipts, this wallet's count of transactions | `bsc-testnet-dataseed.bnbchain.org`; on failure the next node in the list | mixnet |
 | Broadcast of a signed transaction (`eth_sendRawTransaction`) | same | mixnet |
 | Event logs. The web app asks for them only when the first node refuses a block | `bsc-prebsc-dataseed.bnbchain.org` | mixnet |
 | Upload of an encrypted amount with its proof (`/v2/input-proof`) | `relayer.testnet.zama.org` | mixnet |
