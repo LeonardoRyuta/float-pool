@@ -421,7 +421,7 @@ async function record(): Promise<void> {
       await glide(ana, ana.getByTestId("pay-amount"));
       await ana.getByTestId("pay-amount").focus();
       await ana.getByTestId("pay-amount").pressSequentially(String(AMOUNTS.pay), { delay: 400 });
-      await t.at(11);
+      await t.at(10);
       await press(ana, ana.getByTestId("pay"));
       await aside(ana);
     });
@@ -548,7 +548,7 @@ async function record(): Promise<void> {
     else await again.waitFor();
     await shot(8, hidden, async (t) => {
       if (LOCAL) return t.note("the local mock build has no private mode: this is a picture of the page, not of the mixnet");
-      await t.at(12);
+      await t.at(11);
       await press(hidden, again);
     });
     await hidden.context().close();
