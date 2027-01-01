@@ -239,7 +239,7 @@ test.describe("after a failure", () => {
         await page.waitForTimeout(1_500);
         expect(await nonce(me), "one press only asks").toBe(before + 1);
         // Another page and back, or the page loaded again: still asked.
-        await go(page, "#/app");
+        await go(page, "#/network"); // not /app, which leads on by itself
         await go(page, path);
         await prepare(page);
         await expect(page.getByTestId(guard)).toBeVisible();
@@ -282,6 +282,13 @@ test.describe("after a failure", () => {
     await expect(other.getByTestId("pay-twice")).toHaveCount(0, SLOW);
   });
 
+  /** "Finish it" looks for the first step for a minute, which passes here at once. */
+  async function lookFor(page: Page) {
+    await page.clock.install();
+    await page.getByTestId("finish-exit").click(SLOW);
+    await expect(page.getByText("Looking for the first step on the chain").first()).toBeVisible(SLOW);
+    for (let n = 0; n < 4; n++) (await page.waitForTimeout(500), await page.clock.fastForward(20_000));
+  }
   test("the first step of a cash-out is not found under its hash: it is not forgotten, and whoever puts it aside is asked twice", async ({ page }) => {
     const { me } = await member(page);
     await joinAs(me, 20n);
@@ -296,15 +303,15 @@ test.describe("after a failure", () => {
     await page.getByTestId("cash-out-confirm").click();
     await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
     await expect(page.getByTestId("since-sent")).toBeVisible(SLOW);
-    for (let n = 0; n < 2; n++) {
-      await page.reload();
-      await page.getByTestId("finish-exit").click(SLOW);
-      await expect(page.getByTestId("action-error")).toContainText("This page does not find the first step on the chain.", SLOW);
-      await expect(page.getByTestId("finish-exit"), "still there").toBeVisible();
-    }
+    await page.reload();
+    await lookFor(page);
+    await expect(page.getByTestId("action-error")).toContainText("This page does not find the first step on the chain.", SLOW);
+    await expect(page.getByTestId("finish-exit"), "still there").toBeVisible();
     expect(await screens(page)).toBeLessThanOrEqual(1);
     expect(await inCorner(page)).toEqual([]);
     await shot(page, "first-step-not-found");
+    await page.reload();
+    await expect(page.getByTestId("finish-exit"), "also after a reload").toBeVisible();
     await page.getByTestId("put-aside").click();
     await openBalance(page);
     await amount.fill("5");
@@ -330,7 +337,7 @@ test.describe("after a failure", () => {
     await expect.poll(() => nonce(me), SLOW).toBe(before + 1);
     await expect(page.getByTestId("since-sent")).toBeVisible(SLOW);
     await page.reload();
-    await page.getByTestId("finish-exit").click(SLOW);
+    await lookFor(page);
     await expect(page.getByTestId("put-aside")).toBeVisible(SLOW);
     hide.on = false;
     await page.getByTestId("finish-exit").click(SLOW);

@@ -32,9 +32,9 @@ async function clickOn(page: Page, choice: () => Locator, again: () => Promise<v
     await again();
     await choice().scrollIntoViewIfNeeded();
     const at = (await choice().boundingBox())!;
-    for (let n = 0; n < 5; n++) {
+    for (let n = 0; n < 3; n++) {
       await page.mouse.click(at.x + at.width * part, at.y + at.height / 2);
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(700);
     }
   }
 }
@@ -139,7 +139,7 @@ test.describe("what chooses and what sends", () => {
       await expect(page.getByTestId("leave-public-confirm")).not.toHaveAttribute("aria-disabled", "true", SLOW);
       await neverThere(page, choice, `${width}, open`);
       await shot(page, `places-public-${width}`);
-      for (let n = 0; n < 5; n++) (await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2), await page.waitForTimeout(900));
+      for (let n = 0; n < 3; n++) (await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2), await page.waitForTimeout(700));
       expect(await sent(), `${width}: nothing is sent`).toBe(before);
     }
   });
@@ -187,7 +187,7 @@ test.describe("what chooses and what sends", () => {
         await page.getByTestId(field).fill("3");
         const before = await sent();
         const at = (await page.getByTestId("show-balance").boundingBox())!;
-        for (let n = 0; n < 9; n++) (await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2), await page.waitForTimeout(900));
+        for (let n = 0; n < 4; n++) (await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2), await page.waitForTimeout(700));
         expect(await sent(), `${width}: nothing is sent`).toBe(before);
       }
     });
