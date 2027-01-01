@@ -200,10 +200,12 @@ test.describe("after a failure", () => {
       await page.getByTestId("pay-to").fill(dev(5).address);
       await page.getByTestId("pay-amount").fill("10");
       const n = await nonce(me);
-      // A block that has no room for it: the mock network makes blocks of its own, also with automine off.
+      // No block by itself: the chain of `pnpm local` makes one a second besides automine. And none with room for it, should somebody else make one.
+      const every = (ms: number) => pc.request({ method: "evm_setIntervalMining", params: [ms] } as never);
       const room = (await pc.getBlock()).gasLimit;
       const blocks = (gas: bigint) => pc.request({ method: "evm_setBlockGasLimit", params: [toHex(gas)] } as never);
       await pc.request({ method: "evm_setAutomine", params: [false] } as never);
+      await every(0);
       try {
         await page.getByTestId("pay").click();
         const waiting = async () => ((await pc.request({ method: "eth_getBlockByNumber", params: ["pending", true] } as never)) as any).transactions.find((t: any) => t.from === me.address.toLowerCase());
@@ -219,6 +221,7 @@ test.describe("after a failure", () => {
         const second = await wc.sendTransaction(how === "cancelled" ? ({ to: me.address, value: 0n, gas: 21_000n, ...fees } as never) : ({ to: first.to, data: first.input, gas: BigInt(first.gas), ...fees } as never));
         await pc.request({ method: "evm_mine", params: [] } as never);
         await pc.request({ method: "evm_setAutomine", params: [true] } as never);
+        await every(1_000);
         if (how === "cancelled") {
           await expect(page.getByTestId("action-error")).toContainText("in place of this one", SLOW);
           await shot(page, "pay-replaced");
@@ -233,6 +236,7 @@ test.describe("after a failure", () => {
         }
       } finally {
         await blocks(room);
+        await every(1_000);
         await pc.request({ method: "evm_setAutomine", params: [true] } as never);
       }
     });
