@@ -137,7 +137,9 @@ test("every cell: nothing promises that a closed round can be finished, and what
       assert.doesNotMatch(text, /can finish|then everyone|(is|are|gets?) paid|for someone to finish|Next: finish|will (settle|pay|be paid)/i, name(c));
       if (/paid out/.test(text)) assert.match(text, /Once it is settled, everyone in it can be paid out\./, name(c));
     }
-    if (phase === "closed") {
+    // This page's own run is further than the round it read last: nothing is offered, and nothing said about how it ends.
+    if (phase === "closed" && busy) assert.match(text, /^[^:]*This page is finishing round \d+\. The round is closed now, and this page goes on\./, name(c));
+    if (phase === "closed" && !busy) {
       assert.match(text, c.recent && (c.facts.since ?? 0) < 60 ? /anyone else can try as well\./ : /(A|a)nyone can try to finish it\./, name(c));
       assert.match(text, /If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back\./, name(c));
     }
@@ -161,7 +163,7 @@ test("every cell: money that waits has a way on, and the button fits the state",
     assert.equal(action, c.viewer === "visitor" && wants ? (busy ? null : "wallet") : wants, name(c));
     assert.equal(busy, !!c.facts.own, name(c));
     if (busy) assert.doesNotMatch(said(c).replace("anyone can press Rescue", ""), /press|Next:/, `at work already: ${name(c)}`);
-    if (["closed", "refused"].includes(phase)) assert.match(said(c), /not settled by 15:02, anyone can press Rescue/, name(c));
+    if (["closed", "refused"].includes(phase) && !busy) assert.match(said(c), /not settled by 15:02, anyone can press Rescue/, name(c));
     assert.equal(unfinished(c.status), !!wants && !["take-back", "balance"].includes(wants), name(c));
     assert.doesNotMatch(said(c), /undefined|NaN| {2}|\.\.| \./, name(c));
   }

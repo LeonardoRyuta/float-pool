@@ -171,7 +171,7 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
   const [held, setHeld] = useState(false);
   const key = `round-${round.id}`;
   const { phase, action, waited } = status;
-  const ready = phase === "ready" && !status.busy;
+  const ready = phase === "ready" && !status.busy && task?.key !== key; // its step takes the place of the sentence
   // The address names the round from the press on, so that it stays this one when the next has opened.
   const stay = () => navigate(roundPath(round.id), { replace: true });
   const finish = () => {

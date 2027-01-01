@@ -9,6 +9,7 @@ const port = process.env.FLOAT_PREVIEW_PORT || "4173";
 // every file that is not named here, so a new one is never left out. About as long as each other: see the run's times.
 const half = process.env.FLOAT_E2E_HALF;
 const HALF_ONE = ["round", "pay", "hardening", "send-once", "chain-parts", "cash-out", "states"].map((name) => `**/specs/${name}.spec.ts`);
+// Each half serves a folder of its own on a port of its own, so Vite's check for a second server by mistake is off for them.
 const built = process.env.FLOAT_E2E_SITE_DIR;
 
 export default defineConfig({
@@ -31,5 +32,5 @@ export default defineConfig({
   },
   webServer: site
     ? undefined
-    : { command: `${built ? "" : "pnpm --dir .. build && "}pnpm --dir ../web exec vite preview ${built ? `--outDir ${built} ` : ""}--port ${port} --strictPort`, url: `http://localhost:${port}`, timeout: 400_000, reuseExistingServer: false },
+    : { command: `${built ? "" : "pnpm --dir .. build && "}pnpm --dir ../web exec vite preview ${built ? `--outDir ${built} ` : ""}--port ${port} --strictPort${half ? " --bypass-lock" : ""}`, url: `http://localhost:${port}`, timeout: 400_000, reuseExistingServer: false },
 });

@@ -580,10 +580,27 @@ test.describe("the page of a round", () => {
     await oneScreen(page, "a round with four members");
     for (const part of [button, main.locator(".beside"), main.locator(".round-line"), memberRow(page, dee.address)]) await expect(part).toBeInViewport({ ratio: 1 });
 
+    // Every frame from the press on: the headline does not go back to before it, and the step is never squeezed.
+    await page.evaluate(() => {
+      const seen = ((window as any).seen = [] as { headline: string; width?: number; beside: boolean; h: number }[]);
+      const look = () => {
+        const step = document.querySelector<HTMLElement>(".round-page .progress");
+        const now = { headline: document.querySelector("h1")?.textContent ?? "", width: step?.offsetWidth, beside: !!step && !!document.querySelector(".round-page .beside"), h: document.documentElement.scrollHeight };
+        if (JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     await button.click();
     await expect(page).toHaveURL(new RegExp(`#/round/${id}$`));
     await expect(main.getByTestId("round-headline")).toHaveText(new RegExp(`^Round ${id} is settled`));
     await expect(main.getByTestId("round-headline")).toContainText("paid out");
+    const seen = (await page.evaluate(() => (window as any).seen)) as { headline: string; width?: number; beside: boolean; h: number }[];
+    const said = seen.map((s) => s.headline).filter((h, i, all) => h !== all[i - 1]);
+    expect(said.filter((h) => h.startsWith("You are taking out")), said.join(" | ")).toHaveLength(1);
+    expect(said.filter((h) => h.startsWith("This page is finishing")), said.join(" | ")).toHaveLength(1);
+    expect(seen.filter((s) => s.beside || (s.width !== undefined && s.width < 400)), "the step has room, and stands alone beside the button").toEqual([]);
+    expect(Math.max(...seen.map((s) => s.h)), "one screen all the way").toBeLessThanOrEqual(1080);
     const sum = main.locator(".ui-sum > li");
     await expect(sum).toHaveText([/^in\s*300\.00$/, /^out\s*80\.00$/, /^Venus saw into Venus\s*220\.00$/]);
     await expect(main.getByTestId("disclosed-label")).toHaveText(`80 is this wallet's own amount, read here. 300 adds up amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
