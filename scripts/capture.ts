@@ -466,6 +466,7 @@ async function record(): Promise<void> {
     await to(ben, PAGE.openRound);
     await ben.getByTestId("close-round").waitFor();
     await until("the four rows", async () => (await ben.getByTestId("member-row").count()) === 4);
+    await ben.locator('[data-testid="close-round"]:not([aria-disabled="true"], :disabled)').waitFor(); // it is grey for its first moment (press.ts)
     await shot(4, ben, async (t) => {
       await t.at(16);
       // Read again right before the press: the pool is public and anybody can join it.
