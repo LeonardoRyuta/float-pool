@@ -106,6 +106,7 @@ function Paid({ d, me, ask, paid, listed, back }: { d: Deployment; me: Address; 
       <p className="buttons">
         <Button main data-testid="paid-who" onClick={() => openCard(paid.hash, true)}>Who can open this?</Button>
         <Quiet data-testid="pay-more" onClick={back}>Pay someone else</Quiet>
+        <Link data-testid="paid-add" to={paths.add}>Add to the pool</Link>
         {asPayee && <a href={asPayee} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a>}
       </p>
       <ShowBalance />

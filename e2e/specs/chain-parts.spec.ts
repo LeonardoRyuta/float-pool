@@ -117,6 +117,7 @@ test.describe("on-chain parts on the local chain", () => {
         await expect(viewer(page)).toHaveText(name);
         expect(await line(page), path).toBe("dashed");
         await expect(menu(page)).toHaveCount(0);
+        await expect(page.getByTestId("own-wallet-link")).toHaveCount(0);
         await expect(page.locator(".cover-foot .rosette")).toHaveCount(0);
         await expect(page.getByTestId("connect-link")).toHaveCount(path === "/app" ? 0 : 1);
         await shot(page, `cover-${name.replace(" ", "-")}-${path.slice(1)}-${width}`);
@@ -130,6 +131,13 @@ test.describe("on-chain parts on the local chain", () => {
 
       await page.goto(`/?guest=${me.address}#/pay`);
       await expect(viewer(page)).toHaveText("Guest 1");
+      // The front with a menu on it: nothing lies over anything.
+      await page.goto("/#/");
+      await expect(menu(page)).toBeVisible();
+      const [above, below] = [(await menu(page).boundingBox())!, (await page.locator(".cover-foot").boundingBox())!];
+      if (width > 900) expect(above.y + above.height, "the menu ends above the foot of the cover").toBeLessThanOrEqual(below.y);
+      await shot(page, `cover-front-guest-${width}`);
+      await page.goto("/#/pay");
       await expect(page.getByTestId("viewer-note")).toHaveText("its key is published");
       await expect(page.getByTestId("viewer-note")).toBeInViewport({ ratio: 1 });
       expect(await page.getByTestId("viewer-note").evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(width === 1920 ? 20 : 16);
@@ -298,7 +306,7 @@ test.describe("on-chain parts on the local chain", () => {
     await expect(list.filter({ hasText: "In a block" })).toContainText(`block ${Number(block).toLocaleString("en-US")}`);
     await shot(page, "steps-second-declined");
     await page.evaluate(() => void (location.hash = "#/pay"));
-    await expect(page.getByTestId("unfinished-reminder").or(page.getByTestId("unfinished")).first()).toContainText("Your cash-out is not finished: you asked for 30.00 U.");
+    await expect(page.getByTestId("unfinished-reminder").or(page.getByTestId("unfinished")).first()).toContainText("Your cash-out may not be finished: you asked for 30.00 U.");
     expect((await pc.getTransaction({ hash })).from.toLowerCase()).toBe(me.address.toLowerCase());
   });
 
