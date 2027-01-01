@@ -76,6 +76,7 @@ async function leaveWithEverything(page: Page): Promise<number> {
   await houseSeated(page);
   const id = await currentRound();
   await tab(page, "leave");
+  await page.getByTestId("leave-everything").click();
   await page.getByTestId("leave-all").click();
   await expect(page.getByTestId("leaving")).toBeVisible(SLOW);
   await openRoundDetails(page, id);

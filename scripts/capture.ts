@@ -18,8 +18,8 @@ import { rpcUrls, setting } from "@float/core/node";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { args, DRY, env, fail, finish, LOCAL, outPath, reason, ROOT, say, shown, start, zamaOf } from "./lib/common.js";
 import {
-  addressesOf, AMOUNTS, check, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE, takeLateness,
-  type Ctx, type Film, type Member,
+  addressesOf, AMOUNTS, check, cornerOf, findTake, inOrder, joinShots, joins, members, missingKeys, readFilm, recordingOf, seconds, shotFile, SPARE, takeLateness,
+  type Ctx, type Film, type Member, type Picture,
 } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
 
@@ -42,8 +42,8 @@ const CASH_OUT = [6, 7];
 
 /**
  * How the script finds things on the pages: the routes of plan/REDESIGN.md, section 2, and the test ids that the redesign
- * keeps on the same elements (rule 6). TO CONFIRM AT R10, when the new pages exist: every entry here, and the two buttons
- * found by their words ("Use …" of the warning, "Ask again" of the private network page).
+ * keeps on the same elements (rule 6). Two buttons are found by their words: "Use …" of the warning, and "Ask again" of the
+ * private network page.
  */
 const PAGE = {
   pay: (to: Address) => `/pay?to=${to}`,
@@ -163,8 +163,8 @@ async function site(): Promise<string> {
 const DESK = { width: 1920, height: 1080 };
 /** The owner's webcam goes here. */
 const FACE = { x: 1440, y: 0, width: 480, height: 300 };
-/** Where the pointer rests before it has moved. */
-const REST = { x: 1100, y: 820 };
+/** Where the pointer rests before it moves and after it has pressed: on every page of the film this is empty ground. */
+const REST = { x: 1640, y: 900 };
 const TIMEOUT = 300_000;
 
 /** A headless browser draws no pointer, so the page gets one that follows the real mouse events. It is all that is added. */
@@ -212,13 +212,37 @@ async function openBalance(page: any): Promise<void> {
     await until("nothing is being opened any more", async () => (await page.locator(`main ${busy}`).count()) === 0);
 }
 
-/** The pointer takes about a second to its target and rests half a second. */
+const inWindow = (box: { x: number; y: number; width: number; height: number }) => box.y >= 0 && box.y + box.height <= DESK.height && box.x >= 0 && box.x + box.width <= DESK.width;
+
+/** The pointer goes back to where it began, off camera: what it pressed last may have become a figure. */
+async function letGo(page: any): Promise<void> {
+  await page.mouse.move(REST.x, REST.y);
+  pointers.set(page, REST);
+}
+
+/** The same on camera, once something was pressed: it must not stand on a line that is read then. */
+async function aside(page: any): Promise<void> {
+  await page.waitForTimeout(200);
+  await travel(page, REST, 20);
+}
+
+/** The pointer takes about a second to its target and rests half a second. A target below the window is scrolled to first, as a person would. */
 async function glide(page: any, locator: any): Promise<void> {
   await locator.waitFor();
+  if (!inWindow(await locator.boundingBox())) {
+    await locator.evaluate((e: any) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
+    await page.waitForTimeout(900);
+  }
   const box = await locator.boundingBox();
+  if (!inWindow(box)) throw new Error(`${locator} is outside the window, so the pointer cannot be seen to press it`);
+  // In a field, to the right of what is going to be typed there.
+  const field = await locator.evaluate((e: any) => e.tagName === "INPUT");
+  await travel(page, { x: box.x + (field ? box.width * 0.7 : Math.min(box.width / 2, 120)), y: box.y + box.height / 2 });
+  await page.waitForTimeout(500);
+}
+
+async function travel(page: any, aim: { x: number; y: number }, steps = 40): Promise<void> {
   const from = pointers.get(page) ?? REST;
-  const aim = { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
-  const steps = 40;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     const ease = t * t * (3 - 2 * t);
@@ -226,7 +250,6 @@ async function glide(page: any, locator: any): Promise<void> {
     await page.waitForTimeout(22);
   }
   pointers.set(page, aim);
-  await page.waitForTimeout(500);
 }
 
 async function press(page: any, locator: any): Promise<void> {
@@ -235,16 +258,25 @@ async function press(page: any, locator: any): Promise<void> {
 }
 
 /**
- * What is drawn where the face cam goes: any text, field, button or picture that reaches into the rectangle. It runs in the
- * page as text: tsx adds a helper to named functions, which the page does not have.
+ * What is drawn where the face cam goes: any text, field, button, link, picture, icon, or box with a ground or a border of its
+ * own that reaches into the rectangle. It runs in the page as text: tsx adds a helper to named functions, which the page does
+ * not have. The page looks about thirty times a second, so that what fails can be named; that no frame is missed is checked in
+ * the finished file (cornerOf in lib/film.ts).
  */
-const CORNER = `(() => {
+const CORNER = `() => {
   const face = ${JSON.stringify(FACE)};
-  const hits = (r) => r.width > 0 && r.height > 0 && r.right > face.x && r.left < face.x + face.width && r.bottom > face.y && r.top < face.y + face.height;
+  const hits = (r) => r.width > 0 && r.height > 0 && r.right > face.x + .5 && r.left < face.x + face.width && r.bottom > face.y && r.top < face.y + face.height;
+  const seen = (colour) => !/^transparent$|^rgba\\(.*, 0\\)$|\\/ 0\\)$/.test(colour);
   const out = [];
   for (const el of document.body.querySelectorAll("*")) {
     if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
-    if (/^(INPUT|BUTTON|SELECT|TEXTAREA|IMG|CANVAS|VIDEO)$/.test(el.tagName) && hits(el.getBoundingClientRect())) out.push(el.tagName.toLowerCase());
+    const r = el.getBoundingClientRect();
+    if (hits(r)) {
+      const s = getComputedStyle(el);
+      if (el.matches("input, button, select, textarea, img, canvas, video, iframe, svg, hr, a")) out.push(el.tagName.toLowerCase());
+      // The frame and the root hold the ground of the whole page: that is not a box.
+      else if (!el.matches("#root, .frame") && !el.closest("svg") && (seen(s.backgroundColor) || s.backgroundImage !== "none")) out.push("a box: " + el.tagName.toLowerCase());
+    }
     for (const node of el.childNodes) {
       if (node.nodeType !== 3 || !node.textContent.trim()) continue;
       const range = document.createRange();
@@ -253,8 +285,21 @@ const CORNER = `(() => {
     }
   }
   return [...new Set(out)];
+}`;
+/** Begins to look, and says from then on what was ever there and how many seconds into the shot. */
+const WATCH = `(() => {
+  const look = ${CORNER};
+  const from = performance.now();
+  const w = (window.filmCorner = { looks: 0, hits: [], on: true });
+  const tick = () => {
+    if (!w.on) return;
+    for (const what of look()) if (!w.hits.some((h) => h.what === what)) w.hits.push({ what, at: (performance.now() - from) / 1000 });
+    w.looks++;
+    setTimeout(tick, 30);
+  };
+  tick();
 })()`;
-const inCorner = (page: any): Promise<string[]> => page.evaluate(CORNER);
+const WATCHED = `(() => { const w = window.filmCorner; w.on = false; for (const what of (${CORNER})()) if (!w.hits.some((h) => h.what === what)) w.hits.push({ what, at: -1 }); return w; })()`;
 
 // ---------------------------------------------------------------- one shot
 
@@ -263,6 +308,8 @@ const kept = new Map<number, Shot>((only ? (earlier?.shots ?? []) : []).map((s) 
 const measured: Record<string, string> = {};
 /** The shots this run recorded or failed at. */
 const ran: Shot[] = [];
+/** The shots of this run, in order. */
+const wanted = Object.keys(SHOTS).map(Number).filter((n) => !only || only.includes(n));
 /** The shot being made ready or recorded, for the note when something throws. */
 let doing = 0;
 let payment = (only && earlier?.payment) || "";
@@ -281,9 +328,6 @@ function save(): void {
   renameSync(temp, SHOTS_FILE);
 }
 
-/** How often the webcam corner is looked at while a shot records. */
-const LOOK_MS = 250;
-
 type Cues = {
   /** Holds until `s` seconds into the shot proper (after the spare seconds). Returns at once when that has passed. */
   at(s: number): Promise<void>;
@@ -294,58 +338,57 @@ async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = asy
   if (only && !only.includes(n)) return;
   doing = n;
   const { title, seconds: planned } = SHOTS[n]!;
-  const recording = join(WORK, `shot-${n}.webm`);
+  const recording = join(WORK, `shot-${n}.mkv`);
+  await letGo(page);
   const notes: string[] = [];
-  await page.screencast.start({ path: recording, size: DESK, quality: 95, fps: 25 });
+  const pictures: Picture[] = [];
+  await page.screencast.start({ onFrame: (f: { data: Buffer; timestamp: number }) => void pictures.push({ at: f.timestamp, jpeg: f.data }), size: DESK, quality: 95 });
   const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
   const until = (s: number) => page.waitForTimeout(Math.max(0, s - now()) * 1000);
   // The corner is looked at all the way through: something drawn there for a moment is in the film all the same.
-  let covered = "";
-  const found = (what: string[]) => {
-    if (what.length && !covered) covered = `drawn where the face cam goes at ${now().toFixed(1)} s: ${what.join(" | ")}`;
-  };
-  let filming = true;
-  const watch = (async () => {
-    while (filming) {
-      await inCorner(page).then(found, () => {}); // a page between two renders is looked at again at once
-      await env.sleep(LOOK_MS);
-    }
-  })();
+  let watched: { looks: number; hits: { what: string; at: number }[] };
   try {
+    await page.evaluate(WATCH);
     await page.waitForTimeout(SPARE * 1000);
     await play({ at: (s) => until(SPARE + s), note: (text) => (notes.push(text), say(`  shot ${n}: ${text}`)) });
     if (LOCAL && Number(process.env.FLOAT_FILM_FAIL_SHOT) === n) throw new Error("a failure staged by a test (FLOAT_FILM_FAIL_SHOT)");
     // Its planned length and the spare seconds; longer when an action was slow, so the spare after it stays.
     await until(Math.max(planned + 2 * SPARE, now() + SPARE));
-    filming = false;
-    await watch;
-    found(await inCorner(page));
+    watched = await page.evaluate(WATCHED); // gone when the page was loaded again meanwhile, and then the shot fails
   } catch (error) {
-    filming = false;
-    await watch;
     await page.screenshot({ path: join(OUT, `shot-${n}-failed.png`) }).catch(() => {});
     throw new Error(`shot ${n} (${title}): ${reason(error)}`);
   }
   const length = Number(now().toFixed(1));
   await page.screencast.stop();
-  if (covered) notes.push(covered);
   if (length > planned + 2 * SPARE + 1) notes.push(`ran ${(length - planned - 2 * SPARE).toFixed(1)} s over its ${planned} s`);
   await page.screenshot({ path: join(OUT, `shot-${n}.png`) });
   const file = `shot-${n}.mp4`;
+  const { frames, late } = inOrder(pictures, t0, length);
+  if (late) say(`  shot ${n}: ${late} of ${pictures.length} pictures came after a later one, and were put in order`);
+  recordingOf(frames, recording);
   shotFile(recording, length, join(WORK, file));
   renameSync(join(WORK, file), join(OUT, file));
+  const { hits } = watched;
+  const drawn = cornerOf(join(OUT, file), FACE);
+  const covered = hits.length
+    ? `drawn where the face cam goes at ${(hits[0]!.at < 0 ? length : hits[0]!.at).toFixed(1)} s: ${hits.map((h) => h.what).join(" | ")}`
+    : drawn.length ? `drawn where the face cam goes in ${drawn.length} frame(s) of ${file}, from ${drawn[0]!.toFixed(2)} s on` : "";
+  if (covered) notes.push(covered);
   // A shot with something in the corner fails, but the run goes on: stopping between two presses would lose the take.
   const done: Shot = { shot: n, title, planned, length, file, recordedAt: new Date().toISOString(), cornerFree: !covered, ...(covered && { failed: true }), notes };
   kept.set(n, done);
   ran.push(done);
   save();
   say(`shot ${n} recorded: ${length} s${covered ? `, FAILED: ${covered}` : ""}`);
+  doing = wanted.find((m) => m > n) ?? 0; // what goes wrong off camera from here on is missing for the next one
 }
 
 /** Something slow that happens between shots, off camera. Its time is written down, not shown. */
 async function wait<T>(what: string, work: () => Promise<T>): Promise<T> {
   const from = Date.now();
+  if (LOCAL && Number(process.env.FLOAT_FILM_FAIL_WAIT) === doing) throw new Error(`${what}: a failure staged by a test (FLOAT_FILM_FAIL_WAIT)`);
   const result = await work();
   measured[what] = `${((Date.now() - from) / 1000).toFixed(1)} s`;
   say(`  off camera, ${what}: ${measured[what]}`);
@@ -380,6 +423,7 @@ async function record(): Promise<void> {
       await ana.getByTestId("pay-amount").pressSequentially(String(AMOUNTS.pay), { delay: 400 });
       await t.at(17);
       await press(ana, ana.getByTestId("pay"));
+      await aside(ana);
     });
     await wait("the payment", () => ana.getByTestId("sent-amount").waitFor());
     await until("the payment's transaction", async () => !!(payment = (await findTake(take)).pay?.tx ?? ""));
@@ -404,6 +448,7 @@ async function record(): Promise<void> {
       await t.at(8);
       await press(outsider, outsider.getByTestId("who-can-open"));
       await outsider.getByTestId("who-anyone").waitFor();
+      await aside(outsider);
     });
     await outsider.context().close();
   }
@@ -413,6 +458,7 @@ async function record(): Promise<void> {
     await wait("Cy, Dee and Ana join", () => joins(ctx));
     await wait("Ben asks to take everything out, in the round", async () => {
       await to(ben, PAGE.takeOut);
+      await ben.getByTestId("leave-everything").click();
       await ben.getByTestId("leave-all").click();
       await ben.getByTestId("leaving").waitFor();
     });
@@ -420,12 +466,14 @@ async function record(): Promise<void> {
     await to(ben, PAGE.openRound);
     await ben.getByTestId("close-round").waitFor();
     await until("the four rows", async () => (await ben.getByTestId("member-row").count()) === 4);
+    await ben.locator('[data-testid="close-round"]:not([aria-disabled="true"], :disabled)').waitFor(); // it is grey for its first moment (press.ts)
     await shot(4, ben, async (t) => {
       await t.at(16);
       // Read again right before the press: the pool is public and anybody can join it.
       await members({ say });
       await t.at(20);
       await press(ben, ben.getByTestId("close-round"));
+      await aside(ben);
     });
     await wait("closing, decrypting the net, settling and paying the four out", () =>
       until(`round ${take.round} settled and paid out`, async () => {
@@ -473,6 +521,7 @@ async function record(): Promise<void> {
       await ben.getByTestId("reveal-warning").waitFor({ state: "detached" });
       await t.at(12);
       await press(ben, ben.getByTestId("cash-out-confirm"));
+      await aside(ben);
     });
     await wait("cashing out in two steps", () => ben.getByTestId("cashed-out").waitFor());
     const rest = formatDollars(AMOUNTS.leave * env.DOLLAR - BigInt(Math.round(Number(part.replaceAll(",", "")) * 100)) * 10_000n);
@@ -521,6 +570,7 @@ async function record(): Promise<void> {
       await t.at(19);
       await press(outsider, outsider.getByTestId("who-ask"));
       await outsider.getByTestId("who-typed").getByTestId("who-answer").filter({ hasText: /^no$/ }).waitFor();
+      await aside(outsider);
     });
     await outsider.context().close();
   }

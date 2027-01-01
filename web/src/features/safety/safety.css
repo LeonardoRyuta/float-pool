@@ -1,6 +1,6 @@
 .worked-out, .worked-out ul { display: grid; gap: 10px; }
 .worked-out .about li { display: flex; flex-wrap: wrap; gap: 4px 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 .if-fails { display: grid; gap: 8px; border-left: 4px solid var(--ink); padding: 4px 18px; }
-.recent-rounds { color: var(--soft); font-size: var(--size-foot); }
+.recent-rounds { color: var(--ink-soft); font-size: var(--size-foot); }
 /* Up to three round panels are on screen and each has this slot; once is enough. */
 .round ~ .round .recent-rounds { display: none; }

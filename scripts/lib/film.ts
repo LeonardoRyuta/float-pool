@@ -528,6 +528,28 @@ export function seconds(file: string): number {
 
 const X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), "-movflags", "+faststart"];
 
+/** A picture of the page, and when it was on the screen (ms). */
+export type Picture = { at: number; jpeg: Buffer };
+/**
+ * For every frame of a shot that began at `from`, the newest picture of that moment. Chromium may hand over a picture after a
+ * later one; written down as they come, the old one would stand on the film until the page changes again.
+ */
+export function inOrder(pictures: Picture[], from: number, length: number): { frames: Picture[]; late: number } {
+  const sorted = [...pictures].sort((a, b) => a.at - b.at);
+  if (!sorted.length) throw new Error("the browser sent no picture of the page");
+  let n = 0;
+  const frames = Array.from({ length: Math.round(length * FPS) }, (_, i) => {
+    while (sorted[n + 1] && sorted[n + 1]!.at <= from + (i * 1000) / FPS) n++;
+    return sorted[n]!;
+  });
+  return { frames, late: pictures.filter((p, i) => i > 0 && p.at < pictures[i - 1]!.at).length };
+}
+/** The pictures as they are, not encoded again, in a file for `shotFile`. */
+export function recordingOf(frames: Picture[], out: string): void {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "-", "-c:v", "copy", out], { input: Buffer.concat(frames.map((f) => f.jpeg)) });
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr ?? r.error).trim().slice(-1200)}`);
+}
+
 /**
  * One shot as an mp4 of `length` seconds: the recording as it is, nothing cropped, scaled or drawn on it. A page that stood
  * still at the end leaves the recording short, so its last frame is held.
@@ -535,6 +557,26 @@ const X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", 
 export function shotFile(recording: string, length: number, out: string): number {
   ffmpeg(["-i", recording, "-vf", `fps=${FPS},tpad=stop_mode=clone:stop_duration=${Math.ceil(length)},setpts=PTS-STARTPTS`, "-t", length.toFixed(3), "-an", ...X264, out]);
   return seconds(out);
+}
+
+/** How far apart the lightest and the darkest point of an empty corner may be: the noise of the encoder on one plain colour. */
+const PLAIN = 12;
+/**
+ * The frames of a finished shot, as seconds from its start, in which the rectangle is not one plain colour. Every frame that is
+ * kept is looked at. What lies within 8 px of the edges is left to the look into the page: letters just outside blur that far.
+ */
+export function cornerOf(file: string, face: { x: number; y: number; width: number; height: number }): number[] {
+  const crop = `crop=${face.width - 8}:${face.height - 8}:${face.x + 8}:${face.y}`;
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-vf", `${crop},signalstats,metadata=mode=print:file=-`, "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`the corner of ${file} could not be looked at: ${(r.stderr ?? "").trim().slice(-600)}`);
+  const frames = r.stdout.split(/^frame:/m).slice(1);
+  if (!frames.length) throw new Error(`${file} has no frame to look at`);
+  const read = (frame: string, name: string) => Number(new RegExp(`signalstats\\.${name}=([\\d.]+)`).exec(frame)?.[1]);
+  return frames.flatMap((frame) => {
+    const wide = ["Y", "U", "V"].map((c) => read(frame, `${c}MAX`) - read(frame, `${c}MIN`));
+    if (wide.some(Number.isNaN)) throw new Error(`${file}: a frame without its values`);
+    return wide.some((w) => w > PLAIN) ? [Number(/pts_time:([\d.]+)/.exec(frame)?.[1])] : [];
+  });
 }
 
 /** The film: the shots in order, each without its spare seconds, with plain cuts. */

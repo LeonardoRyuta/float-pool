@@ -3038,3 +3038,43 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - Correction: the check for the refused close at 390 px that S2b named was never committed. It is in `round.spec.ts` now, with one's own amount open and sealed. On a phone the message comes right under the button.
 - One screen at 1920x1080: a round after a refused press, open or closed; `/round` on the wrong network; a cash-out typed under a line about a round, and its second step. Round details are shorter.
 - `/add`, beside a join while a round can close: "..., or press "Finish this round" on its card below." is gone, because the card is not on that page. It ends "You can join it first."
+
+## R10. Integration of the redesign (branch rd10)
+
+- Sentences that said what the page cannot know: a cash-out warning says what anyone can see and what this page sees it match, not what others know; "sealed to others" is not said of a guest wallet, whose key is published; an unfinished cash-out "may not be finished" until the last step is seen; 300 "adds up amounts we chose". `docs/STATES.md` regenerated.
+- One transaction for one confirmation: `usePress` is on every button that sends (Pay, Put money in, the faucet, Close, Finish, Rescue, Take it back, and the cash-out and leave buttons that had it). Enter in a field sends nothing. When the sending of a payment got no answer, the amount is emptied, and a second payment to the same address asks once more and says that it may pay twice; the tab keeps the address for that, not the amount.
+- A signed-in wallet keeps its menu and a link back on `/outside` and `/tx`; what somebody without a wallet sees there is unchanged. "You paid" links to Add.
+- Layout: a result with payouts to come and a browser wallet (56 px over before), the refused "Finish this round" on a phone, a transaction that is no payment, the double-payment warning: each on one screen and off the corner, each with a test. Text on filmed pages is 24 px or more. The colour names from before the redesign are gone.
+- Film tools: every frame of a finished shot is checked for anything in the camera's corner; while recording the page names what stands there, icons and links too. A failure off camera marks the shot it cost. The pointer rests on empty ground. The browser may hand over a picture after a later one, and the old one then stood on the film until the page changed (1.5 s in a rehearsal): `capture` now puts the pictures in the order of their own times.
+- New specs: `film-frames` (the nine pages, and every hash, block and handle on them against the chain), `lengths` (every page for a visitor, a guest and a member; phone width; keyboard), `send-once`, `tools` (the tests' own helpers). The two-minute wait in `round.spec` moves the clocks instead.
+- `/network` waits 25 s before it says that a press did nothing.
+- From the press on "Close the round" to the result the page keeps one story. Between two steps it had gone back to "You are taking out" for a moment, with the step in a column of letters; frame by frame through the rehearsals this was seen, and a test now looks at every frame.
+- Just after a round was finished, `/round` could open on that round again instead of the next one that waits, because the list of older rounds was read later than the round. The run now ends after both are read. CI found it.
+- Browser tests in CI: two halves side by side (`e2e/run.mjs`), each with its own mock chain and site. One run alone had reached the 25-minute stop of the job. No test was taken out.
+- Known: the private network cannot be rehearsed on the mock chain (shot 8 shows that it is not offered there); it was looked at on the testnet, reading only. The film itself needs the testnet cast and waits for its day.
+
+### R10, fixes after the code review of c6bb7b1
+
+- Take out: an empty field is no amount. Everything is asked for by its own button ("All of it"), each time, and the button that sends names what goes ("Take out 30.00 in a round", "Take out all 100.00 in a round"). Before, a declined or refused part came back as an empty field, which meant everything, with the button ready. A step that was not sent gives the typed amount back; one that was sent, or may have been, leaves the field empty. "Leave now, in public" follows the same choice.
+- What is handed to the wallet or the node is written down before the answer (`float.asked.<chain>.<wallet>:<action>`, and the payee of a payment as before), no amount: after a reload in between the form says that it may have gone through.
+- A transaction replaced in the wallet: sped up, the page goes on with the new hash; anything else in its place, the page says so and waits for nothing. After a reload in the middle the page has only the first hash and cannot tell; the sentence of an unfinished cash-out says that now.
+- Disconnect also forgets the opened figures and what the last steps did. The wait for a payment or a join goes too, on purpose: it belongs to the wallet that left.
+- An own amount in a round is kept with the sealed amounts it was opened from, and dropped when two reads in a row show others there.
+- Smaller: a browser wallet on another network is not asked to switch while another wallet is in use; a guest's late join does not fill its form again; a press on Pay is tied to what was typed, not to the interest.
+- `e2e/specs/after-failure.spec.ts`: one test for each, all failed on c6bb7b1 (two of them after the test itself was corrected).
+
+### R10, fixes after the full QA of c6bb7b1
+
+- Pay keeps everybody whose payment got no answer, not the last one, and for every tab of the browser: a list of addresses in localStorage (`float.lost.<chain>.<wallet>`), no amount, as the list of payments beside it. An address leaves it when a payment to it gets its hash.
+- `/replay`: 2.15 screens at 1920 x 1080 (2.25 before): less space between its parts, no word changed. Measured by a test on the testnet build; `lengths.spec` now measures at 1920 too, and no longer exempts it.
+- The line of a round says "closed" once the run of this page has read that, and not "open" beside "The round is closed now".
+- Film, shot 4: the camera starts once "Close the round" can be pressed.
+- The wallet buttons are one column; a guest's `/round` in private mode is one screen; `docs/NYM.md` says twenty-five seconds, as the code.
+
+### R10, fixes after the re-check of a9ed912
+
+- What chooses an amount and what sends it have separate places. `/take-out`: "All of it" stands at the end of the field's label line, the send button below the field has one size for all its words. `/cash-out`: "Use 30.00" stands beside the field (above it on a phone), not before "Cash out". The confirmation of an exit in public does not come where "Leave now, in public" stood, and on a phone "Pay" stays where it is when another guest is chosen. On top of that `press.ts` takes no click while the pointer rests where it last pressed another control. Measured and clicked at 1920, 1440 and 390 in `e2e/specs/places.spec.ts`.
+- What was sent counts as unanswered until its receipt is read, not until it has a hash: payments in `float.lost`, the other forms in `float.asked`. Reload, another tab or "Back to the form" change nothing about that; the form then says what may have gone through and asks twice. A receipt that comes late takes the mark away.
+- `/add` has "Back to the form" while it waits. The waiting headlines say what the page saw, and name the other hash and the balance.
+- An exit in public cannot be confirmed before its figure and its warnings are read, also from a held round, and it sends no more than the figure that was named.
+- The first step of a cash-out that is not found under its hash is not forgotten; its owner can put it aside.

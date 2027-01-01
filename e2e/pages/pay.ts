@@ -12,6 +12,8 @@ export async function openPay(page: Page, to?: string) {
   await page.evaluate((hash) => void (location.hash = hash), `#/pay${to ? `?to=${to}` : ""}`);
   // The form of /app has the same test ids and is on the page a moment longer: what is typed into that one is lost.
   await expect(page.locator(".pay-form").getByTestId("pay")).toBeVisible();
+  // Signing in may end on /pay already, and the form for an address takes the place of that one.
+  if (to) await expect(page.getByTestId("pay-address")).toHaveText(to, { ignoreCase: true });
 }
 /** Its one sentence. */
 export const said = (page: Page) => page.locator("main h1");

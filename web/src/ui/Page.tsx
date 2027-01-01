@@ -24,7 +24,7 @@ import { Rosette, Wordmark } from "../skin/marks";
 /** Letters of the longest word: a name is set so large that this one fits the cover, and is never broken. */
 const longest = (name: string) => Math.max(...name.split(/\s+/).map((word) => word.length));
 
-const NOBODY: Viewer = { kind: "outsider", name: "Outsider" }; // a signed-in wallet changes nothing on such a page
+const NOBODY: Viewer = { kind: "outsider", name: "Outsider" }; // a signed-in wallet changes nothing that such a page says
 
 function Menu() {
   const { signer } = useSigner();
@@ -75,7 +75,7 @@ function Foot() {
             {ours === "all" ? "All wallets on this screen are ours (test wallets)." : "Wallets with a name are ours (test wallets)."}
           </span>
         )}{" "}
-        {PRIVATE && <span>BscScan links open outside the mixnet.</span>}{" "}
+        {PRIVATE && <span data-testid="foot-mixnet">BscScan links open outside the mixnet.</span>}{" "}
         <Link to={paths.how} data-testid="how-link">How this works</Link>
       </p>
     </footer>
@@ -125,7 +125,8 @@ function Elsewhere({ chainId }: { chainId: number }) {
 }
 
 /**
- * `viewer="outsider"`: the page of somebody without a wallet, whoever is signed in. `title`: its first line, where it has none
+ * `viewer="outsider"`: the page of somebody without a wallet, whoever is signed in; a member only has the menu and the way
+ * back to the wallet beside it. `title`: its first line, where it has none
  * of its own. `cover`: `front` on Home, `slim` on pages for reading.
  */
 export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; title?: string; cover?: "front" | "slim"; children: ReactNode }) {
@@ -138,6 +139,7 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
   const outsider = who.kind === "outsider";
   const elsewhere = who.kind === "elsewhere";
   const member = !outsider && !elsewhere;
+  const visiting = !member && signedIn.kind !== "elsewhere" && !noWallet; // a member who looks at an outsider's page
   useSeen(member ? who.kind !== "own" : undefined);
   // These pages have the box with the button themselves.
   const hasRound = pathname === paths.app || pathname.startsWith(paths.round);
@@ -154,8 +156,9 @@ export function Page({ viewer, title, cover, children }: { viewer?: "outsider"; 
         )}
         {who.address && <Account address={who.address} />}
         {noWallet && pathname !== paths.app && <p className="account"><Link to={paths.app} data-testid="connect-link">Connect wallet</Link></p>}
+        {visiting && <p className="account"><Link to={paths.wallet} data-testid="own-wallet-link">Back to your wallet</Link></p>}
       </header>
-      {member && <Menu />}
+      {(member || visiting) && <Menu />}
       <CoverFoot address={member ? who.address : undefined} front={cover === "front"} />
       <div className="frame-main">
         {onRescueDemo() && <p className="frame-line" data-testid="rescue-demo-badge">Rescue demo pool, not the main pool</p>}

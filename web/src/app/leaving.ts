@@ -38,7 +38,7 @@ if (!PRIVATE) {
 
 const LONGEST_MS = 5_000;
 /** Long enough for a slow connection. When the new page begins to arrive this one is gone, so that one is never given up. */
-const STILL_HERE_MS = 20_000;
+const STILL_HERE_MS = 25_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** `asking`: requests are still under way. `loading`: the private page is asked for. `missed`: it did not load. */
@@ -55,7 +55,7 @@ export const useLeaving = () => useSyncExternalStore((f) => (listeners.add(f), (
 
 /**
  * Leaves by `go`, a reload. From now on this page asks no other host, and it goes when nothing is under way, or after five
- * seconds. If the page is still here twenty seconds later, because the load was stopped or brings no page, it goes on as
+ * seconds. If the page is still here twenty-five seconds later, because the load was stopped or brings no page, it goes on as
  * before. What is left of that load is given up first: it must not come through after the page has begun to ask again.
  */
 export async function leaveBy(go: () => void): Promise<void> {

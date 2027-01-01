@@ -13,22 +13,22 @@ import { useFigures, useHandles } from "./figures";
 import { useForms } from "./forms";
 import { useRecord } from "./member";
 import { cashOut, fit, parseDollars } from "./money";
-import { Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
-import { AmountField, Progress } from "./parts";
-import { usePress } from "./press";
+import { AlreadyDone, Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
+import { AmountField, Progress, SentBefore } from "./parts";
+import { useSecondPress } from "./press";
 import { useRevealRisk, type Warning } from "./reveal";
-import { useResult, useRun, useTask, useTaskError, useTrail } from "./session";
+import { useResult, useRun, useSentBefore, useTask, useTaskError, useTrail } from "./session";
 import { finished, tracked, Unfinished, useUnread } from "./unfinished";
 
 /** What the last press asked for and which balance it started from, by wallet. In memory, like the results. */
 const asked = new Map<Address, { units: bigint; before?: Hash }>();
+addEventListener("float:forgot", () => asked.clear()); // Disconnect (app/signer.tsx)
 
 function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
   const run = useRun();
   const busy = !!useTask();
   const handle = useHandles(d, me)?.dollar;
   const [text, setText] = useState("");
-  const [armed, setArmed] = useState<string | null>(null);
   const typed = parseDollars(text);
   const units = typed && fit(typed, balance);
   const risks = useRevealRisk(units, "private");
@@ -36,18 +36,16 @@ function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
   const flagged = !!risks?.length && !tooMuch;
   const off = !units || !!tooMuch || !risks || busy || held;
   const shows = off ? null : `${units}|${risks.map((r) => r.kind)}`; // this exact amount, with these warnings
-  const confirmed = !!shows && armed === shows;
-  const press = usePress(shows && `${shows}|${confirmed}`, () => void send());
+  const before = useSentBefore("cash-out");
+  const { press, armed, calm } = useSecondPress(shows, flagged || before, () => void send());
   async function send() {
     if (off) return;
-    if (flagged && !confirmed) return setArmed(shows);
-    setArmed(null); // one send for one confirmation
     asked.set(me, { units, before: handle });
     let sent = false;
     const arrived = await run("cash-out", "Checking your private dollars", async (s) => {
       let hash: Hash | undefined;
       try {
-        const moved = await cashOut(tracked(s, (h) => (hash = h)), units);
+        const moved = await cashOut(tracked(s, (h) => (hash = h ?? undefined)), units);
         s.result({ units: moved === null ? undefined : String(moved), hash });
       } finally {
         sent = s.sending();
@@ -57,35 +55,41 @@ function useCashOut({ d, me }: Me, balance?: bigint, held = false) {
     if (arrived || sent) setText("");
   }
   return {
-    text, units, risks, tooMuch, flagged, armed: confirmed, off, press,
+    text, units, risks, tooMuch, flagged, armed, before, off, press,
     change(value: string) {
       setText(value);
-      setArmed(null);
+      calm();
     },
   };
 }
 
-const confirmSays = (f: ReturnType<typeof useCashOut>, reading: boolean) => (reading && f.units && !f.risks ? "Reading your balance…" : f.armed ? "Yes, show it and cash out" : f.flagged ? "Cash out anyway" : "Cash out");
+const confirmSays = (f: ReturnType<typeof useCashOut>, reading: boolean) => (reading && f.units && !f.risks ? "Reading your balance…" : f.armed ? (f.flagged ? "Yes, show it and cash out" : "Yes, cash out") : f.flagged ? "Cash out anyway" : "Cash out");
 const ARMED = "Press once more to go ahead. This cannot be undone.";
 const ADDS_UP = "Everything you take out is public, and it adds up.";
 const CHECKED = "What a cash-out gives away can only be checked against your own balance.";
 
-/** The one sentence on the page, by the first thing that would be given away. The longer ones are behind a click. */
-const SHORT: Record<Warning["kind"], string> = {
-  everythingYouWerePaid: "Cash out all of it and anyone can read what you were paid.",
-  equalsIncomingPayment: "Cash out this amount and anyone can read what you were last paid.",
-  equalsLastExit: "Cash out this amount and anyone can read what you last asked to leave the pool with.",
-  equalsYourJoin: "Cash out this amount and anyone can read what you last joined with.",
-  unreadPayment: "This page could not read your last payment, so it cannot tell what this cash-out would show.",
+/** What the amount matches, as this page sees it. Others see the amount, and not what it matches. */
+const MATCHES: Partial<Record<Warning["kind"], string>> = {
+  equalsIncomingPayment: "It matches what you were last paid.",
+  equalsLastExit: "It matches what you last asked to leave the pool with.",
+  equalsYourJoin: "It matches what you last joined with.",
 };
+/** What stands on the page: what becomes public, and the first thing it matches. The longer sentences are behind a click. */
+function short(risks: Warning[]): string {
+  const all = risks.some((r) => r.kind === "everythingYouWerePaid");
+  const match = risks.map((r) => MATCHES[r.kind]).find(Boolean);
+  if (all) return `Cash out all of it and anyone can see this amount${match ? `. ${match}` : ", and that you never made dollars private yourself."}`;
+  return match ? `Cash out this amount and anyone can see it. ${match}` : "";
+}
 
 /**
  * False when this wallet's public figures add up to exactly this balance: then others can work it out, and it is not
- * called sealed. Unknown is not called sealed either.
+ * called sealed. Unknown is not called sealed either, nor is what a guest wallet holds: visitors have its key.
  */
 function useSealedToOthers(d: Deployment, me: Address, units?: bigint) {
   const facts = usePublicFacts(d, me).data;
-  return !!facts && units !== undefined && facts.madePrivate - facts.madePublic !== units;
+  const guest = useSigner().signer?.kind === "guest";
+  return !guest && !!facts && units !== undefined && facts.madePrivate - facts.madePublic !== units;
 }
 
 /** The amount as the field takes it: no comma. */
@@ -97,6 +101,11 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
   const { signer } = useSigner();
   const sealed = useSealedToOthers(d, me, balance);
   const part = f.flagged ? f.risks![0]!.suggestDollarUnits : undefined;
+  /** The button goes with the warning. Pressed by a key, it leaves the keyboard in the field, where Enter sends nothing. */
+  const use = (units: bigint, byKey: boolean) => {
+    f.change(asTyped(units));
+    if (byKey) document.querySelector<HTMLElement>('[data-testid="cash-out-amount"]')?.focus();
+  };
   return (
     <>
       <Said>
@@ -111,26 +120,30 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         </>
       )}
       {/* Enter in the field sends nothing: the warning is there as soon as the amount is. */}
-      <form className="ui-wide out-form" onSubmit={(e) => e.preventDefault()}>
-        <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={f.change} describedBy="cash-out-says" />
+      <form className="ui-wide out-form beside" onSubmit={(e) => e.preventDefault()}>
+        {/* What chooses an amount stands beside the field, where no button that sends ever comes. */}
+        <div className="with-choice">
+          <AmountField id="cash-out-amount" label="Amount" value={f.text} onChange={f.change} describedBy="cash-out-says" />
+          {part !== undefined && <Button main data-testid="use-part" onClick={(e) => use(part, e.detail === 0)}>Use {formatDollars(part)}</Button>}
+        </div>
         {f.tooMuch && <p className="ui-wrong" role="alert" data-testid="cash-out-refused">{f.tooMuch}</p>}
         {f.flagged ? (
           <div id="cash-out-says" role="alert" data-testid="reveal-warning">
-            {f.risks!.filter((r, i) => i === 0 || r.kind === "unreadPayment").map((r) => <p key={r.kind} className="task-lead ui-warn">{SHORT[r.kind]}</p>)}
+            {[short(f.risks!), ...f.risks!.filter((r) => r.kind === "unreadPayment").map((r) => r.message)].filter(Boolean).map((says) => <p key={says} className="task-lead ui-warn">{says}</p>)}
           </div>
         ) : (
           f.units && !f.tooMuch && <p id="cash-out-says" className="task-lead" data-testid="cash-out-warning">Anyone will see this amount arrive at your address.</p>
         )}
-        <p className="buttons">
-          {part !== undefined && <Button main data-testid="use-part" onClick={() => f.change(asTyped(part))}>Use {formatDollars(part)}</Button>}
+        <p className="buttons sends">
           {f.flagged ? (
             <button {...f.press} className="quiet" data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</button>
           ) : (
             <Button main={balance !== undefined} {...f.press} data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</Button>
           )}
         </p>
-        {f.armed && <p className="ui-warn" role="status">{ARMED}</p>}
+        {f.armed && f.flagged && <p className="ui-warn" role="status">{ARMED}</p>}
       </form>
+      <SentBefore of={["cash-out"]} armed={f.armed && f.before} />
       <Progress of="cash-out" />
       <p>Two transactions. The second one writes the amount on chain.</p>
       <More title="More about cashing out">
@@ -200,17 +213,7 @@ export function CashOutTask({ d, me }: Me) {
   if (unread && unread.what !== "leave") return <Unread me={me} unread={unread} />;
   if (movedNothing(error) && trail && !away(trail)) return <MovedNothing of="cash-out" back={() => back(trail)} />;
   const done = picked && (!own || picked.at > own.at) ? picked : own;
-  // "Finish it" found the last step already taken, by a send whose answer never came.
-  if (done && done === picked && !done.units && !away(done) && !task && !unfinished) {
-    const what = finished.get(me) === "publicExit" ? "exit" : "cash-out";
-    return (
-      <>
-        <Said>That {what} had already gone through.</Said>
-        <p className="task-lead" data-testid="already-done">Nothing was sent now.</p>
-        <Back back={() => back(done)} />
-      </>
-    );
-  }
+  if (done && done === picked && !done.units && !away(done) && !task && !unfinished) return <AlreadyDone what={finished.get(me)} back={() => back(done)} />;
   if (done?.units && !away(done) && !task) {
     if (done === picked && finished.get(me) === "publicExit") return <LeftInPublic result={done} back={() => back(done)} />;
     return <CashedOut d={d} me={me} units={BigInt(done.units)} hash={done.hash} back={() => back(done)} />;

@@ -1,6 +1,15 @@
 /* /cash-out and /take-out: what these two add to the spacing of pay.css. */
 .out-form { display: grid; justify-items: start; gap: var(--space-4); }
-.out-form > .field { width: 100%; max-width: 720px; }
+.with-choice { position: relative; width: 100%; max-width: 720px; }
+/* What chooses an amount and what sends it never share a place: the first has the end of the label's line (on a wide page "Use 30.00" stands behind the field), the second a size that its words do not change. */
+.with-choice > :is(.quiet, .button) { position: absolute; top: 0; right: 0; line-height: 1; padding-block: 0; }
+.with-choice > .button { padding: .2em .6em; font-size: var(--size-body); transform: translateY(-.35em); }
+.sends { width: 100%; }
+.sends > .button { min-width: min(100%, 720px); }
+.beside > .sends > .button { min-width: min(100%, 420px); }
+.leave-public > .asked { width: 100%; }
+.leave-public > .asked > .quiet { min-width: 300px; }
+@media (min-width: 901px) { .with-choice > .button { inset: auto auto 0 calc(100% + var(--space-4)); transform: none; white-space: nowrap; font-size: var(--size-lead); min-height: calc(var(--size-row) * 2.04 + 8px); padding-inline: 1.2em; } }
 .out-form .amount-input input { font-size: var(--size-row); }
 .out-form .amount-input input { padding-block: .4em .44em; }
 /* The notes under the form belong to it, and use the width it has. */
@@ -10,16 +19,18 @@
 main:has(> .leave-public .warn) { gap: var(--space-3); --size-figure: clamp(56px, 5.6vw, 108px); }
 .out-form ~ p { margin-top: calc(-1 * var(--space-2)); }
 .frame-main > main > .out-form ~ p { max-width: 1240px; font-size: var(--size-note); }
-/* Sealed there is one more button: the field and its own share a line, as on Pay. */
+/* Sealed there is one more button: on /cash-out the field and its own share a line, as on Pay. */
 @media (min-width: 901px) {
   main:has(> .task-said .seal-large):has(> .out-form) { gap: var(--space-4); --size-figure: 6.25vw; }
-  .task-said:has(.seal-large) ~ .out-form:not(:has(.ui-warn, .task-lead, .ui-wrong)) { grid-template-columns: minmax(0, 720px) auto; align-items: end; }
-  .task-said:has(.seal-large) ~ .out-form:not(:has(.ui-warn, .task-lead, .ui-wrong)) .button { min-height: calc(var(--size-row) * 2.04 + 8px); } /* as high as the field */
+  .task-said:has(.seal-large) ~ .out-form.beside:not(:has(.ui-warn, .task-lead, .ui-wrong)) { grid-template-columns: minmax(0, 720px) auto; align-items: end; }
+  .task-said:has(.seal-large) ~ .out-form.beside:not(:has(.ui-warn, .task-lead, .ui-wrong)) .button { min-height: calc(var(--size-row) * 2.04 + 8px); } /* as high as the field */
 }
 /* The warning keeps its distance from the field and from the buttons. */
 .out-form > [role="alert"]:has(.ui-warn) { margin-block: var(--space-2); }
 /* A form that warns has the most to say. */
-main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px, 7vw, 134px); }
+/* The figure is as large before the warning as beside it: nothing above the field moves when the warning comes. */
+@media (min-width: 901px) { main:has(> .out-form):has(.said-figure) { gap: var(--space-4); } :where(main:has(> .out-form):has(.said-figure)) { --size-figure: 6.6vw; } }
+main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px, 6.6vw, 127px); }
 /* Asked once more. */
 @media (min-width: 901px) { main:has(> .out-form > [role="status"]) { --size-figure: 5.8vw; } main:has(> .out-form > [role="status"]) .out-form { gap: var(--space-3); } main:has(> .out-form > [role="status"]) .out-form > [role="alert"] { margin: 0; } main:has(> .out-form > [role="status"]) .out-form > .ui-warn { padding-block: var(--space-2); } }
 /* A line about the round above it. */
@@ -33,6 +44,10 @@ main:has(> .out-form .ui-warn) { gap: var(--space-4); --size-figure: clamp(56px,
 @media (max-width: 900px) {
   .out-form { gap: var(--space-3); }
   .out-form .amount-input input { font-size: var(--size-lead); }
+  .sends > .button { min-height: calc(3.7em + 8px); } /* two lines, whatever it says */
+  .leave-public > .asked { flex-wrap: nowrap; gap: var(--space-2); }
+  .leave-public > .asked > .quiet { min-width: 200px; }
+  .leave-public > .asked > .button { flex: 1; padding-inline: .3em; font-size: var(--size-body); }
 }
 /* The second of two steps, with all that is done above it: still one screen. */
 @media (min-width: 901px) {

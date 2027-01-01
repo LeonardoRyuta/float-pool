@@ -3,9 +3,10 @@ import { type Address, type Deployment, type Hash } from "@float/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTxBlock } from "../../app/queries";
 import { Money, Quiet, Row, Rows, Sentence, TxHash, TxLine } from "../../ui";
-import { Progress } from "./parts";
+import type { Unfinished } from "./member";
+import { NotSeen, Progress } from "./parts";
 import { failedInBlock, useTaskError, useTrail, type Result, type Trail } from "./session";
-import { keepSent, useUnread } from "./unfinished";
+import { backFrom, useUnread } from "./unfinished";
 
 export const Said = ({ children }: { children: ReactNode }) => <div className="task-said"><Sentence>{children}</Sentence></div>;
 
@@ -35,9 +36,9 @@ export function Running({ of }: { of: string }) {
 }
 
 const WORDS = {
-  cashOut: { waiting: "A cash-out is waiting for a block.", failed: "The cash-out failed.", done: "Your cash-out is in a block", of: "cash-out" },
-  publicExit: { waiting: "A step of your exit is waiting for a block.", failed: "A step of your exit failed.", done: "A step of your exit is in a block", of: "leave-public" },
-  leave: { waiting: "A request to leave is waiting for a block.", failed: "The request to leave failed.", done: "Your request to leave is in a block", of: "leave" },
+  cashOut: { waiting: "A cash-out was not seen in a block so far.", failed: "The cash-out failed.", done: "Your cash-out is in a block", of: "cash-out" },
+  publicExit: { waiting: "A step of your exit was not seen in a block so far.", failed: "A step of your exit failed.", done: "A step of your exit is in a block", of: "leave-public" },
+  leave: { waiting: "A request to leave was not seen in a block so far.", failed: "The request to leave failed.", done: "Your request to leave is in a block", of: "leave" },
 };
 
 /** Sent, and no receipt while the run waited for one: before a reload or after it. A success that came late has its own words. */
@@ -58,7 +59,8 @@ export function Unread({ me, unread }: { me: Address; unread: NonNullable<Return
           <TxLine hash={hash} block={block} />
         </>
       )}
-      <Back back={() => keepSent(me, null)} />
+      {block === undefined && <NotSeen />}
+      <Back back={() => backFrom(me, unread)} />
     </>
   );
 }
@@ -86,6 +88,15 @@ export const Line = ({ hash }: { hash?: Hash }) => <TxLine hash={hash} block={us
 export const Open = ({ units }: { units: bigint }) => <span className="out-figure"><Money units={units} size="figure" public /> <small className="ui-unit">U</small></span>;
 export const PublicRow = ({ units, hash }: { units: bigint; hash?: Hash }) => (
   <Row label="public" note={hash ? <>Anyone can read it in <TxHash hash={hash} /></> : "Anyone can read it."} value={<Open units={units} />} />
+);
+
+/** "Finish it" found the last step already taken, by a send whose answer never came. */
+export const AlreadyDone = ({ what, back }: { what?: Unfinished["kind"]; back(): void }) => (
+  <>
+    <Said>That {what === "publicExit" ? "exit" : "cash-out"} had already gone through.</Said>
+    <p className="task-lead" data-testid="already-done">Nothing was sent now.</p>
+    <Back back={back} />
+  </>
 );
 
 /** A public exit that is through: what anyone can read now. */

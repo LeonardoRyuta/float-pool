@@ -9,8 +9,7 @@ import { paths, roundPath } from "../../app/paths";
 import { useMember, usePendingHandles, usePool, useRest, useRound, useRoundTxs, type PendingHandles } from "../../app/queries";
 import { PRIVATE } from "../../app/route";
 import { useSigner } from "../../app/signer";
-import { setOwnPending, useOwnPending, type OwnPending } from "../../app/stores";
-import { useFloatActions } from "../../app/zama";
+import type { OwnPending } from "../../app/stores";
 import { Reading } from "../../components/Reading";
 import { LookUp } from "../../components/RoundPanel";
 import { short } from "../../components/Who";
@@ -20,13 +19,15 @@ import { Block } from "../../ui/parts";
 import { Asks, AsksToFinish } from "../actions/asks";
 import { askForFigures, emptySide, useFigures, useRoundKinds } from "../actions/figures";
 import { Progress } from "../actions/parts";
-import { useRun, useTask, whyNotOpened } from "../actions/session";
+import { usePress } from "../actions/press";
+import { useRun, useTask } from "../actions/session";
 import { NoCompany } from "./company";
 import { inFull, plain, useKept, useMoved, useTotalsSealed } from "./details";
 import { sits, useOlder, useRoundStatus } from "./facts";
 import { finishRound, useUnpaid } from "./finish";
 import { OutOfGas } from "./gas";
 import { Held, RescuedNote, TakeBack } from "./index";
+import { useOwn } from "./own";
 import { canFinish, Detail, LABEL, useNext } from "./next";
 import { useLastRounds } from "./panels";
 import { CLOSE, did, FINAL, moving, notAdding, notOnChain, oneSided, PRESS, STUCK, THEN, whose, withVenus, type Status } from "./status";
@@ -42,24 +43,6 @@ function usePart(d: Deployment, round: RoundView, member: Address, pending: Pend
   return { waits, claimed: !!info?.claimed, joined: info?.joined ?? !!waits?.join, left: info?.left ?? !!waits?.exit };
 }
 
-/** This wallet's own amounts: sealed until it has opened them. */
-function useOwn(d: Deployment, round: RoundView, me: Address | undefined) {
-  const getActions = useFloatActions();
-  const amounts = useOwnPending(d.pool, round.id, me ?? d.pool);
-  const [state, setState] = useState<"sealed" | "decrypting">("sealed");
-  const [why, setWhy] = useState("");
-  const open = async () => {
-    setState("decrypting");
-    setWhy("");
-    try {
-      setOwnPending(d.pool, round.id, me!, await (await getActions())!.pendingAmounts(round.id));
-    } catch (error) {
-      setWhy(whyNotOpened(error, "your amount"));
-    }
-    setState("sealed");
-  };
-  return { amounts, state, why, open };
-}
 type Own = ReturnType<typeof useOwn>;
 
 const dollars = (own: OwnPending, pool: PoolView) => ({ join: own.joinDollarUnits, exit: sharesToDollars(own.exitShareUnits, pool.exchangeRate) });
@@ -105,11 +88,14 @@ function Line({ round, pool, wide }: { round: RoundView; pool: PoolView; wide?: 
   const { labels } = useCast();
   const n = round.members.length;
   const ours = whose(round.members.filter((m) => labels[m]).length, n);
+  // While this page finishes the round, its run has read more than the last look at the round: the two must not disagree.
+  const at = useTask()?.round;
+  const state = round.state === "open" && at?.id === round.id && at.step !== "closing" ? "closed" : round.state;
   return (
     <p className={`round-line ${wide ? "ui-wide" : ""}`}>
-      <b><span data-testid="round-id">Round {round.id}</span>, <span data-testid="round-state">{round.rescued ? "rescued" : round.state}</span></b>{" "}
+      <b><span data-testid="round-id">Round {round.id}</span>, <span data-testid="round-state">{round.rescued ? "rescued" : state}</span></b>{" "}
       <span data-testid="round-members">{n} {n === 1 ? "member" : "members"}</span>{" "}
-      {round.state === "open" && <span data-testid="round-needed">{pool.minMembers} needed</span>}{" "}
+      {state === "open" && <span data-testid="round-needed">{pool.minMembers} needed</span>}{" "}
       {ours && <span data-testid="round-ours">{ours}</span>}
     </p>
   );
@@ -170,7 +156,7 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
   const [held, setHeld] = useState(false);
   const key = `round-${round.id}`;
   const { phase, action, waited } = status;
-  const ready = phase === "ready" && !status.busy;
+  const ready = phase === "ready" && !status.busy && task?.key !== key; // its step takes the place of the sentence
   // The address names the round from the press on, so that it stays this one when the next has opened.
   const stay = () => navigate(roundPath(round.id), { replace: true });
   const finish = () => {
@@ -183,6 +169,13 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
       if ((await s.a.canClose()).ok) return stay(), finishRound(s, round.id);
       setHeld(true);
     });
+  const payout = round.state === "settled";
+  // While we record, whoever settled the round pays everyone out in those seconds.
+  const finishable = canFinish(round, pool.minMembers, unpaid) && !(captureMode() && payout);
+  const [id, label] = round.state === "open" ? ["close-round", CLOSE] : round.rescueOpen ? ["rescue-round", "Rescue this round"] : ["finish-round", payout ? LABEL.payout : action === "retry" ? LABEL.retry : LABEL.finish];
+  const filling = phase === "filling";
+  // Another button in the same place, or the same one after a run, is not the one that was being pressed.
+  const press = usePress(task || !(filling || finishable) ? null : `${filling}|${label}`, () => (filling ? void closeOrExplain() : finish()));
 
   if (!signer) {
     if (action !== "wallet") return null;
@@ -193,28 +186,24 @@ function Press({ d, round, pool, status, mine, wide }: { d: Deployment; round: R
       </div>
     );
   }
-  if (phase === "filling") {
+  if (filling) {
     if (!mine) return null;
     if (held) return <Held d={d} round={round} />;
     return (
       <>
         <div className="buttons">
-          <Button data-testid="close-round" disabled={!!task} onClick={closeOrExplain}>{CLOSE}</Button>
+          <Button data-testid="close-round" {...press} disabled={!!task}>{CLOSE}</Button>
         </div>
         <TakeBack round={round} quiet />
         <Progress of={key} />
       </>
     );
   }
-  const payout = round.state === "settled";
-  // While we record, whoever settled the round pays everyone out in those seconds.
-  const finishable = canFinish(round, pool.minMembers, unpaid) && !(captureMode() && payout);
-  const [id, label] = round.state === "open" ? ["close-round", CLOSE] : round.rescueOpen ? ["rescue-round", "Rescue this round"] : ["finish-round", payout ? LABEL.payout : action === "retry" ? LABEL.retry : LABEL.finish];
   return (
     <>
       {finishable && (
         <div className={`buttons ${wide ? "ui-wide" : ""}`}>
-          <Button main={!payout} data-testid={id} disabled={!!task} onClick={finish}>{label}</Button>
+          <Button main={!payout} data-testid={id} {...press} disabled={!!task}>{label}</Button>
           {ready && <p className="beside" data-testid="round-status"><b>{FINAL}</b><br />{THEN} {waited}</p>}
         </div>
       )}

@@ -6,8 +6,8 @@ import { CHAIN_ID } from "../../app/env";
 
 /** Amounts are decimal strings: JSON has no bigint. `dollarUnits`: what was asked for. `moved`: what the transaction moved, read back from the chain; absent until it is. `rate`: Venus's, then. */
 export type Payment = { hash: Hash; to: Address; dollarUnits: string; at: string; rate?: string; moved?: string };
-/** `tx`: the first step, kept from the moment it is sent. Its receipt has the `requestId`. */
-export type Unfinished = { kind: "cashOut" | "publicExit"; tx?: Hash; requestId?: Hash; dollarUnits: string };
+/** `tx`: the first step, kept from the moment it is sent. Its receipt has the `requestId`. `notFound`: the chain did not have it when it was last looked for. */
+export type Unfinished = { kind: "cashOut" | "publicExit"; tx?: Hash; requestId?: Hash; dollarUnits: string; notFound?: boolean };
 export type MemberRecord = {
   payments: Payment[];
   /** By round id. Cleared when the member leaves with everything. */

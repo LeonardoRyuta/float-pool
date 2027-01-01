@@ -34,11 +34,11 @@
 .how-fold > .fold-body { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .how-fold .ways > h2 { display: none; }
 .room { visibility: hidden; }
-.subhead { font-size: var(--size-lead); line-height: 1.35; color: var(--soft); max-width: 60em; }
+.subhead { font-size: var(--size-lead); line-height: 1.35; color: var(--ink-soft); max-width: 60em; }
 .how-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
 .pay-card { display: grid; gap: var(--space-1); justify-items: start; }
 .pay-claim { font-weight: 650; }
-.live-numbers { color: var(--soft); }
+.live-numbers { color: var(--ink-soft); }
 .how-contracts { display: grid; gap: var(--space-1); font-size: var(--size-foot); }
 .how-contracts li { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .how-contracts li > span { min-width: 12em; white-space: nowrap; }

@@ -19,8 +19,9 @@ import { Asks, AsksToAdd } from "./asks";
 import { houseOf, useFigures } from "./figures";
 import { WRAP, type Forms } from "./forms";
 import { addToPool, parseDollars } from "./money";
-import { AmountField, Move, Progress } from "./parts";
-import { explain, failedInBlock, useResult, useRun, useTask, useTrail } from "./session";
+import { AmountField, Move, NotSeen, Progress, SentBefore } from "./parts";
+import { usePress, useSecondPress } from "./press";
+import { explain, failedInBlock, mayHaveGone, settle, useResult, useRun, useSentBefore, useTask, useTrail } from "./session";
 import "./add.css";
 
 /** A transaction that was sent from this form and whose receipt this page has not read, for this tab: a reload must not look as if nothing had been sent. The hash, no amount. */
@@ -66,36 +67,37 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
   const all = units && !tooMuch && figures && units >= figures.privateDollarUnits && figures.privateDollarUnits > 0n;
   const large = units && houseOf(cast).length > 0 && units > 2n * HOUSE_RANGES.joinMax;
 
+  const { press, armed, calm } = useSecondPress(units && !tooMuch && !busy ? `${units}|${first}|${!!all}|${!!large}` : null, useSentBefore("add"), () => void send());
+  async function send() {
+    if (!units || tooMuch || busy) return;
+    const doing = first ? "Making 1,000 dollars private" : "Checking your private dollars";
+    let sent = false;
+    let lost = false; // no answer: it may have gone through all the same
+    let declined = false;
+    const joined = await run("add", doing, async (s) => {
+      s.onSent((hash) => {
+        sent = !!hash;
+        if (!hash) return forget(me);
+        sentBy.set(waitingKey(me), hash);
+        sessionStorage.setItem(waitingKey(me), hash);
+      });
+      const { arrived, round } = await addToPool(s, units).catch((error: unknown) => {
+        const why = explain(error, s.sending());
+        [lost, declined] = [s.sending() && mayHaveGone(error), why.startsWith("You declined")];
+        throw error;
+      });
+      forget(me); // every receipt is read
+      s.result({ units: arrived === null ? undefined : String(arrived), round });
+    });
+    // Once something is sent or may have been, the same amount must not be one press away. After a decline the join
+    // was not sent, so the amount stays and "Add" does the rest.
+    if (joined || lost || (sent && !declined)) setText("");
+  }
+
   return (
     <>
-      <form
-        className="ui-form ui-wide add-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!units || tooMuch || busy) return;
-          const doing = first ? "Making 1,000 dollars private" : "Checking your private dollars";
-          let sent = false;
-          let lost = false; // no answer: it may have gone through all the same
-          let declined = false;
-          const joined = await run("add", doing, async (s) => {
-            s.onSent((hash) => {
-              sent = true;
-              sentBy.set(waitingKey(me), hash);
-              sessionStorage.setItem(waitingKey(me), hash);
-            });
-            const { arrived, round } = await addToPool(s, units).catch((error: unknown) => {
-              const why = explain(error, s.sending());
-              [lost, declined] = [why.includes("may have gone through"), why.startsWith("You declined")];
-              throw error;
-            });
-            forget(me); // every receipt is read
-            s.result({ units: arrived === null ? undefined : String(arrived), round });
-          });
-          // Once something is sent or may have been, the same amount must not be one press away. After a decline the join
-          // was not sent, so the amount stays and "Add" does the rest.
-          if (joined || lost || (sent && !declined)) setText("");
-        }}
-      >
+      {/* Enter in the field sends nothing. */}
+      <form className="ui-form ui-wide add-form" onSubmit={(e) => e.preventDefault()}>
         {start && !done && note && (
           <p className="ui-wide" data-testid="first-step">
             {alone
@@ -103,8 +105,8 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
               : <><b>{note.lead}</b> {note.text}</>}
           </p>
         )}
-        <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={setText} />
-        <Button main={primary} type="submit" data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>Add</Button>
+        <AmountField id="add-to-pool-amount" label="Amount" value={text} onChange={(value) => (setText(value), calm())} />
+        <Button main={primary} {...press} data-testid="add-to-pool" disabled={!units || !!tooMuch || busy}>{armed ? "Yes, add" : "Add"}</Button>
         {first ? (
           <p className="ui-wide">1,000 is made private first, and that figure is public.</p>
         ) : (
@@ -124,7 +126,7 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
           </p>
         )}
         <div className="ui-wide"><AsksToAdd d={d} me={me} wraps={first || (figures ? !!units && units > figures.privateDollarUnits : undefined)} /></div>
-        <div className="ui-wide"><Progress of="add" /></div>
+        <div className="ui-wide"><SentBefore of={["add"]} armed={armed} /><Progress of="add" /></div>
       </form>
       {done && waits && (
         <p className="done" data-testid="added">
@@ -145,7 +147,7 @@ export function Add({ d, me, primary, start, canPay }: { d: Deployment; me: Addr
 }
 
 /** In place of the form while a transaction that was sent has no receipt yet, and then what the receipt says. */
-function Sent({ d, hash, live, back }: { d: Deployment; hash: Hash; live: boolean; back(): void }) {
+function Sent({ d, hash, live, back }: { d: Deployment; hash: Hash; live: boolean; back(seen: boolean): void }) {
   const late = useTxBlock(hash);
   // Whether it is the join itself: only its receipt says so, also after a reload.
   const round = useQuery({
@@ -161,9 +163,11 @@ function Sent({ d, hash, live, back }: { d: Deployment; hash: Hash; live: boolea
   const failed = !!late?.failed;
   const me = useSigner().signer!.address;
   useEffect(() => {
-    if (late) sessionStorage.removeItem(waitingKey(me)); // its receipt is read
+    if (!late) return;
+    sessionStorage.removeItem(waitingKey(me)); // its receipt is read
+    settle(me, "add", late.failed);
   }, [late, me]);
-  const say = !late ? "A transaction is waiting for a block." : failed ? "The transaction failed." : round ? `Your join is in round ${round}.` : "Your transaction is in a block.";
+  const say = !late ? "A transaction was not seen in a block so far." : failed ? "The transaction failed." : round ? `Your join is in round ${round}.` : "Your transaction is in a block.";
   const block = late?.block.toLocaleString("en-US");
   return (
     <>
@@ -176,12 +180,11 @@ function Sent({ d, hash, live, back }: { d: Deployment; hash: Hash; live: boolea
       <TxLine hash={hash} block={late?.block} />
       {/* The steps of the run that sent it, and why it stopped. A later receipt is said above. */}
       {live && !late && <Progress of="add" />}
-      {late && (
-        <p className="buttons">
-          {round ? <Link to={roundPath(round)}>See the round</Link> : null}
-          <Button data-testid="back-to-form" onClick={back}>Back to the form</Button>
-        </p>
-      )}
+      {!late && <NotSeen />}
+      <p className="buttons">
+        {round ? <Link to={roundPath(round)}>See the round</Link> : null}
+        <Button data-testid="back-to-form" onClick={() => back(!!late)}>Back to the form</Button>
+      </p>
     </>
   );
 }
@@ -191,23 +194,23 @@ export function Faucet({ needed }: { needed: boolean }) {
   const run = useRun();
   const busy = !!useTask();
   const { signer } = useSigner();
+  const press = usePress(busy ? null : "dollars", () =>
+    void run("dollars", signer?.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending", async (s) =>
+      s.record((await s.a.getTestDollars()).hash, "Got test dollars", "1000.00")));
   return (
     <Move title="Get test dollars">
       <p className="hint">1,000 public dollars from the test faucet. They are worth nothing.</p>
       <Asks tx={1} />
-      <button
-        type="button" className={`button ${needed ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}
-        onClick={() =>
-          run("dollars", signer?.kind === "injected" ? "Sending: confirm it in your wallet" : "Sending", async (s) =>
-            s.record((await s.a.getTestDollars()).hash, "Got test dollars", "1000.00"))
-        }
-      >
-        Get test dollars
-      </button>
+      <button {...press} className={`button ${needed ? "" : "secondary"}`} data-testid="get-test-dollars" disabled={busy}>Get test dollars</button>
       <Progress of="dollars" />
     </Move>
   );
 }
+
+/** Wallets whose join was sent from the filled-in form: the amount is not put there a second time. */
+const sentOnce = new Set<Address>();
+/** Put away without a receipt: the form is back, and says what may have gone through until the receipt is read after all. */
+const unseen = new Set<Hash>();
 
 /** What puts money in: the faucet while there is nothing to put in, then the form. */
 export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollars, addFirst, moreDollars } }: { forms: Forms }) {
@@ -218,16 +221,25 @@ export function PutMoneyIn({ forms: { d, me, hasPool, start, seated, needsDollar
   const hash = running ? undefined : sentFrom(me);
   // A run of this page that read the receipt of what it sent says itself how it ended.
   const answered = !!hash && !!last && last.state !== "now";
+  const put = !!hash && unseen.has(hash);
+  const late = useTxBlock(put && !answered ? hash : undefined);
   useEffect(() => {
-    if (answered) forget(me);
-  }, [answered, me]);
-  if (hash && !answered) {
+    if (answered || late) forget(me);
+    if (late) settle(me, "add", late.failed);
+  }, [answered, late?.block, me]);
+  const back = (seen: boolean) => {
+    if (seen) forget(me);
+    else unseen.add(hash!);
+    sentOnce.add(me);
+    redraw();
+  };
+  if (hash && !answered && !put) {
     sentBy.set(waitingKey(me), hash);
-    return <Sent key={hash} d={d} hash={hash} live={last?.hash === hash} back={() => (forget(me), redraw())} />;
+    return <Sent key={hash} d={d} hash={hash} live={last?.hash === hash} back={back} />;
   }
   return (
     <>
-      {!needsDollars && <Add d={d} me={me} primary={addFirst} start={start && !seated} canPay={hasPool} />}
+      {!needsDollars && <Add d={d} me={me} primary={addFirst} start={start && !seated && !sentOnce.has(me)} canPay={hasPool} />}
       {needsDollars ? <Faucet needed /> : moreDollars && <Fold title="More test dollars"><Faucet needed={false} /></Fold>}
     </>
   );

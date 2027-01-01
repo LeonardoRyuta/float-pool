@@ -134,13 +134,13 @@ export const readHere = (s: Source) => (s.ours && s.read ? `; ${s.read} of ${s.m
 const ADD_UP = "has checked only that they add up to the net the chain shows, to within 0.05 U.";
 export const CHECKED = `This page ${ADD_UP}`;
 /** Under 300 in and 80 out. Of amounts that we chose it says which were given to the page and which it read: "chose" alone could be taken as "chosen by us, and read back here". */
-export const notOnChain = (came: string, went: string, s: Source) => s.ours ? given(came, went, s.own) : `${came} and ${went} ${mixed(s) ? "add up" : "are"} ${amountsOf(s)}, not readable on chain. ${CHECKED}`;
+export const notOnChain = (came: string, went: string, s: Source) => s.ours ? given(came, went, s.own) : `${came} and ${went} add up ${amountsOf(s)}, not readable on chain. ${CHECKED}`;
 function given(came: string, went: string, own: Source["own"]) {
-  if (!own) return `${came} and ${went} are amounts we chose and gave to this page; it did not read them from the chain. It ${ADD_UP}`;
+  if (!own) return `${came} and ${went} add up amounts we chose and gave to this page; it did not read them from the chain. It ${ADD_UP}`;
   if (own.whole && own.came && own.went) return `${came} and ${went} are this wallet's own amounts, read here. ${CHECKED}`;
   if (own.whole) {
     const [mine, other] = own.came ? [came, went] : [went, came];
-    return `${mine} is this wallet's own amount, read here. ${other} is an amount we chose and gave to this page; it did not read it from the chain. It ${ADD_UP}`;
+    return `${mine} is this wallet's own amount, read here. ${other} adds up amounts we chose and gave to this page; it did not read them from the chain. It ${ADD_UP}`;
   }
   const amounts = own.came && own.went ? `amounts, ${own.came} in and ${own.went} out, were` : `amount, ${own.came ?? own.went}, was`;
   return `${came} and ${went} are made of amounts we chose. This wallet's own ${amounts} read here; we gave the others to this page, and it did not read them from the chain. It ${ADD_UP}`;
@@ -180,7 +180,11 @@ export function statusOf(f: Facts): Status {
   const page = (fact: string) => `this page: ${fact}`;
   const base = { stuck: "", busy: false, recent: recent && f.state !== "open", steps: { done: 0, now: "Open", spinner: false } };
   const act = (action: Action): Action => (viewer === "visitor" && action ? (f.own ? null : "wallet") : action); // at work already after "Disconnect"
-  const working = f.own?.step === "closing" || f.own?.step === "paying";
+  // The steps of a run are ahead of the round as it was last read, for some seconds: then only what both bear out.
+  const GOES_ON = "The round is closed now, and this page goes on.";
+  const WENT_ON = "its run has read that the round is no longer open, and goes on";
+  const closing = f.own?.step === "closing";
+  const working = closing || f.own?.step === "paying";
   // The page cannot read whether the keeper runs, nor why a round waits: Venus may refuse, or Zama's network be silent. So it
   // says how long, and not to wait. Never that the keeper is on or off, and no reason or date. While the time is not read
   // yet it says nothing about the keeper, so that no sentence about it is replaced by another a moment later.
@@ -206,17 +210,17 @@ export function statusOf(f: Facts): Status {
       };
     case "ready":
       return {
-        ...base, phase, busy: working,
-        headline: working ? `This page is finishing round ${id}.` : mine ? `You are in round ${id}. Next: finish it.` : `Round ${id} can close.`,
-        detail: working
-          ? "It is closing it now."
+        ...base, phase, busy: !!f.own,
+        headline: f.own ? `This page is finishing round ${id}.` : mine ? `You are in round ${id}. Next: finish it.` : `Round ${id} can close.`,
+        detail: f.own
+          ? (closing ? "It is closing it now." : GOES_ON)
           : join(
               can,
               FINAL, // in view, because a close cannot be undone
               press,
             ),
-        ...(!working && readyLong && { waited: can }),
-        stuck: working
+        ...(!f.own && readyLong && { waited: can }),
+        stuck: f.own
           ? ""
           : join(
               readyKeeper && "While it runs, our keeper usually closes a round like this within minutes. This page cannot see whether it runs, so do not wait for it.",
@@ -226,9 +230,20 @@ export function statusOf(f: Facts): Status {
         action: act("finish"),
         net: "Nothing is decrypted until the round closes.",
         outside: "open, nothing decrypted",
-        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(working ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !working ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block`)] : []), ...(readyKeeper && !working ? [chain("a member is not a house wallet, and our keeper closes no round without one"), "not observable: whether the keeper runs, or why nobody has closed the round; so neither is said"] : []), ...(working ? [page("it has started close()")] : [])],
+        because: [chain("rounds(id).state is 0 and it has at least minMembers; close() has no owner"), ...(f.own ? [] : [chain("withdrawPending() reaches only the open round; settle() reverts from closedAt plus rescueDelay on, and rescue() is open to anyone then")]), ...(readyLong && !f.own ? [chain(`the newest lastActionBlock in memberInfo(id, member) is more than ${KEEPER_LATE_S / 60} min older than the latest block`)] : []), ...(readyKeeper && !f.own ? [chain("a member is not a house wallet, and our keeper closes no round without one"), "not observable: whether the keeper runs, or why nobody has closed the round; so neither is said"] : []), ...(f.own ? [page(closing ? "it has started close()" : WENT_ON)] : [])],
       };
     case "closed": {
+      if (f.own)
+        return {
+          ...base, phase, busy: true,
+          headline: `This page is finishing round ${id}.`,
+          detail: GOES_ON,
+          action: act("finish"),
+          net: "Net: not on the chain when this page last read the round.",
+          outside: "closed, not settled yet",
+          steps: { done: 2, now: "Finishing it", spinner: true },
+          because: [chain("rounds(id).state was 1 when it was last read"), page(WENT_ON)],
+        };
       // Whether it can be finished now is not on the chain: Venus may refuse the settlement and Zama's network not answer. So
       // it is only ever something to try.
       return {

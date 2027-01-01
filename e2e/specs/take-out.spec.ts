@@ -35,6 +35,7 @@ test.describe("take out", () => {
     await formAgain(page);
     await expect(page.getByTestId("leave-public")).toBeVisible();
     await page.getByTestId("leave-amount").fill("");
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await expect(page.getByTestId("leaving")).toBeVisible();
     await openRoundPage(page);
@@ -52,6 +53,7 @@ test.describe("take out", () => {
 
     // And once more, this time leaving in public from the banner.
     await formAgain(page);
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await expect(page.getByTestId("leaving")).toBeVisible();
     await openRoundPage(page);
@@ -129,11 +131,12 @@ test.describe("the page of /take-out", () => {
       } catch { /* closed */ }
     });
     const before = await pc.getTransactionCount({ address: me });
+    await page.getByTestId("leave-everything").click();
     await takeOut(page).click();
     await expect.poll(() => pc.getTransactionCount({ address: me })).toBe(before + 1);
     await expect(page.getByTestId("since-sent")).toBeVisible();
     await page.reload();
-    await expect(said(page)).toHaveText("A request to leave is waiting for a block.");
+    await expect(said(page)).toHaveText("A request to leave was not seen in a block so far.");
     await expect(takeOut(page)).toHaveCount(0);
     await shot(page, "take-out-waiting");
     await page.unrouteAll();

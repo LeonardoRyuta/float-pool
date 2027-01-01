@@ -194,7 +194,9 @@ test.describe("shell", () => {
         else await expect(page.getByTestId("viewer-note"), path).toHaveCount(0);
         await expect(page.locator(".topbar").getByRole("link", { name: "Float" }), path).toHaveAttribute("href", "#/");
         await expect(page.getByTestId("network-line"), path).toContainText(LOCAL ? "Local mock chain, chain 31337" : "BSC testnet, chain 97");
-        await expect(menu(page), path).toHaveCount(!outside && who === "a guest" ? 1 : 0);
+        // A signed-in wallet keeps its menu, and its way back, on a page that shows what an outsider sees; somebody without one has neither.
+        await expect(menu(page), path).toHaveCount(who === "a guest" ? 1 : 0);
+        await expect(page.getByTestId("own-wallet-link"), path).toHaveCount(outside && who === "a guest" ? 1 : 0);
         await expect(foot(page), path).toContainText(LOCAL ? "Local mock chain: nothing here is encrypted for real." : "BSC testnet, test dollars, unaudited.");
         await expect(foot(page).getByRole("link", { name: "How this works" }), path).toHaveAttribute("href", "#/how");
       }
@@ -264,7 +266,7 @@ test.describe("shell on the local chain", () => {
     await context.close();
   });
 
-  test("the menu is on every page of a member, on the left, and none on an outsider's", async ({ page }) => {
+  test("the menu is on every page of a member, on the left, and beside what an outsider sees as well", async ({ page }) => {
     const key = generatePrivateKey();
     await giveBalance(privateKeyToAccount(key), 100n);
     await useTestKey(page, key);
@@ -273,8 +275,12 @@ test.describe("shell on the local chain", () => {
       await page.goto(`/#${route}`);
       await expect(page.locator("main")).toBeVisible();
       if (outsiders.includes(route)) {
-        await expect(menu(page), route).toHaveCount(0);
         await expect(viewer(page)).toHaveText("Outsider");
+        await expect(menu(page).getByRole("link"), route).toHaveText(["Pay", "Round", "Cash out", "Private network"]);
+        await expect(page.getByTestId("account"), "the cover is an outsider's: no address on it").toHaveCount(0);
+        await page.getByTestId("own-wallet-link").click();
+        await expect(page).toHaveURL(/#\/wallet$/);
+        await page.goBack();
         await expect(page.locator(".topbar").getByRole("link", { name: "Connect wallet" }), "a wallet is connected").toHaveCount(0);
         continue;
       }

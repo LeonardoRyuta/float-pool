@@ -51,7 +51,19 @@ async function neverInCorner(page: Page) {
   expect(hits).toEqual([]);
 }
 const large = (page: Page) => page.locator("main .seal-large");
-const box = (page: Page) => large(page).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); });
+/** Where it stands once the page is laid out for the size of its window: the same in two frames that follow each other. */
+const box = (page: Page) => large(page).evaluate(async (e) => {
+  const now = () => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  let was = now();
+  for (let still = 0; still < 3; ) {
+    await frame();
+    const is = now();
+    still = `${is}` === `${was}` ? still + 1 : 0;
+    was = is;
+  }
+  return was;
+});
 /** Presses "Show my balance": what is being opened stands exactly where "sealed" stood, at every width. Ends at 1920 x 1080. */
 async function opens(page: Page, name: string) {
   const sizes = [[390, 844], [1440, 900], [1920, 1080]] as const;

@@ -58,6 +58,7 @@ small { font-size: var(--size-foot); }
 /* A sentence without a figure stands lower, so that the rule under it starts below those 300 px. */
 .frame-main .ui-sentence:not(:has(.ui-figure, .seal-large, .ui-inline-figure)) { padding-top: clamp(20px, 7.1vw, 136px); }
 .frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-6) 0 clamp(14px, 1.7709vw, 34px); font-size: var(--size-foot); color: var(--ink); }
+@media (min-width: 901px) { .frame-foot:has([data-testid="foot-mixnet"]) { padding-block: var(--space-3) var(--space-3); } } /* one line more, in the same height */
 .frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .contracts { color: var(--ink-soft); }
 .frame-line { font-size: var(--size-body); padding: 0 0 var(--space-3); margin-bottom: var(--space-4); border-bottom: var(--rule) solid var(--line); }
@@ -74,6 +75,7 @@ small { font-size: var(--size-foot); }
 .frame-front .wordmark svg { height: clamp(44px, 4.6875vw, 90px); }
 .frame-front h1 { font-size: clamp(44px, 5.4167vw, 104px); font-weight: 800; line-height: 1.12; letter-spacing: -.05em; }
 .frame-front .rosette { width: clamp(150px, 17.7vw, 340px); }
+.frame-front .menu ~ .cover-foot .rosette { width: clamp(100px, 9.375vw, 180px); } /* with a wallet there is a menu above it */
 /* Reading pages: a slim cover, the page ends at x = 1,440. */
 .frame-slim { --cover-width: clamp(210px, 15.625vw, 300px); --cover-pad: clamp(20px, 1.875vw, 36px); }
 .frame-slim::after { left: .65vw; width: calc(var(--cover-width) - 1.3vw); }

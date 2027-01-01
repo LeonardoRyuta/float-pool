@@ -159,7 +159,7 @@ test("film: the whole take from a clean chain; a stranger stops it; a dry run se
  * else. Its "Pay" is paid for real by the test. It offers "Use 40.00", which is what the app offers for 80 typed.
  */
 async function standInSite(pay: () => Promise<unknown>) {
-  const seen = { pay: 0, confirm: 0, toast: false };
+  const seen = { pay: 0, confirm: 0, toast: "" };
   const page = `<!doctype html><meta charset="utf-8"><body style="margin:0;font:32px sans-serif"><main style="width:900px;padding:360px 40px"></main><script>
   const main = document.querySelector("main");
   const q = (id) => document.querySelector('[data-testid="' + id + '"]');
@@ -180,8 +180,9 @@ async function standInSite(pay: () => Promise<unknown>) {
       main.innerHTML = id("who-can-open", "Who can open this?", "button") + "<div></div>";
       q("who-can-open").onclick = () => (main.querySelector("div").innerHTML = id("who-anyone", "Anyone: no"));
       // Drawn under the webcam for one second in the middle of a shot, and gone before its end.
-      if ((await (await fetch("/do/toast")).json()).toast)
-        setTimeout(() => { const t = document.createElement("div"); t.textContent = "Saved"; t.style.cssText = "position:fixed;right:40px;top:40px"; document.body.append(t); setTimeout(() => t.remove(), 1000); }, 6000);
+      const toast = (await (await fetch("/do/toast")).json()).toast;
+      if (toast)
+        setTimeout(() => { const t = document.createElement("div"); t.innerHTML = toast; t.style.cssText = "position:fixed;right:40px;top:40px"; document.body.append(t); setTimeout(() => t.remove(), 1000); }, 6000);
     } else if (route === "/cash-out") {
       main.innerHTML = '<b data-money="mine">80.00</b><input data-testid="cash-out-amount"><div></div>';
       q("cash-out-amount").oninput = () => {
@@ -221,19 +222,29 @@ test("film: a capture that stops half way keeps its shots and takes them up agai
   await step("rehearsal", "--send");
   await step("fund", "--send");
   const film = () => JSON.parse(readFileSync(join(keys, "film-31337.json"), "utf8"));
-  const [ana, ben] = [key("cast-8/ana"), key(film().keys.ben)];
-  const site = await standInSite(async () => (await act(ana)).pay(ben.address, 80_000_000n));
+  const ana = key("cast-8/ana");
+  let payee = key(film().keys.ben).address;
+  const site = await standInSite(async () => (await act(ana)).pay(payee, 80_000_000n));
   t.after(() => (site.close(), rmSync(out, { recursive: true, force: true })));
   const capture = (args: string[], more: NodeJS.ProcessEnv = {}) => run(["scripts/capture.ts", "--out", out, ...args], { FLOAT_SITE_URL: site.url, ...more });
   type Written = { payment: string; shots: { shot: number; failed?: boolean; notes: string[] }[] };
   const written = () => JSON.parse(readFileSync(join(out, "shots.json"), "utf8")) as Written;
   const state = () => written().shots.map((s) => `${s.shot}${s.failed ? " failed" : ""}`);
 
+  // The payment is made, and then something fails off camera: the shot that is missing for it is marked.
+  const between = await capture([], { FLOAT_FILM_FAIL_WAIT: "2" });
+  assert.equal(between.code, 1, between.text);
+  assert.match(between.text, /the payment: a failure staged by a test/);
+  assert.deepEqual(state(), ["1", "2 failed"]);
+  rmSync(out, { recursive: true }); // a new take, into a new folder
+  await step("fund", "--send");
+  payee = key(film().keys.ben).address;
+
   // The whole run stops in shot 3, after Ana's payment is on the chain.
   const stopped = await capture([], { FLOAT_FILM_FAIL_SHOT: "3" });
   assert.equal(stopped.code, 1, stopped.text);
   assert.match(stopped.text, /shot 3 .*a failure staged by a test[\s\S]*listed in shots\.json/);
-  assert.equal(site.seen.pay, 1);
+  assert.equal(site.seen.pay, 2);
   assert.deepEqual(state(), ["1", "2", "3 failed"]);
   assert.match(written().payment, /^0x[0-9a-f]{64}$/);
   assert.ok(existsSync(join(out, "shot-1.mp4")) && existsSync(join(out, "shot-2.mp4")));
@@ -241,17 +252,23 @@ test("film: a capture that stops half way keeps its shots and takes them up agai
   const again = await capture(["--shot", "3"]);
   assert.equal(again.code, 0, again.text);
   assert.deepEqual(state(), ["1", "2", "3"]);
-  assert.equal(site.seen.pay, 1, "nothing was sent again");
+  assert.equal(site.seen.pay, 2, "nothing was sent again");
 
-  site.seen.toast = true;
+  // An icon has no word in it, and its tag is written in small letters.
+  site.seen.toast = '<svg width="40" height="40"><circle cx="20" cy="20" r="18" fill="black"/></svg>';
+  const icon = await capture(["--shot", "3"]);
+  assert.equal(icon.code, 1, icon.text);
+  assert.match(icon.text, /drawn where the face cam goes at \d+\.\d s: svg/);
+  site.seen.toast = "Saved";
   const toasted = await capture(["--shot", "3"]);
   assert.equal(toasted.code, 1, toasted.text);
   assert.match(toasted.text, /drawn where the face cam goes at \d+\.\d s: Saved/);
   assert.deepEqual(state(), ["1", "2", "3 failed"]);
-  site.seen.toast = false;
+  site.seen.toast = "";
+  const ben = key(film().keys.ben);
 
   // The round is played through by hand, so that shot 6 has something to cash out. The app would offer 40, not 30.
-  assert.match((await capture(["--shot", "6,7"])).text, /round 2 is not settled/);
+  assert.match((await capture(["--shot", "6,7"])).text, /round \d+ is not settled/);
   await step("joins", "--send");
   const asBen = await act(ben);
   await asBen.leave("all");

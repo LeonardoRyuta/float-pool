@@ -40,13 +40,4 @@
   --space-8: clamp(22px, 2.2917vw, 44px); --space-9: clamp(24px, 2.7084vw, 52px); --space-10: clamp(28px, 3.3334vw, 64px);
   --radius: 0;
   --rule: 2px;
-
-  /* The names today's parts still use. They go with those parts (R10). */
-  --soft: var(--ink-soft);
-  --mist: var(--paper);
-  --seal: var(--accent);
-  --seal-deep: var(--accent);
-  --earn: var(--ink);
-  --badge: var(--warn-paper);
-  --badge-ink: var(--warn);
 }

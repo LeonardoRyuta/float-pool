@@ -1,35 +1,35 @@
 /* What more than one feature uses. The page's base, frame, buttons and fields are in skin/skin.css; what one feature has to
    itself lies beside it. */
-.badge { background: var(--badge); color: var(--badge-ink); padding: 1px 10px; font-weight: 650; }
-.ours { color: var(--soft); }
+.badge { background: var(--warn-paper); color: var(--warn); padding: 1px 10px; font-weight: 650; }
+.ours { color: var(--ink-soft); }
 .panel { border-top: var(--rule) solid var(--ink); padding: 14px 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
 .figure { font-family: var(--font-display); font-size: var(--size-figure); font-weight: 800; line-height: 1.1; }
-.note { color: var(--earn); }
-.empty, .soon { color: var(--soft); }
+.note { color: var(--ink); }
+.empty, .soon { color: var(--ink-soft); }
 .warn { color: var(--warn); font-weight: 600; }
-.hint { color: var(--soft); font-size: var(--size-foot); }
-.done, .earning { color: var(--earn); font-weight: 600; }
+.hint { color: var(--ink-soft); font-size: var(--size-note); }
+.done, .earning { color: var(--ink); font-weight: 600; }
 .disclosed { font-size: var(--size-foot); color: var(--warn); }
 .net-line { font-size: var(--size-lead); max-width: 70ch; }
 .net-line button.quiet { font-size: inherit; font-weight: 750; }
 .clear-amount { font-family: var(--font-display); font-size: var(--size-figure); font-weight: 800; line-height: 1; white-space: nowrap; }
 .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.tag { font-size: var(--size-foot); border: 1px solid var(--line); padding: 0 6px; color: var(--soft); }
-.tag-you { background: var(--seal); border-color: var(--seal); color: var(--on-accent); }
+.tag { font-size: var(--size-foot); border: 1px solid var(--line); padding: 0 6px; color: var(--ink-soft); }
+.tag-you { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .fold { border-top: 1px solid var(--line); padding-top: 8px; }
-.fold > summary { cursor: pointer; color: var(--seal); font-weight: 600; font-size: var(--size-foot); }
+.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: var(--size-note); }
 .fold-body { display: grid; gap: 12px; padding-top: 12px; }
 .proof { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 .chain-down { display: grid; gap: 10px; margin: 12px 0; padding: 14px 18px; border: 3px solid var(--warn); background: var(--warn-paper); }
 .pending { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.spinner { width: 16px; height: 16px; border: 3px solid var(--line); border-top-color: var(--seal); border-radius: 50%; animation: turn .9s linear infinite; }
+.spinner { width: 16px; height: 16px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn .9s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
 
 /* who needs this */
 .demand { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 20px; margin-top: 8px; }
-.demand p { font-size: var(--size-foot); color: var(--soft); max-width: 80ch; }
+.demand p { font-size: var(--size-foot); color: var(--ink-soft); max-width: 80ch; }
 .quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 18px 28px; }
-.quotes figure { border-left: 4px solid var(--seal); padding-left: 16px; }
+.quotes figure { border-left: 4px solid var(--accent); padding-left: 16px; }
 .quotes blockquote { margin: 0; }
 .quotes figcaption { font-size: var(--size-foot); margin-top: 6px; }

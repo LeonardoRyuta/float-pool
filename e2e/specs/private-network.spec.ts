@@ -1,5 +1,6 @@
-// Private network mode (docs/NYM.md). On the chain-97 build, read only: nothing here sends a transaction. It needs the real
-// Nym mixnet, so it is slow, and it writes the routing report of the run to test-results/routing-report.md.
+// Private network mode (docs/NYM.md). On the chain-97 build, read only: nothing here sends a transaction. Some tests put a
+// stand-in in Nym's place; the others use the real mixnet, so they are slow, and the one that sends everything through it
+// writes the routing report of the run to test-results/routing-report.md.
 // Against the public site: FLOAT_SITE_URL, and FLOAT_SITE_COMMIT=<commit that site was built from> for the report's head.
 // Leave FLOAT_KEYS_DIR unset there, so the page is as a visitor gets it.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -633,10 +634,10 @@ test.describe("private network", () => {
       if (mood === "no page") await page.evaluate(() => void setTimeout(() => (location.hash = "#/round"), 6_000));
       await button.click({ noWaitAfter: true });
       await expect.poll(() => went, "it goes").toBeGreaterThan(0);
-      await page.waitForTimeout(24_000);
+      await page.waitForTimeout(29_000); // it reads on after twenty-five (STILL_HERE_MS in leaving.ts)
       const after = asked.filter((at) => at > went).map((at) => at - went);
       expect(after.length, `${mood}: it reads on`).toBeGreaterThan(0);
-      expect(after[0], `${mood}: ms without a request`).toBeGreaterThan(19_500);
+      expect(after[0], `${mood}: ms without a request`).toBeGreaterThan(24_500);
       answer();
       await page.waitForTimeout(3_000);
       expect(page.url(), `${mood}: still the direct page`).toBe(new URL(mood === "no page" ? "/#/round" : "/#/network", baseURL).href);
@@ -1041,6 +1042,17 @@ test.describe("private network", () => {
     // A guest wallet opens its balance: that asks Zama's relayer. A signature, no transaction.
     await page.getByTestId("wallet-guest").click();
     await expect(page).toHaveURL(/#\/(pay|add)$/, SLOW);
+    // Its foot has one line more than in direct mode, and a guest's round is still one screen.
+    await page.evaluate(() => void (location.hash = "#/round"));
+    await expect(page.getByTestId("foot-mixnet")).toBeVisible(SLOW);
+    await expect(page.getByTestId("round-page").getByTestId("member-row").first()).toBeVisible(SLOW);
+    await expect(async () => {
+      for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `a guest's round at ${width}: px beyond one screen`).toBeLessThanOrEqual(1);
+      }
+    }).toPass({ timeout: 60_000 });
+    expect(await cornerAfterScrolling(page)).toEqual([]);
     await page.evaluate(() => void (location.hash = "#/wallet"));
     await page.getByTestId("show-balance").click(SLOW);
     await expect(page.getByTestId("bal-total")).toBeVisible(SLOW);

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { TransactionReceiptNotFoundError } from "viem";
 import { EVERY, LOCAL, pc, VENUS_VU } from "./env";
 import { PRIVATE, useRouteState } from "./route";
+import { checkOwnPending } from "./stores";
 
 export const usePool = (d: Deployment | null) =>
   useQuery({ queryKey: ["pool", d?.pool], queryFn: () => readPool(pc, d!), enabled: !!d, refetchInterval: EVERY });
@@ -110,6 +111,10 @@ const paidUp = new Set<string>(); // nobody's money waits there, and nothing can
 const readAll = <T,>(contracts: { address: Address; abi: typeof abis.pool; functionName: string; args: readonly unknown[] }[]) =>
   (LOCAL ? Promise.all(contracts.map((c) => pc.readContract(c as never))) : pc.multicall({ contracts: contracts as never, allowFailure: false, batchSize: 16_384 })) as Promise<T[]>;
 
+/** The two sealed amounts of one member in a round, as one text. Read before they are opened, so that an older amount never passes for a newer one. */
+export const handlesOf = async (d: Deployment, round: number, who: Address) =>
+  ((await pc.readContract({ address: d.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(round), who] })) as readonly Hash[]).join();
+
 export type PendingHandles = Record<Address, { join?: Hash; exit?: Hash }>;
 /**
  * The sealed amounts that wait in a round, for each member: what BscScan shows in their place. One question for the whole
@@ -123,6 +128,9 @@ export const usePendingHandles = (d: Deployment | null, round: RoundView | undef
     refetchInterval: (q) => (round?.state !== "open" && q.state.data && !Object.keys(q.state.data).length ? false : EVERY),
     queryFn: async () => {
       const pairs = await readAll<readonly [Hash, Hash]>(round!.members.map((who) => ({ address: d!.pool, abi: abis.pool, functionName: "pendingOf", args: [BigInt(round!.id), who] })));
+      round!.members.forEach((who, i) => {
+        if (pairs[i]!.some((h) => !/^0x0*$/.test(h))) checkOwnPending(d!.pool, round!.id, who, pairs[i]!.join());
+      });
       const some = (h: Hash) => (/^0x0*$/.test(h) ? undefined : h);
       const found = round!.members.map((who, i) => [who, { join: some(pairs[i]![0]), exit: some(pairs[i]![1]) }] as const);
       return Object.fromEntries(found.filter(([, { join, exit }]) => join || exit)) as PendingHandles;

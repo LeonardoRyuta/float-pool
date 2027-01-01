@@ -137,7 +137,9 @@ test("every cell: nothing promises that a closed round can be finished, and what
       assert.doesNotMatch(text, /can finish|then everyone|(is|are|gets?) paid|for someone to finish|Next: finish|will (settle|pay|be paid)/i, name(c));
       if (/paid out/.test(text)) assert.match(text, /Once it is settled, everyone in it can be paid out\./, name(c));
     }
-    if (phase === "closed") {
+    // This page's own run is further than the round it read last: nothing is offered, and nothing said about how it ends.
+    if (phase === "closed" && busy) assert.match(text, /^[^:]*This page is finishing round \d+\. The round is closed now, and this page goes on\./, name(c));
+    if (phase === "closed" && !busy) {
       assert.match(text, c.recent && (c.facts.since ?? 0) < 60 ? /anyone else can try as well\./ : /(A|a)nyone can try to finish it\./, name(c));
       assert.match(text, /If it is not settled by 15:02, anyone can press Rescue and every member gets their exact amount back\./, name(c));
     }
@@ -161,7 +163,7 @@ test("every cell: money that waits has a way on, and the button fits the state",
     assert.equal(action, c.viewer === "visitor" && wants ? (busy ? null : "wallet") : wants, name(c));
     assert.equal(busy, !!c.facts.own, name(c));
     if (busy) assert.doesNotMatch(said(c).replace("anyone can press Rescue", ""), /press|Next:/, `at work already: ${name(c)}`);
-    if (["closed", "refused"].includes(phase)) assert.match(said(c), /not settled by 15:02, anyone can press Rescue/, name(c));
+    if (["closed", "refused"].includes(phase) && !busy) assert.match(said(c), /not settled by 15:02, anyone can press Rescue/, name(c));
     assert.equal(unfinished(c.status), !!wants && !["take-back", "balance"].includes(wants), name(c));
     assert.doesNotMatch(said(c), /undefined|NaN| {2}|\.\.| \./, name(c));
   }
@@ -247,16 +249,16 @@ test("whose wallets, which way and which side: none, one and more", () => {
 test("where the two sums come from: read here only what the wallet in use has opened, and never more checked than was", () => {
   const says = (ours: boolean, read: number, members = 3) => notOnChain("300", "80", { ours, read, members });
   const IT_CHECKED = CHECKED.replace("This page", "It");
-  assert.equal(says(true, 0), `300 and 80 are amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
+  assert.equal(says(true, 0), `300 and 80 add up amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
   const own = (part: { came?: string; went?: string; whole: boolean }) => notOnChain("300", "80", { ours: true, read: 1, members: 4, own: part });
-  assert.equal(own({ went: "80", whole: true }), `80 is this wallet's own amount, read here. 300 is an amount we chose and gave to this page; it did not read it from the chain. ${IT_CHECKED}`);
-  assert.equal(own({ came: "300", whole: true }), `300 is this wallet's own amount, read here. 80 is an amount we chose and gave to this page; it did not read it from the chain. ${IT_CHECKED}`);
+  assert.equal(own({ went: "80", whole: true }), `80 is this wallet's own amount, read here. 300 adds up amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
+  assert.equal(own({ came: "300", whole: true }), `300 is this wallet's own amount, read here. 80 adds up amounts we chose and gave to this page; it did not read them from the chain. ${IT_CHECKED}`);
   assert.equal(own({ came: "300", went: "80", whole: true }), `300 and 80 are this wallet's own amounts, read here. ${CHECKED}`);
   assert.equal(own({ came: "200", whole: false }), `300 and 80 are made of amounts we chose. This wallet's own amount, 200, was read here; we gave the others to this page, and it did not read them from the chain. ${IT_CHECKED}`);
   assert.equal(own({ came: "200", went: "80", whole: false }), `300 and 80 are made of amounts we chose. This wallet's own amounts, 200 in and 80 out, were read here; we gave the others to this page, and it did not read them from the chain. ${IT_CHECKED}`);
-  assert.equal(says(false, 0), `300 and 80 are amounts disclosed by us, not readable on chain. ${CHECKED}`);
+  assert.equal(says(false, 0), `300 and 80 add up amounts disclosed by us, not readable on chain. ${CHECKED}`);
   assert.equal(says(false, 1), `300 and 80 add up 3 members' amounts, 1 read by this browser's own wallet and 2 disclosed by us, not readable on chain. ${CHECKED}`);
-  assert.equal(says(false, 3), `300 and 80 are amounts read by this browser's own wallet, not readable on chain. ${CHECKED}`);
+  assert.equal(says(false, 3), `300 and 80 add up amounts read by this browser's own wallet, not readable on chain. ${CHECKED}`);
   for (const ours of [true, false]) for (const members of [3, 4]) for (let read = 0; read <= members; read++) {
     const s = { ours, read, members };
     assert.equal(/read by this browser/.test(amountsOf(s) + readHere(s)), read > 0, `${ours}, ${read} of ${members}`);

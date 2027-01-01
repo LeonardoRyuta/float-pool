@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionResult, pad, parseAbi, toFunctionSelector, type Abi, type Address, type Hex } from "viem";
 import { abis, validateRun, type EvidenceRun, type EvidenceStep } from "@float/core";
 import { expect, isRpc, LOCAL, RPC, test } from "../fixtures";
+import { inCorner } from "../pages/frame";
 import { picture } from "../pictures";
 
 const FIXTURE: EvidenceRun = JSON.parse(readFileSync(new URL("../fixtures/replay/netted.json", import.meta.url), "utf8"));
@@ -235,6 +236,17 @@ test.describe("replay", () => {
     await on.click();
     await expect(page.getByTestId("wallet-guest")).toBeVisible();
     expect(page.url()).toMatch(/#\/app$/);
+  });
+
+  test("replay: at most 2.2 screens, and nothing in the camera's corner", async ({ page }) => {
+    await page.goto("/#/replay");
+    await expect(page.getByTestId("replay-tally")).toContainText(/\d+ agree/, { timeout: 60_000 });
+    await expect(page.getByTestId("replay-tally")).not.toContainText("still being fetched", { timeout: 60_000 });
+    for (const [width, height] of [[1920, 1080], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight), `${width} x ${height}`).toBeLessThanOrEqual(2.2);
+      if (width === 1920) expect(await inCorner(page)).toEqual([]);
+    }
   });
 
   test("replay: that button does not name a guest wallet when none is there", async ({ page }) => {

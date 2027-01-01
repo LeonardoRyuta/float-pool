@@ -7,12 +7,13 @@ import { LEAVING_NEEDS } from "../../app/copy";
 import { captureMode } from "../../app/env";
 import { usePool } from "../../app/queries";
 import { useSigner } from "../../app/signer";
-import { useOwnPending } from "../../app/stores";
+import { useOwn } from "./own";
 import { Fold } from "../../components/Fold";
 import { Asks, AsksToFinish } from "../actions/asks";
 import { houseOf, useRoundKinds } from "../actions/figures";
 import { takeBack } from "../actions/money";
 import { Progress } from "../actions/parts";
+import { usePress } from "../actions/press";
 import { LeaveInPublic } from "../actions/reveal";
 import { useRun, useTask } from "../actions/session";
 import { useRoundStatus } from "./facts";
@@ -86,7 +87,7 @@ export function Held({ d, round }: { d: Deployment; round: RoundView }) {
   const pool = usePool(d).data;
   const [known] = useRoundKinds(d, [round]);
   const me = signer?.address as Address | undefined;
-  const own = useOwnPending(d.pool, round.id, me ?? d.pool);
+  const own = useOwn(d, round, me);
   const only = round.members.length === 1 ? round.members[0]! : null;
   const whose = only ? (cast.labels[only] ? `${cast.labels[only]!.label}'s` : same(only, me) ? "your" : "that member's") : null;
   const mine = round.members.find((m) => same(m, me));
@@ -101,7 +102,8 @@ export function Held({ d, round }: { d: Deployment; round: RoundView }) {
       {leaving && (
         <LeaveInPublic
           fromRound={round.id}
-          amount={own && pool ? sharesToDollars(own.exitShareUnits, pool.exchangeRate) : null}
+          amount={own.amounts && pool ? sharesToDollars(own.amounts.exitShareUnits, pool.exchangeRate) : null}
+          own={own}
         />
       )}
       <p>You never need other members to get your money. With others your amount stays sealed; alone it is public. {LEAVING_NEEDS}</p>
@@ -120,9 +122,10 @@ export function TakeBack({ round, quiet }: { round: RoundView; quiet?: boolean }
   const run = useRun();
   const task = useTask();
   const Line = quiet ? "span" : "p";
+  const press = usePress(task ? null : `${round.id}`, () => void run("take-back", "Sending", (s) => takeBack(s, round.id)));
   return (
     <Line className={quiet ? "" : "buttons"}>
-      <button type="button" className={quiet ? "quiet" : "button secondary"} data-testid="take-back" disabled={!!task} onClick={() => run("take-back", "Sending", (s) => takeBack(s, round.id))}>
+      <button {...press} className={quiet ? "quiet" : "button secondary"} data-testid="take-back" disabled={!!task}>
         Take it back
       </button>
       <Asks tx={1} />

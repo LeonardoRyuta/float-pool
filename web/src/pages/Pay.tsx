@@ -12,7 +12,7 @@ import { Reading } from "../components/Reading";
 import { useHandles } from "../features/actions/figures";
 import { useForms } from "../features/actions/forms";
 import type { Payment } from "../features/actions/member";
-import { Progress, stepsOf } from "../features/actions/parts";
+import { NotSeen, Progress, stepsOf } from "../features/actions/parts";
 import { PayForm, useNameOf, usePayment, type Asked } from "../features/actions/pay";
 import { failedInBlock, shows, useTask, useTaskError, useTrail } from "../features/actions/session";
 import { MoreBalance, ShowBalance, usePoolBalance, YouHave } from "../features/balance/lead";
@@ -106,6 +106,7 @@ function Paid({ d, me, ask, paid, listed, back }: { d: Deployment; me: Address; 
       <p className="buttons">
         <Button main data-testid="paid-who" onClick={() => openCard(paid.hash, true)}>Who can open this?</Button>
         <Quiet data-testid="pay-more" onClick={back}>Pay someone else</Quiet>
+        <Link data-testid="paid-add" to={paths.add}>Add to the pool</Link>
         {asPayee && <a href={asPayee} target="_blank" rel="noopener" data-testid="see-as-payee">See it as the person you paid</a>}
       </p>
       <ShowBalance />
@@ -131,7 +132,7 @@ function NotPaid({ failed, block, ask, back }: { failed: boolean; block?: number
   const { name } = useNameOf(ask.to);
   return (
     <>
-      <Said>{failed ? "The payment failed." : ask.reloaded ? "A payment is waiting for a block." : <>You are paying <span className="task-who">{name}</span> <Money units={ask.units} size="figure" mine unit /></>}</Said>
+      <Said>{failed ? "The payment failed." : ask.reloaded ? "A payment was not seen in a block so far." : <>You are paying <span className="task-who">{name}</span> <Money units={ask.units} size="figure" mine unit /></>}</Said>
       {/* After a reload the steps are gone, but not the transaction. */}
       {ask.reloaded ? (
         <>
@@ -139,6 +140,7 @@ function NotPaid({ failed, block, ask, back }: { failed: boolean; block?: number
           <TxLine hash={ask.hash} block={block} />
         </>
       ) : <div className="ui-wide"><Progress of="pay" /></div>}
+      {!failed && <NotSeen />}
       <p className="buttons"><Button main={failed} data-testid="back-to-form" onClick={back}>Back to the form</Button></p>
     </>
   );

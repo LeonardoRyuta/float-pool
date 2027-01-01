@@ -120,7 +120,7 @@ test.describe("private send", () => {
           { cwd: join(ROOT, "e2e"), env: { ...process.env, FLOAT_SITE_URL: info.project.use.baseURL!, FLOAT_NYM_SEND: "", FLOAT_NYM_DRY: "", ...env } },
           (_error, stdout, stderr) => done(stdout + stderr),
         ));
-    const [both, unconfirmed] = await offTheClock(() => Promise.all([
+    const [both, unconfirmed] = await offTheClock("two more runs of this file", () => Promise.all([
       again("with an empty wallet", { FLOAT_NYM_SEND: "1", FLOAT_NYM_DRY: "1" }),
       again("pay, join", { VITE_FLOAT_CHAIN: "", FLOAT_NYM_DRY: "1", FLOAT_SITE_COMMIT: "abcdef0" }),
     ]));

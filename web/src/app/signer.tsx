@@ -1,6 +1,6 @@
 // The four signers (C6): injected wallet, shared guest wallet, throwaway wallet made in this tab, and a test key the
 // e2e harness and capture script put in sessionStorage. No screen ever asks anyone to type or paste a key.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createWalletClient, getAddress, type Address, type Hex, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -91,6 +91,7 @@ function sayWhy(e: unknown, button = "Connect my wallet"): string {
 export function SignerProvider({ children }: { children: ReactNode }) {
   const [own, setOwn] = useState<Signer | null>(stored);
   const [error, setError] = useState<string | null>(null);
+  const queries = useQueryClient();
   const guests = useGuestWallets();
   const fuel = useFuel(guests);
   const account = useAccount();
@@ -110,8 +111,8 @@ export function SignerProvider({ children }: { children: ReactNode }) {
   }, [switchChainAsync]);
   useEffect(() => {
     // Asked without a press: the sentence says what to do, and a refusal is no news.
-    if (elsewhere) void switchChainAsync({ chainId: CHAIN_ID }).catch(() => {});
-  }, [elsewhere, account.chainId, switchChainAsync]);
+    if (elsewhere && !own) void switchChainAsync({ chainId: CHAIN_ID }).catch(() => {});
+  }, [elsewhere, own, account.chainId, switchChainAsync]);
 
   // `?guest=0x...` before the hash: the other side of a payment between two guests. Only a published guest key is taken.
   useEffect(() => {
@@ -139,12 +140,13 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     forgetSigner();
     // What waited for a block belongs to the wallet that sent it (pay.tsx, add.tsx).
     for (const key of Object.keys(sessionStorage)) if (/^float\.(paying|adding)\./.test(key)) sessionStorage.removeItem(key);
-    dispatchEvent(new Event("float:forgot")); // and what those pages hold of it in memory
+    dispatchEvent(new Event("float:forgot")); // and what the pages hold of it in memory
+    queries.removeQueries({ predicate: (q) => ["figures", "received"].includes(q.queryKey[0] as string) }); // the amounts it has opened
     setOwn(null);
     setError(null);
     press.current++;
     setRefused(undefined);
-  }, []);
+  }, [queries]);
 
   const api: SignerApi = {
     signer,

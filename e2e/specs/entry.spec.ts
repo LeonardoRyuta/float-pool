@@ -246,6 +246,12 @@ test.describe("entry, put money in and wallet: the layout", () => {
     await page.goto("/#/app");
     await expect(page.getByTestId("wallet-guest")).toBeEnabled();
     await holds("entry");
+    for (const width of [1920, 1440]) {
+      await page.setViewportSize({ width, height: width * 0.5625 });
+      const buttons = await page.locator(".ways .button").evaluateAll((all) => all.map((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().width].map(Math.round).join()));
+      expect(new Set(buttons).size, `one column of ${buttons.length} buttons at ${width}: ${buttons.join(" | ")}`).toBe(1);
+    }
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await page.getByTestId("wallet-guest").click();
     await signedIn(page, account.address);
     await openAdd(page);
