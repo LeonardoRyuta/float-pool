@@ -3070,3 +3070,11 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - The line of a round says "closed" once the run of this page has read that, and not "open" beside "The round is closed now".
 - Film, shot 4: the camera starts once "Close the round" can be pressed.
 - The wallet buttons are one column; a guest's `/round` in private mode is one screen; `docs/NYM.md` says twenty-five seconds, as the code.
+
+### R10, fixes after the re-check of a9ed912
+
+- What chooses an amount and what sends it have separate places. `/take-out`: "All of it" stands at the end of the field's label line, the send button below the field has one size for all its words. `/cash-out`: "Use 30.00" stands beside the field (above it on a phone), not before "Cash out". The confirmation of an exit in public does not come where "Leave now, in public" stood, and on a phone "Pay" stays where it is when another guest is chosen. On top of that `press.ts` takes no click while the pointer rests where it last pressed another control. Measured and clicked at 1920, 1440 and 390 in `e2e/specs/places.spec.ts`.
+- What was sent counts as unanswered until its receipt is read, not until it has a hash: payments in `float.lost`, the other forms in `float.asked`. Reload, another tab or "Back to the form" change nothing about that; the form then says what may have gone through and asks twice. A receipt that comes late takes the mark away.
+- `/add` has "Back to the form" while it waits. The waiting headlines say what the page saw, and name the other hash and the balance.
+- An exit in public cannot be confirmed before its figure and its warnings are read, also from a held round, and it sends no more than the figure that was named.
+- The first step of a cash-out that is not found under its hash is not forgotten; its owner can put it aside.
