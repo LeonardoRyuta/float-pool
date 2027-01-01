@@ -15,6 +15,10 @@ export const isZero = (h: Hash | undefined) => !h || /^0x0*$/.test(h);
 const asked = new Set<string>();
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
+addEventListener("float:forgot", () => {
+  asked.clear(); // Disconnect; the figures themselves go in app/signer.tsx
+  listeners.forEach((f) => f());
+});
 export function askForFigures(who: Address) {
   asked.add(who);
   listeners.forEach((f) => f());
