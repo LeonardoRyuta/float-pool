@@ -3066,7 +3066,7 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 ### R10, fixes after the full QA of c6bb7b1
 
 - Pay keeps everybody whose payment got no answer, not the last one, and for every tab of the browser: a list of addresses in localStorage (`float.lost.<chain>.<wallet>`), no amount, as the list of payments beside it. An address leaves it when a payment to it gets its hash.
-- `/replay`: 2.16 screens at 1920 x 1080 (2.25 before). What comes after the story uses the whole width. Measured by a test on the testnet build; `lengths.spec` now measures at 1920 too, and no longer exempts it.
+- `/replay`: 2.15 screens at 1920 x 1080 (2.25 before): less space between its parts, no word changed. Measured by a test on the testnet build; `lengths.spec` now measures at 1920 too, and no longer exempts it.
 - The line of a round says "closed" once the run of this page has read that, and not "open" beside "The round is closed now".
 - Film, shot 4: the camera starts once "Close the round" can be pressed.
 - The wallet buttons are one column; a guest's `/round` in private mode is one screen; `docs/NYM.md` says twenty-five seconds, as the code.
