@@ -3049,5 +3049,6 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - New specs: `film-frames` (the nine pages, and every hash, block and handle on them against the chain), `lengths` (every page for a visitor, a guest and a member; phone width; keyboard), `send-once`, `tools` (the tests' own helpers). The two-minute wait in `round.spec` moves the clocks instead.
 - `/network` waits 25 s before it says that a press did nothing.
 - From the press on "Close the round" to the result the page keeps one story. Between two steps it had gone back to "You are taking out" for a moment, with the step in a column of letters; frame by frame through the rehearsals this was seen, and a test now looks at every frame.
+- Just after a round was finished, `/round` could open on that round again instead of the next one that waits, because the list of older rounds was read later than the round. The run now ends after both are read. CI found it.
 - Browser tests in CI: two halves side by side (`e2e/run.mjs`), each with its own mock chain and site. One run alone had reached the 25-minute stop of the job. No test was taken out.
 - Known: the private network cannot be rehearsed on the mock chain (shot 8 shows that it is not offered there); it was looked at on the testnet, reading only. The film itself needs the testnet cast and waits for its day.
