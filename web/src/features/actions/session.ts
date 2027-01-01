@@ -262,8 +262,8 @@ export function useRun() {
         await work(session);
         close((s) => (s.hash ? [s] : settled([s], sendingStep(signer))));
         // "Sent" must not stand beside the old total without a word: with the new handles read, the balance says it is updating.
-        // Nor what a round was before its last step.
-        const behind = ["handles", ...(task?.round ? ["round", "pool"] : [])];
+        // Nor what a round was before its last step, and /round without a number must not pick it from the list of those that wait.
+        const behind = ["handles", ...(task?.round ? ["round", "pool", "older"] : [])];
         await Promise.race([queries.invalidateQueries({ predicate: (q) => behind.includes(q.queryKey[0] as string) }), new Promise((done) => setTimeout(done, 3_000))]);
         return true;
       } catch (error) {
