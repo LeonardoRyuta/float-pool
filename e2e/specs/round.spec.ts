@@ -410,6 +410,7 @@ test.describe("round", () => {
 
   test("slow state: the message and the rescue time after two minutes, and a refresh resumes", async ({ page }) => {
     test.setTimeout(420_000);
+    await page.clock.install();
     await visitor(page);
     await seatHouse();
     await addToPool(page, "100.00");
@@ -427,7 +428,13 @@ test.describe("round", () => {
     await page.getByTestId("finish-round").first().click();
     await expect(page.getByTestId("pending-state").filter({ hasText: "Working out the difference" })).toBeVisible();
     await expect(page.getByTestId("slow-state")).toHaveCount(0);
-    await expect(page.getByTestId("slow-state")).toBeVisible({ timeout: 200_000 });
+    // Two minutes go by, for the page and for the chain. Just before they are over nothing is said yet.
+    await page.clock.fastForward(100_000);
+    await page.waitForTimeout(2_000);
+    await expect(page.getByTestId("slow-state")).toHaveCount(0);
+    await advance(125);
+    await page.clock.fastForward(25_000);
+    await expect(page.getByTestId("slow-state")).toBeVisible({ timeout: 60_000 });
     const rescueAt = new Date(closed.deadline! * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     await expect(page.getByTestId("slow-state")).toContainText(`not settled by ${rescueAt}, anyone can press Rescue`);
     expect(Number((await pc.getBlock()).timestamp) - closed.closedAt!).toBeGreaterThanOrEqual(120);

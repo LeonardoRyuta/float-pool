@@ -163,8 +163,8 @@ async function site(): Promise<string> {
 const DESK = { width: 1920, height: 1080 };
 /** The owner's webcam goes here. */
 const FACE = { x: 1440, y: 0, width: 480, height: 300 };
-/** Where the pointer rests before it has moved. */
-const REST = { x: 1100, y: 820 };
+/** Where the pointer rests before it moves and after it has pressed: on every page of the film this is empty ground. */
+const REST = { x: 1640, y: 900 };
 const TIMEOUT = 300_000;
 
 /** A headless browser draws no pointer, so the page gets one that follows the real mouse events. It is all that is added. */
@@ -220,6 +220,12 @@ async function letGo(page: any): Promise<void> {
   pointers.set(page, REST);
 }
 
+/** The same on camera, once something was pressed: it must not stand on a line that is read then. */
+async function aside(page: any): Promise<void> {
+  await page.waitForTimeout(400);
+  await travel(page, REST);
+}
+
 /** The pointer takes about a second to its target and rests half a second. A target below the window is scrolled to first, as a person would. */
 async function glide(page: any, locator: any): Promise<void> {
   await locator.waitFor();
@@ -229,8 +235,14 @@ async function glide(page: any, locator: any): Promise<void> {
   }
   const box = await locator.boundingBox();
   if (!inWindow(box)) throw new Error(`${locator} is outside the window, so the pointer cannot be seen to press it`);
+  // In a field, to the right of what is going to be typed there.
+  const field = await locator.evaluate((e: any) => e.tagName === "INPUT");
+  await travel(page, { x: box.x + (field ? box.width * 0.7 : Math.min(box.width / 2, 120)), y: box.y + box.height / 2 });
+  await page.waitForTimeout(500);
+}
+
+async function travel(page: any, aim: { x: number; y: number }): Promise<void> {
   const from = pointers.get(page) ?? REST;
-  const aim = { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
   const steps = 40;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
@@ -239,7 +251,6 @@ async function glide(page: any, locator: any): Promise<void> {
     await page.waitForTimeout(22);
   }
   pointers.set(page, aim);
-  await page.waitForTimeout(500);
 }
 
 async function press(page: any, locator: any): Promise<void> {
@@ -329,6 +340,7 @@ async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = asy
   doing = n;
   const { title, seconds: planned } = SHOTS[n]!;
   const recording = join(WORK, `shot-${n}.webm`);
+  await letGo(page);
   const notes: string[] = [];
   await page.screencast.start({ path: recording, size: DESK, quality: 95, fps: 25 });
   const t0 = Date.now();
@@ -408,6 +420,7 @@ async function record(): Promise<void> {
       await ana.getByTestId("pay-amount").pressSequentially(String(AMOUNTS.pay), { delay: 400 });
       await t.at(17);
       await press(ana, ana.getByTestId("pay"));
+      await aside(ana);
     });
     await wait("the payment", () => ana.getByTestId("sent-amount").waitFor());
     await until("the payment's transaction", async () => !!(payment = (await findTake(take)).pay?.tx ?? ""));
@@ -432,6 +445,7 @@ async function record(): Promise<void> {
       await t.at(8);
       await press(outsider, outsider.getByTestId("who-can-open"));
       await outsider.getByTestId("who-anyone").waitFor();
+      await aside(outsider);
     });
     await outsider.context().close();
   }
@@ -454,6 +468,7 @@ async function record(): Promise<void> {
       await members({ say });
       await t.at(20);
       await press(ben, ben.getByTestId("close-round"));
+      await aside(ben);
     });
     await wait("closing, decrypting the net, settling and paying the four out", () =>
       until(`round ${take.round} settled and paid out`, async () => {
@@ -468,7 +483,6 @@ async function record(): Promise<void> {
     doing = 5;
     await to(ben, PAGE.round(take.round));
     for (const figure of ["300", "80", "220"]) await ben.locator("main").getByText(new RegExp(`\\b${figure}(\\.00)?\\b`)).first().waitFor();
-    await letGo(ben);
     await shot(5, ben);
   }
 
@@ -502,6 +516,7 @@ async function record(): Promise<void> {
       await ben.getByTestId("reveal-warning").waitFor({ state: "detached" });
       await t.at(12);
       await press(ben, ben.getByTestId("cash-out-confirm"));
+      await aside(ben);
     });
     await wait("cashing out in two steps", () => ben.getByTestId("cashed-out").waitFor());
     const rest = formatDollars(AMOUNTS.leave * env.DOLLAR - BigInt(Math.round(Number(part.replaceAll(",", "")) * 100)) * 10_000n);
@@ -513,7 +528,6 @@ async function record(): Promise<void> {
       const near = new RegExp(`\\b(${rest.replace(".", "\\.")}|${(Number(rest) - 0.01).toFixed(2).replace(".", "\\.")})\\b`);
       await until(`${rest} left, opened`, async () => (await main.getByText(near).count()) >= (rest === part ? 2 : 1));
     });
-    await letGo(ben);
     await shot(7, ben);
   }
   await ben.context().close();
@@ -551,6 +565,7 @@ async function record(): Promise<void> {
       await t.at(19);
       await press(outsider, outsider.getByTestId("who-ask"));
       await outsider.getByTestId("who-typed").getByTestId("who-answer").filter({ hasText: /^no$/ }).waitFor();
+      await aside(outsider);
     });
     await outsider.context().close();
   }

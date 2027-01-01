@@ -474,6 +474,7 @@ test.describe("the page that pays", () => {
     await expect(page.locator(".ui-rows .handle [data-money], .tx-line [data-money]")).toHaveCount(0);
     await shot(page, "paid-1920");
     expect(await nonce(account.address)).toBe(before + 1);
+    await expect(page.getByTestId("paid-add"), "the way to put money in").toHaveAttribute("href", "#/add");
     await page.getByTestId("paid-who").click();
     await expect(page).toHaveURL(new RegExp(`#/tx/${hash}\\?who=1$`));
     await page.goBack();

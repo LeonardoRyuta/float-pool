@@ -171,8 +171,11 @@ test.describe("the film", () => {
     await openCashOut(his);
     await openBalance(his);
     await expect(his.locator("main h1 [data-money]")).toBeVisible({ timeout: 60_000 });
+    const above = () => Promise.all([his.locator("main h1 [data-money]"), amount(his)].map((l) => l.boundingBox()));
+    const before = await above();
     await amount(his).fill("80");
     await expect(his.getByTestId("reveal-warning")).toHaveText("Cash out all of it and anyone can see this amount. It matches what you were last paid.");
+    expect(await above(), "nothing moves when the warning comes").toEqual(before);
     const part = (await usePart(his).innerText()).replace("Use ", "");
     await frame(his, 6, "warning", { viewer: "Ben", figure: 'main h1 [data-money="mine"]', button: `Use ${part}` });
     await usePart(his).click();
