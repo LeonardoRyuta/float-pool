@@ -18,8 +18,8 @@ import { rpcUrls, setting } from "@float/core/node";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { args, DRY, env, fail, finish, LOCAL, outPath, reason, ROOT, say, shown, start, zamaOf } from "./lib/common.js";
 import {
-  addressesOf, AMOUNTS, check, cornerOf, findTake, joinShots, joins, members, missingKeys, readFilm, seconds, shotFile, SPARE, takeLateness,
-  type Ctx, type Film, type Member,
+  addressesOf, AMOUNTS, check, cornerOf, findTake, inOrder, joinShots, joins, members, missingKeys, readFilm, recordingOf, seconds, shotFile, SPARE, takeLateness,
+  type Ctx, type Film, type Member, type Picture,
 } from "./lib/film.js";
 import { rawKey } from "./lib/key.js";
 
@@ -338,10 +338,11 @@ async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = asy
   if (only && !only.includes(n)) return;
   doing = n;
   const { title, seconds: planned } = SHOTS[n]!;
-  const recording = join(WORK, `shot-${n}.webm`);
+  const recording = join(WORK, `shot-${n}.mkv`);
   await letGo(page);
   const notes: string[] = [];
-  await page.screencast.start({ path: recording, size: DESK, quality: 95, fps: 25 });
+  const pictures: Picture[] = [];
+  await page.screencast.start({ onFrame: (f: { data: Buffer; timestamp: number }) => void pictures.push({ at: f.timestamp, jpeg: f.data }), size: DESK, quality: 95 });
   const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
   const until = (s: number) => page.waitForTimeout(Math.max(0, s - now()) * 1000);
@@ -364,6 +365,9 @@ async function shot(n: number, page: any, play: (t: Cues) => Promise<void> = asy
   if (length > planned + 2 * SPARE + 1) notes.push(`ran ${(length - planned - 2 * SPARE).toFixed(1)} s over its ${planned} s`);
   await page.screenshot({ path: join(OUT, `shot-${n}.png`) });
   const file = `shot-${n}.mp4`;
+  const { frames, late } = inOrder(pictures, t0, length);
+  if (late) say(`  shot ${n}: ${late} of ${pictures.length} pictures came after a later one, and were put in order`);
+  recordingOf(frames, recording);
   shotFile(recording, length, join(WORK, file));
   renameSync(join(WORK, file), join(OUT, file));
   const { hits } = watched;

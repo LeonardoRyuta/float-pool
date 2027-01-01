@@ -528,6 +528,28 @@ export function seconds(file: string): number {
 
 const X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), "-movflags", "+faststart"];
 
+/** A picture of the page, and when it was on the screen (ms). */
+export type Picture = { at: number; jpeg: Buffer };
+/**
+ * For every frame of a shot that began at `from`, the newest picture of that moment. Chromium may hand over a picture after a
+ * later one; written down as they come, the old one would stand on the film until the page changes again.
+ */
+export function inOrder(pictures: Picture[], from: number, length: number): { frames: Picture[]; late: number } {
+  const sorted = [...pictures].sort((a, b) => a.at - b.at);
+  if (!sorted.length) throw new Error("the browser sent no picture of the page");
+  let n = 0;
+  const frames = Array.from({ length: Math.round(length * FPS) }, (_, i) => {
+    while (sorted[n + 1] && sorted[n + 1]!.at <= from + (i * 1000) / FPS) n++;
+    return sorted[n]!;
+  });
+  return { frames, late: pictures.filter((p, i) => i > 0 && p.at < pictures[i - 1]!.at).length };
+}
+/** The pictures as they are, not encoded again, in a file for `shotFile`. */
+export function recordingOf(frames: Picture[], out: string): void {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "-", "-c:v", "copy", out], { input: Buffer.concat(frames.map((f) => f.jpeg)) });
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr ?? r.error).trim().slice(-1200)}`);
+}
+
 /**
  * One shot as an mp4 of `length` seconds: the recording as it is, nothing cropped, scaled or drawn on it. A page that stood
  * still at the end leaves the recording short, so its last frame is held.

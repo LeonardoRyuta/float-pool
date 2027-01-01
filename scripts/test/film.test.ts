@@ -2,13 +2,13 @@
 // the three scripts say on the testnet when they have no keys (a fake RPC writes down every question).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { disclosedKey, type Address } from "@float/core";
-import { cornerOf, ffmpeg, judgeRound, joinShots, lateness, seconds, shortfalls, shotFile, stagingData, takesLeft, type Balances } from "../lib/film.js";
+import { cornerOf, ffmpeg, inOrder, judgeRound, joinShots, lateness, recordingOf, seconds, shortfalls, shotFile, stagingData, takesLeft, type Balances } from "../lib/film.js";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const at = (n: number) => `0x${String(n).repeat(40)}` as Address;
@@ -60,6 +60,28 @@ test("a shot keeps its size and its length, and the cut leaves out the 3 spare s
   const cut = join(dir, "cut.mp4");
   assert.ok(Math.abs(joinShots(files, cut) - 4) < 0.1);
   assert.ok(Math.abs(seconds(cut) - 4) < 0.1);
+});
+
+test("a picture that the browser hands over late goes to its own moment, and does not stand on the film after a newer one", { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 }, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "float-order-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const grey = (level: string) => {
+    const file = join(dir, `${level}.jpg`);
+    ffmpeg(["-f", "lavfi", "-i", `color=c=0x${level.repeat(3)}:s=320x180`, "-frames:v", "1", file]);
+    return readFileSync(file);
+  };
+  // On the screen at 0, 400 and 800 ms. The one of 400 comes last, and then the page stands still.
+  const sent = [{ at: 5_000, jpeg: grey("20") }, { at: 5_800, jpeg: grey("e0") }, { at: 5_400, jpeg: grey("80") }];
+  const { frames, late } = inOrder(sent, 5_000, 2);
+  assert.equal(late, 1);
+  assert.equal(frames.length, 50);
+  const [raw, out] = [join(dir, "raw.mkv"), join(dir, "out.mp4")];
+  recordingOf(frames, raw);
+  assert.ok(Math.abs(shotFile(raw, 2, out) - 2) < 0.05);
+  const pixels = spawnSync("ffmpeg", ["-v", "error", "-i", out, "-vf", "scale=1:1:out_range=pc,format=gray", "-f", "rawvideo", "-"]).stdout;
+  const steps = [...pixels].map((p) => (p < 0x50 ? "dark" : p < 0xb0 ? "grey" : "light"));
+  assert.deepEqual(steps, [...Array(10).fill("dark"), ...Array(10).fill("grey"), ...Array(30).fill("light")]);
+  assert.throws(() => inOrder([], 0, 2), /no picture/);
 });
 
 test("every frame of a shot is looked at: a word, or a thin line, in the corner for one frame is found, and what stands beside it is not", { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 }, (t) => {
