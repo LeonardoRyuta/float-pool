@@ -67,11 +67,11 @@ export function useUnread(d: Deployment | null, me: Address | undefined): (Sent 
 /** Which exit the box below finished, by wallet: its result is filed under one name for both kinds. */
 export const finished = new Map<Address, Kept["kind"]>();
 
-/** What is unfinished, and that it is not lost. */
+/** What was asked for, and that it is not lost. Whether the last step was taken is on the chain: a send can go through and its answer be lost. */
 const Says = ({ of }: { of: Kept }) => (
   <>
-    Your {of.kind === "cashOut" ? "cash-out" : "exit in public"} is not finished: you asked for{" "}
-    {formatDollars(BigInt(of.dollarUnits))} U. The money is yours; the last step is missing.
+    Your {of.kind === "cashOut" ? "cash-out" : "exit in public"} may not be finished: you asked for{" "}
+    {formatDollars(BigInt(of.dollarUnits))} U. The money is yours; this page has not seen the last step.
   </>
 );
 

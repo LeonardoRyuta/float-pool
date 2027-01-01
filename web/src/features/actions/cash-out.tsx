@@ -13,7 +13,7 @@ import { useFigures, useHandles } from "./figures";
 import { useForms } from "./forms";
 import { useRecord } from "./member";
 import { cashOut, fit, parseDollars } from "./money";
-import { Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
+import { AlreadyDone, Back, LeftInPublic, Line, MovedNothing, movedNothing, PublicRow, Running, Said, Unread, usePutAway, type Me } from "./out";
 import { AmountField, Progress } from "./parts";
 import { usePress } from "./press";
 import { useRevealRisk, type Warning } from "./reveal";
@@ -70,22 +70,28 @@ const ARMED = "Press once more to go ahead. This cannot be undone.";
 const ADDS_UP = "Everything you take out is public, and it adds up.";
 const CHECKED = "What a cash-out gives away can only be checked against your own balance.";
 
-/** The one sentence on the page, by the first thing that would be given away. The longer ones are behind a click. */
-const SHORT: Record<Warning["kind"], string> = {
-  everythingYouWerePaid: "Cash out all of it and anyone can read what you were paid.",
-  equalsIncomingPayment: "Cash out this amount and anyone can read what you were last paid.",
-  equalsLastExit: "Cash out this amount and anyone can read what you last asked to leave the pool with.",
-  equalsYourJoin: "Cash out this amount and anyone can read what you last joined with.",
-  unreadPayment: "This page could not read your last payment, so it cannot tell what this cash-out would show.",
+/** What the amount matches, as this page sees it. Others see the amount, and not what it matches. */
+const MATCHES: Partial<Record<Warning["kind"], string>> = {
+  equalsIncomingPayment: "It matches what you were last paid.",
+  equalsLastExit: "It matches what you last asked to leave the pool with.",
+  equalsYourJoin: "It matches what you last joined with.",
 };
+/** What stands on the page: what becomes public, and the first thing it matches. The longer sentences are behind a click. */
+function short(risks: Warning[]): string {
+  const all = risks.some((r) => r.kind === "everythingYouWerePaid");
+  const match = risks.map((r) => MATCHES[r.kind]).find(Boolean);
+  if (all) return `Cash out all of it and anyone can see this amount${match ? `. ${match}` : ", and that you never made dollars private yourself."}`;
+  return match ? `Cash out this amount and anyone can see it. ${match}` : "";
+}
 
 /**
  * False when this wallet's public figures add up to exactly this balance: then others can work it out, and it is not
- * called sealed. Unknown is not called sealed either.
+ * called sealed. Unknown is not called sealed either, nor is what a guest wallet holds: visitors have its key.
  */
 function useSealedToOthers(d: Deployment, me: Address, units?: bigint) {
   const facts = usePublicFacts(d, me).data;
-  return !!facts && units !== undefined && facts.madePrivate - facts.madePublic !== units;
+  const guest = useSigner().signer?.kind === "guest";
+  return !guest && !!facts && units !== undefined && facts.madePrivate - facts.madePublic !== units;
 }
 
 /** The amount as the field takes it: no comma. */
@@ -97,6 +103,11 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
   const { signer } = useSigner();
   const sealed = useSealedToOthers(d, me, balance);
   const part = f.flagged ? f.risks![0]!.suggestDollarUnits : undefined;
+  /** The button goes with the warning. Pressed by a key, it leaves the keyboard in the field, where Enter sends nothing. */
+  const use = (units: bigint, byKey: boolean) => {
+    f.change(asTyped(units));
+    if (byKey) document.querySelector<HTMLElement>('[data-testid="cash-out-amount"]')?.focus();
+  };
   return (
     <>
       <Said>
@@ -116,13 +127,13 @@ function Form({ d, me, balance, opening }: Me & { balance?: bigint; opening: boo
         {f.tooMuch && <p className="ui-wrong" role="alert" data-testid="cash-out-refused">{f.tooMuch}</p>}
         {f.flagged ? (
           <div id="cash-out-says" role="alert" data-testid="reveal-warning">
-            {f.risks!.filter((r, i) => i === 0 || r.kind === "unreadPayment").map((r) => <p key={r.kind} className="task-lead ui-warn">{SHORT[r.kind]}</p>)}
+            {[short(f.risks!), ...f.risks!.filter((r) => r.kind === "unreadPayment").map((r) => r.message)].filter(Boolean).map((says) => <p key={says} className="task-lead ui-warn">{says}</p>)}
           </div>
         ) : (
           f.units && !f.tooMuch && <p id="cash-out-says" className="task-lead" data-testid="cash-out-warning">Anyone will see this amount arrive at your address.</p>
         )}
         <p className="buttons">
-          {part !== undefined && <Button main data-testid="use-part" onClick={() => f.change(asTyped(part))}>Use {formatDollars(part)}</Button>}
+          {part !== undefined && <Button main data-testid="use-part" onClick={(e) => use(part, e.detail === 0)}>Use {formatDollars(part)}</Button>}
           {f.flagged ? (
             <button {...f.press} className="quiet" data-testid="cash-out-confirm" disabled={f.off}>{confirmSays(f, wanted && !failed)}</button>
           ) : (
@@ -200,17 +211,7 @@ export function CashOutTask({ d, me }: Me) {
   if (unread && unread.what !== "leave") return <Unread me={me} unread={unread} />;
   if (movedNothing(error) && trail && !away(trail)) return <MovedNothing of="cash-out" back={() => back(trail)} />;
   const done = picked && (!own || picked.at > own.at) ? picked : own;
-  // "Finish it" found the last step already taken, by a send whose answer never came.
-  if (done && done === picked && !done.units && !away(done) && !task && !unfinished) {
-    const what = finished.get(me) === "publicExit" ? "exit" : "cash-out";
-    return (
-      <>
-        <Said>That {what} had already gone through.</Said>
-        <p className="task-lead" data-testid="already-done">Nothing was sent now.</p>
-        <Back back={() => back(done)} />
-      </>
-    );
-  }
+  if (done && done === picked && !done.units && !away(done) && !task && !unfinished) return <AlreadyDone what={finished.get(me)} back={() => back(done)} />;
   if (done?.units && !away(done) && !task) {
     if (done === picked && finished.get(me) === "publicExit") return <LeftInPublic result={done} back={() => back(done)} />;
     return <CashedOut d={d} me={me} units={BigInt(done.units)} hash={done.hash} back={() => back(done)} />;

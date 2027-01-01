@@ -3,6 +3,7 @@ import { type Address, type Deployment, type Hash } from "@float/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTxBlock } from "../../app/queries";
 import { Money, Quiet, Row, Rows, Sentence, TxHash, TxLine } from "../../ui";
+import type { Unfinished } from "./member";
 import { Progress } from "./parts";
 import { failedInBlock, useTaskError, useTrail, type Result, type Trail } from "./session";
 import { keepSent, useUnread } from "./unfinished";
@@ -86,6 +87,15 @@ export const Line = ({ hash }: { hash?: Hash }) => <TxLine hash={hash} block={us
 export const Open = ({ units }: { units: bigint }) => <span className="out-figure"><Money units={units} size="figure" public /> <small className="ui-unit">U</small></span>;
 export const PublicRow = ({ units, hash }: { units: bigint; hash?: Hash }) => (
   <Row label="public" note={hash ? <>Anyone can read it in <TxHash hash={hash} /></> : "Anyone can read it."} value={<Open units={units} />} />
+);
+
+/** "Finish it" found the last step already taken, by a send whose answer never came. */
+export const AlreadyDone = ({ what, back }: { what?: Unfinished["kind"]; back(): void }) => (
+  <>
+    <Said>That {what === "publicExit" ? "exit" : "cash-out"} had already gone through.</Said>
+    <p className="task-lead" data-testid="already-done">Nothing was sent now.</p>
+    <Back back={back} />
+  </>
 );
 
 /** A public exit that is through: what anyone can read now. */

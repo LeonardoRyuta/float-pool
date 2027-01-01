@@ -116,13 +116,13 @@ test.describe("member", () => {
     // 6. Cashing out what he left with is flagged; a part of it is not.
     await go(page, "#/cash-out");
     await page.getByTestId("cash-out-amount").fill("40");
-    await expect(page.getByTestId("reveal-warning")).toContainText("is what you last left the pool with", SLOW);
+    await expect(page.getByTestId("reveal-warning")).toContainText("It matches what you last asked to leave the pool with.", SLOW);
     await picture(page, BEAT, "cash-out-warning", "Eli types 40, the amount he left the pool with", [page.getByTestId("cash-out-warning"), page.getByTestId("reveal-warning")]);
     await page.getByTestId("cash-out-amount").fill("15");
     await expect(page.getByTestId("reveal-warning")).toHaveCount(0);
     const cashing = Date.now();
     await page.getByTestId("cash-out-confirm").click();
-    await expect(page.getByTestId("cashed-out")).toContainText("15.00 U arrived at your address, in public.", SLOW);
+    await expect(page.getByTestId("cashed-out").locator('[data-money="public"]')).toHaveText("15.00", SLOW);
     record("cash-out, both steps", (Date.now() - cashing) / 1000);
     await picture(page, BEAT, "cashed-out", "Eli cashes out 15 instead", [page.getByTestId("cashed-out")]);
     await openBalance(page);

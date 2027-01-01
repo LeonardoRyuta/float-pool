@@ -62,7 +62,7 @@ test.describe("cash out", () => {
     await openCashOut(page);
     await openBalance(page);
     await page.getByTestId("cash-out-amount").fill("80");
-    await expect(page.getByTestId("reveal-warning")).toHaveText("Cash out all of it and anyone can read what you were paid.");
+    await expect(page.getByTestId("reveal-warning")).toHaveText("Cash out all of it and anyone can see this amount. It matches what you were last paid.");
     await shot(page, "reveal-warning");
     const before = await pc.getTransactionCount({ address: ben.address });
     await page.getByTestId("cash-out-confirm").click(); // the first click only arms it
@@ -173,7 +173,7 @@ test.describe("the page of /cash-out", () => {
     await expect(said(page)).toHaveText(/^You have (80\.00|79\.99)U, sealed to others\.$/);
     await amount(page).fill("80");
     const warning = page.getByTestId("reveal-warning");
-    await expect(warning).toHaveText("Cash out all of it and anyone can read what you were paid.");
+    await expect(warning).toHaveText("Cash out all of it and anyone can see this amount. It matches what you were last paid.");
     await expect(page.getByTestId("cash-out-warning")).toHaveCount(0);
     expect(await page.locator("[data-money]").count()).toBeLessThanOrEqual(3);
 
@@ -316,7 +316,7 @@ test.describe("the page of /cash-out", () => {
     await page.reload();
     await page.evaluate(() => void (location.hash = "#/pay"));
     await page.getByTestId("unfinished-reminder").getByRole("link", { name: "Finish it" }).click();
-    await expect(page.getByTestId("unfinished")).toContainText("Your cash-out is not finished: you asked for 30.00 U.");
+    await expect(page.getByTestId("unfinished")).toContainText("Your cash-out may not be finished: you asked for 30.00 U.");
     await expect(amount(page), "no second one before this one").toHaveCount(0);
     await shot(page, "cash-out-unfinished");
     await page.getByTestId("finish-exit").click();
@@ -390,6 +390,32 @@ test.describe("the page of /cash-out", () => {
     await confirm(page).click();
     await expect(page.getByTestId("cashed-out")).toBeVisible({ timeout: 90_000 });
     expect(await nonce(me)).toBe(before + 2);
+  });
+
+  test("the offered part, taken by keyboard: the focus goes to the amount, and the next Tab is its button; a guest's balance is not called sealed to others", async ({ page }) => {
+    await paidOut(page, 80n * DOLLAR);
+    await amount(page).fill("80");
+    await expect(usePart(page)).toBeVisible();
+    await usePart(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(amount(page)).toBeFocused();
+    await expect(amount(page)).not.toHaveValue("80");
+    await expect(page.locator("main")).toContainText("sealed to others");
+    await page.keyboard.press("Tab");
+    await expect(confirm(page)).toBeFocused();
+
+    const privateKey = generatePrivateKey();
+    const { address } = privateKeyToAccount(privateKey);
+    await giveBalance(privateKeyToAccount(privateKey), 20n);
+    const guest = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin, serviceWorkers: "block" });
+    const theirs = await guest.newPage();
+    await theirs.route("**/guest-wallets.json", (route) => route.fulfill({ json: [{ address, privateKey, label: "Guest 1" }] }));
+    await theirs.goto(`/?guest=${address}#/cash-out`);
+    await expect(theirs.getByTestId("viewer")).toHaveText("Guest 1");
+    await openBalance(theirs);
+    await expect(theirs.locator("main [data-money]").first()).toBeVisible({ timeout: 60_000 });
+    await expect(theirs.locator("main"), "its key is published").not.toContainText("sealed to others");
+    await guest.close();
   });
 
   test("a payment that cannot be read is said before the press, and asks for the second one", async ({ page }) => {

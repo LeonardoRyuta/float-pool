@@ -20,6 +20,17 @@ const UNREAD = {
   public: "This page could not read your last payment, so it cannot tell what leaving in public would show.",
 };
 
+/**
+ * Core finds what an amount equals; these say it. Whoever reads the chain sees an amount that matches something, and can only
+ * guess what it is, so nothing here says that they know.
+ */
+const MATCHES: Record<RevealRisk["kind"], (amount: string) => string> = {
+  everythingYouWerePaid: (amount) => `You never made dollars private yourself, and anyone can read that. If you take out all of it, they read ${amount} as well, and can guess that it was paid to you.`,
+  equalsIncomingPayment: (amount) => `${amount} matches what you were last paid. Whoever reads it in public can guess that it is the payment.`,
+  equalsLastExit: (amount) => `${amount} matches what you last asked to leave the pool with. Whoever reads it in public can guess that.`,
+  equalsYourJoin: (amount) => `${amount} matches what you last joined with. Whoever reads it in public can guess that.`,
+};
+
 /** `null` while the figures the check needs are still being decrypted. */
 export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | "round"): Warning[] | null {
   const { signer } = useSigner();
@@ -38,7 +49,7 @@ export function useRevealRisk(amount: bigint | null, from: "private" | "pool" | 
     // An exit still waiting in the round is the very money being moved, not something it would reveal.
     lastExitDollarUnits: from !== "round" && mine.lastExit ? BigInt(mine.lastExit) : undefined,
     lastJoinDollarUnits: mine.lastJoin ? BigInt(mine.lastJoin) : undefined,
-  });
+  }).map((r) => ({ ...r, message: MATCHES[r.kind](formatDollars(amount)) }));
   // Complete, payments arrived, and still nothing to compare with: the newest could not be read.
   if (!handles?.received || received !== undefined) return risks;
   // No smaller amount is offered either: it could be the very payment that was not read.

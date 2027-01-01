@@ -109,7 +109,7 @@ test.describe("confirmed amounts", () => {
     await record(page, me.address, JSON.stringify({ unfinished: { kind: "cashOut", tx: sent.hash, dollarUnits: String(30n * DOLLAR) } }));
     await go(page, "#/cash-out");
     await page.reload();
-    await expect(page.getByTestId("unfinished")).toContainText("Your cash-out is not finished: you asked for 30.00 U.");
+    await expect(page.getByTestId("unfinished")).toContainText("Your cash-out may not be finished: you asked for 30.00 U.");
     // No second one: the page of an unfinished cash-out has no form at all.
     await expect(page.getByTestId("cash-out-amount")).toHaveCount(0);
     await expect(page.getByTestId("cash-out-confirm")).toHaveCount(0);

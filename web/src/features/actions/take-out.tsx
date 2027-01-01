@@ -12,7 +12,7 @@ import { Asks } from "./asks";
 import { useForms } from "./forms";
 import { useRecord } from "./member";
 import { fit, leave, parseDollars } from "./money";
-import { Back, LeftInPublic, Line, MovedNothing, movedNothing, Running, Said, Unread, usePutAway, type Me } from "./out";
+import { AlreadyDone, Back, LeftInPublic, Line, MovedNothing, movedNothing, Running, Said, Unread, usePutAway, type Me } from "./out";
 import { AmountField, Progress } from "./parts";
 import { usePress } from "./press";
 import { LeaveInPublic } from "./reveal";
@@ -104,6 +104,7 @@ export function TakeOutTask({ d, me }: Me) {
   }
   const exit = [open, finished.get(me) === "publicExit" ? picked : undefined].filter((r) => r?.units).sort((a, b) => b!.at - a!.at)[0];
   if (!task && exit && !away(exit)) return <LeftInPublic result={exit} back={() => back(exit)} />;
+  if (!task && !unfinished && picked && !picked.units && !away(picked)) return <AlreadyDone what={finished.get(me)} back={() => back(picked)} />;
   // While the exit in public runs, it is told by the form that started it.
   if ((unfinished && task?.key !== "leave-public") || task?.key === "unfinished") {
     return (

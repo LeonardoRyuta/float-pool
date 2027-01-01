@@ -22,7 +22,7 @@ test.describe("golden path", () => {
     await openBalance(phone);
     await amount(phone).fill("80");
     const warning = phone.getByTestId("reveal-warning");
-    await expect(warning).toHaveText("Cash out all of it and anyone can read what you were paid.", SLOW);
+    await expect(warning).toHaveText("Cash out all of it and anyone can see this amount. It matches what you were last paid.", SLOW);
     await picture(phone, "A8", "cash-out-warning", "Ben types 80, everything he was paid", [warning, usePart(phone)]);
     await usePart(phone).click();
     await expect(warning).toHaveCount(0);

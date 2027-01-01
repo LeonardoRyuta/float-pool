@@ -134,13 +134,13 @@ export const readHere = (s: Source) => (s.ours && s.read ? `; ${s.read} of ${s.m
 const ADD_UP = "has checked only that they add up to the net the chain shows, to within 0.05 U.";
 export const CHECKED = `This page ${ADD_UP}`;
 /** Under 300 in and 80 out. Of amounts that we chose it says which were given to the page and which it read: "chose" alone could be taken as "chosen by us, and read back here". */
-export const notOnChain = (came: string, went: string, s: Source) => s.ours ? given(came, went, s.own) : `${came} and ${went} ${mixed(s) ? "add up" : "are"} ${amountsOf(s)}, not readable on chain. ${CHECKED}`;
+export const notOnChain = (came: string, went: string, s: Source) => s.ours ? given(came, went, s.own) : `${came} and ${went} add up ${amountsOf(s)}, not readable on chain. ${CHECKED}`;
 function given(came: string, went: string, own: Source["own"]) {
-  if (!own) return `${came} and ${went} are amounts we chose and gave to this page; it did not read them from the chain. It ${ADD_UP}`;
+  if (!own) return `${came} and ${went} add up amounts we chose and gave to this page; it did not read them from the chain. It ${ADD_UP}`;
   if (own.whole && own.came && own.went) return `${came} and ${went} are this wallet's own amounts, read here. ${CHECKED}`;
   if (own.whole) {
     const [mine, other] = own.came ? [came, went] : [went, came];
-    return `${mine} is this wallet's own amount, read here. ${other} is an amount we chose and gave to this page; it did not read it from the chain. It ${ADD_UP}`;
+    return `${mine} is this wallet's own amount, read here. ${other} adds up amounts we chose and gave to this page; it did not read them from the chain. It ${ADD_UP}`;
   }
   const amounts = own.came && own.went ? `amounts, ${own.came} in and ${own.went} out, were` : `amount, ${own.came ?? own.went}, was`;
   return `${came} and ${went} are made of amounts we chose. This wallet's own ${amounts} read here; we gave the others to this page, and it did not read them from the chain. It ${ADD_UP}`;
