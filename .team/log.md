@@ -3087,3 +3087,13 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - The exit from a held round sends the amount its page names, or nothing.
 - A first step that was changed in the wallet can be finished with the hash it has there.
 - Film: shot 1 types at about 8 s and pays at about 12 s, shot 8 is 20 s with one "Ask again" at about 13 s.
+
+### R12, faults seen on the pictures of the release candidate
+
+- "Worth now" stands only while all of what arrived is still in the pool, counted in shares. After that the wallet page and `/received` say "Not all of it is in the pool any more." and no amount.
+- `/received`: who, "Worth now:" and the figure stand under each other at every width.
+- A settled round: "Venus saw" with "went in", "came out" or "nothing went in or out".
+- `/add`: the button is filled and stands beside the field, as on Pay.
+- "Finish it" with another hash: it is taken only if this wallet sent it under the number (nonce) of the first step that waits. Otherwise the page says so and goes on waiting for its own.
+- The page of a transaction has "Close" only when it was opened from another page of the site.
+- Smaller: the wallet page has the wide cover, the narrow cover's line has room above "Float", `/outside` is one screen at 1440 x 900, no double lines on a phone's `/how`.
