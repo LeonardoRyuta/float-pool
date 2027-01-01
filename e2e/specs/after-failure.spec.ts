@@ -642,8 +642,10 @@ test.describe("after a failure", () => {
     expect(await nonce(me)).toBe(before + 1);
   });
 
-  for (const how of ["cancelled", "sped up"] as const)
-    test(`a payment ${how} in the wallet: the page does not take one transaction for the other`, async ({ page }) => {
+  // "while its blocks are slow": the node keeps the page waiting for the contents of a block while the one with the other
+  // transaction and two more come. Who looks for it in each new block passes over it then, and waits for ever.
+  for (const [how, slow] of [["cancelled", false], ["sped up", false], ["cancelled", true], ["sped up", true]] as const)
+    test(`a payment ${how} in the wallet${slow ? " while its blocks are slow" : ""}: the page does not take one transaction for the other`, async ({ page }) => {
       const { me, wallet } = await member(page, true);
       await go(page, "#/pay");
       await page.getByTestId("pay-to").fill(dev(5).address);
@@ -664,11 +666,26 @@ test.describe("after a failure", () => {
         expect(wallet.transactions).toBe(1);
         await expect(page.getByTestId("since-sent")).toBeVisible(SLOW);
         await page.waitForTimeout(3_000); // the page has seen it waiting
+        const mine = () => pc.request({ method: "evm_mine", params: [] } as never);
+        let letGo = () => {};
+        if (slow) {
+          const held = new Promise<void>((done) => (letGo = done));
+          await page.route(isRpc, async (route) => {
+            const body = route.request().postDataJSON();
+            if (body?.method === "eth_getBlockByNumber" && body.params[1] === true) await held;
+            await route.continue().catch(() => {});
+          });
+          await mine(); // without room for the payment
+          await page.waitForTimeout(1_000);
+        }
         const wc = createWalletClient({ account: me, chain: pc.chain, transport: http(RPC) });
         const fees = { maxFeePerGas: BigInt(first.maxFeePerGas ?? first.gasPrice) * 3n, maxPriorityFeePerGas: BigInt(first.maxPriorityFeePerGas ?? 1_000_000_000) * 3n, nonce: n };
         await blocks(room); // room again, and this one pays more
         const second = await wc.sendTransaction(how === "cancelled" ? ({ to: me.address, value: 0n, gas: 21_000n, ...fees } as never) : ({ to: first.to, data: first.input, gas: BigInt(first.gas), ...fees } as never));
-        await pc.request({ method: "evm_mine", params: [] } as never);
+        await mine();
+        if (slow) for (const _ of [1, 2]) (await page.waitForTimeout(700), await mine());
+        letGo();
+        expect((await pc.getTransactionReceipt({ hash: second })).status, "the chain has the other one").toBe("success");
         await pc.request({ method: "evm_setAutomine", params: [true] } as never);
         await every(1_000);
         if (how === "cancelled") {

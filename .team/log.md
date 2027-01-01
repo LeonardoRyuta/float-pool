@@ -3098,3 +3098,9 @@ Merged `redesign` (Round, Private network). A press that cannot be taken back (`
 - "Finish it" with another hash: it is taken only if this wallet sent it under the number (nonce) of the first step that waits. Otherwise the page says so and goes on waiting for its own.
 - The page of a transaction has "Close" only when it was opened from another page of the site.
 - Smaller: the wallet page has the wide cover, the narrow cover's line has room above "Float", `/outside` is one screen at 1440 x 900, no double lines on a phone's `/how`.
+
+### R12, a transaction that another one replaced
+
+- A speed-up or a cancel in the wallet was looked for by viem in each new block, and blocks that came while it still waited for an answer were passed over. The page then said "Waiting for a block" until it gave up after three minutes, and never that the payment was cancelled or had gone through under another hash.
+- `features/actions/replaced.ts` asks for the wallet's count of transactions instead, and finds the block in which it went past the number of this one. It says nothing without the other transaction in hand.
+- Tests: `scripts/test/replaced.test.ts` on a made-up chain; in `after-failure.spec.ts` the same two tests again with blocks that are slow, which failed every time before.
