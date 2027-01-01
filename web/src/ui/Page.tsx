@@ -75,7 +75,7 @@ function Foot() {
             {ours === "all" ? "All wallets on this screen are ours (test wallets)." : "Wallets with a name are ours (test wallets)."}
           </span>
         )}{" "}
-        {PRIVATE && <span>BscScan links open outside the mixnet.</span>}{" "}
+        {PRIVATE && <span data-testid="foot-mixnet">BscScan links open outside the mixnet.</span>}{" "}
         <Link to={paths.how} data-testid="how-link">How this works</Link>
       </p>
     </footer>

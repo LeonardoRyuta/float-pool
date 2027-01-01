@@ -8,7 +8,7 @@ import { screens } from "../pages/cash-out";
 import { ROUTES, sidewaysScroll } from "../pages/frame";
 
 /** Pages for reading what is on record: they may be as long as that is. */
-const LONG = ["/limits", "/replay", "/network/details"];
+const LONG = ["/limits", "/network/details"]; // /replay is measured where there is something in it (replay.spec.ts)
 const go = async (page: Page, path: string) => {
   await page.evaluate((p) => void (location.hash = `#${p}`), path);
   await expect(page.locator("main")).toBeVisible();
@@ -16,16 +16,19 @@ const go = async (page: Page, path: string) => {
   await expect(page.locator("main .loading, main [aria-busy='true']")).toHaveCount(0);
 };
 
-/** At 1440 x 900 at most 2.2 screens, and at 390 px no sideways scroll. */
+/** At 1440 x 900 and at 1920 x 1080 at most 2.2 screens, and at 390 px no sideways scroll. */
 async function measure(page: Page, who: string, routes: string[]) {
   const [long, wide]: string[][] = [[], []];
   const seen: string[] = [];
   for (const path of routes) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await go(page, path);
-    const n = await screens(page);
-    seen.push(`${path} ${n.toFixed(2)}`);
-    if (n > 2.2 && !LONG.includes(path) && !path.endsWith("/details")) long!.push(`${path}: ${n.toFixed(2)}`);
+    for (const [width, height] of [[1920, 1080], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      const n = await screens(page);
+      if (width === 1440) seen.push(`${path} ${n.toFixed(2)}`);
+      if (n > 2.2 && !LONG.includes(path) && !path.endsWith("/details")) long!.push(`${path} at ${width}: ${n.toFixed(2)}`);
+    }
     for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]] as const) {
       await page.setViewportSize({ width, height });
       if ((await sidewaysScroll(page)) > 0) wide!.push(`${path} at ${width}`);

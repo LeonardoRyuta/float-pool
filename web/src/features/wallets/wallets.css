@@ -4,6 +4,11 @@
 .ways > li { align-items: center; flex-wrap: nowrap; }
 .ways p { min-width: 0; }
 .ways .button { flex: none; min-width: 14em; }
+/* The buttons are a column: the longest gives the width. */
+@media (min-width: 901px) {
+  .ui-rows.ways { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-5); }
+  .ways > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+}
 @media (max-width: 900px) {
   .wallets { gap: var(--space-3); }
   .ways > li { flex-wrap: wrap; }

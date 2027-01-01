@@ -76,3 +76,9 @@
   .step-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-3); }
   .step-columns > div { gap: 0; }
 }
+/* What comes after the story stands far below the corner and uses the whole width. */
+@media (min-width: 1441px) {
+  .frame-slim .frame-main:has(> main > .replay) { max-width: 1240px; }
+  .frame-main > main > .replay { max-width: none; }
+  .replay > :is(h1, h1 + p, .fixture-banner, .story) { max-width: calc(1440px - var(--cover-width) - var(--cover-gap)); }
+}

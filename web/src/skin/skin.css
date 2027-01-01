@@ -58,6 +58,7 @@ small { font-size: var(--size-foot); }
 /* A sentence without a figure stands lower, so that the rule under it starts below those 300 px. */
 .frame-main .ui-sentence:not(:has(.ui-figure, .seal-large, .ui-inline-figure)) { padding-top: clamp(20px, 7.1vw, 136px); }
 .frame-foot { grid-column: 2; grid-row: 4; display: grid; gap: var(--space-1); max-width: 1240px; padding: var(--space-6) 0 clamp(14px, 1.7709vw, 34px); font-size: var(--size-foot); color: var(--ink); }
+@media (min-width: 901px) { .frame-foot:has([data-testid="foot-mixnet"]) { padding-block: var(--space-3) var(--space-3); } } /* one line more, in the same height */
 .frame-foot > * { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .contracts { color: var(--ink-soft); }
 .frame-line { font-size: var(--size-body); padding: 0 0 var(--space-3); margin-bottom: var(--space-4); border-bottom: var(--rule) solid var(--line); }
