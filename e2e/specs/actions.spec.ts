@@ -31,6 +31,7 @@ async function wholeWay(page: Page) {
 
   await seatHouse();
   await tab(page, "leave");
+  await page.getByTestId("leave-everything").click();
   await page.getByTestId("leave-all").click();
   await expect(page.getByTestId("leaving")).toBeVisible();
   await openRoundPage(page);

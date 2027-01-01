@@ -33,6 +33,7 @@ test.describe("wallet", () => {
     await expect(page.getByTestId("bal-updating")).toHaveCount(0);
     expect(await opacity(page, "bal-total")).toBe(1);
     await tab(page, "leave");
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await openWallet(page);
     await expect(page.getByTestId("bal-updating")).toContainText("Updating");
@@ -102,6 +103,7 @@ test.describe("wallet", () => {
 
     await seatHouse();
     await tab(page, "leave");
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await openWallet(page);
     await expect(page.getByTestId("bal-waiting")).toContainText(`Not counted here: what you have waiting in round ${(await openRound()).id}.`);

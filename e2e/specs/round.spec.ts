@@ -185,6 +185,7 @@ test.describe("round", () => {
     await emptyRound();
     for (const who of HOUSE) await (await as(who)).leave(20n * DOLLAR);
     await tab(page, "leave");
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await expect(page.locator("main h1")).toHaveText("You are in the round, sealed.");
     await expect(page.getByTestId("leaving")).toHaveText("Your private dollars arrive once it is settled. If it is not settled in time, Rescue gives you back what you put in.");
@@ -310,6 +311,7 @@ test.describe("round", () => {
     const phone = await context.newPage(); // Ben, in another tab of the same browser
     await visitor(phone, useTestKey, ben, more);
     await tab(phone, "leave");
+    await phone.getByTestId("leave-everything").click();
     await phone.getByTestId("leave-all").click();
     await expect(phone.getByTestId("leaving")).toBeVisible();
     await openRoundPage(phone);

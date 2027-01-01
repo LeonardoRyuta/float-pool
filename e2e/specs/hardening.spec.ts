@@ -145,6 +145,7 @@ test.describe("hardening", () => {
     await expect(page.getByTestId("bal-pool")).toHaveText("100.00 U");
     await seatHouse();
     await tab(page, "leave");
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await expect(page.getByTestId("leaving")).toBeVisible();
     await finish(page);

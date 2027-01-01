@@ -344,6 +344,7 @@ export async function payBen(g: Golden, ana: Page): Promise<{ clicked: number; s
 export async function nettedRound(g: Golden, ana: Page, ben: Page): Promise<void> {
   const id = g.rounds.netted;
   await tab(ben, "leave");
+  await ben.getByTestId("leave-everything").click();
   await ben.getByTestId("leave-all").click();
   await expect(ben.getByTestId("leaving")).toBeVisible(SLOW);
   await openRoundDetails(ben, id);

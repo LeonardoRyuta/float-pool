@@ -458,6 +458,7 @@ async function record(): Promise<void> {
     await wait("Cy, Dee and Ana join", () => joins(ctx));
     await wait("Ben asks to take everything out, in the round", async () => {
       await to(ben, PAGE.takeOut);
+      await ben.getByTestId("leave-everything").click();
       await ben.getByTestId("leave-all").click();
       await ben.getByTestId("leaving").waitFor();
     });

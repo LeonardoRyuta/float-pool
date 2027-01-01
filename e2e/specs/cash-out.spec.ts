@@ -50,6 +50,7 @@ test.describe("cash out", () => {
     await lookOutside(page, () => expect(page.locator(".worked-out .about li").first()).toContainText("nothing yet"));
     await seatHouse();
     await tab(page, "leave");
+    await page.getByTestId("leave-everything").click();
     await page.getByTestId("leave-all").click();
     await expect(page.getByTestId("leaving")).toBeVisible();
     await openRoundPage(page);
@@ -161,6 +162,7 @@ test.describe("the page of /cash-out", () => {
     await visitor(page, useTestKey, key);
     await seatHouse();
     await openTakeOut(page);
+    await page.getByTestId("leave-everything").click();
     await takeOut(page).click();
     await expect(page.getByTestId("leaving")).toBeVisible({ timeout: 90_000 });
     await (await as(PAYER)).finishRound();

@@ -84,6 +84,7 @@ test.describe("walkthrough", () => {
 
     const dee = await desk("dee");
     await tab(dee, "leave");
+    await dee.getByTestId("leave-everything").click();
     await dee.getByTestId("leave-all").click();
     await expect(dee.getByTestId("leaving")).toBeVisible(SLOW);
     await openRoundPage(dee);

@@ -22,6 +22,7 @@ test.describe("golden path", () => {
     const nonce = () => chain.getTransactionCount({ address: g.address("dee") });
     const sent = await nonce();
     await tab(dee, "leave");
+    await dee.getByTestId("leave-everything").click();
     await dee.getByTestId("leave-all").click();
     await expect(dee.getByTestId("leaving")).toBeVisible(SLOW);
     await openRoundPage(dee, Number(open));
