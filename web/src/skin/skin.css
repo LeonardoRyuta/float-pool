@@ -78,7 +78,7 @@ small { font-size: var(--size-foot); }
 .frame-front .menu ~ .cover-foot .rosette { width: clamp(100px, 9.375vw, 180px); } /* with a wallet there is a menu above it */
 /* Reading pages: a slim cover, the page ends at x = 1,440. */
 .frame-slim { --cover-width: clamp(210px, 15.625vw, 300px); --cover-pad: clamp(20px, 1.875vw, 36px); }
-.frame-slim::after { left: .65vw; width: calc(var(--cover-width) - 1.3vw); }
+.frame-slim::after { left: .65vw; top: .65vw; bottom: .65vw; width: calc(var(--cover-width) - 1.3vw); }
 .frame-slim .topbar, .frame-slim .menu, .frame-slim .cover-foot { padding-right: var(--space-5); }
 .frame-slim .viewer { --name: clamp(34px, 2.9167vw, 56px); }
 .frame-slim.frame-outsider .viewer { --name: clamp(30px, 2.3959vw, 46px); }

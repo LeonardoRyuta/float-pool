@@ -84,6 +84,12 @@ test.describe("wallet", () => {
     const total = page.getByTestId("bal-total");
     await expect(total).toHaveText("80.00 U");
     await expect(page.getByTestId("received-amount")).toHaveText("Received from Payer. Worth now: 80.00 U");
+    const cover = () => page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().width);
+    const wide = await cover();
+    await page.evaluate(() => void (location.hash = "#/pay"));
+    await expect(page.getByTestId("pay")).toBeVisible();
+    expect(await cover(), "the cover is as wide as on Pay").toBe(wide);
+    await page.evaluate(() => void (location.hash = "#/wallet"));
     // Paid, never joined: the page still says that it earns and where, and claims no interest figure.
     await expect(page.getByTestId("earning")).toContainText("a mock Venus market that pays no interest. On the real one it grows at Venus's rate.");
     await expect(page.locator(".balance")).not.toContainText("Interest:");

@@ -19,6 +19,7 @@
 .how-col, .how-part { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); align-content: start; }
 .how-col { gap: var(--space-7); }
 .how-part { border-top: 1px solid var(--line); padding-top: var(--space-4); justify-items: start; }
+.how-part:not(.demand):has(> .fold:first-child) { border-top: 0; padding-top: 0; } /* the closed part has its own line */
 .how-part > p { max-width: 80ch; }
 /* Two columns where the window is wide enough, each as long as its own parts; the subhead and the quotes go across both. What
    comes late stands at the foot of the first column, and pushes nothing beside it. */

@@ -20,7 +20,7 @@ export function WalletPage() {
   const { labels } = useCast();
   const sent = useActivity(signer?.address).length;
   return (
-    <Page cover="slim" title={(signer && labels[signer.address]?.label) ?? "Wallet"}>
+    <Page title={(signer && labels[signer.address]?.label) ?? "Wallet"}>
       <WithWallet>
         <StillReading />
         <RescueDemoNote />
